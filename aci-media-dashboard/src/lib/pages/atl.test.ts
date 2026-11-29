@@ -1,0 +1,467 @@
+import { describe, expect, it } from "vitest";
+import { ATL_CATEGORIES, atlBrands, readAtl, readAtlTitle, type AtlCategory, type AtlRow } from "@/lib/ingest/readers/atl";
+import { xstr } from "@/lib/ingest/cells";
+import type { ReaderContext } from "@/lib/ingest/read-result";
+import { suggestAtlCategory, suggestOwnBrands } from "@/lib/ingest/suggestions";
+import { clientFiles, hasClientFiles } from "@/lib/ingest/test-workbooks";
+import { openWorkbook, type Workbook } from "@/lib/ingest/workbook";
+import { normName } from "@/lib/names-normal";
+import { formatMn } from "./fy-spend";
+import { atlView, parseAtlParams, type AtlParams, type AtlSource } from "./atl";
+
+// ---- Synthetic data ------------------------------------------------------------------------------------------------
+
+const row = (b: string, o: Partial<AtlRow> = {}): AtlRow => ({ b, grp: 0, acd: 0, ngrp: 0, sp: 0, sov: 0, soe: 0, reach: 0, spots: 0, cprp: 0, ...o });
+const cat = (name: string, own: string[], brands: string[], months: Record<string, AtlRow[]>, top: Partial<AtlCategory> = {}): AtlCategory =>
+  ({ name, biz: "", title: name, category: "", tg: "", pop: 0, own, brands, months, ...top });
+
+const SOAP = cat("Savlon Soap", ["Savlon Soap"], ["Lux", "Septex", "Savlon Soap", "Dove"], {
+  "2026-08": [row("Lux", { grp: 50, ngrp: 50, sp: 1_000_000, sov: 1, soe: 1 })],
+  "2026-09": [
+    row("Lux", { grp: 40, ngrp: 40, sp: 1_000_000, sov: 0.4, soe: 0.5 }),
+    row("Savlon Soap", { grp: 60, ngrp: 60, sp: 1_000_000, sov: 0.6, soe: 0.5, acd: 15, reach: 0.4, spots: 30, cprp: 16667 }),
+  ],
+  "2026-10": [
+    row("Lux", { grp: 200, ngrp: 200, sp: 6_000_000, sov: 0.5, soe: 0.6, acd: 20, reach: 0.7, spots: 100, cprp: 30000 }),
+    row("Septex", { grp: 100, ngrp: 100, sp: 2_000_000, sov: 0.25, soe: 0.2, acd: 10, reach: 0.3, spots: 40, cprp: 20000 }),
+    row("Savlon Soap", { grp: 100, ngrp: 100, sp: 2_000_000, sov: 0.25, soe: 0.2, acd: 10, reach: 0.5, spots: 50, cprp: 20000 }),
+  ],
+}, { category: "Soap", tg: "Female 25+", pop: 60_498_000 });
+const SEPTEX = cat("Septex Bar", ["Septex Bar"], ["Septex Bar"], { "2026-09": [row("Septex Bar", { grp: 10, ngrp: 10, sp: 100_000, sov: 1, soe: 1 })] });
+const SPICE = cat("ACI Pure Spices", ["Pure Masala", "Pure Halim"], ["Pure Masala", "Radhuni", "Pure Halim"], {
+  "2026-10": [
+    row("Pure Masala", { grp: 30, ngrp: 50, sp: 300_000, sov: 0.25, soe: 0.3, acd: 20, reach: 0.4, spots: 10, cprp: 10000 }),
+    row("Radhuni", { grp: 50, ngrp: 120, sp: 500_000, sov: 0.6, soe: 0.5 }),
+    row("Pure Halim", { grp: 10, ngrp: 30, sp: 200_000, sov: 0.15, soe: 0.2, acd: 10, reach: 0.6, spots: 5, cprp: 20000 }),
+  ],
+});
+const FREEDOM = cat("Freedom", ["Freedom"], ["Freedom"], { "2026-10": [row("Freedom", { grp: 5, ngrp: 5, sp: 100_000, sov: 1, soe: 1 })] });
+const one = (b: string) => cat(b, [b], [b], { "2026-10": [row(b, { grp: 1, ngrp: 1, sp: 1, sov: 1, soe: 1 })] });
+
+const BUSINESSES = [{ slug: "toiletries", name: "Toiletries" }, { slug: "hygiene", name: "Hygiene" }, { slug: "others", name: "Others" }];
+const ACI = new Set(["septex", "septex bar"]);
+const entry = (slug: string, name: string, businessSlug: string, ownBrands: string[], hidden = false) => ({ slug, name, businessSlug, ownBrands, hidden });
+const CATALOG = {
+  // the catalog lists categories A to Z by name, never in page order
+  atl: [
+    entry("spice", "ACI Pure Spices", "others", ["Pure Masala", "Pure Halim"]),
+    entry("alpha", "Alpha", "toiletries", ["Alpha"]),
+    entry("freedom", "Freedom", "hygiene", []), // empty: falls back to the data's own
+    entry("ghost", "Ghost", "toiletries", ["Ghost"], true),
+    entry("soap", "Savlon Soap", "toiletries", ["Savlon Soap"]),
+    entry("septex", "Septex Bar", "toiletries", ["Septex Bar"]),
+    entry("zeta", "Zeta", "toiletries", ["Zeta"]),
+  ],
+  businesses: BUSINESSES,
+  brandOf: (name: string) => (ACI.has(normName(name)) ? { name } : null),
+};
+const SOURCES: AtlSource[] = [
+  { slug: "spice", data: SPICE, fileName: "13._2026_Dash_Board_-_Spices_-_Oct26.xlsx" },
+  { slug: "zeta", data: one("Zeta"), fileName: "Zeta TV.xlsx" },
+  { slug: "septex", data: SEPTEX, fileName: " 10._2026_Dash_Board_-_Septex.xlsx" },
+  { slug: "ghost", data: one("Ghost"), fileName: "0._Ghost.xlsx" },
+  { slug: "freedom", data: FREEDOM, fileName: "1._Freedom.xlsx" },
+  { slug: "alpha", data: one("Alpha"), fileName: null },
+  { slug: "soap", data: SOAP, fileName: "2._2026_Dash_Board_-_Savlon_Soap.xlsx" },
+  { slug: "orphan", data: one("Orphan"), fileName: "3._Orphan.xlsx" }, // no catalog entry
+];
+const P = (p: Partial<AtlParams> = {}): AtlParams => ({ month: null, cat: null, cmonth: null, focus: null, ...p });
+const view = (p: Partial<AtlParams> = {}, more: Partial<Parameters<typeof atlView>[0]> = {}) =>
+  atlView({ sources: SOURCES, catalog: CATALOG, business: null, params: P(p), ...more });
+const detail = (p: Partial<AtlParams> = {}) => view(p).detail!;
+
+// ---- parseAtlParams ------------------------------------------------------------------------------------------------
+
+describe("parseAtlParams", () => {
+  it("keeps well-shaped strings", () => {
+    expect(parseAtlParams({ month: "2026-10", cat: "savlon-soap-2", cmonth: "2026-09", focus: " Lux  Soap " })).toEqual({ month: "2026-10", cat: "savlon-soap-2", cmonth: "2026-09", focus: "Lux Soap" });
+  });
+  it("drops anything else: arrays, bad months, slug characters, empty or over-long focus", () => {
+    expect(parseAtlParams({})).toEqual(P());
+    expect(parseAtlParams({ month: ["2026-10"], cat: ["soap"], cmonth: undefined, focus: ["Lux"] })).toEqual(P());
+    expect(parseAtlParams({ month: "2026-13", cat: "Soap", cmonth: "26-10", focus: "   " })).toEqual(P());
+    expect(parseAtlParams({ cat: "../soap" }).cat).toBeNull();
+    expect(parseAtlParams({ cat: "a".repeat(61) }).cat).toBeNull();
+    expect(parseAtlParams({ cat: "a".repeat(60) }).cat).toBe("a".repeat(60));
+    expect(parseAtlParams({ focus: "x".repeat(121) }).focus).toBeNull();
+    expect(parseAtlParams({ focus: "x".repeat(120) }).focus).toBe("x".repeat(120));
+  });
+});
+
+// ---- Order, hidden, Business filter, empty -------------------------------------------------------------------------
+
+describe("atlView: categories", () => {
+  it("orders by business, then file number (numeric, not text), then unnumbered A to Z; hidden and unlisted are left out", () => {
+    const v = view();
+    expect(v.overview.rows.map((r) => r.slug)).toEqual(["soap", "septex", "alpha", "zeta", "freedom", "spice"]);
+    expect(v.categoryCount).toBe(6);
+    expect(v.empty).toBeNull();
+    expect(v.overview.rows.map((r) => [r.name, r.business])).toEqual([
+      ["Savlon Soap", "Toiletries"], ["Septex Bar", "Toiletries"], ["Alpha", "Toiletries"], ["Zeta", "Toiletries"], ["Freedom", "Hygiene"], ["ACI Pure Spices", "Others"],
+    ]);
+    expect(v.detail!.categories).toEqual([
+      { business: "Toiletries", items: [{ slug: "soap", name: "Savlon Soap" }, { slug: "septex", name: "Septex Bar" }, { slug: "alpha", name: "Alpha" }, { slug: "zeta", name: "Zeta" }] },
+      { business: "Hygiene", items: [{ slug: "freedom", name: "Freedom" }] },
+      { business: "Others", items: [{ slug: "spice", name: "ACI Pure Spices" }] },
+    ]);
+  });
+  it("the Business filter keeps that business's categories only", () => {
+    const v = view({ cat: "soap" }, { business: { slug: "hygiene", name: "Hygiene" } });
+    expect(v.overview.rows.map((r) => r.slug)).toEqual(["freedom"]);
+    expect(v.categoryCount).toBe(1);
+    expect(v.detail!.slug).toBe("freedom"); // soap is not shown, so the first shown
+    expect(v.detail!.categories).toEqual([{ business: "Hygiene", items: [{ slug: "freedom", name: "Freedom" }] }]);
+  });
+  it("empty: no-data without sources (or only hidden ones), no-business when the filter leaves none", () => {
+    for (const sources of [[], SOURCES.filter((s) => s.slug === "ghost" || s.slug === "orphan")]) {
+      const v = view({}, { sources });
+      expect(v.empty).toBe("no-data");
+      expect(v.categoryCount).toBe(0);
+      expect(v.overview.rows).toEqual([]);
+      expect(v.overview.months).toEqual([]);
+      expect(v.detail).toBeNull();
+    }
+    const v = view({}, { business: { slug: "salt", name: "Salt" } });
+    expect(v.empty).toBe("no-business");
+    expect(v.categoryCount).toBe(0);
+    expect(v.detail).toBeNull();
+  });
+});
+
+// ---- Overview ------------------------------------------------------------------------------------------------------
+
+describe("atlView: overview", () => {
+  const rowOf = (v: ReturnType<typeof view>, slug: string) => v.overview.rows.find((r) => r.slug === slug)!;
+
+  it("months are every month of the shown categories, newest first; default the latest; unknown falls back", () => {
+    const v = view();
+    expect(v.overview.months).toEqual([{ key: "2026-10", label: "Oct'26" }, { key: "2026-09", label: "Sep'26" }, { key: "2026-08", label: "Aug'26" }]);
+    expect([v.overview.month, v.overview.monthLabel]).toEqual(["2026-10", "Oct'26"]);
+    expect(view({ month: "2026-08" }).overview.month).toBe("2026-08");
+    expect(view({ month: "2027-01" }).overview.month).toBe("2026-10");
+    // Hygiene alone has only Oct'26
+    expect(view({ month: "2026-08" }, { business: { slug: "hygiene", name: "Hygiene" } }).overview.months.map((m) => m.key)).toEqual(["2026-10"]);
+  });
+  it("on air: our line, rank with ties broken by sheet order, leader, on air count, category spend", () => {
+    const r = rowOf(view(), "soap");
+    expect(r.state).toBe("on-air");
+    expect(r.own).toEqual({ name: "Savlon Soap", grp: 100, ngrp: 100, acd: 10, sp: 2_000_000, sov: 0.25, soe: 0.2, reach: 0.5, spots: 50, cprp: 20000 });
+    expect(r.rank).toBe(3); // Septex ties at 25% but sits above us in his sheet
+    expect(r.onAir).toBe(3);
+    expect(r.leader).toEqual({ name: "Lux", sov: 0.5, ours: false });
+    expect(r.categorySp).toBe(10_000_000);
+    expect(r.latestLabel).toBe("Oct'26");
+  });
+  it("the leader is ours when our row has the highest SOV", () => {
+    const r = rowOf(view({ month: "2026-09" }), "soap");
+    expect(r.rank).toBe(1);
+    expect(r.leader).toEqual({ name: "Savlon Soap", sov: 0.6, ours: true });
+  });
+  it("not on air: rows that month, none of ours", () => {
+    const r = rowOf(view({ month: "2026-08" }), "soap");
+    expect(r).toMatchObject({ state: "not-on-air", own: null, rank: null, onAir: 1, leader: { name: "Lux", sov: 1, ours: false }, categorySp: 1_000_000 });
+  });
+  it("no data that month: latest month named, nothing else", () => {
+    const r = rowOf(view(), "septex");
+    expect(r).toMatchObject({ state: "no-data", latestLabel: "Sep'26", own: null, rank: null, onAir: 0, leader: null, categorySp: 0 });
+  });
+  it("own brands fall back to the data's own when the catalog has none", () => {
+    expect(rowOf(view(), "freedom")).toMatchObject({ state: "on-air", rank: 1, own: { name: "Freedom", grp: 5 }, leader: { ours: true } });
+  });
+  it("several own rows combine: sums, largest reach, GRP-weighted ACD, CPRP from spend and GRP, '(all variants)'", () => {
+    const r = rowOf(view(), "spice");
+    expect(r.own!.name).toBe("ACI Pure Spices (all variants)");
+    expect(r.own!.grp).toBeCloseTo(40, 9);
+    expect(r.own!.ngrp).toBeCloseTo(80, 9);
+    expect(r.own!.sp).toBe(500_000);
+    expect(r.own!.sov).toBeCloseTo(0.4, 9);
+    expect(r.own!.soe).toBeCloseTo(0.5, 9);
+    expect(r.own!.spots).toBe(15);
+    expect(r.own!.reach).toBe(0.6);
+    expect(r.own!.acd).toBeCloseTo(17.5, 9); // (20 × 30 + 10 × 10) / 40
+    expect(r.own!.cprp).toBeCloseTo(12500, 9); // 500,000 / 40
+    expect(r.rank).toBe(2);
+    expect(r.leader).toEqual({ name: "Radhuni", sov: 0.6, ours: false });
+  });
+  it("combined CPRP and ACD are 0 when GRP is 0", () => {
+    const zero = cat("Z", ["A", "B"], ["A", "B"], { "2026-10": [row("A", { sp: 100, sov: 0.5, acd: 10 }), row("B", { sp: 100, sov: 0.5, acd: 20 })] });
+    const v = atlView({ sources: [{ slug: "z", data: zero, fileName: null }], catalog: { ...CATALOG, atl: [entry("z", "Z", "toiletries", ["A", "B"])] }, business: null, params: P() });
+    expect(v.overview.rows[0].own).toMatchObject({ grp: 0, sp: 200, acd: 0, cprp: 0 });
+  });
+  it("selected marks the detail category", () => {
+    expect(view({ cat: "spice" }).overview.rows.filter((r) => r.selected).map((r) => r.slug)).toEqual(["spice"]);
+    expect(view().overview.rows.filter((r) => r.selected).map((r) => r.slug)).toEqual(["soap"]);
+  });
+});
+
+// ---- Detail --------------------------------------------------------------------------------------------------------
+
+describe("atlView: detail parameters", () => {
+  it("defaults: first category, its latest month, ours", () => {
+    const d = detail();
+    expect([d.slug, d.title, d.month, d.monthLabel]).toEqual(["soap", "Savlon Soap", "2026-10", "Oct'26"]);
+    expect(d.months).toEqual([{ key: "2026-10", label: "Oct'26" }, { key: "2026-09", label: "Sep'26" }, { key: "2026-08", label: "Aug'26" }]);
+    expect(d.focus).toEqual({ key: "", label: "Savlon Soap", ours: true });
+  });
+  it("cat falls back from unknown, hidden and unlisted slugs", () => {
+    for (const c of ["nope", "ghost", "orphan"]) expect(detail({ cat: c }).slug).toBe("soap");
+    expect(detail({ cat: "septex" }).slug).toBe("septex");
+  });
+  it("cmonth falls back to the category's latest when it has no such month", () => {
+    expect(detail({ cmonth: "2026-09" }).month).toBe("2026-09");
+    expect(detail({ cat: "septex", cmonth: "2026-10" }).month).toBe("2026-09");
+    expect(detail({ cmonth: "2025-01" }).month).toBe("2026-10");
+  });
+  it("focus: ours first, then every brand seen on air in the category, in sheet order; unknown falls back to ours", () => {
+    expect(detail().focusOptions).toEqual([
+      { key: "", label: "Savlon Soap (ours)" }, { key: "Lux", label: "Lux" }, { key: "Septex", label: "Septex" }, { key: "Savlon Soap", label: "Savlon Soap" },
+    ]);
+    expect(detail({ focus: "lux" }).focus).toEqual({ key: "Lux", label: "Lux", ours: false });
+    expect(detail({ focus: "Dove" }).focus.key).toBe(""); // listed, never on air
+    expect(detail({ focus: "Radhuni" }).focus.key).toBe(""); // another category's brand
+    expect(detail({ focus: "Savlon Soap" }).focus).toEqual({ key: "Savlon Soap", label: "Savlon Soap", ours: true });
+  });
+  it("sub line: only the parts that have a value", () => {
+    expect(detail().sub).toBe("Category: Soap · TG Female 25+ · population 60.5 Mn · Aug'26 to Oct'26");
+    expect(detail({ cat: "septex" }).sub).toBe("Sep'26");
+  });
+});
+
+describe("atlView: detail cards", () => {
+  it("ours on air", () => {
+    const d = detail();
+    expect(d.cards).toEqual({ grp: 100, ngrp: 100, acd: 10, sp: 2_000_000, categorySp: 10_000_000, sov: 0.25, rank: 3, onAir: 3, soe: 0.2, reach: 0.5, spots: 50, cprp: 20000 });
+    expect(d.notOnAir).toBeNull();
+  });
+  it("a focus brand on air uses its own row and rank", () => {
+    const d = detail({ focus: "Lux" });
+    expect(d.cards).toEqual({ grp: 200, ngrp: 200, acd: 20, sp: 6_000_000, categorySp: 10_000_000, sov: 0.5, rank: 1, onAir: 3, soe: 0.6, reach: 0.7, spots: 100, cprp: 30000 });
+  });
+  it("combined own cards", () => {
+    const c = detail({ cat: "spice" }).cards!;
+    expect([c.grp, c.sp, c.rank, c.onAir, c.spots, c.reach]).toEqual([40, 500_000, 2, 3, 15, 0.6]);
+    expect(c.acd).toBeCloseTo(17.5, 9);
+  });
+  it("focus not on air: no cards, competitors on air and category spend", () => {
+    for (const d of [detail({ cmonth: "2026-08" }), detail({ cmonth: "2026-08", focus: "Septex" })]) {
+      expect(d.cards).toBeNull();
+      expect(d.notOnAir).toEqual({ competitors: 1, categorySp: 1_000_000 });
+    }
+  });
+});
+
+describe("atlView: detail charts", () => {
+  it("GRP by month for the focus, 0 when off air", () => {
+    const d = detail();
+    expect(d.grpSeries).toEqual([{ label: "Aug'26", grp: 0 }, { label: "Sep'26", grp: 60 }, { label: "Oct'26", grp: 100 }]);
+    expect(d.grpCut).toBe(false);
+    expect(detail({ focus: "Lux" }).grpSeries.map((p) => p.grp)).toEqual([50, 40, 200]);
+  });
+  it("only the last 16 months, cut flagged; SOV lines cover the same window", () => {
+    const months: Record<string, AtlRow[]> = {};
+    for (let i = 0; i < 18; i++) {
+      const m = `${2025 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
+      months[m] = [row("Us", { grp: i + 1, sov: 0.5, sp: 1 }), row("Them", { grp: 1, sov: 0.5, sp: 1 })];
+    }
+    const long = cat("Long", ["Us"], ["Us", "Them"], months);
+    const d = atlView({ sources: [{ slug: "long", data: long, fileName: null }], catalog: { ...CATALOG, atl: [entry("long", "Long", "toiletries", ["Us"])] }, business: null, params: P() }).detail!;
+    expect(d.grpCut).toBe(true);
+    expect(d.grpSeries).toHaveLength(16);
+    expect(d.grpSeries[0]).toEqual({ label: "Mar'25", grp: 3 });
+    expect(d.grpSeries[15]).toEqual({ label: "Jun'26", grp: 18 });
+    for (const l of d.sovLines) expect(l.points.map((p) => p.label)).toEqual(d.grpSeries.map((p) => p.label));
+  });
+  it("SOV lines: focus plus the top 3 competitors by total spend over all months, missing months as 0", () => {
+    const m = (rows: AtlRow[]) => rows;
+    const c = cat("C", ["Us"], ["Us", "A", "B", "Cc", "D", "E"], {
+      "2026-01": m([row("Us", { grp: 1, sov: 0.1 }), row("A", { grp: 1, sp: 100, sov: 0.2 }), row("D", { grp: 1, sp: 500, sov: 0.7 })]),
+      "2026-02": m([row("B", { grp: 1, sp: 300, sov: 0.3 }), row("Cc", { grp: 1, sp: 300, sov: 0.3 }), row("E", { grp: 1, sp: 50, sov: 0.4 })]),
+    });
+    const src = [{ slug: "c", data: c, fileName: null }];
+    const cg = { ...CATALOG, atl: [entry("c", "C", "toiletries", ["Us"])] };
+    const lines = (focus: string | null) => atlView({ sources: src, catalog: cg, business: null, params: P({ focus }) }).detail!.sovLines;
+    // D 500, then B and Cc tie at 300 (sheet order B first); A 100 and E 50 left out
+    expect(lines(null)).toEqual([
+      { name: "C", tone: "focus", points: [{ label: "Jan'26", sov: 0.1 }, { label: "Feb'26", sov: 0 }] },
+      { name: "D", tone: "c1", points: [{ label: "Jan'26", sov: 0.7 }, { label: "Feb'26", sov: 0 }] },
+      { name: "B", tone: "c2", points: [{ label: "Jan'26", sov: 0 }, { label: "Feb'26", sov: 0.3 }] },
+      { name: "Cc", tone: "c3", points: [{ label: "Jan'26", sov: 0 }, { label: "Feb'26", sov: 0.3 }] },
+    ]);
+    // focus D: D and ours are not competitors
+    expect(lines("D").map((l) => [l.name, l.tone])).toEqual([["D", "focus"], ["B", "c1"], ["Cc", "c2"], ["A", "c3"]]);
+  });
+  it("soap SOV lines: ours, then Lux and Septex", () => {
+    expect(detail().sovLines).toEqual([
+      { name: "Savlon Soap", tone: "focus", points: [{ label: "Aug'26", sov: 0 }, { label: "Sep'26", sov: 0.6 }, { label: "Oct'26", sov: 0.25 }] },
+      { name: "Lux", tone: "c1", points: [{ label: "Aug'26", sov: 1 }, { label: "Sep'26", sov: 0.4 }, { label: "Oct'26", sov: 0.5 }] },
+      { name: "Septex", tone: "c2", points: [{ label: "Aug'26", sov: 0 }, { label: "Sep'26", sov: 0 }, { label: "Oct'26", sov: 0.25 }] },
+    ]);
+  });
+});
+
+describe("atlView: competitive set and ranking", () => {
+  it("set sorted by GRP (ties in sheet order), tagged, with totals", () => {
+    const d = detail();
+    expect(d.set.map((s) => [s.name, s.tag, s.grp])).toEqual([["Lux", null, 200], ["Septex", "aci", 100], ["Savlon Soap", "ours", 100]]);
+    expect(d.set[0]).toEqual({ name: "Lux", tag: null, grp: 200, acd: 20, sp: 6_000_000, sov: 0.5, soe: 0.6, reach: 0.7, spots: 100, cprp: 30000 });
+    expect(d.setTotal).toEqual({ grp: 400, sp: 10_000_000, spots: 190 });
+  });
+  it("ranking by SOV with tones: focus, ours and other ACI brands, the rest", () => {
+    expect(detail().ranking.map((r) => [r.name, r.tone])).toEqual([["Lux", "other"], ["Septex", "aci"], ["Savlon Soap", "focus"]]);
+    expect(detail({ focus: "Lux" }).ranking.map((r) => [r.name, r.tone])).toEqual([["Lux", "focus"], ["Septex", "aci"], ["Savlon Soap", "aci"]]);
+    expect(detail().ranking[0]).toEqual({ name: "Lux", sov: 0.5, grp: 200, sp: 6_000_000, tone: "other" });
+    expect(detail({ cat: "spice" }).ranking.map((r) => [r.name, r.tone])).toEqual([["Radhuni", "other"], ["Pure Masala", "focus"], ["Pure Halim", "focus"]]);
+  });
+  it("our own brand is never tagged ACI, even when the catalog lists it", () => {
+    const d = detail({ cat: "septex" });
+    expect(d.set.map((s) => s.tag)).toEqual(["ours"]);
+    expect(d.ranking.map((r) => r.tone)).toEqual(["focus"]);
+  });
+});
+
+// ---- His 13 real files ---------------------------------------------------------------------------------------------
+
+/** The category context his app implied, as the reader's own real-file test builds it. */
+function hisContext(wb: Workbook): ReaderContext {
+  const title = readAtlTitle(wb);
+  const c = ATL_CATEGORIES.find((x) => x[1] === suggestAtlCategory(title)!.name)!;
+  return { fileName: "x.xlsx", atlCategory: { slug: c[0], name: c[1], business: c[2], ownBrands: suggestOwnBrands(title, atlBrands(wb)) } };
+}
+
+const MON3 = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const p2 = (n: number) => String(n).padStart(2, "0");
+
+/** His cells for one month, found the way the reader finds them: header row, month blocks, column names in the block. */
+function hisMonth(wb: Workbook, month: string) {
+  const ws = wb.visibleSheets()[0] ?? wb.sheet(0)!;
+  let hr = 0, bc = 1, mr = 0;
+  for (let r = 1; r <= 15 && !hr; r++) {
+    if (/^brand name$/i.test(xstr(ws.v(r, 1)))) { hr = r + 1; bc = 1; mr = r; }
+    else if (/^brand$/i.test(xstr(ws.v(r, 2)))) { hr = r; bc = 2; mr = r - 1; }
+  }
+  const blocks: { c: number; m: string }[] = [];
+  let yr: number | null = null;
+  for (let c = bc + 1; c <= ws.maxCol; c++) {
+    const cl = ws.cell(mr, c);
+    if (bc === 2) { const y = ws.v(mr - 1, c); if (typeof y === "number" && y > 2000 && y < 2100) yr = y; }
+    let m: string | null = null;
+    if (cl.date) m = `${cl.date.getUTCFullYear()}-${p2(cl.date.getUTCMonth() + 1)}`;
+    else {
+      const t = xstr(cl.v).toLowerCase();
+      const mm = t.match(/^([a-z]{3})[a-z]*\s*[’']?\s*(\d{2,4})?$/);
+      if (mm && MON3.includes(mm[1])) { let y = mm[2] ? Number(mm[2]) : yr; if (y && y < 100) y += 2000; if (y) m = `${y}-${p2(MON3.indexOf(mm[1]) + 1)}`; }
+      else if (t) m = "skip";
+    }
+    if (m) blocks.push({ c, m });
+  }
+  let prev: string | null = null;
+  for (const bk of blocks) { // his out-of-order month header, read as the next month (as the reader does)
+    if (bk.m === "skip") continue;
+    if (prev && bk.m <= prev) {
+      let [y, mo] = prev.split("-").map(Number);
+      mo++; if (mo > 12) { mo = 1; y++; }
+      const nx = `${y}-${p2(mo)}`;
+      if (nx.slice(5) === bk.m.slice(5)) bk.m = nx;
+    }
+    prev = bk.m;
+  }
+  const i = blocks.findIndex((b) => b.m === month);
+  expect(i, `block for ${month}`).toBeGreaterThanOrEqual(0);
+  const end = (blocks[i + 1] ?? { c: ws.maxCol + 1 }).c;
+  const hd: Record<string, number> = {};
+  for (let c = blocks[i].c; c < end; c++) {
+    const h = xstr(ws.v(hr, c)).toLowerCase().replace(/\s+/g, " ").replace(/ %/, "%");
+    if (h && !(h in hd)) hd[h] = c;
+  }
+  const num = (r: number, k: string) => { const v = hd[k] ? ws.v(r, hd[k]) : null; return typeof v === "number" ? v : 0; };
+  const rows: { b: string; grp: number; ngrp: number; sp: number; sovCell: number }[] = [];
+  for (let r = hr + 1; r <= ws.maxRow; r++) {
+    const b = xstr(ws.v(r, bc)).replace(/\s+/g, " ");
+    if (/^(total|note|source)/i.test(b)) break;
+    if (!b) continue;
+    const x = { b, grp: num(r, "grp"), ngrp: num(r, "ngrp"), sp: num(r, "spend") || num(r, "spend mn") * 1e6, sovCell: num(r, "sov%") };
+    if (x.grp > 0 || x.sp > 0) rows.push(x);
+  }
+  return rows;
+}
+
+const add = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+const grpText = (n: number) => Math.round(n).toLocaleString("en-US");
+const mnText = (bdt: number) => formatMn(bdt / 1e6);
+const pctText = (f: number) => `${(f * 100).toFixed(1)}%`;
+
+describe.skipIf(!hasClientFiles)("atlView with his 13 real TV files", () => {
+  const files = hasClientFiles ? clientFiles().filter((f) => f.rel.startsWith("atl/")) : [];
+  const read = files.map((f) => {
+    const wb = openWorkbook(new Uint8Array(f.bytes));
+    const r = readAtl(wb, hisContext(wb));
+    return { wb, slug: r.datasetKey.replace(/^atl:/, ""), data: r.data, fileName: f.rel.slice(4) };
+  });
+  const bizSlug = (biz: string) => biz.toLowerCase();
+  const businesses = [...new Set(ATL_CATEGORIES.map((c) => c[2]))].map((name) => ({ slug: bizSlug(name), name }));
+  const catalog = {
+    atl: read.map((x) => entry(x.slug, x.data.name, bizSlug(x.data.biz), x.data.own)),
+    businesses,
+    brandOf: () => null,
+  };
+  const sources: AtlSource[] = read.map((x) => ({ slug: x.slug, data: x.data, fileName: x.fileName }));
+  const v = (params: Partial<AtlParams>) => atlView({ sources, catalog, business: null, params: P(params) });
+
+  // Where his own SOV% cells for our brand differ (at 1 decimal) from the NGRP-based SOV the reader stores. The page
+  // follows the reader (NGRP). Recorded from his cells on 29 Nov 2026:
+  //   antiseptic Sep'26: Savlon is the only brand on air (GRP 365, NGRP > 0) with no spend; his SOV% cell is blank
+  //   (0.0%), the NGRP-based SOV is 100.0%.
+  const SOV_CELL_DIFFERS = ["antiseptic 2026-09"];
+
+  it("has his 13 files, in business order then file number", () => {
+    expect(files).toHaveLength(13);
+    expect(v({}).overview.rows.map((r) => r.slug)).toEqual([
+      "soap", "septex", "handwash", "antiseptic", "babysoft", "sbwipes", "freedom", "diaper", "twipes", "salt", "mustard", "rice", "spice",
+    ]);
+  });
+
+  const latest = (x: (typeof read)[number], keep: (rows: AtlRow[]) => boolean) => {
+    const own = new Set(x.data.own.map(normName));
+    return Object.keys(x.data.months).sort().filter((m) => keep(x.data.months[m].filter((r) => own.has(normName(r.b))))).pop() ?? null;
+  };
+  const differs = new Set<string>();
+  // The latest month of each category (our brand is off air in 8 of them), then the latest month our brand is on air.
+  it.each(read.map((x) => [x.slug, x, latest(x, () => true)!] as const))("%s: latest month GRP, spend, SOV and category spend equal his cells", (slug, x, m) => check(slug, x, m));
+  // His files where our brand has no TV activity in any month (recorded 29 Nov 2026).
+  const NEVER_ON_AIR = ["babysoft", "mustard", "rice"];
+  it.each(read.map((x) => [x.slug, x, latest(x, (own) => own.length > 0)] as const))("%s: latest month on air, our GRP, spend and SOV equal his cells", (slug, x, m) => {
+    expect(m === null, "our brand never on air").toBe(NEVER_ON_AIR.includes(slug));
+    if (m) check(slug, x, m);
+    else expect(v({ cat: slug }).detail!.grpSeries.every((p) => p.grp === 0)).toBe(true);
+  });
+  it("his SOV% cells differ from the NGRP-based SOV only where recorded", () => {
+    expect([...differs].sort()).toEqual(SOV_CELL_DIFFERS);
+  });
+
+  function check(slug: string, x: (typeof read)[number], m: string) {
+    const his = hisMonth(x.wb, m);
+    expect(his.length, "his rows on air").toBe(x.data.months[m].length);
+    const own = new Set(x.data.own.map(normName));
+    const ours = his.filter((r) => own.has(normName(r.b)));
+    const totNgrp = add(his.map((r) => r.ngrp));
+    const hisSov = totNgrp ? add(ours.map((r) => r.ngrp)) / totNgrp : add(ours.map((r) => r.grp)) / add(his.map((r) => r.grp));
+    const hisCatSp = add(his.map((r) => r.sp));
+
+    const d = v({ cat: slug, cmonth: m }).detail!;
+    const row = v({ month: m }).overview.rows.find((r) => r.slug === slug)!;
+    expect([d.slug, d.month]).toEqual([slug, m]);
+    expect(mnText(d.notOnAir?.categorySp ?? d.cards!.categorySp), "category spend").toBe(mnText(hisCatSp));
+    expect(Math.abs(row.categorySp - hisCatSp), "category spend vs the sum of his spend cells").toBeLessThanOrEqual(his.length * 0.5);
+    if (!ours.length) {
+      expect(d.cards).toBeNull();
+      expect(row.state).toBe("not-on-air");
+      return;
+    }
+    for (const got of [d.cards!, row.own!]) {
+      expect(grpText(got.grp), "GRP").toBe(grpText(add(ours.map((r) => r.grp))));
+      expect(mnText(got.sp), "spend").toBe(mnText(add(ours.map((r) => r.sp))));
+      expect(pctText(got.sov), "SOV").toBe(pctText(hisSov));
+    }
+    if (pctText(add(ours.map((r) => r.sovCell))) !== pctText(hisSov)) differs.add(`${slug} ${m}`);
+  }
+});
