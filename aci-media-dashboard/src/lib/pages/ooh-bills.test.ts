@@ -4,7 +4,7 @@ import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
 import {
   CHECK_TIP, OOH_EMPTY, OOH_HEADINGS, OOH_NOTE, OOH_ROWS, OOH_STATUS_CAPTION, OOH_VENDOR_CAPTION, PAID, oohBills, oohCaption, oohCards, oohHref, oohMoreText,
-  oohSubline, oohTotalLabel, parseOohParams, type OohParams,
+  oohSubline, oohTotalLabel, parseOohParams, vendorBars, type OohParams,
 } from "./ooh-bills";
 
 // 5.4 OOH Media Bill Details: the billboard bills as the reader keeps them.
@@ -261,6 +261,18 @@ describe("oohBills: charts follow FY and Business", () => {
   it("equal vendor totals go by name", () => {
     const rows = [B({ sl: 1, v: "beta", ba: 5 }), B({ sl: 2, v: "Zed", ba: 9 }), B({ sl: 3, v: "Alpha", ba: 5 })];
     expect(ooh({}, { data: { legend: LEGEND, rows } }).byVendor.map((x) => x.name)).toEqual(["Zed", "Alpha", "beta"]);
+  });
+  it("the vendor bars: every vendor up to 15, so the card grows and no vendor is cut", () => {
+    const list = Array.from({ length: 15 }, (_, i) => ({ name: `V${i}`, paid: 15 - i, awaiting: 0, total: 15 - i }));
+    expect(vendorBars(list)).toEqual(list);
+    expect(vendorBars([])).toEqual([]);
+  });
+  it("the vendor bars: past 15 vendors, the 12 largest and one Other vendors bar adding the rest", () => {
+    const list = Array.from({ length: 16 }, (_, i) => ({ name: `V${i}`, paid: 2, awaiting: 1, total: 3 }));
+    const bars = vendorBars(list);
+    expect(bars).toHaveLength(13);
+    expect(bars.slice(0, 12)).toEqual(list.slice(0, 12));
+    expect(bars[12]).toEqual({ name: "Other vendors (4)", paid: 8, awaiting: 4, total: 12, others: 4 });
   });
 });
 

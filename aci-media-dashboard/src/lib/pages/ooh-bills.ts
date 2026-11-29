@@ -189,6 +189,21 @@ export const oohMoreText = (v: OohView): string | null =>
   v.matched <= OOH_ROWS ? null : v.all ? `Show first ${OOH_ROWS}` : `Show all ${v.matched} bills`;
 export const oohTotalLabel = (n: number): string => `Total (${plural(n, "bill", "bills")})`;
 
+/** The vendor chart shows every vendor up to OOH_VENDOR_ALL, so its card grows and no vendor is cut; past that, the
+ *  OOH_VENDOR_TOP largest and one "Other vendors (n)" bar adding the rest. */
+export const OOH_VENDOR_ALL = 15;
+export const OOH_VENDOR_TOP = 12;
+export type VendorBar = OohView["byVendor"][number] & { others?: number };
+export function vendorBars(list: OohView["byVendor"]): VendorBar[] {
+  if (list.length <= OOH_VENDOR_ALL) return list;
+  const rest = list.slice(OOH_VENDOR_TOP);
+  const paid = r6(sum(rest.map((v) => v.paid))), awaiting = r6(sum(rest.map((v) => v.awaiting)));
+  return [
+    ...list.slice(0, OOH_VENDOR_TOP),
+    { name: `Other vendors (${rest.length})`, paid, awaiting, total: r6(sum(rest.map((v) => v.total))), others: rest.length },
+  ];
+}
+
 export function oohCards(v: OohView): CardText[] {
   const c = v.cards;
   return [

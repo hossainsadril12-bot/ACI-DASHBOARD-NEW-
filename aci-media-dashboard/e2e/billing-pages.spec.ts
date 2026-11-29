@@ -27,17 +27,46 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 
 // Screenshots for the controller, only with BL_SHOTS=1, so normal runs write no files.
 const SHOTS = process.env.BL_SHOTS === "1" ? (process.env.BL_SHOTS_DIR ?? path.join(os.tmpdir(), "bl-shots")) : null;
+/** The page is drawn: its title is shown and the web fonts are in, so widths and screenshots are final. */
+const drawn = async (page: Page) => {
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+};
 const shot = async (page: Page, name: string) => {
   if (!SHOTS) return;
   fs.mkdirSync(SHOTS, { recursive: true });
-  await page.waitForLoadState("networkidle");
+  await drawn(page);
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
 };
 
 /** The page does not scroll sideways. */
 const noSideScroll = async (page: Page) => {
-  await page.waitForLoadState("networkidle");
+  await drawn(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+};
+
+/** A table's scroller shows every column: no sideways scroll inside it, and its last heading ends inside it. */
+const allColumnsShown = async (page: Page, testId: string) => {
+  const region = page.getByTestId(testId).getByRole("region");
+  const [sw, cw] = await region.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+  expect(sw, `${testId}: no sideways scroll in the table`).toBeLessThanOrEqual(cw);
+  const last = (await region.locator("thead th").last().boundingBox())!, box = (await region.boundingBox())!;
+  expect(last.x + last.width, `${testId}: the last column ends inside the card`).toBeLessThanOrEqual(box.x + box.width + 0.5);
+};
+
+/** Each card's value and its "BDT Mn" sit on one line, inside the card. */
+const valuesOnOneLine = async (page: Page, prefix: string, keys: string[]) => {
+  for (const key of keys) {
+    const c = page.getByTestId(`${prefix}-card-${key}`);
+    const value = c.locator("p").nth(1);
+    await expect(value).toContainText("BDT Mn");
+    const unit = value.getByText("BDT Mn", { exact: true });
+    await expect(unit, `${prefix}-card-${key}: the unit is shown`).toBeVisible();
+    const [v, u, b] = [(await value.boundingBox())!, (await unit.boundingBox())!, (await c.boundingBox())!];
+    expect(v.height, `${key}: one line`).toBeLessThan(40);
+    expect(u.y + u.height, `${key}: the unit on the number's line`).toBeLessThanOrEqual(v.y + v.height + 1);
+    expect(u.x + u.width, `${key}: the unit inside the card`).toBeLessThanOrEqual(b.x + b.width);
+  }
 };
 
 /** His billing file: the reader's de-duplicated lines (bl) summed plainly, and his Master sheet's own cells. */
@@ -89,12 +118,15 @@ function hisBillboard() {
   const wb = openWorkbook(new Uint8Array(clientFile(BILLBOARD)), { styles: true });
   const rows = readBillboard(wb).data.rows;
   const ws = wb.sheet(0)!;
+  // Bounded: his header sits in the first rows, so a missing "SL" fails here instead of looping.
   let hr = 1;
-  while (String(ws.v(hr, 1) ?? "").trim().toUpperCase() !== "SL") hr++;
+  while (hr <= 20 && String(ws.v(hr, 1) ?? "").trim().toUpperCase() !== "SL") hr++;
+  if (hr > 20) throw new Error('his "SL" header row is not in the first 20 rows of the billboard file');
   // His legend above the header: a filled cell in column A, the status in column B.
   const legend: Record<string, string> = {};
   for (let r = 1; r < hr; r++) { const fill = ws.cell(r, 1).fill, name = String(ws.v(r, 2) ?? "").trim(); if (fill && name) legend[name] = fill; }
-  return { bills: rows.length, open: rows.filter((b) => b.status !== "Payment Done").length, legend };
+  const vendors = new Set(rows.map((b) => String(b.v ?? "").trim().replace(/\s+/g, " "))).size;
+  return { bills: rows.length, open: rows.filter((b) => b.status !== "Payment Done").length, legend, vendors };
 }
 
 test("his billing and billboard files on 5.1 to 5.4: cards, statement, sheet totals, search, Columns, OOH bills, phone width", async ({ page }) => {
@@ -131,7 +163,21 @@ test("his billing and billboard files on 5.1 to 5.4: cards, statement, sheet tot
     await expect(cardOf("bo", "unbilled")).toContainText(`${count(bl.open, "line", "lines")} still open`);
     await expect(cardOf("bo", "asf")).toContainText(mn(bl.asf + bl.vat));
     await expect(cardOf("bo", "asf")).toContainText(`ASF ${mn(bl.asf).replace(/ BDT Mn$/, "")} · VAT ${mn(bl.vat).replace(/ BDT Mn$/, "")}`);
+    // At 1280 the two tables stack full width, so Billed % shows whole with its bar and number; the cards' values and
+    // their unit stay on one line.
+    await drawn(page);
+    for (const t of ["bo-table-media", "bo-table-business"]) {
+      await allColumnsShown(page, t);
+      await expect(page.getByTestId(t).getByRole("columnheader", { name: "Billed %" })).toBeVisible();
+    }
+    await valuesOnOneLine(page, "bo", ["po", "billed", "unbilled", "asf"]);
     await shot(page, "5.1-overview-all-years-1280");
+    // From 2xl the two sit side by side, and still show every column.
+    await page.setViewportSize({ width: 1536, height: 900 });
+    const [m, b] = [(await page.getByTestId("bo-table-media").boundingBox())!, (await page.getByTestId("bo-table-business").boundingBox())!];
+    expect(Math.abs(m.y - b.y), "side by side at 1536").toBeLessThan(1);
+    for (const t of ["bo-table-media", "bo-table-business"]) await allColumnsShown(page, t);
+    await page.setViewportSize({ width: 1280, height: 900 });
 
     // 3. 5.2 by default: the newest FY, and the vendor with the largest PO value; its statement totals are his sums.
     await page.goto("/billing/vendors");
@@ -143,6 +189,8 @@ test("his billing and billboard files on 5.1 to 5.4: cards, statement, sheet tot
     await expect(total.nth(1), "Total PO").toHaveText(whole(bl.topTotal.po));
     await expect(total.nth(2), "Total billed").toHaveText(whole(bl.topTotal.billed));
     await expect(total.nth(3), "Total unbilled").toHaveText(Math.round(bl.topTotal.unbilled) === 0 ? "–" : whole(bl.topTotal.unbilled));
+    await drawn(page);
+    await valuesOnOneLine(page, "vs", ["po", "billed", "unbilled"]);
     await shot(page, "5.2-vendor-statement-1280");
 
     // 4. 5.3 All years: the totals row is his column sums, whole BDT.
@@ -158,6 +206,17 @@ test("his billing and billboard files on 5.1 to 5.4: cards, statement, sheet tot
       expect(bl.columnSum(h), h).not.toBe(0);
       await expect(totals.nth(i), h).toHaveText(whole(bl.columnSum(h)));
     }
+    // The totals row shows at the foot of the table's scroller without scrolling the table (sticky, like the header).
+    const scroller = table.getByRole("region");
+    await scroller.evaluate((el) => el.scrollIntoView({ block: "end" }));
+    expect(await scroller.evaluate((el) => el.scrollTop), "the table is not scrolled").toBe(0);
+    expect(await scroller.evaluate((el) => el.scrollHeight > el.clientHeight), "positive control: 100 lines overflow the scroller").toBe(true);
+    // The first cell (the SL column, holding the "Column totals" label) is in the table's opening, unscrolled view.
+    await expect(totals.first()).toContainText("Column totals (as in the sheet)");
+    await expect(totals.first()).toBeInViewport({ ratio: 0.9 });
+    const [cell, box] = [(await totals.first().boundingBox())!, (await scroller.boundingBox())!];
+    expect(cell.y + cell.height, "the totals row ends inside the scroller").toBeLessThanOrEqual(box.y + box.height + 1);
+    await page.evaluate(() => window.scrollTo(0, 0));
     await shot(page, "5.3-sheet-all-years-1280");
 
     // 5. A vendor name in the Search box narrows the lines to his rows that hold it.
@@ -189,7 +248,19 @@ test("his billing and billboard files on 5.1 to 5.4: cards, statement, sheet tot
 
     // 7. 5.4 All years: 169 bills; Not yet paid lists his open bills; Payment Done's dot is his legend colour.
     await page.goto("/billing/ooh?fy=all");
-    await expect(cardOf("ob", "bills")).toContainText(`Bills${bb.bills}${bb.open} not yet paid`);
+    const bills = cardOf("ob", "bills").locator("p");
+    await expect(bills.nth(1), "Bills card value").toHaveText(String(bb.bills));
+    await expect(bills.nth(2), "Bills card note").toHaveText(`${bb.open} not yet paid`);
+    await drawn(page);
+    await valuesOnOneLine(page, "ob", ["po", "bill", "awaiting", "balance"]);
+    // The vendor chart is never cut: every vendor up to 15 (else the 12 largest and Other vendors), no inner scroller,
+    // and the last bar ends inside the card.
+    const vendorChart = page.getByTestId("ob-chart-vendor");
+    const vendorBars = vendorChart.getByTestId("ob-vendor-bar");
+    await expect(vendorBars).toHaveCount(bb.vendors <= 15 ? bb.vendors : 13);
+    expect(await vendorChart.locator("ul").first().evaluate((el) => el.scrollHeight <= el.clientHeight), "no scroll inside the list").toBe(true);
+    const [lastBar, chartBox] = [(await vendorBars.last().boundingBox())!, (await vendorChart.boundingBox())!];
+    expect(lastBar.y + lastBar.height, "the last vendor ends inside the card").toBeLessThanOrEqual(chartBox.y + chartBox.height);
     const ooh = page.getByTestId("ob-table");
     await expect(ooh).toContainText(`60 of ${bb.bills} bills`);
     const fill = bb.legend["Payment Done"];
@@ -208,10 +279,12 @@ test("his billing and billboard files on 5.1 to 5.4: cards, statement, sheet tot
     await page.goto("/billing/overview?fy=all");
     await expect(cardOf("bo", "po")).toContainText(mn(bl.po));
     await noSideScroll(page);
+    await valuesOnOneLine(page, "bo", ["po", "billed", "unbilled", "asf"]);
     await shot(page, "5.1-overview-phone-375");
     await page.goto("/billing/ooh?fy=all");
-    await expect(cardOf("ob", "bills")).toContainText(`Bills${bb.bills}`);
+    await expect(cardOf("ob", "bills").locator("p").nth(1)).toHaveText(String(bb.bills));
     await noSideScroll(page);
+    await valuesOnOneLine(page, "ob", ["po", "bill", "awaiting", "balance"]);
     await shot(page, "5.4-ooh-phone-375");
   } finally {
     await page.setViewportSize({ width: 1280, height: 900 });

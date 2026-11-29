@@ -6,12 +6,12 @@ import { mnNum, statementCell } from "@/lib/pages/billing";
 import { barScale, formatBdt } from "@/lib/pages/channel";
 import { formatMn } from "@/lib/pages/fy-spend";
 import {
-  CHECK_TIP, OOH_EMPTY, OOH_HEADINGS, OOH_NOTE, OOH_STATUS_CAPTION, OOH_VENDOR_CAPTION, oohCaption, oohCards, oohHref, oohMoreText, oohTotalLabel,
+  CHECK_TIP, OOH_EMPTY, OOH_HEADINGS, OOH_NOTE, OOH_STATUS_CAPTION, OOH_VENDOR_CAPTION, oohCaption, oohCards, oohHref, oohMoreText, oohTotalLabel, vendorBars,
   type OohDate, type OohRow, type OohView,
 } from "@/lib/pages/ooh-bills";
 import { cn } from "@/lib/utils";
 import { LinkGroup, SearchForm } from "../billing-controls";
-import { BillingCards, Head, RIGHT, ScrollTable } from "../billing-parts";
+import { BillingCards, Head, RIGHT, ScrollTable, TOTAL_CELL } from "../billing-parts";
 
 // The 5.4 body: the Search box, five cards, the status and vendor charts in plain elements, then the statement with its
 // status chips and the footnote. Only maps oohBills to markup; every figure and text comes from the builder, and his
@@ -71,7 +71,7 @@ function StatusChart({ view }: { view: OohView }) {
 
 /** Stacked bars per vendor, largest first: paid dark, awaiting payment light; the total on the right. */
 function VendorChart({ view }: { view: OohView }) {
-  const items = view.byVendor;
+  const items = vendorBars(view.byVendor);
   const widths = barScale(items.map((v) => v.total));
   const part = (x: number, total: number) => (total > 0 ? Math.min(100, (Math.max(0, x) / total) * 100) : 0);
   return (
@@ -84,9 +84,10 @@ function VendorChart({ view }: { view: OohView }) {
         {items.length === 0 ? (
           <p className="py-6 text-center text-sm text-gray-500">{OOH_EMPTY}</p>
         ) : (
-          <ul className="max-h-[420px] space-y-3 overflow-y-auto pr-1">
+          // Every vendor up to 15 (the card grows); past that the 12 largest and one Other vendors bar, so no row is cut.
+          <ul className="space-y-3">
             {items.map((v, i) => (
-              <li key={v.name} data-testid="ob-vendor-bar" title={`Paid ${bdt(v.paid)} · Awaiting payment ${bdt(v.awaiting)}`} className="text-sm">
+              <li key={`${i}-${v.name}`} data-testid="ob-vendor-bar" data-other={v.others ? "" : undefined} title={`Paid ${bdt(v.paid)} · Awaiting payment ${bdt(v.awaiting)}`} className="text-sm">
                 <div className="flex items-center justify-between gap-2" aria-hidden>
                   <span className="min-w-0 break-words text-gray-700">{v.name}</span>
                   <span className="shrink-0 font-medium text-gray-900 tabular-nums">{mnNum(v.total)}</span>
@@ -171,11 +172,11 @@ function Statement({ view }: { view: OohView }) {
             <TableBody className="text-xs">
               {view.rows.map((r) => <BillRow key={r.sl} r={r} />)}
               <TableRow data-testid="ob-total-row" className="bg-gray-200 font-semibold text-gray-900 hover:bg-gray-200">
-                <TableCell colSpan={4} className="py-2">{oohTotalLabel(t.bills)}</TableCell>
-                <TableCell className={cn("py-2", RIGHT)}>{statementCell(t.poAmount)}</TableCell>
-                <TableCell className={cn("py-2", RIGHT)}>{statementCell(t.billAmount)}</TableCell>
-                <TableCell className={cn("py-2", RIGHT)}>{statementCell(t.diff)}</TableCell>
-                <TableCell colSpan={11} />
+                <TableCell colSpan={4} className={cn("py-2", TOTAL_CELL)}>{oohTotalLabel(t.bills)}</TableCell>
+                <TableCell className={cn("py-2", TOTAL_CELL, RIGHT)}>{statementCell(t.poAmount)}</TableCell>
+                <TableCell className={cn("py-2", TOTAL_CELL, RIGHT)}>{statementCell(t.billAmount)}</TableCell>
+                <TableCell className={cn("py-2", TOTAL_CELL, RIGHT)}>{statementCell(t.diff)}</TableCell>
+                <TableCell colSpan={11} className={TOTAL_CELL} />
               </TableRow>
             </TableBody>
           </ScrollTable>

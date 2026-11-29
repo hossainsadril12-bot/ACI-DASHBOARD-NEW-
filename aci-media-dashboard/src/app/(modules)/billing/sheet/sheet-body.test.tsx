@@ -100,6 +100,8 @@ describe("SheetBody (5.3)", () => {
       expect(tags).toHaveLength(22);
       tags.forEach((t, i) => expect(amp(t.match(/class="([^"]*)"/)![1]).split(" "), String(i)).toContain(columnClass(i)));
     }
+    // The totals row stays in sight at the foot of the 640px scroller, on a solid background, like the sticky header.
+    for (const t of total) expect(t).toMatch(/class="[^"]*\bsticky bottom-0\b[^"]*\bbg-gray-200\b/);
     // The scope around the table starts with every column shown; the totals label sits in the SL column.
     expect(byTestId(render(), "bs-scope")).toMatch(/^<div data-testid="bs-scope" class="bs-label-0"/);
   });

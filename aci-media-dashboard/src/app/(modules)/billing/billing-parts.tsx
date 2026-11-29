@@ -13,6 +13,21 @@ export const RIGHT = "text-right tabular-nums";
 
 const TONES: Record<string, StatTone> = { billed: "accent", unbilled: "warn", bill: "accent", awaiting: "warn" };
 
+/** formatMn's text with the unit set smaller and muted. The figure and unit never break apart, so a big value does
+ *  not push "BDT Mn" onto a second line and the card heights stay level; the text still reads "1,814.46 BDT Mn". */
+export function MnValue({ mn }: { mn: number }) {
+  const text = formatMn(mn);
+  const figure = text.replace(/ BDT Mn$/, "");
+  return (
+    <span className="whitespace-nowrap">
+      {figure} <span className="text-sm font-medium text-gray-500 md:text-base">BDT Mn</span>
+    </span>
+  );
+}
+
+/** A Total row cell kept in sight at the foot of its ScrollTable, on a solid background, like the sticky header. */
+export const TOTAL_CELL = "sticky bottom-0 z-10 bg-gray-200";
+
 /** The cards, `${prefix}-card-${key}`: four on 5.1 and 5.2, five on 5.4. */
 export function BillingCards({ prefix, cards }: { prefix: "bo" | "vs" | "ob"; cards: CardText[] }) {
   return (
@@ -23,7 +38,7 @@ export function BillingCards({ prefix, cards }: { prefix: "bo" | "vs" | "ob"; ca
           testId={`${prefix}-card-${c.key}`}
           label={c.label}
           tone={TONES[c.key] ?? "neutral"}
-          value={c.mn !== undefined ? formatMn(c.mn) : c.text}
+          value={c.mn !== undefined ? <MnValue mn={c.mn} /> : c.text}
           // Notes wrap instead of cutting off on a phone, where the cards are two to a row.
           note={<span className="whitespace-normal">{c.note}</span>}
         />

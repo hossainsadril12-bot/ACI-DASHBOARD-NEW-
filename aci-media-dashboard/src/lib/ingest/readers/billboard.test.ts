@@ -41,8 +41,10 @@ describe.skipIf(!hasClientFiles)("Billboard billing: his legend colours", () => 
   it("keeps each of his 5 statuses' colour from his legend cells, as #rrggbb", () => {
     const ws = openWorkbook(new Uint8Array(clientFile(FILE)), { styles: true }).sheet(0)!;
     // His legend, read straight from the cells: above the "SL" header row, a filled cell in column A, its words in column B.
+    // Bounded: his header sits in the first rows, so a missing "SL" fails here instead of looping.
     let hr = 1;
-    while (String(ws.v(hr, 1) ?? "").trim().toUpperCase() !== "SL") hr++;
+    while (hr <= 20 && String(ws.v(hr, 1) ?? "").trim().toUpperCase() !== "SL") hr++;
+    expect(hr, 'his "SL" header row is in the first 20 rows').toBeLessThanOrEqual(20);
     const his: Record<string, string> = {};
     for (let row = 1; row < hr; row++) {
       const fill = ws.cell(row, 1).fill, name = String(ws.v(row, 2) ?? "").trim();

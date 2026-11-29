@@ -130,7 +130,7 @@ describe("billingOverview: cards", () => {
     // P1 / I2's two lines are one statement line.
     expect([v.cards.pos, v.cards.invoices, v.cards.openLines]).toEqual([2, 3, 1]);
   });
-  it("open lines are statement lines as 5.2 merges them: per vendor, PO, invoice and month, unbilled above 0", () => {
+  it("open lines are statement lines as 5.2 merges them: per vendor, PO, invoice and month, whose unbilled shows as a whole taka", () => {
     const bl = [
       L({ po: "P1", inv: "I1", unbilled: 5 }),
       L({ po: "P1", inv: "I1", unbilled: 5 }), // same statement line
@@ -522,7 +522,8 @@ describe.skipIf(!hasClientFiles)("billing builder with his real Dashboard Media 
   it("5.1 open lines over All years: his de-duplicated lines per vendor, PO, invoice and month whose unbilled shows as a whole taka", () => {
     const base = { bl, businessOf: () => null, brandOf: () => null, business: null };
     // Plain sums over his rows: merged per vendor, PO, invoice and month; open when Math.round(unbilled) > 0. His Month
-    // cells spell one month more than one way ("Jun'23", "June'23"), so the month is its first three letters and year.
+    // cells spell one month more than one way ("Jun'23", "June'23"), so a single month is its first three letters and
+    // year; any other spelling, such as a month range, is left raw and keys on its own text.
     const monthKey = (m: string) => { const x = m.toLowerCase().match(/^([a-z]{3})[a-z]*[^a-z0-9]*(\d{2,4})$/); return x ? `${x[1]}${x[2].slice(-2)}` : m; };
     const merged = new Map<string, number>();
     for (const r of his!.lines) { const k = `${r.vendor}|${r.po}|${r.inv}|${monthKey(r.month)}`; merged.set(k, (merged.get(k) ?? 0) + r.unbilled); }

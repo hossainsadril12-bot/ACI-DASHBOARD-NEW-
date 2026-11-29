@@ -6,7 +6,7 @@ import { BillingControls } from "./billing-controls";
 import { OverviewBody } from "./overview/overview-body";
 import { VendorBody } from "./vendors/vendor-body";
 import { SALT, overviewView, vendorView } from "./test-view";
-import { allByTestId, byTestId, cells, headings, rows, text } from "./test-html";
+import { allByTestId, byTestId, cellTags, cells, headings, rows, text } from "./test-html";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 vi.mock("next/link", () => ({
@@ -56,6 +56,24 @@ describe("OverviewBody (5.1)", () => {
     // billed is the accent colour, unbilled amber
     expect(byTestId(html, "bo-card-billed")).toMatch(/bg-primary/);
     expect(byTestId(html, "bo-card-unbilled")).toMatch(/bg-amber-500/);
+  });
+
+  it("keeps each card's number and unit on one line: the number never breaks, BDT Mn smaller and muted after it", () => {
+    const html = render();
+    for (const id of ["po", "billed", "unbilled", "asf"]) {
+      const card = byTestId(html, `bo-card-${id}`)!;
+      expect(card, id).toMatch(/<span class="[^"]*\bwhitespace-nowrap\b[^"]*">[\d,.]+ <span class="[^"]*\btext-gray-500\b[^"]*">BDT Mn<\/span><\/span>/);
+      expect(card.match(/>BDT Mn</)![0], id).toBeTruthy();
+    }
+    const unit = byTestId(html, "bo-card-po")!.match(/<span class="([^"]*)">BDT Mn<\/span>/)![1].split(" ");
+    expect(unit).toEqual(expect.arrayContaining(["md:text-base", "text-sm", "font-medium"]));
+  });
+
+  it("stacks By media and By business full width, side by side only from 2xl, so Billed % is never cut at 1280", () => {
+    const html = render();
+    const grid = html.match(/<div class="([^"]*)"><div[^>]*data-testid="bo-table-media"/)![1].split(" ");
+    expect(grid).toContain("2xl:grid-cols-2");
+    expect(grid.filter((c) => /^(sm|md|lg|xl):grid-cols-/.test(c))).toEqual([]);
   });
 
   it("draws the FY chart: one column per month, billed below unbilled, his sum above, the PO value in the tooltip and sr text", () => {
@@ -167,6 +185,7 @@ describe("VendorBody (5.2)", () => {
     expect(card("billed")).toBe("Billed1.00 BDT Mn29% of PO value");
     expect(card("unbilled")).toBe("Unbilled balance2.00 BDT Mn1 line open");
     expect(card("share")).toBe("Share of all POs54%rank 1 of 3 vendors");
+    for (const id of ["po", "billed", "unbilled"]) expect(byTestId(html, `vs-card-${id}`), id).toMatch(/\bwhitespace-nowrap\b[^"]*">[\d,.]+ <span class="[^"]*\btext-gray-500\b[^"]*">BDT Mn<\/span>/);
   });
 
   it("prints the statement: title, caption, his 12 columns in whole BDT, the dash for zero, and a Total row", () => {
@@ -180,6 +199,8 @@ describe("VendorBody (5.2)", () => {
     const total = byTestId(st, "vs-total-row")!;
     expect(cells(total)).toEqual(["Total", "3,000,000", "2,500,000", "500,000", "100,000", "200,000", ""]);
     expect(total).toMatch(/colSpan="6"|colspan="6"/);
+    // The Total row stays in sight at the foot of the scroller, on a solid background, like the sticky header.
+    for (const td of cellTags(total)) expect(td).toMatch(/class="[^"]*\bsticky bottom-0\b[^"]*\bbg-gray-200\b/);
     expect(st).toMatch(/max-h-\[640px\] overflow-auto/);
     expect(st).toMatch(/<th[^>]*class="[^"]*sticky top-0/);
   });

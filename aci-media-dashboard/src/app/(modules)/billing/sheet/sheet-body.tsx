@@ -8,7 +8,7 @@ import {
 import { columnClass, labelClass } from "@/lib/pages/billing-sheet-columns";
 import { cn } from "@/lib/utils";
 import { LinkGroup, SearchForm } from "../billing-controls";
-import { RIGHT, ScrollTable } from "../billing-parts";
+import { RIGHT, ScrollTable, TOTAL_CELL } from "../billing-parts";
 import { SheetColumnsMenu, SheetColumnsScope } from "./sheet-columns";
 
 // The 5.3 body: the Search box, All lines | Unbilled only, the Columns menu, then the Billing lines card and the
@@ -71,7 +71,7 @@ function Lines({ view }: { view: SheetView }) {
                 ))}
                 <TableRow data-testid="bs-total-row" className="bg-gray-200 font-semibold text-gray-900 hover:bg-gray-200">
                   {view.columns.map((c, i) => (
-                    <TableCell key={i} className={cn("py-2", c.kind === "number" && RIGHT, columnClass(i))}>
+                    <TableCell key={i} className={cn("py-2", TOTAL_CELL, c.kind === "number" && RIGHT, columnClass(i))}>
                       {c.kind === "number"
                         ? formatBdt(view.totals[i] ?? 0)
                         // The label sits in every text column; the scope shows it in the first one still shown.

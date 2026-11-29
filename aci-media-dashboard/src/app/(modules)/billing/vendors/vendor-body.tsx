@@ -7,7 +7,7 @@ import {
 } from "@/lib/pages/billing";
 import { cn } from "@/lib/utils";
 import { ClickableRow } from "../../atl/row-link";
-import { BillingCards, Head, PctCell, RIGHT, ScrollTable } from "../billing-parts";
+import { BillingCards, Head, PctCell, RIGHT, ScrollTable, TOTAL_CELL } from "../billing-parts";
 
 // The 5.2 body: four cards and the statement for one vendor, then every vendor. Only maps vendorStatement to markup;
 // every figure and text comes from the builder. His names and numbers are React text.
@@ -50,13 +50,13 @@ function Statement({ view }: { view: VendorView }) {
               </TableRow>
             ))}
             <TableRow data-testid="vs-total-row" className="bg-gray-200 font-semibold text-gray-900 hover:bg-gray-200">
-              <TableCell colSpan={6}>Total</TableCell>
-              <TableCell className={RIGHT}>{statementCell(t.poAmount)}</TableCell>
-              <TableCell className={RIGHT}>{statementCell(t.billed)}</TableCell>
-              <TableCell className={RIGHT}>{statementCell(t.unbilled, true)}</TableCell>
-              <TableCell className={RIGHT}>{statementCell(t.asf, true)}</TableCell>
-              <TableCell className={RIGHT}>{statementCell(t.vat, true)}</TableCell>
-              <TableCell />
+              <TableCell colSpan={6} className={TOTAL_CELL}>Total</TableCell>
+              <TableCell className={cn(TOTAL_CELL, RIGHT)}>{statementCell(t.poAmount)}</TableCell>
+              <TableCell className={cn(TOTAL_CELL, RIGHT)}>{statementCell(t.billed)}</TableCell>
+              <TableCell className={cn(TOTAL_CELL, RIGHT)}>{statementCell(t.unbilled, true)}</TableCell>
+              <TableCell className={cn(TOTAL_CELL, RIGHT)}>{statementCell(t.asf, true)}</TableCell>
+              <TableCell className={cn(TOTAL_CELL, RIGHT)}>{statementCell(t.vat, true)}</TableCell>
+              <TableCell className={TOTAL_CELL} />
             </TableRow>
           </TableBody>
         </ScrollTable>

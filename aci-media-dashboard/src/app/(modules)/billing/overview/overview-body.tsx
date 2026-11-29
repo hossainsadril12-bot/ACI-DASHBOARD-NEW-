@@ -151,7 +151,8 @@ export function OverviewBody({ view }: { view: OverviewView }) {
         <BilledChart view={view} />
         <UnbilledChart view={view} />
       </div>
-      <div className="grid gap-6 lg:grid-cols-2">
+      {/* Full width, so the Billed % column shows whole at 1280; side by side only where two fit (2xl). */}
+      <div className="grid gap-6 2xl:grid-cols-2">
         <GroupTable testId="bo-table-media" title="By media" noun="Media" rows={view.byMedia} />
         <GroupTable testId="bo-table-business" title="By business" noun="Business" rows={view.byBusiness} />
       </div>

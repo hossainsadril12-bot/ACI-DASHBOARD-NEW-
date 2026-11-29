@@ -51,6 +51,7 @@ describe("OohBody (5.4)", () => {
     expect(card("awaiting")).toBe("Awaiting payment0.70 BDT Mn2 bills · Finance/Audit, Unmarked");
     expect(card("balance")).toBe("PO balance after these bills0.50 BDT MnBill Difference column");
     expect(byTestId(html, "ob-card-awaiting")).toMatch(/bg-amber-500/);
+    for (const id of ["po", "bill", "awaiting", "balance"]) expect(byTestId(html, `ob-card-${id}`), id).toMatch(/\bwhitespace-nowrap\b[^"]*">[0-9,.]+ <span class="[^"]*\btext-gray-500\b[^"]*">BDT Mn<\/span>/);
   });
 
   it("the status chart: one bar per legend status in legend order, its coloured tag, x.xx BDT Mn · n, and sr text", () => {
@@ -93,6 +94,19 @@ describe("OohBody (5.4)", () => {
     expect(bars[1]).toMatch(/data-part="paid"[^>]*class="[^"]*bg-amber-600/);
     expect(bars[1]).toMatch(/width:85\.714\d*%/);
     expect(text(byTestId(render(oohView({}, SALT)), "ob-chart-vendor")!)).toContain(OOH_EMPTY);
+    // The list is never cut at the foot of the card: no fixed height and no inner scroller.
+    expect(chart).not.toMatch(/max-h-|overflow-y-auto/);
+  });
+
+  it("the vendor chart past 15 vendors: the 12 largest, then one Other vendors bar adding the rest", () => {
+    const many = Array.from({ length: 17 }, (_, i) => ({ name: `Vendor ${i}`, paid: 1, awaiting: 0, total: 1 }));
+    const chart = byTestId(render({ ...oohView(), byVendor: many }), "ob-chart-vendor")!;
+    const bars = allByTestId(chart, "ob-vendor-bar");
+    expect(bars).toHaveLength(13);
+    expect(text(bars[11])).toContain("Vendor 11");
+    expect(text(bars[12])).toContain("Other vendors (5)");
+    expect(bars[12]).toContain("Other vendors (5): 5.00 BDT Mn, paid 5.00 BDT Mn, awaiting payment 0.00 BDT Mn");
+    expect(chart).not.toContain("Vendor 12");
   });
 
   it("the statement: title, caption, the status chips as links keeping the FY and search, the chosen one marked", () => {
@@ -165,6 +179,7 @@ describe("OohBody (5.4)", () => {
     const total = byTestId(byTestId(render(), "ob-table")!, "ob-total-row")!;
     expect(rows(`<x>${total}</x>`, "ob-total-row")[0]).toEqual(["Total (3 bills)", "1,800,000", "1,300,000", "500,000", ""]);
     expect(total).toMatch(/colSpan="4"|colspan="4"/);
+    for (const td of cellTags(total)) expect(td).toMatch(/class="[^"]*\bsticky bottom-0\b[^"]*\bbg-gray-200\b/);
   });
 
   it("no paging button for 60 bills or fewer; above that it switches between all and the first 60", () => {
