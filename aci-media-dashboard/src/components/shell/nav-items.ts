@@ -12,6 +12,8 @@ export type PrdPage = {
   businessFilter: boolean;
   built: boolean;
   note?: string;
+  /** Upload cards a page reads besides its own card (Home reads ATL, Digital and FY spend). 7.2 lists it under each. */
+  reads?: CardKey[];
 };
 export type PrdSection = { code: string; label: string; pages: PrdPage[] };
 
@@ -22,7 +24,7 @@ const CHANNEL = "the Channel Cost file, or Manual Entry";
 const BILLING = "the Dashboard Media Final file";
 
 export const PRD_SECTIONS: readonly PrdSection[] = [
-  { code: "1", label: "Home", pages: [page("1", "Home", "/", "the CB Media Spent Report, the ATL files and the Digital files", null, true, true)] },
+  { code: "1", label: "Home", pages: [{ ...page("1", "Home", "/", "the CB Media Spent Report, the ATL files and the Digital files", null, true, true), reads: ["atl", "digital", "fy"] }] },
   { code: "2", label: "Campaign Performance", pages: [
     page("2.1", "ATL Media Performance", "/atl", "the 13 ATL files (2026 Dash Board)", "atl", true, true),
     page("2.2", "Digital Media Performance", "/digital-performance", "the Digital files", "digital", true, true),

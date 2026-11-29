@@ -35,6 +35,11 @@ describe("PRD_SECTIONS", () => {
     ]);
   });
 
+  it("records that Home reads the ATL, Digital and FY spend data", () => {
+    expect(prdPage("/")?.reads).toEqual(["atl", "digital", "fy"]);
+    expect(PRD_PAGES.filter((p) => p.reads).map((p) => p.code)).toEqual(["1"]);
+  });
+
   it("does not list the old sample pages", () => {
     const hrefs = PRD_PAGES.map((p) => p.href);
     for (const old of ["/performance", "/digital", "/competitors", "/plan", "/spend", "/billing", "/uploads"]) expect(hrefs).not.toContain(old);

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ActiveVersion } from "@/store/datasets";
 import type { CatalogBusiness } from "@/store/catalog";
 import { PRD_PAGES } from "@/components/shell/nav-items";
+import { UPLOAD_CARDS } from "@/lib/ingest/cards";
 import { RATE_MESSAGE, dataSourceRows, parseRate, roleView } from "./settings";
 
 const v = (datasetKey: string, iso: string, more: Partial<ActiveVersion> = {}): ActiveVersion => ({
@@ -29,14 +30,21 @@ describe("dataSourceRows (7.2)", () => {
     const out = rows([]);
     const feeds = Object.fromEntries(out.map((r) => [r.key, r.feeds]));
     expect(feeds).toEqual({
-      atl: "Feeds: 2.1 ATL Media Performance",
-      digital: "Feeds: 2.2 Digital Media Performance, 2.4 Influencer Campaign Performance",
-      fy: "Feeds: 3.2 FY Media Spend",
+      atl: "Feeds: 1 Home, 2.1 ATL Media Performance",
+      digital: "Feeds: 1 Home, 2.2 Digital Media Performance, 2.4 Influencer Campaign Performance",
+      fy: "Feeds: 1 Home, 3.2 FY Media Spend",
       channel: "Feeds: 4.1 Electronic Media, 4.2 Digital Media, 4.3 Press & Radio",
       billing: "Feeds: 5.1 Billing Overview, 5.2 Vendor Statement, 5.3 Media Billing Data Sheet",
       calendar: "Feeds: 3.1 Monthly Activity Calendar",
       billboard: "Feeds: 5.4 OOH Media Bill Details",
     });
+  });
+
+  it("lists Home exactly where the 6.1 card says it updates Home", () => {
+    const feeds = Object.fromEntries(rows([]).map((r) => [r.key, r.feeds]));
+    for (const card of UPLOAD_CARDS) {
+      expect(feeds[card.key].includes("1 Home"), card.key).toBe(/\bHome\b/.test(card.updates));
+    }
   });
 
   it("shows an uploaded file with its day in Dhaka time", () => {

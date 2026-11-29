@@ -48,7 +48,7 @@ function versionsFor(key: CardKey, active: ActiveVersion[], businesses: CatalogB
 
 export function dataSourceRows(active: ActiveVersion[], registry: readonly PrdPage[], catalog: { businesses: CatalogBusiness[] }): DataSourceRow[] {
   return ROWS.map(({ key, name }) => {
-    const pages = registry.filter((p) => p.card === key).map((p) => `${p.code} ${p.label}`);
+    const pages = registry.filter((p) => p.card === key || p.reads?.includes(key)).map((p) => `${p.code} ${p.label}`);
     const list = versionsFor(key, active, catalog.businesses);
     const base = { key, name, feeds: `Feeds: ${pages.join(", ")}`, href: `/data-entry#card-${key}` };
     if (list.length === 0) return { ...base, nowShowing: NOTHING_UPLOADED, tag: "Empty", loaded: null };
