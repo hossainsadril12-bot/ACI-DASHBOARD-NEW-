@@ -21,7 +21,7 @@ Show his Channel Cost file (or its Manual Entry edits) as three pages: TV channe
 
 ## Data
 
-- **Dataset:** the active version of `channel`, holding `{ elec, dig, press }`. Each one is `{ rows: [{ sl, n, m[12] whole BDT (2 decimals stored) }], notes: [[name, monthSum, sheetTotal | null]] }`.
+- **Dataset:** the active version of `channel`, holding `{ elec, dig, press }`. Each one is `{ rows: [{ sl, n, m[12] whole BDT (6 decimals stored, rounded only at display) }], notes: [[name, monthSum, sheetTotal | null]] }`.
 - **Reported months:** month 1 up to the last month in which any row of that sheet has spend (counted per page).
 - **Months after that:** blank cells.
 - **Zero in a reported month:** "–".

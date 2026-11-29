@@ -1,5 +1,6 @@
 import type { ChannelSheet } from "@/lib/ingest/readers/channel";
 import { fyMonthLabels, fyName, type ChannelKey } from "@/lib/manual/rules";
+import { formatMn } from "@/lib/pages/fy-spend";
 import { r6, sum } from "@/lib/pages/numbers";
 
 // 4.1 to 4.3 Channel Wise Spend: one sheet of the channel dataset as the page's numbers. Pure; the page only renders this.
@@ -35,8 +36,8 @@ export type ChannelView = {
   cards: { fytd: number; last: number | null; changePct: number | null; top: { name: string; total: number; share: number } | null };
   /** Whole BDT (stored precision), after the rows filter; m null = not reported; mn in BDT Mn. */
   rows: { sl: string; name: string; m: (number | null)[]; total: number; pct: number; mn: number }[];
-  /** Whole BDT, over the shown rows. */
-  totals: { m: (number | null)[]; total: number };
+  /** Whole BDT, over the shown rows; mn is the grand total in BDT Mn. */
+  totals: { m: (number | null)[]; total: number; mn: number };
   /** Whole %, null = not reported. */
   contribution: (number | null)[];
   /** Biggest month cell in the shown rows, whole BDT. */
@@ -98,7 +99,7 @@ export function channelView(input: { sheet: ChannelSheet; fyStart: number; rows:
       top: ranked.length ? { name: ranked[0].name, total: mn(ranked[0].total), share: share(ranked[0].total, fytd, 0) } : null,
     },
     rows: shown.map(({ sl, name, m, total }) => ({ sl, name, m, total, pct: share(total, fytd, 1), mn: mn(total) })),
-    totals: { m: totalsM, total: totalsTotal },
+    totals: { m: totalsM, total: totalsTotal, mn: mn(totalsTotal) },
     contribution: totalsM.map((x) => (x === null ? null : share(x, totalsTotal, 0))),
     maxCell: Math.max(0, ...shownCells.flat()),
     chart: idx.map((i) => ({ label: monthLabels[i], value: mn(monthTotals[i]) })),
@@ -111,3 +112,65 @@ export function channelView(input: { sheet: ChannelSheet; fyStart: number; rows:
     empty: all.length === 0,
   };
 }
+
+// ---- Page text: the copy and geometry the components print, kept here so it is tested once. ----
+
+export const ZERO = "–"; // the single-character marker for a 0 in a reported month, as in his file and Manual Entry
+/** A BDT Mn figure with no unit; the unit is in the card's sub line. Same rounding as formatMn. */
+export const mnNum = (n: number) => formatMn(n).replace(/ BDT Mn$/, "");
+
+/** The publish day in Dhaka: "11 Nov 2026". */
+export const updatedDay = (d: Date): string =>
+  d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dhaka" });
+
+/** "TV spend by channel · FY 2026-27 · BDT · updated 11 Nov 2026". */
+export function channelSubline(key: ChannelKey, fyLabel: string, createdAt: Date): string {
+  return `${CHANNEL_PAGES[key].sub} · FY ${fyLabel} · BDT · updated ${updatedDay(createdAt)}`;
+}
+
+/** The FY card's note: "Jul'26 to Oct'26 · FY 2026-27", one month alone, or "No spend yet". */
+export function spanNote(v: ChannelView): string {
+  if (!v.lastLabel) return "No spend yet";
+  const span = v.reported > 1 ? `${v.monthLabels[0]} to ${v.lastLabel}` : v.lastLabel;
+  return `${span} · FY ${v.fyLabel}`;
+}
+
+/** The last month card's note: "▲ 12% vs Sep'26", "▼ 8% vs Sep'26", or "" with nothing to compare. */
+export function changeNote(v: ChannelView): string {
+  const p = v.cards.changePct;
+  if (p === null || !v.prevLabel) return "";
+  return `${p > 0 ? "▲ " : p < 0 ? "▼ " : ""}${Math.abs(p)}% vs ${v.prevLabel}`;
+}
+
+/** The top row card's note: "4.12 BDT Mn · 18% of total". */
+export function topNote(top: NonNullable<ChannelView["cards"]["top"]>): string {
+  return `${formatMn(top.total)} · ${top.share}% of total`;
+}
+
+/** A month cell: blank when not reported, the dash for exactly 0, else whole BDT. */
+export function cellText(x: number | null): string {
+  return x === null ? "" : x === 0 ? ZERO : formatBdt(x);
+}
+
+/** A share to 1 decimal: "18.0%". */
+export const pctText = (p: number): string => `${p.toFixed(1)}%`;
+
+/** A chart column for screen readers: "Oct'26: 1.60 BDT Mn". */
+export const columnText = (c: ChannelView["chart"][number]): string => `${c.label}: ${formatMn(c.value)}`;
+
+/** A share bar for screen readers: "Somoy TV: 3.00 BDT Mn, 82.2% of total". */
+export const shareText = (s: ChannelView["share"][number]): string => `${s.name}: ${formatMn(s.value)}, ${pctText(s.pct)} of total`;
+
+/** Bar lengths as a % of the biggest value (0 when nothing is above 0). */
+export function barScale(values: number[]): number[] {
+  const max = Math.max(0, ...values);
+  return values.map((x) => (max && x > 0 ? r6((x / max) * 100) : 0));
+}
+
+/** The table footnote, only when his sheet has notes. */
+export function footnoteText(v: ChannelView): string | null {
+  if (!v.footnote.length) return null;
+  const names = v.footnote.map((f) => `${f.name} (${formatBdt(f.sum)})`).join(", ");
+  return `Totals here add up every month. In the sheet, the Total column is blank or different for ${names}.`;
+}
+

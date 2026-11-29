@@ -5,7 +5,7 @@ import { openWorkbook } from "@/lib/ingest/workbook";
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { xstr } from "@/lib/ingest/cells";
 import { formatMn } from "./fy-spend";
-import { CHANNEL_PAGES, channelView, formatBdt, parseRowsParam } from "./channel";
+import { CHANNEL_PAGES, barScale, cellText, changeNote, channelSubline, channelView, columnText, footnoteText, formatBdt, parseRowsParam, pctText, shareText, spanNote, topNote, updatedDay } from "./channel";
 
 const z = (...v: number[]) => [...v, ...Array(12 - v.length).fill(0)];
 const NULL8 = Array(8).fill(null);
@@ -127,7 +127,7 @@ describe("channelView: cards", () => {
     expect(v.share).toEqual([]);
     expect(v.rows[0].m).toEqual(Array(12).fill(null));
     expect(v.rows[0].pct).toBe(0);
-    expect(v.totals).toEqual({ m: Array(12).fill(null), total: 0 });
+    expect(v.totals).toEqual({ m: Array(12).fill(null), total: 0, mn: 0 });
     expect(v.contribution).toEqual(Array(12).fill(null));
     expect(v.maxCell).toBe(0);
     expect(v.empty).toBe(false);
@@ -151,6 +151,7 @@ describe("channelView: table", () => {
   it("totals, the contribution row and the tint scale", () => {
     const v = all();
     expect(v.totals.total).toBe(3_650_000.5);
+    expect(v.totals.mn).toBeCloseTo(3.6500005, 9);
     expect(v.contribution.slice(0, 4)).toEqual([30, 19, 7, 44]);
     expect(v.maxCell).toBe(1_250_000.5);
   });
@@ -209,11 +210,66 @@ describe("channelView: empty sheet", () => {
     expect(v.reported).toBe(0);
     expect(v.rows).toEqual([]);
     expect(v.cards).toEqual({ fytd: 0, last: null, changePct: null, top: null });
-    expect(v.totals).toEqual({ m: Array(12).fill(null), total: 0 });
+    expect(v.totals).toEqual({ m: Array(12).fill(null), total: 0, mn: 0 });
     expect(v.chart).toEqual([]);
     expect(v.share).toEqual([]);
     expect(v.footnote).toEqual([]);
     expect(all().empty).toBe(false);
+  });
+});
+
+describe("page text", () => {
+  it("the updated date is the publish day in Dhaka", () => {
+    expect(updatedDay(new Date("2026-11-11T06:00:00Z"))).toBe("11 Nov 2026");
+    expect(updatedDay(new Date("2026-11-10T19:30:00Z"))).toBe("11 Nov 2026"); // 01:30 on the 11th in Dhaka
+  });
+  it("the subline names the page, the FY, the unit and the publish day", () => {
+    const at = new Date("2026-11-11T06:00:00Z");
+    expect(channelSubline("elec", "2026-27", at)).toBe("TV spend by channel · FY 2026-27 · BDT · updated 11 Nov 2026");
+    expect(channelSubline("dig", "2026-27", at)).toBe("Digital spend by platform · FY 2026-27 · BDT · updated 11 Nov 2026");
+    expect(channelSubline("press", "2027-28", at)).toBe("Newspaper and radio spend by name · FY 2027-28 · BDT · updated 11 Nov 2026");
+  });
+  it("the FY card note gives the months with spend, or No spend yet", () => {
+    expect(spanNote(all())).toBe("Jul'26 to Oct'26 · FY 2026-27");
+    expect(spanNote(all({ rows: [{ sl: 1, n: "A", m: z(5) }], notes: [] }))).toBe("Jul'26 · FY 2026-27");
+    expect(spanNote(all({ rows: [{ sl: 1, n: "A", m: z() }], notes: [] }))).toBe("No spend yet");
+  });
+  it("the last month note gives the whole-percent change with its arrow, or nothing", () => {
+    expect(changeNote(all())).toBe("▲ 540% vs Sep'26");
+    expect(changeNote(all({ rows: [{ sl: 1, n: "A", m: z(200, 150) }], notes: [] }))).toBe("▼ 25% vs Jul'26");
+    expect(changeNote(all({ rows: [{ sl: 1, n: "A", m: z(1_000_000, 999_999) }], notes: [] }))).toBe("0% vs Jul'26");
+    expect(changeNote(all({ rows: [{ sl: 1, n: "A", m: z(5, 0, 7) }], notes: [] }))).toBe("");
+    expect(changeNote(all({ rows: [{ sl: 1, n: "A", m: z(5) }], notes: [] }))).toBe("");
+  });
+  it("the top row note gives its Mn and its whole-percent share", () => {
+    expect(topNote(all().cards.top!)).toBe("3.00 BDT Mn · 82% of total");
+  });
+  it("month cells: blank when not reported, the dash for exactly 0, else whole BDT", () => {
+    expect(cellText(null)).toBe("");
+    expect(cellText(0)).toBe("–");
+    expect(cellText(0.4)).toBe("0");
+    expect(cellText(1_250_000.5)).toBe("1,250,001");
+  });
+  it("a share to 1 decimal", () => {
+    expect(pctText(82.2)).toBe("82.2%");
+    expect(pctText(18)).toBe("18.0%");
+    expect(pctText(0)).toBe("0.0%");
+  });
+  it("screen-reader lines for a chart column and a share bar", () => {
+    const v = all();
+    expect(columnText(v.chart[3])).toBe("Oct'26: 1.60 BDT Mn");
+    expect(shareText(v.share[0])).toBe("Somoy TV: 3.00 BDT Mn, 82.2% of total");
+  });
+  it("bar lengths are a % of the biggest value", () => {
+    expect(barScale([1.1, 0.7, 0.25, 1.6])).toEqual([68.75, 43.75, 15.625, 100]);
+    expect(barScale([0, 0])).toEqual([0, 0]);
+    expect(barScale([])).toEqual([]);
+  });
+  it("the footnote names each row whose sheet Total differs, with its month sum, or is absent", () => {
+    expect(footnoteText(all())).toBe(
+      "Totals here add up every month. In the sheet, the Total column is blank or different for Somoy TV (3,000,001), Asian TV (600,000).",
+    );
+    expect(footnoteText(all({ rows: SHEET.rows, notes: [] }))).toBeNull();
   });
 });
 
@@ -297,7 +353,7 @@ describe.skipIf(!hasClientFiles)("channelView with his real Channel Cost file", 
   it("his file's known Total-column gaps: Digital and Press & Radio, not Electronic", () => {
     // Recorded 29 Nov 2026 from his cells. His Total column (15) is blank for Instagram and Online App (Digital) and
     // for Naya Diganta and Ittefaq (Press & Radio), so his Total row's column 15 leaves them out:
-    //   Digital: his Total row col 15 = 26,674,187; his Total row months add to 29,819,485 (Jul to Oct'26).
+    //   Digital: his Total row col 15 = 26,674,187; his Total row months add to 29,819,484 (Jul to Oct'26).
     //   Press & Radio: his Total row col 15 = 2,163,400; his Total row months add to 2,339,400 (Jul to Oct'26).
     // His Total row month cells match his rows in every month. The page follows the months.
     const ft = (key: "elec" | "dig" | "press") => channelView({ sheet: data![key], fyStart: 2026, rows: "all" });

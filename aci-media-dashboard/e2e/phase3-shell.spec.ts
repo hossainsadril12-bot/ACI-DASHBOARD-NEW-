@@ -57,6 +57,19 @@ test("3.2 FY Media Spend with no data names its file; the admin can open the FY 
   await expect(page.locator("#card-fy")).toBeInViewport();
 });
 
+test("4.1 Electronic Media with no data names its file; the admin can open the channel card", async ({ page }) => {
+  await page.goto("/channel/electronic");
+  await expect(page.getByRole("heading", { name: "4.1 Electronic Media" })).toBeVisible();
+  await expect(page.getByText("No data yet")).toBeVisible();
+  await expect(page.getByText("This page needs the Channel Cost file.")).toBeVisible();
+  await expect(page.getByTestId("ch-table")).toHaveCount(0);
+  await expect(page.getByTestId("ch-card-fytd")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Rows shown" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Upload it" }).click();
+  await expect(page).toHaveURL(/\/data-entry#card-channel$/);
+  await expect(page.locator("#card-channel")).toBeInViewport();
+});
+
 test.describe("viewer", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
   test("sees the being-built note with no upload link", async ({ page }) => {
@@ -71,6 +84,12 @@ test.describe("viewer", () => {
   });
   test("sees 3.2 FY Media Spend has no data yet, with no upload link", async ({ page }) => {
     await page.goto("/fy-spend");
+    await expect(page.getByText("Not uploaded yet. The admin uploads it in Data Entry.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Upload it" })).toHaveCount(0);
+  });
+  test("sees 4.1 Electronic Media has no data yet, with no upload link", async ({ page }) => {
+    await page.goto("/channel/electronic");
+    await expect(page.getByText("This page needs the Channel Cost file.")).toBeVisible();
     await expect(page.getByText("Not uploaded yet. The admin uploads it in Data Entry.")).toBeVisible();
     await expect(page.getByRole("link", { name: "Upload it" })).toHaveCount(0);
   });

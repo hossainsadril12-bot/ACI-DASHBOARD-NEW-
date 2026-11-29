@@ -34,9 +34,9 @@ export const PRD_SECTIONS: readonly PrdSection[] = [
     page("3.2", "FY Media Spend", "/fy-spend", "the CB Media Spent Report, or Manual Entry", "fy", true, true),
   ] },
   { code: "4", label: "Channel Wise Spend", pages: [
-    page("4.1", "Electronic Media", "/channel/electronic", CHANNEL, "channel", false),
-    page("4.2", "Digital Media", "/channel/digital", CHANNEL, "channel", false),
-    page("4.3", "Press & Radio", "/channel/press-radio", CHANNEL, "channel", false),
+    page("4.1", "Electronic Media", "/channel/electronic", CHANNEL, "channel", false, true),
+    page("4.2", "Digital Media", "/channel/digital", CHANNEL, "channel", false, true),
+    page("4.3", "Press & Radio", "/channel/press-radio", CHANNEL, "channel", false, true),
   ] },
   { code: "5", label: "Billing & Statement", pages: [
     page("5.1", "Billing Overview", "/billing/overview", BILLING, "billing", true),
