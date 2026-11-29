@@ -54,7 +54,7 @@ export const PRD_SECTIONS: readonly PrdSection[] = [
   ] },
   { code: "7", label: "Settings", pages: [
     page("7.2", "Data Sources and USD rate", "/settings", null, null, false, true),
-    page("7.3", "My Access", "/settings/access", null, null, false, false, "Shows who can see what. Per-person access is switched off for now."),
+    page("7.3", "My Access", "/settings/access", null, null, false, true),
   ] },
 ];
 

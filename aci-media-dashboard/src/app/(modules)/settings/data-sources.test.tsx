@@ -1,0 +1,139 @@
+import type { ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PRD_PAGES } from "@/components/shell/nav-items";
+import { dataSourceRows } from "@/lib/pages/settings";
+import type { ActiveVersion } from "@/store/datasets";
+import { DataSourcesBody } from "./data-sources";
+import { RateNote } from "./rate-form";
+
+vi.mock("next/link", () => ({
+  default: ({ href, prefetch, children, ...p }: { href: string; prefetch?: boolean; children?: ReactNode }) =>
+    <a href={href} data-prefetch={String(prefetch)} {...p}>{children}</a>,
+}));
+// The form posts to the server action; the markup tests never call it.
+vi.mock("./actions", () => ({ saveUsdRateAction: vi.fn() }));
+
+// The 7.2 body only maps dataSourceRows and the rate to markup; these check the markup contract.
+
+const catalog = { businesses: [{ slug: "toiletries", name: "Toiletries", hidden: false, names: ["Toiletries"] }] };
+const v = (datasetKey: string, more: Partial<ActiveVersion> = {}): ActiveVersion => ({
+  datasetKey, kind: datasetKey.split(":")[0], label: datasetKey, fileName: `${datasetKey}.xlsx`, createdAt: new Date("2026-10-20T05:00:00Z"), source: "upload", ...more,
+});
+const rows = (active: ActiveVersion[] = []) => dataSourceRows(active, PRD_PAGES, catalog);
+const render = (admin: boolean, active: ActiveVersion[] = [], rate = 123) =>
+  renderToStaticMarkup(<DataSourcesBody rows={rows(active)} rate={rate} admin={admin} />);
+const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const block = (html: string, id: string) => {
+  const m = html.match(new RegExp(`<(\\w+)[^>]*data-testid="${id}"[^>]*>`));
+  if (!m) return null;
+  const re = new RegExp(`<(/?)${m[1]}\\b[^>]*>`, "g");
+  re.lastIndex = m.index!;
+  let depth = 0;
+  for (let x = re.exec(html); x; x = re.exec(html)) {
+    depth += x[1] ? -1 : 1;
+    if (!depth) return html.slice(m.index!, x.index + x[0].length);
+  }
+  return null;
+};
+const KEYS = ["atl", "digital", "fy", "channel", "billing", "calendar", "billboard"];
+
+describe("DataSourcesBody (7.2)", () => {
+  it("lists the seven file types in order, each empty on an empty store", () => {
+    const html = render(true);
+    expect(text(html)).toContain("Data in this dashboard");
+    expect(text(html)).toContain("Update any of these in 6.1 Upload Data or 6.2 Manual Entry");
+    expect([...html.matchAll(/data-testid="ds-row-(\w+)"/g)].map((m) => m[1])).toEqual(KEYS);
+    for (const k of KEYS) {
+      const row = text(block(html, `ds-row-${k}`)!);
+      expect(row, k).toContain("Nothing uploaded yet");
+      expect(row, k).toContain("Empty");
+    }
+    expect(text(block(html, "ds-row-atl")!)).toMatch(/^ATL \(TV\) Feeds: 1 Home, 2\.1 ATL Media Performance Nothing uploaded yet Empty/);
+  });
+
+  it("shows the file, the tag and the loaded count from the rows", () => {
+    const html = render(false, [v("atl:lux", { fileName: "Lux.xlsx" }), v("channel", { source: "manual", fileName: null })]);
+    const atl = text(block(html, "ds-row-atl")!);
+    expect(atl).toContain("Now showing: Lux.xlsx · 20 Oct 2026");
+    expect(atl).toContain("1 category loaded");
+    expect(atl).toContain("Uploaded");
+    const channel = text(block(html, "ds-row-channel")!);
+    expect(channel).toContain("Manual edit · 20 Oct 2026");
+    expect(channel).not.toContain("Nothing uploaded yet");
+  });
+
+  it("renders a file name from his files as text", () => {
+    const html = render(true, [v("fy", { fileName: "<img src=x onerror=alert(1)>.xlsx" })]);
+    expect(html).not.toContain("<img");
+    expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;.xlsx");
+  });
+
+  it("gives the admin a 40px link to each row's upload card", () => {
+    const html = render(true);
+    for (const k of KEYS) {
+      const link = block(html, `ds-row-${k}`)!.match(/<a [^>]*>/g) ?? [];
+      expect(link, k).toHaveLength(1);
+      expect(link[0], k).toContain(`href="/data-entry#card-${k}"`);
+      expect(link[0], k).toMatch(/\bh-10\b/);
+    }
+  });
+
+  it("gives a viewer no upload card links", () => {
+    const html = render(false);
+    expect(html).not.toContain("/data-entry#card-");
+    for (const k of KEYS) expect(block(html, `ds-row-${k}`), k).not.toBeNull();
+  });
+
+  it("gives the admin the rate form: a number field with step 0.01, Save rate and a live message", () => {
+    const html = render(true, [], 110.5);
+    expect(text(html)).toContain("Currency for digital spend");
+    expect(text(html)).toContain("Meta, YouTube and TikTok bill in USD; Influencer and Home show it in BDT Mn at this rate");
+    expect(text(block(html, "ds-rate")!)).toBe("BDT 110.5 per USD");
+    const form = block(html, "ds-rate-form")!;
+    expect(form).toMatch(/^<form /);
+    const input = form.match(/<input [^>]*>/g)!;
+    expect(input).toHaveLength(1);
+    expect(input[0]).toContain('name="rate"');
+    expect(input[0]).toContain('type="number"');
+    expect(input[0]).toContain('step="0.01"');
+    expect(input[0]).toContain('value="110.5"');
+    expect(input[0]).toMatch(/\bh-10\b/);
+    const id = input[0].match(/id="([^"]+)"/)![1];
+    expect(form).toContain(`for="${id}"`);
+    expect(text(form)).toContain("BDT per 1 USD");
+    const button = form.match(/<button [^>]*>[^<]*<\/button>/)![0];
+    expect(button).toContain('type="submit"');
+    expect(button).toContain(">Save rate<");
+    expect(button).toMatch(/\bh-10\b/);
+    expect(form).toMatch(/aria-live="polite"/);
+  });
+
+  it("gives a viewer the rate as text and no form in the markup", () => {
+    const html = render(false);
+    expect(text(block(html, "ds-rate")!)).toBe("BDT 123 per USD");
+    expect(block(html, "ds-rate-form")).toBeNull();
+    expect(html).not.toContain("<form");
+    expect(html).not.toContain("<input");
+    expect(html).not.toContain('name="rate"');
+    expect(html).not.toContain("Save rate");
+  });
+});
+
+describe("RateNote", () => {
+  it("is an empty live region before a save", () => {
+    const html = renderToStaticMarkup(<RateNote state={{ error: null }} />);
+    expect(html).toMatch(/aria-live="polite"/);
+    expect(text(html)).toBe("");
+  });
+  it("shows the refusal in red", () => {
+    const html = renderToStaticMarkup(<RateNote state={{ error: "Enter a rate between 50 and 500." }} />);
+    expect(text(html)).toBe("Enter a rate between 50 and 500.");
+    expect(html).toMatch(/text-red-700/);
+  });
+  it("shows the saved message", () => {
+    const html = renderToStaticMarkup(<RateNote state={{ error: null, ok: true, message: "Saved. Digital spend now uses BDT 110.5 per USD." }} />);
+    expect(text(html)).toBe("Saved. Digital spend now uses BDT 110.5 per USD.");
+    expect(html).not.toMatch(/text-red-700/);
+  });
+});
