@@ -92,6 +92,27 @@ describe("Digital months follow the file's FY", () => {
     expect(r.months).toEqual(["2026-07", "2026-12", "2027-01", "2027-06"]);
     expect(r.warnings).toContain("Months read as FY 2026-27 (from today's date)");
   });
+  it.each(["Salt FY 2027-2028.xlsx", "Salt_FY_2027_2028.xlsx", "fy2027-2028.xlsx"])("takes FY 2027-28 from a four-digit end year in %s", (name) => {
+    const r = read(name, NOW);
+    expect(r.months).toEqual(["2027-07", "2027-12", "2028-01", "2028-06"]);
+    expect(r.warnings).toContain("Months read as FY 2027-28 (from the file name)");
+  });
+  it.each(["Salt FY 2027-2029.xlsx", "Salt FY 2027-2128.xlsx"])("ignores a four-digit pair that is not one FY: %s", (name) => {
+    expect(read(name, NOW).warnings).toContain("Months read as FY 2026-27 (from today's date)");
+  });
+  it.each(["Notify 27-28.xlsx", "Salt_Notify_27-28.xlsx", "SaltFY 27-28.xlsx"])("needs FY to start a word, so %s falls back to today", (name) => {
+    const r = read(name, NOW);
+    expect(r.months).toEqual(["2026-07", "2026-12", "2027-01", "2027-06"]);
+    expect(r.warnings).toContain("Months read as FY 2026-27 (from today's date)");
+  });
+  it.each(["Salt FY 19-20.xlsx", "Salt FY 1999-00.xlsx", "Salt 2019-20.xlsx", "Salt FY 2100-01.xlsx", "Salt 2150-51.xlsx"])("ignores an implausible FY in %s", (name) => {
+    const r = read(name, NOW);
+    expect(r.months).toEqual(["2026-07", "2026-12", "2027-01", "2027-06"]);
+    expect(r.warnings).toContain("Months read as FY 2026-27 (from today's date)");
+  });
+  it.each([["Salt FY 20-21.xlsx", "2020-21"], ["Salt FY 2099-2100.xlsx", "2099-00"], ["Salt 2099-00.xlsx", "2099-00"]])("accepts the edge years in %s", (name, fy) => {
+    expect(read(name, NOW).warnings).toContain(`Months read as FY ${fy} (from the file name)`);
+  });
 });
 
 describe("Digital read errors", () => {

@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { READERS } from "@/lib/ingest/readers";
 import { createTestStore as openTestStore } from "@/store/test-store";
 import * as datasets from "@/store/datasets";
@@ -242,6 +242,9 @@ const digitalBook = (...brands: string[]) => makeXlsx(["Meta", "YouTube", "TikTo
 ] })));
 
 describe("file business (Digital)", () => {
+  // A name without an FY is read in the FY of the upload date: pin "today" in FY 2026-27 so "Jul'26" holds on any day.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-29T06:00:00Z") }); });
+  afterEach(() => { vi.useRealTimers(); });
   it("asks for the business when the list can't settle it", async () => {
     const [p] = await previewUploads(await createTestStore(), [file("digital.xlsx", digitalBook())]);
     expect(p).toMatchObject({ type: "digital", canPublish: false, needsBusiness: true, business: null, blockReason: "Pick the business.", errors: [], pendingChanges: [] });

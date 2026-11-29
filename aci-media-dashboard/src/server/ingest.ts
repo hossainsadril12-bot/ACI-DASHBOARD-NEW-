@@ -443,7 +443,9 @@ async function prepareAll(store: Store, inputs: UploadInput[]): Promise<{ prepar
   const plan: SlugPlan = { business: new Map(), atl: new Map() };
   // The businesses with their own Digital card on the page (cardStates): visible, with an active digital:<slug> version.
   const digitalCards = digitalCardSlugs((await listActiveVersions(store)).map((v) => v.datasetKey), catalog.businesses);
-  const now = new Date(); // the upload time: one for the batch, kept in ctx so a publish's second read uses it too
+  // The upload time: one per call, for the whole batch. It sits in ctx, so a re-read inside the Publish transaction
+  // uses this call's time. A preview and a publish each call prepareAll and take their own.
+  const now = new Date();
   const prepared = inputs.map((input, i) => prepareFile(input, i, catalog, plan, digitalCards, now));
 
   const counts = new Map<string, number>();

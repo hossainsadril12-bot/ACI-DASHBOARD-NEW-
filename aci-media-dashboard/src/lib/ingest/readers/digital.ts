@@ -29,12 +29,17 @@ const DAL: Record<string, string[]> = {
 const MONTH_KEYS = ["jul", "aug", "sep", "oct", "nov", "dec", "jan", "feb", "mar", "apr", "may", "jun"] as const;
 const TOTAL = /^(grand )?total$/i;
 
-/** The FY start a file name holds ("FY_26-27", "FY 26-27", "FY2026-27", "2026-27"), when its two years are one FY; else null. */
+/**
+ * The FY start a file name holds ("FY_26-27", "FY 26-27", "FY2026-27", "FY 2026-2027", "2026-27"), when its two years
+ * are one FY and it starts in 2020 to 2099; else null. "FY" must start a word ("_" counts as a break), so "Notify" is not one.
+ */
 function fyStartInName(fileName: string): number | null {
-  const m = fileName.match(/fy[\s_-]*(\d{4}|\d{2})\s*[-_]\s*(\d{2})(?!\d)/i) ?? fileName.match(/(?<!\d)(\d{4})-(\d{2})(?!\d)/);
+  const m = fileName.match(/(?<![a-z])fy[\s_-]*(\d{4}|\d{2})\s*[-_]\s*(\d{4}|\d{2})(?!\d)/i) ?? fileName.match(/(?<!\d)(\d{4})-(\d{2})(?!\d)/);
   if (!m) return null;
   const start = m[1].length === 2 ? 2000 + Number(m[1]) : Number(m[1]);
-  return (start + 1) % 100 === Number(m[2]) ? start : null;
+  const end = Number(m[2]);
+  const oneFy = m[2].length === 4 ? end === start + 1 : (start + 1) % 100 === end;
+  return oneFy && start >= 2020 && start <= 2099 ? start : null;
 }
 
 /** Month name to "YYYY-MM" in the FY the file is about: from its name, else the FY the upload falls in (Dhaka). */

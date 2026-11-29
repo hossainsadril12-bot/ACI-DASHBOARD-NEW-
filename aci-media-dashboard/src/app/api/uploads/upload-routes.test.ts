@@ -136,17 +136,18 @@ describe("upload routes: admin", () => {
   });
   it("passes decisions-0 to the service, ignores malformed decisions, and saves them on publish", async () => {
     await asAdmin();
+    // An FY in the name: its months do not depend on today's date.
     const digital = makeXlsx(["Meta", "YouTube", "TikTok"].map((p) => ({ name: p, rows: [
       ["Brand", "Month", "Content Type", "Content Link", "Bid Type", "Reach", "Impressions", "Spent (USD)"], [],
       ...(p === "Meta" ? [["Mystery Brand", "Jul'26", "Video", "https://facebook.com/x", "CPV", 10, 100, 5]] : []),
     ] })));
-    const salt = form(xlsx(digital, "digital.xlsx"));
+    const salt = form(xlsx(digital, "digital_FY_26-27.xlsx"));
     salt.set("decisions-0", JSON.stringify({ business: "new:Salt" }));
     const ok = await (await preview.POST(await post(salt))).json();
     expect(ok.previews[0]).toMatchObject({ type: "digital", canPublish: true, business: { slug: null, name: "Salt" }, businessSource: "admin", datasetKey: "digital:salt" });
     expect((await getCatalog(h.store)).businessOf("Salt")).toBeNull(); // preview writes nothing
     for (const junk of ["{bad json", JSON.stringify({ business: 5 }), JSON.stringify({ business: "x".repeat(121) }), JSON.stringify([1]), "null"]) {
-      const evil = form(xlsx(digital, "digital.xlsx"));
+      const evil = form(xlsx(digital, "digital_FY_26-27.xlsx"));
       evil.set("decisions-0", junk);
       const bad = await (await preview.POST(await post(evil))).json();
       expect(bad.previews[0], junk).toMatchObject({ canPublish: false, needsBusiness: true, business: null, blockReason: "Pick the business." });
