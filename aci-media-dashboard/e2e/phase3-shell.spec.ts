@@ -27,7 +27,7 @@ test("every sidebar link opens its page; unbuilt pages name their file", async (
 });
 
 test("the admin gets the upload card link, and it opens that card", async ({ page }) => {
-  await page.goto("/billing/overview");
+  await page.goto("/billing/sheet");
   await page.getByRole("link", { name: "Open its upload card" }).click();
   await expect(page).toHaveURL(/\/data-entry#card-billing$/);
   await expect(page.locator("#card-billing")).toBeInViewport();
@@ -98,10 +98,27 @@ test("4.1 Electronic Media with no data names its file; the admin can open the c
   await expect(page.locator("#card-channel")).toBeInViewport();
 });
 
+for (const [url, title, testIds] of [
+  ["/billing/overview", "5.1 Billing Overview", ["bo-card-po", "bo-chart-fy", "bo-table-media"]],
+  ["/billing/vendors", "5.2 Vendor Statement", ["vs-card-po", "vs-statement", "vs-vendors"]],
+] as const) {
+  test(`${title} with no data names its file; the admin can open the billing card`, async ({ page }) => {
+    await page.goto(url);
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expect(page.getByText("No data yet")).toBeVisible();
+    await expect(page.getByText("This page needs the Dashboard Media Final file.")).toBeVisible();
+    for (const id of testIds) await expect(page.getByTestId(id)).toHaveCount(0);
+    await expect(page.getByRole("combobox", { name: "Financial year" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Upload it" }).click();
+    await expect(page).toHaveURL(/\/data-entry#card-billing$/);
+    await expect(page.locator("#card-billing")).toBeInViewport();
+  });
+}
+
 test.describe("viewer", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
   test("sees the being-built note with no upload link", async ({ page }) => {
-    await page.goto("/billing/overview");
+    await page.goto("/billing/sheet");
     await expect(page.getByText("This page is being built.").first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Open its upload card" })).toHaveCount(0);
   });
@@ -113,6 +130,12 @@ test.describe("viewer", () => {
       await expect(page.getByRole("link", { name: "Upload it" })).toHaveCount(0);
     });
   }
+  test("sees 5.1 Billing Overview has no data yet, with no upload link", async ({ page }) => {
+    await page.goto("/billing/overview");
+    await expect(page.getByText("This page needs the Dashboard Media Final file.")).toBeVisible();
+    await expect(page.getByText("Not uploaded yet. The admin uploads it in Data Entry.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Upload it" })).toHaveCount(0);
+  });
   test("sees 2.1 ATL Media Performance has no data yet, with no upload link", async ({ page }) => {
     await page.goto("/atl");
     await expect(page.getByText("This page needs the ATL (TV) category file.")).toBeVisible();

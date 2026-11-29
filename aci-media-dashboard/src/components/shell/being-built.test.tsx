@@ -5,7 +5,7 @@ import { BeingBuiltBody } from "./being-built";
 
 describe("BeingBuiltBody", () => {
   it("names the file and links the admin to the card", () => {
-    const html = renderToStaticMarkup(<BeingBuiltBody page={prdPage("/billing/overview")!} admin />);
+    const html = renderToStaticMarkup(<BeingBuiltBody page={prdPage("/billing/sheet")!} admin />);
     expect(html).toContain("This page is being built.");
     expect(html).toContain("It will read: the Dashboard Media Final file");
     expect(html).toContain('href="/data-entry#card-billing"');
@@ -14,7 +14,7 @@ describe("BeingBuiltBody", () => {
     expect(link).not.toMatch(/\bh-9\b/);
   });
   it("gives a viewer no link", () => {
-    const html = renderToStaticMarkup(<BeingBuiltBody page={prdPage("/billing/overview")!} admin={false} />);
+    const html = renderToStaticMarkup(<BeingBuiltBody page={prdPage("/billing/sheet")!} admin={false} />);
     expect(html).not.toContain("/data-entry#card-billing");
   });
   it("shows the note when the page reads no file", () => {

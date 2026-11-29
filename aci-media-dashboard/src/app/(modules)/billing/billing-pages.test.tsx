@@ -1,0 +1,210 @@
+import type { ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { BILLING_NOTE, NO_UNBILLED, TABLE_EMPTY, VENDOR_EMPTY } from "@/lib/pages/billing";
+import { BillingControls } from "./billing-controls";
+import { OverviewBody } from "./overview/overview-body";
+import { VendorBody } from "./vendors/vendor-body";
+import { SALT, overviewView, vendorView } from "./test-view";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
+vi.mock("next/link", () => ({
+  default: ({ href, prefetch, children, ...p }: { href: string; prefetch?: boolean; children?: ReactNode }) =>
+    <a href={href} data-prefetch={String(prefetch)} {...p}>{children}</a>,
+}));
+
+// The 5.1 and 5.2 components only render billingOverview and vendorStatement; these check the markup contract.
+
+const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+function byTestId(html: string, id: string, from = 0): string | null {
+  const re0 = new RegExp(`<(\\w+)[^>]*data-testid="${id}"[^>]*>`, "g");
+  re0.lastIndex = from;
+  const m = re0.exec(html);
+  if (!m) return null;
+  const start = m.index;
+  const re = new RegExp(`<(/?)${m[1]}\\b[^>]*>`, "g");
+  re.lastIndex = start;
+  let depth = 0;
+  for (let x = re.exec(html); x; x = re.exec(html)) {
+    depth += x[1] ? -1 : 1;
+    if (!depth) return html.slice(start, x.index + x[0].length);
+  }
+  return html.slice(start);
+}
+function allByTestId(html: string, id: string): string[] {
+  const out: string[] = [];
+  const re = new RegExp(`data-testid="${id}"`, "g");
+  for (let m = re.exec(html); m; m = re.exec(html)) out.push(byTestId(html, id, html.lastIndexOf("<", m.index))!);
+  return out;
+}
+const cells = (row: string) => [...row.matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map((m) => text(m[1]));
+const headings = (table: string) => [...table.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => text(m[1]));
+const rows = (table: string, id: string) => allByTestId(table, id).map(cells);
+
+describe("BillingControls", () => {
+  const opts = (html: string, name: string) => {
+    const select = html.match(new RegExp(`<select[^>]*name="${name}"[^>]*>[\\s\\S]*?</select>`))![0];
+    return [...select.matchAll(/<option value="([^"]*)"( selected="")?>([^<]+)</g)].map((m) => [m[1], !!m[2], text(m[3])]);
+  };
+  it("5.1: one GET form to /billing/overview with a 40px Financial year select and a Show button", () => {
+    const v = overviewView();
+    const html = renderToStaticMarkup(<BillingControls path="/billing/overview" fy={v.fy} fyOptions={v.fyOptions} />);
+    expect(html).toMatch(/<form[^>]*action="\/billing\/overview"/);
+    expect(html).not.toMatch(/method="post"/i);
+    expect(opts(html, "fy")).toEqual([["all", false, "All years"], ["2026", true, "FY 2026-27"], ["2025", false, "FY 2025-26"]]);
+    expect(html).toMatch(/<label[^>]*>\s*Financial year\s*<select[^>]*class="[^"]*\bh-10\b/);
+    expect(html).not.toContain('name="vendor"');
+    expect(html).toMatch(/<button type="submit" class="[^"]*\bh-10\b[^"]*">Show<\/button>/);
+  });
+  it("5.2: adds a Vendor select, largest PO value first, the chosen vendor selected; names stay text", () => {
+    const v = vendorView({ fy: "all", vendor: "Alpha Media" });
+    const html = renderToStaticMarkup(<BillingControls path="/billing/vendors" fy={v.fy} fyOptions={v.fyOptions} vendors={v.vendors.map((x) => x.name)} vendor={v.vendor} />);
+    expect(html).toMatch(/<form[^>]*action="\/billing\/vendors"/);
+    expect(opts(html, "fy")[0]).toEqual(["all", true, "All years"]);
+    expect(opts(html, "vendor")).toEqual([["Beta Ads", false, "Beta Ads"], ["Alpha Media", true, "Alpha Media"], ["Gamma &lt;b&gt;Ads&lt;/b&gt;", false, "Gamma <b>Ads</b>"]]);
+    expect(html).not.toContain("<b>");
+    expect(html).toMatch(/<label[^>]*>\s*Vendor\s*<select[^>]*class="[^"]*\bh-10\b/);
+  });
+});
+
+describe("OverviewBody (5.1)", () => {
+  const render = (v = overviewView()) => renderToStaticMarkup(<OverviewBody view={v} />);
+
+  it("prints the four cards with their test ids", () => {
+    const html = render();
+    const card = (id: string) => text(byTestId(html, `bo-card-${id}`)!);
+    expect(card("po")).toBe("PO value6.50 BDT Mn4 POs · 4 invoices");
+    expect(card("billed")).toBe("Billed3.50 BDT Mn54% of PO value");
+    expect(card("unbilled")).toBe("Unbilled balance2.50 BDT Mn2 lines still open");
+    expect(card("asf")).toBe("ASF + VAT on bills0.40 BDT MnASF 0.10 · VAT 0.30");
+    // billed is the accent colour, unbilled amber
+    expect(byTestId(html, "bo-card-billed")).toMatch(/bg-primary/);
+    expect(byTestId(html, "bo-card-unbilled")).toMatch(/bg-amber-500/);
+  });
+
+  it("draws the FY chart: one column per month, billed below unbilled, his sum above, the PO value in the tooltip and sr text", () => {
+    const chart = byTestId(render(), "bo-chart-fy")!;
+    expect(text(chart)).toContain("Billed vs unbilled by month · FY 2026-27");
+    expect(text(chart)).toContain("BDT Mn · billed and unbilled");
+    const cols = allByTestId(chart, "bo-column");
+    expect(cols).toHaveLength(12);
+    const sep = cols[2];
+    expect(sep).toContain("title=\"Sep&#x27;26 · Billed 1.00 · Unbilled 2.00 · Total 3.00 BDT Mn · PO value 3.50 BDT Mn\"");
+    expect(text(byTestId(sep, "bo-column-total")!)).toBe("3.00");
+    expect(sep).toMatch(/<span class="sr-only">Sep&#x27;26 · Billed 1.00 · Unbilled 2.00 · Total 3.00 BDT Mn · PO value 3.50 BDT Mn<\/span>/);
+    // Billed is drawn first (bottom of a flex-col-reverse stack), Unbilled on top.
+    expect(sep.indexOf('data-part="billed"')).toBeLessThan(sep.indexOf('data-part="unbilled"'));
+    expect(sep).toMatch(/data-part="billed"[^>]*class="[^"]*bg-primary|class="[^"]*bg-primary[^"]*"[^>]*data-part="billed"/);
+    expect(sep).toMatch(/bg-amber-500/);
+    // Sep is the tallest column (3.00), Aug 2.00 is two thirds of it.
+    expect(sep).toContain("height:100%");
+    expect(cols[1]).toMatch(/height:66\.6666\d*%/);
+    // A month with nothing has no total above it, and no bars.
+    expect(byTestId(cols[11], "bo-column-total")).toBeNull();
+    expect(cols[11]).not.toContain("data-part");
+    expect(text(chart)).toMatch(/Billed.*Unbilled/); // the legend
+  });
+
+  it("All years: one column per FY, oldest first", () => {
+    const chart = byTestId(render(overviewView({ fy: "all" })), "bo-chart-fy")!;
+    expect(text(chart)).toContain("Billed vs unbilled by financial year");
+    expect(allByTestId(chart, "bo-column").map((c) => c.match(/title="([^·"]+) ·/)![1])).toEqual(["FY 2025-26", "FY 2026-27"]);
+  });
+
+  it("lists unbilled by media, largest first, in amber, with the billed amount in the tooltip", () => {
+    const chart = byTestId(render(), "bo-chart-media")!;
+    expect(text(chart)).toContain("Unbilled balance by media");
+    expect(text(chart)).toContain("BDT Mn · what vendors still have to bill");
+    const bars = allByTestId(chart, "bo-media-bar");
+    expect(bars.map((b) => text(b.match(/<span class="sr-only">([^<]+)</)![1]))).toEqual(["Print: 2.00 BDT Mn unbilled, billed 1.00 BDT Mn", "TV: 0.50 BDT Mn unbilled, billed 1.50 BDT Mn"]);
+    expect(bars[0]).toContain('title="Billed 1.00 BDT Mn"');
+    expect(bars[0]).toMatch(/bg-amber-500/);
+    expect(chart).not.toContain(NO_UNBILLED);
+    expect(text(byTestId(render(overviewView({ fy: 2025 })), "bo-chart-media")!)).toContain(NO_UNBILLED);
+  });
+
+  it("tables By media and By business: BDT Mn, his columns, a small bar and a whole Billed %, the dash with no base", () => {
+    const html = render();
+    const media = byTestId(html, "bo-table-media")!;
+    expect(text(media)).toMatch(/^By mediaBDT Mn/);
+    expect(headings(media)).toEqual(["Media", "PO value", "Billed", "Unbilled", "Billed %"]);
+    expect(rows(media, "bo-row")).toEqual([
+      ["Print", "3.50", "1.00", "2.00", "29%"], ["TV", "2.00", "1.50", "0.50", "75%"], ["Digital", "1.00", "1.00", "0.00", "100%"],
+    ]);
+    const biz = byTestId(html, "bo-table-business")!;
+    expect(text(biz)).toMatch(/^By businessBDT Mn/);
+    expect(headings(biz)[0]).toBe("Business");
+    expect(rows(biz, "bo-row")).toEqual([
+      ["Foods", "3.50", "1.00", "2.00", "29%"], ["Toiletries", "2.00", "1.50", "0.50", "75%"], ["Hygiene", "1.00", "1.00", "0.00", "100%"], ["Rice", "0.00", "0.00", "0.00", "–"],
+    ]);
+    expect(allByTestId(biz, "bo-row")[1]).toContain("width:75%");
+    // scrolls inside its card with the header kept on top
+    for (const t of [media, biz]) {
+      expect(t).toMatch(/max-h-\[640px\] overflow-auto/);
+      expect(t).toMatch(/<th[^>]*class="[^"]*sticky top-0/);
+    }
+    expect(text(html)).toContain(BILLING_NOTE);
+  });
+
+  it("with nothing in the filters: zero cards and the tables say so", () => {
+    const html = render(overviewView({}, SALT));
+    expect(text(byTestId(html, "bo-card-po")!)).toBe("PO value0.00 BDT Mn0 POs · 0 invoices");
+    expect(text(byTestId(html, "bo-table-media")!)).toContain(TABLE_EMPTY);
+    expect(text(byTestId(html, "bo-table-business")!)).toContain(TABLE_EMPTY);
+    expect(byTestId(html, "bo-row")).toBeNull();
+  });
+});
+
+describe("VendorBody (5.2)", () => {
+  const render = (v = vendorView()) => renderToStaticMarkup(<VendorBody view={v} />);
+
+  it("prints the four cards for the largest vendor by default", () => {
+    const html = render();
+    const card = (id: string) => text(byTestId(html, `vs-card-${id}`)!);
+    expect(card("po")).toBe("PO value3.50 BDT Mn1 PO / invoice line");
+    expect(card("billed")).toBe("Billed1.00 BDT Mn29% of PO value");
+    expect(card("unbilled")).toBe("Unbilled balance2.00 BDT Mn1 line open");
+    expect(card("share")).toBe("Share of all POs54%rank 1 of 3 vendors");
+  });
+
+  it("prints the statement: title, caption, his 12 columns in whole BDT, the dash for zero, and a Total row", () => {
+    const st = byTestId(render(vendorView({ vendor: "Alpha Media" })), "vs-statement")!;
+    expect(text(st)).toMatch(/^Alpha Media · statement · FY 2026-27One line per PO and invoice · running unbilled balance on the right/);
+    expect(headings(st)).toEqual(["Month", "PO no.", "Invoice", "Business", "Brand(s)", "Media", "PO amount", "Billed", "Unbilled", "ASF", "VAT", "Running unbilled"]);
+    expect(rows(st, "vs-line")).toEqual([
+      ["Jul'26", "P2", "I2", "Hygiene", "Freedom", "Digital", "1,000,000", "1,000,000", "–", "–", "–", "0"],
+      ["Aug'26", "P1", "I1", "Toiletries", "Savlon Soap", "TVC", "2,000,000", "1,500,000", "500,000", "100,000", "200,000", "500,000"],
+    ]);
+    const total = byTestId(st, "vs-total-row")!;
+    expect(cells(total)).toEqual(["Total", "3,000,000", "2,500,000", "500,000", "100,000", "200,000", ""]);
+    expect(total).toMatch(/colSpan="6"|colspan="6"/);
+    expect(st).toMatch(/max-h-\[640px\] overflow-auto/);
+    expect(st).toMatch(/<th[^>]*class="[^"]*sticky top-0/);
+  });
+
+  it("lists all vendors, each row linking to its statement with the FY kept; the open one is marked", () => {
+    const html = render(vendorView({ fy: 2026, vendor: "Alpha Media" }));
+    const list = byTestId(html, "vs-vendors")!;
+    expect(text(list)).toMatch(/^All vendorsClick a vendor to open its statement · BDT Mn/);
+    expect(headings(list)).toEqual(["Vendor", "Lines", "PO value", "Billed", "Unbilled", "Billed %"]);
+    expect(rows(list, "vs-vendor-row")).toEqual([
+      ["Beta Ads", "1", "3.50", "1.00", "2.00", "29%"], ["Alpha Media", "2", "3.00", "2.50", "0.50", "83%"], ["Gamma <b>Ads</b>", "1", "0.00", "0.00", "0.00", "–"],
+    ]);
+    const links = [...list.matchAll(/<a href="([^"]+)"[^>]*>/g)].map((m) => m[0]);
+    expect(links.map((a) => a.match(/href="([^"]+)"/)![1].replace(/&amp;/g, "&"))).toEqual([
+      "/billing/vendors?fy=2026&vendor=Beta%20Ads", "/billing/vendors?fy=2026&vendor=Alpha%20Media", "/billing/vendors?fy=2026&vendor=Gamma%20%3Cb%3EAds%3C%2Fb%3E",
+    ]);
+    for (const a of links) expect(a).toMatch(/\bmin-h-10\b/);
+    expect(links[1]).toContain('aria-current="true"');
+    expect(links[0]).not.toContain("aria-current");
+    expect(list).not.toContain("<b>Ads");
+  });
+
+  it("with nothing in the filters: the empty line instead of the cards and statement, and All vendors still drawn", () => {
+    const html = render(vendorView({}, SALT));
+    expect(text(html)).toContain(VENDOR_EMPTY);
+    expect(byTestId(html, "vs-card-po")).toBeNull();
+    expect(byTestId(html, "vs-statement")).toBeNull();
+    expect(text(byTestId(html, "vs-vendors")!)).toContain(TABLE_EMPTY);
+  });
+});

@@ -1,7 +1,74 @@
-import { BeingBuilt, beingBuiltMetadata } from "@/components/shell/being-built";
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { isAdmin } from "@/auth/admin";
+import { NoDataYet } from "@/components/data/no-data-yet";
+import { PageSkeleton } from "@/components/data/page-skeleton";
+import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { PageHeader } from "@/components/shell/page-header";
+import type { BillingData } from "@/lib/ingest/readers/billing";
+import { parseBillingParams, vendorStatement, type VendorView } from "@/lib/pages/billing";
+import { getCatalog } from "@/store/catalog";
+import { getStore } from "@/store/client";
+import { getActiveData } from "@/store/datasets";
+import { BillingControls } from "../billing-controls";
+import { VendorBody } from "./vendor-body";
 
-export const metadata = beingBuiltMetadata("/billing/vendors");
+// 5.2 Vendor Statement: one vendor's POs and bills from his Dashboard Media Final file, then every vendor. Read-only;
+// viewers and the admin see the same page. Every figure comes from vendorStatement.
 
-export default function Page() {
-  return <BeingBuilt href="/billing/vendors" />;
+export const metadata: Metadata = { title: "Vendor Statement" };
+
+type Search = Promise<Record<string, string | string[] | undefined>>;
+
+const TITLE = "5.2 Vendor Statement";
+const SUBLINE = "Statement of POs and bills for one vendor · BDT";
+
+// The FY and Vendor pickers list what is in the data, so the whole header streams with the body.
+export default function Page({ searchParams }: { searchParams: Search }) {
+  return (
+    <Suspense fallback={<><PageHeader title={TITLE} subtitle={SUBLINE} /><PageSkeleton label="Loading vendor statement" /></>}>
+      <Vendors searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+function Header({ view }: { view?: VendorView }) {
+  return (
+    <PageHeader title={TITLE} subtitle={SUBLINE}>
+      <Suspense fallback={null}>
+        <BusinessFilter />
+      </Suspense>
+      {view && (
+        <BillingControls path="/billing/vendors" fy={view.fy} fyOptions={view.fyOptions} vendors={view.vendors.map((v) => v.name)} vendor={view.vendor} />
+      )}
+    </PageHeader>
+  );
+}
+
+async function Vendors({ searchParams }: { searchParams: Search }) {
+  await connection();
+  const store = await getStore();
+  const [active, catalog, choice, admin, sp] = await Promise.all([
+    getActiveData<BillingData>(store, "billing"), getCatalog(store), getBusinessChoice(), isAdmin(), searchParams,
+  ]);
+
+  if (!active) {
+    return (
+      <>
+        <Header />
+        <NoDataYet fileName="Dashboard Media Final" card="billing" admin={admin} />
+      </>
+    );
+  }
+
+  const view = vendorStatement({
+    bl: active.data.bl, businessOf: catalog.businessOf, brandOf: catalog.brandOf, business: choice, params: parseBillingParams(sp),
+  });
+  return (
+    <>
+      <Header view={view} />
+      <VendorBody view={view} />
+    </>
+  );
 }

@@ -406,7 +406,7 @@ export const VENDOR_EMPTY = "No vendor activity for these filters.";
 /** A whole percent, or the dash when there is no base. */
 export const pctText = (p: number | null): string => (p === null ? ZERO : `${p}%`);
 /** A BDT Mn figure with no unit; same rounding as formatMn. */
-const mnNum = (n: number) => formatMn(n).replace(/ BDT Mn$/, "");
+export const mnNum = (n: number) => formatMn(n).replace(/ BDT Mn$/, "");
 
 export type CardText = { key: string; label: string; mn?: number; text?: string; note: string };
 
