@@ -27,14 +27,15 @@ Our UI design; his template is content only.
 - Subline: "ACI Consumer Brands · <all businesses | business> · FY 2026-27, Jul'26 to Oct'26 reported · BDT Mn unless noted".
 
 **Four cards.**
-- "Spend to date": sub "Jul'26 to Oct'26 · 4 of 12 months of FY 2026-27".
-- "Oct'26 spend": sub "▲ 12% vs Sep'26", "▼ …", or "Latest month".
+- "Spend to date": sub "Jul'26 to Oct'26 · 4 of 12 months of FY 2026-27"; with no reported month, "No months reported yet".
+- "Oct'26 spend": sub "▲ 12% vs Sep'26", "▼ …", or "Latest month". With no reported month, the label is "Latest month spend" and the sub "No months reported yet".
 - "FY 2025-26 full year": sub "x% spent so far".
 - "TV share of spend": a whole %, with sub "Digital x% · Print x% · OOH x%". Shows "–" when the total is 0.
 
 **Chart "Monthly spend by media".**
 - Sub "BDT Mn, reported months".
 - Stacked columns in medium colours (TV teal, Digital rose, Print amber, OOH sky), with the total above each column and a legend.
+- A medium outside TV, Digital, Print and OOH (3.2 shows it as an "Other" card) is an "Other" segment (gray-400, after OOH), in the legend only when present, so each column adds up to its total.
 
 **Bars.**
 - Under All businesses: "Spend by business", sub "FY to date, BDT Mn".
@@ -45,17 +46,21 @@ Our UI design; his template is content only.
 - Four figures: GRP, SOV (with "rank n of N"), 1+ reach, CPRP.
 - Link "Open ATL Media Performance".
 - Our brand not on air: "No <category> activity this month."
+- The category has no month on air: title "ATL snapshot · <category>" (no month) and "No <category> activity yet."
 - No ATL data: "No ATL data yet."
+- One business chosen and it has no ATL category: "No ATL category for <business>."
 
 **Card "Digital snapshot · <businesses>, <month>".**
 - Sub "Meta, YouTube, TikTok · spend in BDT Mn (at BDT 123 per USD)".
 - Four figures: Spend (BDT Mn), Impressions (short count), Views (short count), Ads live (count).
 - Link "Open Digital Media Performance".
 - No digital data: "No digital data yet."
+- One business chosen and it has no Digital file: "No digital file for <business>."
 
 **Table "Brand spend, FY to date".**
 - Sub "BDT Mn · % of FY 2025-26 compares spend so far with the full last year".
 - Columns: Brand, Business, TV, Digital, Print, OOH, FY to date, FY 2025-26 full year, % of FY 2025-26.
+- An "Other" column after OOH only when any row has a medium outside the four, so each brand's cells add up to its FY to date.
 - Sorted by FY to date. Zero cells show "–".
 - A brand with no last-year figure shows a small "new" tag.
 

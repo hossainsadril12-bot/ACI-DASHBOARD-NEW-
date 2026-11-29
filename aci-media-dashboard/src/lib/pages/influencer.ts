@@ -1,6 +1,6 @@
 import type { DigitalAd } from "@/lib/ingest/readers/digital";
 import { monthLabel } from "@/lib/ingest/cells";
-import { formatMn } from "@/lib/pages/fy-spend";
+import { formatMn, mnText } from "@/lib/pages/fy-spend";
 import { r6, sum } from "@/lib/pages/numbers";
 import { rateText, usableRate } from "@/lib/usd-rate";
 import {
@@ -88,8 +88,6 @@ export function influencerView(input: InfluencerInput): InfluencerView {
 
 /** "৳93,310.34". */
 const taka = (n: number) => `৳${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-/** A BDT Mn figure without the unit (the column names it). */
-export const mnNum = (n: number) => formatMn(n).replace(/ BDT Mn$/, "");
 const countOrZero = (n: number) => (n > 0 ? shortCount(n) : ZERO);
 
 /** "Paid boosting of influencer content · Toiletries, Hygiene and Salt · Meta, YouTube, TikTok · spend in BDT Mn (at BDT 123 per USD)". */
@@ -115,7 +113,7 @@ export function postCells(p: InfluencerPost) {
     platform: p.platform,
     month: p.month ? monthLabel(p.month) : "",
     content: p.content,
-    spend: mnNum(p.spendMn),
+    spend: mnText(p.spendMn),
     reach: countOrZero(p.reach),
     views: countOrZero(p.views),
     cpv: p.cpv === null ? ZERO : taka(p.cpv),
@@ -124,7 +122,7 @@ export function postCells(p: InfluencerPost) {
 }
 
 /** One chart column read out in BDT Mn: "Jul'26: Meta 1.23, YouTube 0.86, total 2.09 BDT Mn". */
-export const influencerMonthText = (m: InfluencerView["monthly"][number]) => monthText(m, mnNum, " BDT Mn");
+export const influencerMonthText = (m: InfluencerView["monthly"][number]) => monthText(m, mnText, " BDT Mn");
 
 /** The /influencer address for a Platform choice. */
 export const influencerHref = (p: PlatformChoice) => (p === "all" ? "/influencer" : `/influencer?platform=${p}`);

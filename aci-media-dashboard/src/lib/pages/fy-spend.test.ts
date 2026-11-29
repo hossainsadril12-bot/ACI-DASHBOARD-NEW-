@@ -4,7 +4,7 @@ import { openWorkbook } from "@/lib/ingest/workbook";
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { normName } from "@/lib/names-normal";
 import { FY_MEDIA } from "@/lib/manual/rules";
-import { fySpendView, formatMn, parseMedia, tableNote, type FySpendInput } from "./fy-spend";
+import { fySpendView, formatMn, mnText, parseMedia, tableNote, type FySpendInput } from "./fy-spend";
 
 const z = (...v: number[]) => [...v, ...Array(12 - v.length).fill(0)];
 const BIZ = [{ slug: "toiletries", name: "Toiletries" }, { slug: "hygiene", name: "Hygiene" }];
@@ -34,6 +34,9 @@ describe("parseMedia and formatMn", () => {
     expect(formatMn(12.3456)).toBe("12.35 BDT Mn");
     expect(formatMn(1234.5)).toBe("1,234.50 BDT Mn");
     expect(formatMn(-0.001)).toBe("0.00 BDT Mn");
+  });
+  it("mnText shows a figure already in BDT Mn without the unit", () => {
+    expect([mnText(12.3456), mnText(1234.5), mnText(-0.001)]).toEqual(["12.35", "1,234.50", "0.00"]);
   });
 });
 

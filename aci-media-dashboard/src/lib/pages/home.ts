@@ -4,8 +4,8 @@ import { FY_MEDIA } from "@/lib/manual/rules";
 import { normName } from "@/lib/names-normal";
 import { atlView, bdtText, grpText, pctText, wholePct, ZERO, type AtlInput, type AtlSource } from "@/lib/pages/atl";
 import { digitalView, listNames, shortCount, sourcesInView, type DigitalSource } from "@/lib/pages/digital";
-import { formatMn, fySpendView, type FyMedium, type FySpendInput, type FySpendView } from "@/lib/pages/fy-spend";
-import { mnNum } from "@/lib/pages/influencer";
+import { formatMn, fySpendView, mnText, type FyMedium, type FySpendInput, type FySpendView } from "@/lib/pages/fy-spend";
+import { r6, sum } from "@/lib/pages/numbers";
 import { rateText, usableRate } from "@/lib/usd-rate";
 
 // 1 Home: shapes the 3.2 (fySpendView), 2.1 (atlView) and 2.2 (digitalView) builders' output for the Home page, so
@@ -27,7 +27,11 @@ export type HomeInput = {
 };
 
 export type HomeCard = { id: "spend" | "month" | "lastfy" | "tv"; label: string; value: string; sub: string };
-export type HomeBrandRow = Record<FyMedium, string> & { brand: string; business: string; fytd: string; py: string; pct: string | null; isNew: boolean };
+/** The four media, then "Other" for any medium outside them (3.2 shows it as an "Other" card). */
+export type HomeMedium = FyMedium | "Other";
+export type MediaValues = Record<FyMedium, number> & { Other?: number };
+/** "Other" is there only when the view has a medium outside the four. */
+export type HomeBrandRow = Record<FyMedium, string> & { Other?: string; brand: string; business: string; fytd: string; py: string; pct: string | null; isNew: boolean };
 export type HomeFigure = { label: string; value: string; sub?: string };
 /** A snapshot card: its figures, or a message in their place. */
 export type HomeSnapshot = { title: string; sub: string; figures: HomeFigure[] | null; message: string | null };
@@ -41,8 +45,11 @@ export type HomeView = {
     spendToDate: number;
     media: Record<FyMedium, number>;
     cards: HomeCard[];
-    /** Reported months only, BDT Mn per medium (TV, Digital, Print, OOH) and the month's Grand total. */
-    monthly: { label: string; values: Record<FyMedium, number>; total: number }[];
+    /** The chart segments and brand-table columns: the four media, then "Other" only when a medium outside them has
+     *  spend this FY in the view. */
+    shownMedia: HomeMedium[];
+    /** Reported months only, BDT Mn per shown medium and the month's Grand total; the segments add up to the total. */
+    monthly: { label: string; values: MediaValues; total: number }[];
     bars: { title: string; sub: string; items: { name: string; value: number }[] };
     brands: HomeBrandRow[];
   } | null;
@@ -53,7 +60,8 @@ export type HomeView = {
 const TOP_BRANDS = 8;
 const pct = (part: number, total: number) => `${Math.round((part / total) * 100)}%`;
 /** A table cell in BDT Mn without the unit; a dash where it shows as 0.00. */
-const cell = (n: number) => { const t = mnNum(n); return t === "0.00" ? ZERO : t; };
+const cell = (n: number) => { const t = mnText(n); return t === "0.00" ? ZERO : t; };
+const NO_MONTHS = "No months reported yet";
 
 export function homeView(input: HomeInput): HomeView {
   const fy = input.fy ? fyPart(input, input.fy) : null;
@@ -87,17 +95,24 @@ function fyPart(input: HomeInput, fy: NonNullable<HomeInput["fy"]>) {
   const monthSub = change === null ? "Latest month" : `${change > 0 ? "▲ " : change < 0 ? "▼ " : ""}${Math.abs(change)}% vs ${monthLabels[reported - 2]}`;
   const share = (m: FyMedium) => (gt.fytd ? pct(media[m], gt.fytd) : ZERO);
   const cards: HomeCard[] = [
-    { id: "spend", label: "Spend to date", value: formatMn(gt.fytd), sub: `${range ?? "No months reported"} · ${reported} of 12 months of FY ${view.fyLabel}` },
-    { id: "month", label: `${view.lastReportedLabel ?? "Latest month"} spend`, value: formatMn(last), sub: reported ? monthSub : "No months reported" },
+    { id: "spend", label: "Spend to date", value: formatMn(gt.fytd), sub: range ? `${range} · ${reported} of 12 months of FY ${view.fyLabel}` : NO_MONTHS },
+    { id: "month", label: `${view.lastReportedLabel ?? "Latest month"} spend`, value: formatMn(last), sub: reported ? monthSub : NO_MONTHS },
     { id: "lastfy", label: `FY ${view.lastFyLabel} full year`, value: formatMn(gt.py), sub: gt.pct === null ? ZERO : `${gt.pct}% spent so far` },
     { id: "tv", label: "TV share of spend", value: share("TV"), sub: (["Digital", "Print", "OOH"] as const).map((m) => `${m} ${share(m)}`).join(" · ") },
   ];
 
-  const monthly = monthLabels.slice(0, reported).map((label, i) => ({
-    label,
-    values: Object.fromEntries(FY_MEDIA.map((m) => [m, byMedium[m].grandTotal.m[i] ?? 0])) as Record<FyMedium, number>,
-    total: gt.m[i] ?? 0,
-  }));
+  // Other is what the four media leave of a total, so stacks and brand cells add up to the totals.
+  const otherFytd = view.cards.find((c) => c.medium === "Other")?.fytd ?? 0;
+  const hasOther = otherFytd !== 0;
+  const shownMedia: HomeMedium[] = hasOther ? [...FY_MEDIA, "Other"] : [...FY_MEDIA];
+  const rest = (total: number, parts: number[]) => r6(total - sum(parts));
+
+  const monthly = monthLabels.slice(0, reported).map((label, i) => {
+    const values = Object.fromEntries(FY_MEDIA.map((m) => [m, byMedium[m].grandTotal.m[i] ?? 0])) as MediaValues;
+    const total = gt.m[i] ?? 0;
+    if (hasOther) values.Other = rest(total, FY_MEDIA.map((m) => values[m]));
+    return { label, values, total };
+  });
 
   const lines = view.groups.flatMap((g) => g.lines.map((l) => ({ group: g.name, l })));
   const desc = <T extends { value: number }>(xs: T[]) => xs.filter((x) => x.value > 0).sort((a, b) => b.value - a.value);
@@ -108,28 +123,35 @@ function fyPart(input: HomeInput, fy: NonNullable<HomeInput["fy"]>) {
   // Each brand's FY to date per medium is that brand's line in the medium's 3.2 view (same group, same brand name).
   const mediumOf = (m: FyMedium, group: string, brand: string) =>
     byMedium[m].groups.find((g) => g.name === group)?.lines.find((x) => normName(x.name) === normName(brand))?.fytd ?? 0;
-  const brands: HomeBrandRow[] = [...lines].sort((a, b) => b.l.fytd - a.l.fytd).map(({ group, l }) => ({
-    brand: l.name,
-    business: group,
-    ...(Object.fromEntries(FY_MEDIA.map((m) => [m, cell(mediumOf(m, group, l.name))])) as Record<FyMedium, string>),
-    fytd: cell(l.fytd),
-    py: cell(l.py),
-    pct: l.pct === null ? null : `${l.pct}%`,
-    isNew: l.pct === null,
-  }));
+  const brands: HomeBrandRow[] = [...lines].sort((a, b) => b.l.fytd - a.l.fytd).map(({ group, l }) => {
+    const four = FY_MEDIA.map((m) => mediumOf(m, group, l.name));
+    return {
+      brand: l.name,
+      business: group,
+      ...(Object.fromEntries(FY_MEDIA.map((m, i) => [m, cell(four[i])])) as Record<FyMedium, string>),
+      ...(hasOther ? { Other: cell(rest(l.fytd, four)) } : {}),
+      fytd: cell(l.fytd),
+      py: cell(l.py),
+      pct: l.pct === null ? null : `${l.pct}%`,
+      isNew: l.pct === null,
+    };
+  });
 
-  return { view, part: { fyLabel: view.fyLabel, lastFyLabel: view.lastFyLabel, spendToDate: gt.fytd, media, cards, monthly, bars, brands } };
+  return { view, part: { fyLabel: view.fyLabel, lastFyLabel: view.lastFyLabel, spendToDate: gt.fytd, media, cards, shownMedia, monthly, bars, brands } };
 }
 
 /** The first ATL category of the chosen business in the 2.1 order, in its latest month with data: 2.1's detail cards. */
 function atlSnapshot(input: HomeInput): HomeSnapshot {
   const v = atlView({ sources: input.atl, catalog: input.catalog, business: input.business, params: { month: null, cat: null, cmonth: null, focus: null, from: null } });
   const d = v.detail;
-  if (v.empty || !d) return { title: "ATL snapshot", sub: "", figures: null, message: "No ATL data yet." };
+  const none = (message: string): HomeSnapshot => ({ title: "ATL snapshot", sub: "", figures: null, message });
+  if (v.empty === "no-business" && input.business) return none(`No ATL category for ${input.business.name}.`);
+  if (v.empty || !d) return none("No ATL data yet.");
   const data = input.atl.find((s) => s.slug === d.slug)?.data;
   const sub = [data?.category ? `${data.category} category` : "", data?.tg ? `TG ${data.tg}` : ""].filter(Boolean).join(", ");
   const title = `ATL snapshot · ${d.title}${d.monthLabel ? `, ${d.monthLabel}` : ""}`;
   const c = d.cards;
+  if (!d.monthLabel) return { title, sub, figures: null, message: `No ${d.title} activity yet.` };
   if (!c) return { title, sub, figures: null, message: `No ${d.title} activity this month.` };
   return {
     title,
@@ -152,6 +174,7 @@ function digitalSnapshot(input: HomeInput): HomeSnapshot {
   const params = { platform: "all" as const, brand: null, month: null, tab: null, all: false };
   const all = digitalView({ ...base, params });
   const month = all.months[all.months.length - 1]?.key;
+  if (all.empty === "no-business" && input.business) return { ...none, message: `No digital file for ${input.business.name}.` };
   if (all.empty || !month) return none;
   const c = digitalView({ ...base, params: { ...params, month } }).cards;
   const rate = usableRate(input.rate);

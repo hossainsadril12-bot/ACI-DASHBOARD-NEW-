@@ -113,6 +113,12 @@ describe("homeView cards", () => {
     expect(card([{ biz: "Toiletries", b: "Lux", med: "TV", m: z(1, 0, 0, 2), py: 0 }], "month").sub).toBe("Latest month");
   });
 
+  it("says No months reported yet on the spend and month cards when no month is reported", () => {
+    const rows: FyRow[] = [{ biz: "Toiletries", b: "Lux", med: "TV", m: z(), py: 1 }];
+    expect(card(rows, "spend")).toEqual({ id: "spend", label: "Spend to date", value: "0.00 BDT Mn", sub: "No months reported yet" });
+    expect(card(rows, "month")).toEqual({ id: "month", label: "Latest month spend", value: "0.00 BDT Mn", sub: "No months reported yet" });
+  });
+
   it("shows no change as 0%, without an arrow", () => {
     expect(card([{ biz: "Toiletries", b: "Lux", med: "TV", m: z(2, 2), py: 0 }], "month").sub).toBe("0% vs Jul'26");
   });
@@ -160,6 +166,49 @@ describe("homeView monthly chart", () => {
   });
   it("draws no month when none is reported", () => {
     expect(fyOf([{ biz: "Toiletries", b: "Lux", med: "TV", m: z(), py: 1 }]).monthly).toEqual([]);
+  });
+  it("follows the chosen business, months still counted over the whole file", () => {
+    const m = fyOf(ROWS, { business: HYGIENE }).monthly;
+    expect(m.map((x) => x.label)).toEqual(["Jul'26", "Aug'26", "Sep'26", "Oct'26"]);
+    expect(m.map((x) => x.total)).toEqual([0, 1, 0, 0.7]);
+    expect(m.map((x) => x.values)).toEqual([
+      { TV: 0, Digital: 0, Print: 0, OOH: 0 },
+      { TV: 0, Digital: 0, Print: 0, OOH: 1 },
+      { TV: 0, Digital: 0, Print: 0, OOH: 0 },
+      { TV: 0.7, Digital: 0, Print: 0, OOH: 0 },
+    ]);
+  });
+});
+
+// ---- A medium outside TV, Digital, Print, OOH (3.2 shows it as an "Other" card) -----------------------------------
+
+describe("homeView Other medium", () => {
+  const CINEMA: FyRow[] = [...ROWS, { biz: "Toiletries", b: "Lux", med: "Cinema", m: z(0.5, 0, 0, 1), py: 0 }];
+  const total = (v: Record<string, number>) => Object.values(v).reduce((a, b) => a + b, 0);
+
+  it("draws it as an Other segment after OOH, so each column adds up to its total", () => {
+    const f = fyOf(CINEMA);
+    expect(f.shownMedia).toEqual(["TV", "Digital", "Print", "OOH", "Other"]);
+    expect(Object.keys(f.monthly[0].values)).toEqual(["TV", "Digital", "Print", "OOH", "Other"]);
+    expect(f.monthly.map((x) => x.values.Other)).toEqual([0.5, 0, 0, 1]);
+    expect(f.monthly.map((x) => x.total)).toEqual([6, 3, 3, 5]);
+    for (const x of f.monthly) expect(total(x.values)).toBeCloseTo(x.total, 6);
+  });
+
+  it("adds an Other brand column, so each brand's cells add up to its FY to date", () => {
+    const b = fyOf(CINEMA).brands;
+    expect(b.map((r) => [r.brand, r.Other, r.fytd])).toEqual([["Savlon Handwash", "–", "9.80"], ["Lux", "1.50", "5.50"], ["Angel", "–", "1.70"]]);
+    expect(b[1]).toMatchObject({ TV: "–", Digital: "–", Print: "4.00", OOH: "–", Other: "1.50", fytd: "5.50" });
+  });
+
+  it("leaves Other out of the legend and the table when no row in view has it", () => {
+    const f = fyOf(ROWS);
+    expect(f.shownMedia).toEqual(["TV", "Digital", "Print", "OOH"]);
+    expect(f.brands.every((r) => !("Other" in r))).toBe(true);
+    const h = fyOf(CINEMA, { business: HYGIENE });
+    expect(h.shownMedia).toEqual(["TV", "Digital", "Print", "OOH"]);
+    expect(Object.keys(h.monthly[0].values)).toEqual(["TV", "Digital", "Print", "OOH"]);
+    expect(h.brands.every((r) => !("Other" in r))).toBe(true);
   });
 });
 
@@ -227,10 +276,18 @@ describe("homeView ATL snapshot", () => {
       { label: "CPRP", value: "10,000" },
     ]);
   });
-  it("says No ATL data yet without files, or without a category for the business", () => {
+  it("names the category alone, and says No activity yet, when the category has no month on air", () => {
+    const quiet = cat("Freedom", ["Freedom"], { "2026-10": [row("Freedom"), row("Whisper")] });
+    expect(home({ business: HYGIENE, atl: [{ slug: "freedom", data: quiet, fileName: "1._Freedom.xlsx" }] }).atl)
+      .toEqual({ title: "ATL snapshot · Freedom", sub: "", figures: null, message: "No Freedom activity yet." });
+  });
+  it("says No ATL data yet without files", () => {
     const none = { title: "ATL snapshot", sub: "", figures: null, message: "No ATL data yet." };
     expect(home({ atl: [] }).atl).toEqual(none);
-    expect(home({ business: OTHERS }).atl).toEqual(none);
+    expect(home({ atl: [], business: OTHERS }).atl).toEqual(none);
+  });
+  it("names the business when it has no ATL category", () => {
+    expect(home({ business: OTHERS }).atl).toEqual({ title: "ATL snapshot", sub: "", figures: null, message: "No ATL category for Food & Beverage." });
   });
 });
 
@@ -280,10 +337,13 @@ describe("homeView digital snapshot", () => {
     expect(v.sub).toBe("Meta, YouTube, TikTok · spend in BDT Mn (at BDT 123 per USD)");
     expect(v.figures![0].value).toBe("0.37 BDT Mn"); // 3,000 × 123 = 369,000
   });
-  it("says No digital data yet without files, or without a file for the business", () => {
+  it("says No digital data yet without files", () => {
     const none = { title: "Digital snapshot", sub: "", figures: null, message: "No digital data yet." };
     expect(home({ digital: [] }).digital).toEqual(none);
-    expect(home({ business: OTHERS }).digital).toEqual(none);
+    expect(home({ digital: [], business: OTHERS }).digital).toEqual(none);
+  });
+  it("names the business when it has no Digital file", () => {
+    expect(home({ business: OTHERS }).digital).toEqual({ title: "Digital snapshot", sub: "", figures: null, message: "No digital file for Food & Beverage." });
   });
 });
 
@@ -315,8 +375,8 @@ describe.skipIf(!hasClientFiles)("homeView with his real FY file", () => {
     }
     for (const m of ["TV", "Digital", "Print", "OOH"] as const) expect(formatMn(f.media[m]), m).toBe(formatMn(hisMedia[m]));
 
-    // His Business x Media summary "Total" row: TV, Digital and OOH agree. Its Press cell says 4.13 while his own Press
-    // rows add to 3.43 (the fy-spend test records this); Home follows the rows, as 3.2 does.
+    // His Business x Media summary "Total" row: TV, Digital and OOH agree. Its Press cell does not equal his own Press
+    // rows (the fy-spend test records this); Home follows the rows, as 3.2 does.
     let head = 0;
     for (let r = gt; r <= sheet.maxRow && !head; r++) if (/^business$/i.test(a(r)) && String(sheet.v(r, 2) ?? "").trim() === "TV") head = r;
     expect(head).toBeGreaterThan(0);
@@ -326,7 +386,9 @@ describe.skipIf(!hasClientFiles)("homeView with his real FY file", () => {
     expect(formatMn(f.media.TV)).toBe(formatMn(num(tot, 2)));
     expect(formatMn(f.media.Digital)).toBe(formatMn(num(tot, 3)));
     expect(formatMn(f.media.OOH)).toBe(formatMn(num(tot, 5)));
-    expect(formatMn(num(tot, 4))).toBe("4.13 BDT Mn");
-    expect(formatMn(f.media.Print)).toBe("3.43 BDT Mn");
+    const summaryPress = num(tot, 4);
+    expect(summaryPress).toBeGreaterThan(0);
+    expect(formatMn(f.media.Print)).not.toBe(formatMn(summaryPress));
+    expect(formatMn(f.media.Print)).toBe(formatMn(hisMedia.Print));
   });
 });

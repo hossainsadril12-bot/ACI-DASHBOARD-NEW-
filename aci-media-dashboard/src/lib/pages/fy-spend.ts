@@ -17,6 +17,10 @@ export function formatMn(n: number): string {
   return `${/^-[0.,]+$/.test(text) ? text.slice(1) : text} BDT Mn`;
 }
 
+/** A figure already in BDT Mn, as `formatMn` shows it but without the unit (a column or caption names it). Not for raw
+ *  BDT: atl.ts `mnNum` divides by a million first. */
+export const mnText = (mn: number) => formatMn(mn).replace(/ BDT Mn$/, "");
+
 export type FySpendInput = {
   rows: FyRow[];
   fyStart: number;
