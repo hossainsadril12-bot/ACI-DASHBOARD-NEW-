@@ -128,6 +128,13 @@ describe("billingOverview: cards", () => {
     const v = overview({}, { bl: [L({ po: "P1", inv: "I1" }), L({ po: "P1", inv: "I2", unbilled: 5 }), L({ po: "P1", inv: "I2", unbilled: 5 }), L({ po: "P2", inv: "I1", unbilled: -3 })] });
     expect([v.cards.pos, v.cards.invoices, v.cards.openLines]).toEqual([2, 3, 2]);
   });
+  it("leaves blank POs out of both the PO count and the invoice count", () => {
+    const v = overview({}, { bl: [L({ po: "", inv: "I9" }), L({ po: "", inv: "I8" }), L({ po: "P1", inv: "I1" })] });
+    expect([v.cards.pos, v.cards.invoices]).toEqual([1, 1]);
+    // Positive control: a second named PO is counted in both.
+    const w = overview({}, { bl: [L({ po: "", inv: "I9" }), L({ po: "P2", inv: "I9" }), L({ po: "P1", inv: "I1" })] });
+    expect([w.cards.pos, w.cards.invoices]).toEqual([2, 2]);
+  });
   it("gives no Billed % when there is no PO value", () => {
     expect(overview({}, { bl: [L({ billed: 10 })] }).cards.billedPct).toBeNull();
   });
@@ -165,18 +172,25 @@ describe("billingOverview: charts", () => {
     expect(v.chart.title).toBe("Billed vs unbilled by month · FY 2026-27");
     expect(v.chart.columns.map((c) => c.label)).toEqual(["Jul'26", "Aug'26", "Sep'26", "Oct'26", "Nov'26", "Dec'26", "Jan'27", "Feb'27", "Mar'27", "Apr'27", "May'27", "Jun'27"]);
     expect(v.chart.columns.slice(0, 3)).toEqual([
-      { label: "Jul'26", po: mnOf(2_000_000), billed: mnOf(2_000_000), unbilled: 0 },
-      { label: "Aug'26", po: mnOf(1_500_000), billed: mnOf(1_100_000), unbilled: mnOf(400_000) },
-      { label: "Sep'26", po: mnOf(3_000_000), billed: mnOf(1_000_000), unbilled: mnOf(1_900_000) },
+      { label: "Jul'26", po: mnOf(2_000_000), billed: mnOf(2_000_000), unbilled: 0, total: mnOf(2_000_000), poNote: "PO value 2.00 BDT Mn" },
+      { label: "Aug'26", po: mnOf(1_500_000), billed: mnOf(1_100_000), unbilled: mnOf(400_000), total: mnOf(1_500_000), poNote: "PO value 1.50 BDT Mn" },
+      { label: "Sep'26", po: mnOf(3_000_000), billed: mnOf(1_000_000), unbilled: mnOf(1_900_000), total: mnOf(2_900_000), poNote: "PO value 3.00 BDT Mn" },
     ]);
-    expect(v.chart.columns[3]).toEqual({ label: "Oct'26", po: 0, billed: 0, unbilled: 0 });
+    expect(v.chart.columns[3]).toEqual({ label: "Oct'26", po: 0, billed: 0, unbilled: 0, total: 0, poNote: "PO value 0.00 BDT Mn" });
+  });
+  it("stacks his Billed and Unbilled cells: the label above is their sum, not the PO value, which goes in the note", () => {
+    // Sep'26: his Unbilled cell (1,900,000) is not PO minus Bill (2,000,000), so the column is 2.9, the PO value 3.0.
+    const sep = overview().chart.columns[2];
+    expect(sep.total).toBe(mnOf(2_900_000));
+    expect(sep.total).not.toBe(sep.po);
+    expect(sep.poNote).toBe("PO value 3.00 BDT Mn");
   });
   it("All years: one column per FY in the data, oldest first; a line without a month is left out of the chart only", () => {
     const v = overview({ fy: "all" });
     expect(v.chart.title).toBe("Billed vs unbilled by financial year");
     expect(v.chart.columns).toEqual([
-      { label: "FY 2025-26", po: mnOf(800_000), billed: mnOf(800_000), unbilled: 0 },
-      { label: "FY 2026-27", po: mnOf(6_500_000), billed: mnOf(4_100_000), unbilled: mnOf(2_300_000) },
+      { label: "FY 2025-26", po: mnOf(800_000), billed: mnOf(800_000), unbilled: 0, total: mnOf(800_000), poNote: "PO value 0.80 BDT Mn" },
+      { label: "FY 2026-27", po: mnOf(6_500_000), billed: mnOf(4_100_000), unbilled: mnOf(2_300_000), total: mnOf(6_400_000), poNote: "PO value 6.50 BDT Mn" },
     ]);
     expect(v.cards.unbilled).toBe(mnOf(2_400_000)); // Gamma's 100,000 is in the card
   });
@@ -240,6 +254,17 @@ describe("vendorStatement: vendor list", () => {
       { name: "Beta Ads", lines: 1, po: mnOf(3_000_000), billed: mnOf(1_000_000), unbilled: mnOf(1_900_000), pct: 33 },
     ]);
   });
+  it("orders by PO value, not by billed plus unbilled; equal PO values go by name with a fixed English collator", () => {
+    const bl = [
+      L({ vendor: "Zeta", po: "Z", inv: "Z", poAmt: 2_000_000 }),
+      // Largest billed plus unbilled (3.0) but a PO value of only 1.0: it must not come first.
+      L({ vendor: "Yankee", po: "Y", inv: "Y", poAmt: 1_000_000, billed: 1_500_000, unbilled: 1_500_000 }),
+      L({ vendor: "beta", po: "B", inv: "B", poAmt: 1_000_000 }),
+      L({ vendor: "Alpha", po: "A", inv: "A", poAmt: 1_000_000 }),
+    ];
+    // By code point "Yankee" would come before "beta"; the collator reads them as a person does.
+    expect(vendors({}, { bl }).vendors.map((v) => v.name)).toEqual(["Zeta", "Alpha", "beta", "Yankee"]);
+  });
   it("defaults to the largest vendor; a vendor in view is kept; one not in view falls back to the largest", () => {
     expect(vendors().vendor).toBe("Alpha Media");
     expect(vendors({ vendor: "Beta Ads" }).vendor).toBe("Beta Ads");
@@ -290,6 +315,28 @@ describe("vendorStatement: statement", () => {
     const line = vendors({}, { bl }).statement!.lines[0];
     expect(line).toMatchObject({ brands: "B1, B2, B3 +2", business: "Toiletries, Hygiene", media: "TVC", billed: 6 });
     expect(vendors({}, { bl: bl.slice(0, 4) }).statement!.lines[0].brands).toBe("B1, B2, B3");
+  });
+  it("leaves a blank business out of a line's business list when a named one is there", () => {
+    const line = (bl: Cell[][]) => vendors({}, { bl }).statement!.lines[0].business;
+    expect(line([L({ biz: "Toiletries", brand: "A" }), L({ biz: "", brand: "B" })])).toBe("Toiletries");
+    expect(line([L({ biz: "", brand: "A" }), L({ biz: "Hygiene", brand: "B" }), L({ biz: "Toiletries", brand: "C" })])).toBe("Hygiene, Toiletries");
+    expect(line([L({ biz: "", brand: "A" }), L({ biz: "  ", brand: "B" })])).toBe("–");
+    // The By business table still shows the blank business as its own "–" row.
+    expect(overview({}, { bl: [L({ biz: "", poAmt: 5 })] }).byBusiness.map((b) => b.name)).toEqual(["–"]);
+  });
+  it("counts the PO value card's lines as distinct PO and invoice pairs, and open lines as statement lines", () => {
+    // P1 / I1 spans two months: two statement lines, one PO / invoice pair.
+    const bl = [
+      L({ po: "P1", inv: "I1", month: "2026-08", unbilled: 5 }),
+      L({ po: "P1", inv: "I1", month: "2026-09", monthText: "Sep'26", unbilled: 7 }),
+      L({ po: "P2", inv: "I2", month: "2026-08" }),
+      L({ po: "", inv: "I3", month: "2026-08" }),
+    ];
+    const v = vendors({}, { bl });
+    expect(v.statement!.lines.length).toBe(4);
+    expect(v.cards).toMatchObject({ lines: 2, openLines: 2 });
+    expect(v.vendors[0].lines).toBe(2); // the All vendors Lines column counts the same way
+    expect(vendorCards(v.cards!)[0].note).toBe("2 PO / invoice lines");
   });
   it("prints the cards and statement cells as the spec words them", () => {
     expect(vendorCards(vendors().cards!)).toEqual([

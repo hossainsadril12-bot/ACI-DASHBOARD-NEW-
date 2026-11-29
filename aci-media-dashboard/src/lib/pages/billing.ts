@@ -114,7 +114,7 @@ function inView(input: BillingInput) {
     if (fy !== "all" && (!month || fyOfMonth(month) !== fy)) continue;
     const rawBrand = text(l[BL.BRAND]);
     lines.push({
-      vendor: text(l[BL.VENDOR]), bizKey: biz ? `list:${biz.slug}` : `own:${normName(rawBiz)}`, bizName: biz?.name ?? (rawBiz || ZERO),
+      vendor: text(l[BL.VENDOR]), bizKey: biz ? `list:${biz.slug}` : `own:${normName(rawBiz)}`, bizName: biz?.name ?? rawBiz,
       brand: rawBrand ? input.brandOf(rawBrand)?.name ?? rawBrand : "", month, monthText: text(l[BL.MONTH_TEXT]),
       media: text(l[BL.MEDIA]) || "Other", mediaRaw: text(l[BL.MEDIA_RAW]), po: text(l[BL.PO]), invoice: text(l[BL.INVOICE]),
       poAmount: amount(l[BL.PO_AMOUNT]), billed: amount(l[BL.BILLED]), unbilled: amount(l[BL.UNBILLED]), asf: amount(l[BL.ASF]), vat: amount(l[BL.VAT]),
@@ -131,8 +131,11 @@ const sums = (ls: Placed[]): Sums => ({
 const mn = (bdt: number) => r6(bdt / 1e6);
 /** Billed as a whole % of PO value; null when there is no PO value to compare with. */
 const billedPct = (billed: number, po: number): number | null => (po > 0 ? Math.round((billed / po) * 100) : null);
-const pairKey = (l: Placed) => `${l.po}|${l.invoice}`;
 const distinct = <T>(xs: T[]) => new Set(xs).size;
+/** Distinct PO numbers; a blank PO is not counted. */
+const poCount = (ls: Placed[]) => distinct(ls.filter((l) => l.po).map((l) => l.po));
+/** Distinct PO and invoice pairs; a line with a blank PO is not counted, as in the PO count. */
+const pairCount = (ls: Placed[]) => distinct(ls.filter((l) => l.po).map((l) => `${l.po}|${l.invoice}`));
 
 /** Groups in first-seen order. */
 function groupBy<T>(xs: T[], key: (x: T) => string): Map<string, T[]> {
@@ -151,14 +154,16 @@ function groupRows(ls: Placed[], key: (l: Placed) => string, name: (l: Placed) =
 
 // ---- 5.1 Billing Overview ------------------------------------------------------------------------------------------
 
+export type ChartColumn = { label: string; po: number; billed: number; unbilled: number; total: number; poNote: string };
 export type OverviewView = {
   fy: FyChoice;
   fyLabel: string;
   fyOptions: { value: string; label: string }[];
   /** BDT Mn, except the counts and the whole Billed %. */
   cards: { po: number; billed: number; unbilled: number; asf: number; vat: number; pos: number; invoices: number; openLines: number; billedPct: number | null };
-  /** BDT Mn; a column's height is its PO value. */
-  chart: { title: string; columns: { label: string; po: number; billed: number; unbilled: number }[] };
+  /** BDT Mn. A column stacks his Billed and Unbilled cells; `total` (their sum) is the label above it. His Unbilled
+   *  cells are not always PO minus Bill, so the PO value is told apart in `poNote`, for the tooltip. */
+  chart: { title: string; columns: ChartColumn[] };
   /** BDT Mn; media with unbilled above 0, largest first. */
   unbilledByMedia: { name: string; unbilled: number; billed: number }[];
   byMedia: GroupRow[];
@@ -172,7 +177,10 @@ export const overviewChartTitle = (fy: FyChoice): string =>
 export function billingOverview(input: BillingInput): OverviewView {
   const { years, fy, lines } = inView(input);
   const s = sums(lines);
-  const column = (label: string, ls: Placed[]) => { const c = sums(ls); return { label, po: mn(c.poAmount), billed: mn(c.billed), unbilled: mn(c.unbilled) }; };
+  const column = (label: string, ls: Placed[]): ChartColumn => {
+    const c = sums(ls);
+    return { label, po: mn(c.poAmount), billed: mn(c.billed), unbilled: mn(c.unbilled), total: mn(c.billed + c.unbilled), poNote: `PO value ${formatMn(mn(c.poAmount))}` };
+  };
   // A line without a readable month is in the cards and tables but in no chart column.
   const columns = fy === "all"
     ? [...years].reverse().map((y) => column(fyLabel(y), lines.filter((l) => l.month && fyOfMonth(l.month) === y)))
@@ -184,13 +192,13 @@ export function billingOverview(input: BillingInput): OverviewView {
     fyOptions: fyOptions(years),
     cards: {
       po: mn(s.poAmount), billed: mn(s.billed), unbilled: mn(s.unbilled), asf: mn(s.asf), vat: mn(s.vat),
-      pos: distinct(lines.filter((l) => l.po).map((l) => l.po)), invoices: distinct(lines.map(pairKey)),
+      pos: poCount(lines), invoices: pairCount(lines),
       openLines: lines.filter((l) => l.unbilled > 0).length, billedPct: billedPct(s.billed, s.poAmount),
     },
     chart: { title: overviewChartTitle(fy), columns },
     unbilledByMedia: byMedia.filter((r) => r.unbilled > 0).sort((a, b) => b.unbilled - a.unbilled).map((r) => ({ name: r.name, unbilled: r.unbilled, billed: r.billed })),
     byMedia,
-    byBusiness: groupRows(lines, (l) => l.bizKey, (l) => l.bizName),
+    byBusiness: groupRows(lines, (l) => l.bizKey, (l) => l.bizName || ZERO),
     empty: lines.length === 0,
   };
 }
@@ -221,6 +229,8 @@ const MAX_BRANDS = 3;
 /** Up to three names, then "+N" for the rest: "A, B, C +2". */
 const brandList = (names: string[]) => names.slice(0, MAX_BRANDS).join(", ") + (names.length > MAX_BRANDS ? ` +${names.length - MAX_BRANDS}` : "");
 const byInvoice = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+/** Vendor names in a fixed English order, whatever the server's locale. */
+const byName = new Intl.Collator("en");
 
 /** One line per PO, invoice and month, sorted by month (unreadable months last), then invoice, then PO. */
 function statementLines(ls: Placed[]): StatementLine[] {
@@ -231,7 +241,7 @@ function statementLines(ls: Placed[]): StatementLine[] {
       line: {
         month: first.month ? monthLabel(first.month) : first.monthText || ZERO,
         po: first.po, invoice: first.invoice,
-        business: [...new Set(g.map((l) => l.bizName))].join(", "),
+        business: [...new Set(g.map((l) => l.bizName).filter(Boolean))].join(", ") || ZERO,
         brands: brandList([...new Set(g.map((l) => l.brand).filter(Boolean))]),
         media: first.mediaRaw,
         ...sums(g),
@@ -251,8 +261,8 @@ export function vendorStatement(input: BillingInput): VendorView {
   const groups = groupBy(lines, (l) => l.vendor);
   const vendors: VendorRow[] = [...groups].map(([name, g]) => {
     const s = sums(g);
-    return { name, lines: distinct(g.map(pairKey)), po: mn(s.poAmount), billed: mn(s.billed), unbilled: mn(s.unbilled), pct: billedPct(s.billed, s.poAmount) };
-  }).sort((a, b) => b.po - a.po || a.name.localeCompare(b.name));
+    return { name, lines: pairCount(g), po: mn(s.poAmount), billed: mn(s.billed), unbilled: mn(s.unbilled), pct: billedPct(s.billed, s.poAmount) };
+  }).sort((a, b) => b.po - a.po || byName.compare(a.name, b.name));
   if (!vendors.length) return { ...base, vendors, vendor: null, cards: null, statement: null, empty: true };
 
   const asked = input.params.vendor;
@@ -266,7 +276,7 @@ export function vendorStatement(input: BillingInput): VendorView {
     vendor,
     cards: {
       po: mn(total.poAmount), billed: mn(total.billed), unbilled: mn(total.unbilled), billedPct: billedPct(total.billed, total.poAmount),
-      lines: st.length, openLines: st.filter((l) => l.unbilled > 0).length,
+      lines: pairCount(mine), openLines: st.filter((l) => l.unbilled > 0).length,
       share: all > 0 ? Math.round((total.poAmount / all) * 100) : null,
       rank: vendors.findIndex((v) => v.name === vendor) + 1, of: vendors.length,
     },
