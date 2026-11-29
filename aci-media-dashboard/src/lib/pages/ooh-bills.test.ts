@@ -3,7 +3,8 @@ import { readBillboard, type BillboardData, type BillboardRow } from "@/lib/inge
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
 import {
-  CHECK_TIP, OOH_EMPTY, OOH_HEADINGS, OOH_ROWS, PAID, oohBills, oohCaption, oohCards, oohHref, oohMoreText, oohTotalLabel, parseOohParams, type OohParams,
+  CHECK_TIP, OOH_EMPTY, OOH_HEADINGS, OOH_NOTE, OOH_ROWS, OOH_STATUS_CAPTION, OOH_VENDOR_CAPTION, PAID, oohBills, oohCaption, oohCards, oohHref, oohMoreText,
+  oohSubline, oohTotalLabel, parseOohParams, type OohParams,
 } from "./ooh-bills";
 
 // 5.4 OOH Media Bill Details: the billboard bills as the reader keeps them.
@@ -247,6 +248,13 @@ describe("5.4 copy", () => {
     expect(oohTotalLabel(5)).toBe("Total (5 bills)");
     expect(oohTotalLabel(1)).toBe("Total (1 bill)");
     expect(OOH_EMPTY).toBe("No bills for these filters.");
+    expect(OOH_NOTE).toBe('Dates his sheet holds as text are shown as written, in grey. A "check" tag marks a bill whose End date is before its Start date.');
+    // The status date is the active version's date (an upload or a Manual Entry save), shown with dayLabel.
+    expect(oohSubline(new Date("2026-11-10T04:00:00Z"))).toBe("OOH / billboard bills and their payment status · status as of 10 Nov 2026 · BDT");
+    expect(oohSubline(new Date("2026-11-09T19:00:00Z"))).toBe("OOH / billboard bills and their payment status · status as of 10 Nov 2026 · BDT"); // Dhaka day
+    expect(oohSubline(null)).toBe("OOH / billboard bills and their payment status · BDT");
+    expect(OOH_STATUS_CAPTION).toBe("BDT Mn · status from the colour legend in the sheet");
+    expect(OOH_VENDOR_CAPTION).toBe("BDT Mn · dark = paid, light = awaiting payment");
     expect(OOH_HEADINGS).toEqual([
       "SL", "Name of the Media/ Vendor", "Purchase Order", "Bill No", "PO Amount", "Bill Amount", "Bill Difference", "Start Date", "End Date", "Business", "Brand",
       "Submit Date", "Payment Request Date", "Bill", "Cheque", "Location", "Comments", "Status",

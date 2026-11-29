@@ -5,18 +5,18 @@ import { formatMn } from "@/lib/pages/fy-spend";
 import { pctText, type CardText } from "@/lib/pages/billing";
 import { cn } from "@/lib/utils";
 
-// Pieces 5.1 and 5.2 share. Billed is the accent colour, unbilled amber-500.
+// Pieces the billing pages share. Billed is the accent colour, unbilled amber-500.
 
 export const BILLED_BG = "bg-primary";
 export const UNBILLED_BG = "bg-amber-500";
 export const RIGHT = "text-right tabular-nums";
 
-const TONES: Record<string, StatTone> = { billed: "accent", unbilled: "warn" };
+const TONES: Record<string, StatTone> = { billed: "accent", unbilled: "warn", bill: "accent", awaiting: "warn" };
 
-/** The four cards, `${prefix}-card-${key}`. */
-export function BillingCards({ prefix, cards }: { prefix: "bo" | "vs"; cards: CardText[] }) {
+/** The cards, `${prefix}-card-${key}`: four on 5.1 and 5.2, five on 5.4. */
+export function BillingCards({ prefix, cards }: { prefix: "bo" | "vs" | "ob"; cards: CardText[] }) {
   return (
-    <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
+    <div className={cn("grid grid-cols-2 gap-3 md:gap-4", cards.length === 5 ? "lg:grid-cols-3 xl:grid-cols-5" : "xl:grid-cols-4")}>
       {cards.map((c) => (
         <StatCard
           key={c.key}

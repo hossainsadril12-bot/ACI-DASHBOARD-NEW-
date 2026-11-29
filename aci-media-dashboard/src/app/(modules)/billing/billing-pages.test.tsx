@@ -6,6 +6,7 @@ import { BillingControls } from "./billing-controls";
 import { OverviewBody } from "./overview/overview-body";
 import { VendorBody } from "./vendors/vendor-body";
 import { SALT, overviewView, vendorView } from "./test-view";
+import { allByTestId, byTestId, cells, headings, rows, text } from "./test-html";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 vi.mock("next/link", () => ({
@@ -15,31 +16,6 @@ vi.mock("next/link", () => ({
 
 // The 5.1 and 5.2 components only render billingOverview and vendorStatement; these check the markup contract.
 
-const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
-function byTestId(html: string, id: string, from = 0): string | null {
-  const re0 = new RegExp(`<(\\w+)[^>]*data-testid="${id}"[^>]*>`, "g");
-  re0.lastIndex = from;
-  const m = re0.exec(html);
-  if (!m) return null;
-  const start = m.index;
-  const re = new RegExp(`<(/?)${m[1]}\\b[^>]*>`, "g");
-  re.lastIndex = start;
-  let depth = 0;
-  for (let x = re.exec(html); x; x = re.exec(html)) {
-    depth += x[1] ? -1 : 1;
-    if (!depth) return html.slice(start, x.index + x[0].length);
-  }
-  return html.slice(start);
-}
-function allByTestId(html: string, id: string): string[] {
-  const out: string[] = [];
-  const re = new RegExp(`data-testid="${id}"`, "g");
-  for (let m = re.exec(html); m; m = re.exec(html)) out.push(byTestId(html, id, html.lastIndexOf("<", m.index))!);
-  return out;
-}
-const cells = (row: string) => [...row.matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map((m) => text(m[1]));
-const headings = (table: string) => [...table.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => text(m[1]));
-const rows = (table: string, id: string) => allByTestId(table, id).map(cells);
 
 describe("BillingControls", () => {
   const opts = (html: string, name: string) => {

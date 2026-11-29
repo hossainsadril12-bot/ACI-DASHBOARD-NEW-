@@ -161,6 +161,12 @@ export const OOH_HEADINGS: readonly string[] = [
   "Submit Date", "Payment Request Date", "Bill", "Cheque", "Location", "Comments", "Status",
 ];
 export const OOH_EMPTY = "No bills for these filters.";
+export const OOH_NOTE = 'Dates his sheet holds as text are shown as written, in grey. A "check" tag marks a bill whose End date is before its Start date.';
+export const OOH_STATUS_CAPTION = "BDT Mn · status from the colour legend in the sheet";
+export const OOH_VENDOR_CAPTION = "BDT Mn · dark = paid, light = awaiting payment";
+/** The 5.4 subline, with the active version's date (an upload or a Manual Entry save) when there is one. */
+export const oohSubline = (asOf: Date | null): string =>
+  `OOH / billboard bills and their payment status${asOf ? ` · status as of ${dayLabel(asOf)}` : ""} · BDT`;
 export const CHECK_TIP = "End date is before start date in the sheet";
 export const oohCaption = (v: OohView): string => `Same columns as the sheet · newest first · ${v.shown} of ${v.matched} bills`;
 /** The paging button: "Show all N bills", "Show first 60", or none when every bill fits. */

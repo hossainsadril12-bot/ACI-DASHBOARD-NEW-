@@ -1,7 +1,9 @@
+import type { BillboardRow } from "@/lib/ingest/readers/billboard";
 import type { BillingData } from "@/lib/ingest/readers/billing";
-import { BL, billingOverview, vendorStatement, type BillingParams, type Business } from "@/lib/pages/billing";
+import { BL, RAW, billingOverview, billingSheet, vendorStatement, type BillingParams, type Business, type SheetParams } from "@/lib/pages/billing";
+import { oohBills, type OohParams } from "@/lib/pages/ooh-bills";
 
-// A small billing dataset for the 5.1 and 5.2 render tests. The components only render the views; the numbers are the
+// Small datasets for the 5.1 to 5.4 render tests. The components only render the views; the numbers are the
 // builder's own tests' job, so these figures are picked to make the printed text easy to check by hand.
 
 type Cell = BillingData["bl"][number][number];
@@ -42,3 +44,48 @@ export const overviewView = (p: Partial<BillingParams> = {}, business: Business 
 export const vendorView = (p: Partial<BillingParams> = {}, business: Business = null) =>
   vendorStatement({ bl: LINES, businessOf, brandOf, business, params: P(p) });
 export const SALT: Business = { slug: "salt", name: "Salt" };
+
+// ---- 5.3: his Master sheet as it is -------------------------------------------------------------------------------
+
+type RawCell = BillingData["br"]["r"][number][number];
+export const SHEET_HEADINGS = [
+  "SL", "Media/ Vendor", "Business", "Brand", "Month", "Media", "PO Number", "PO Amount (W/H VAT)", "PO Amount (incl. VAT)", "Invoice No", "Bill Amount", "Net Bill",
+  "ASF", "Remittance Tax", "ADD Cost", "VAT", "Unbilled Amount", "Chalan", "Bill qty", "Cheque No", "Remarks", "Location",
+];
+function raw(o: Partial<Record<keyof typeof RAW, RawCell>>): RawCell[] {
+  const r: RawCell[] = Array(24).fill(null);
+  const base = { SL: 1, VENDOR: "Alpha Media", BIZ: "Toiletries", BRAND: "Savlon Soap", MONTH_TEXT: "Aug'26", MEDIA: "TVC", PO: 2601000001, INVOICE: "I1", BIZ_GROUP: "Toiletries", MONTH: "2026-08" };
+  for (const [k, v] of Object.entries({ ...base, ...o })) r[RAW[k as keyof typeof RAW]] = v ?? null;
+  return r;
+}
+/** FY 2026-27: three lines (one from a vendor whose name holds markup); FY 2025-26: one line. */
+export const SHEET_ROWS_FIXTURE: RawCell[][] = [
+  raw({ SL: 1, PO_EX_VAT: 1000.5, PO_AMOUNT: 1150.25, BILLED: 1000, UNBILLED: 150.25, BILL_QTY: 1, REMARKS: "Provision pending", LOCATION: "Dhaka" }),
+  raw({ SL: 2, VENDOR: "Beta Ads", BIZ: "Hygiene", BRAND: "Freedom", MEDIA: "Digital", INVOICE: "D277", PO_AMOUNT: 2000, BILLED: 2000, UNBILLED: 0, VAT: 300, BILL_QTY: 0.3549 }),
+  raw({ SL: 3, VENDOR: "Gamma <b>Ads</b>", BIZ: "Foods", MEDIA: "Print", PO_AMOUNT: 500, UNBILLED: "-", NET_BILL: 1_234_567.891 }),
+  raw({ SL: 4, MONTH: "2025-12", MONTH_TEXT: "Dec'25", PO_AMOUNT: 800, BILLED: 800 }),
+];
+export const SP = (p: Partial<SheetParams> = {}): SheetParams => ({ fy: null, q: null, unbilled: false, all: false, ...p });
+export const sheetView = (p: Partial<SheetParams> = {}, business: Business = null) =>
+  billingSheet({ br: { h: SHEET_HEADINGS, r: SHEET_ROWS_FIXTURE }, businessOf, brandOf, business, params: SP(p) });
+
+// ---- 5.4: the billboard bills ---------------------------------------------------------------------------------------
+
+export const LEGEND = ["Payment Done", "Cheque in Hand", "Finance/Audit", "Bill Error/DOC Problem", "Cheque in Counter"];
+function bill(o: Partial<BillboardRow>): BillboardRow {
+  return {
+    sl0: null, v: "Ittadi Ad", po: "PO-1", bill: "B-1", poa: 0, ba: 0, diff: 0, st: "2026-08-01", en: "2026-08-31", sb: "2026-09-05", pr: null, stR: null, enR: null,
+    biz: "Toiletries", bz: "Toiletries", b: "Savlon Soap", billc: null, chq: null, loc: "Dhaka", cm: "", show: "", status: "Payment Done", sl: 1, ...o,
+  };
+}
+/** FY 2026-27 by submit date: sl 1 to 4; FY 2025-26: sl 5. */
+export const BILLS: BillboardRow[] = [
+  bill({ sl: 1, po: "2412001604", bill: "811/25", poa: 1_000_000, ba: 600_000, diff: 400_000, cm: "First Payment 50%" }),
+  bill({ sl: 2, v: "Visiontec <i>Ltd</i>", biz: "Hygiene", b: "Freedom", poa: 500_000, ba: 500_000, status: "Finance/Audit", st: null, stR: "Aug'25", loc: "Tangail" }),
+  bill({ sl: 3, v: "Visiontec <i>Ltd</i>", biz: "AI", b: "Mustard Oil", poa: 300_000, ba: 200_000, diff: 100_000, status: "Unmarked", st: "2026-04-01", en: "2026-03-31", pr: "2026-10-02" }),
+  bill({ sl: 4, poa: 50_000, ba: 50_000, status: "Cheque in Hand", billc: "Full payment 100%", chq: 1234, sb: null, sbR: "5th Oct", sl0: 4 }),
+  bill({ sl: 5, poa: 7_000, ba: 7_000, sb: "2026-06-30" }),
+];
+export const OP = (p: Partial<OohParams> = {}): OohParams => ({ fy: null, q: null, status: null, all: false, ...p });
+export const oohView = (p: Partial<OohParams> = {}, business: Business = null) =>
+  oohBills({ data: { legend: LEGEND, rows: BILLS }, businessOf, brandOf, business, params: OP(p) });
