@@ -33,7 +33,6 @@ const ROWS: Cell[][] = [
   R({ SL: 5, MONTH: "2025-12", MONTH_TEXT: "Dec'25", PO_AMOUNT: 800, BILLED: 800 }),
   R({ SL: 6, MONTH: null, MONTH_TEXT: "Sometime", PO_AMOUNT: 9, UNBILLED: 9 }),
 ];
-const BR = { h: HEADINGS, r: ROWS };
 
 const BIZ: Record<string, { slug: string; name: string }> = {
   toiletries: { slug: "toiletries", name: "Toiletries" },

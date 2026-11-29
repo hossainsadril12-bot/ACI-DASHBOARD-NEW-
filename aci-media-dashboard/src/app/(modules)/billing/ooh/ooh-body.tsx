@@ -112,9 +112,9 @@ function VendorChart({ view }: { view: OohView }) {
   );
 }
 
-/** A date as "1 Jan 2025", or his original text in grey when it could not be read. */
+/** A date as "1 Jan 2025", or his original text in grey when it could not be read; a screen reader hears "(as written)". */
 function DateText({ d }: { d: OohDate }) {
-  return d.unread ? <span className="text-gray-400">{d.text}</span> : <>{d.text}</>;
+  return d.unread ? <span className="text-gray-500">{d.text}<span className="sr-only"> (as written)</span></span> : <>{d.text}</>;
 }
 
 function BillRow({ r }: { r: OohRow }) {

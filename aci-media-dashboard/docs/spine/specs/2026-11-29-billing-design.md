@@ -153,7 +153,7 @@ Viewer and admin see the same pages. Editing stays in 6.2 Manual Entry.
 
 - Downloads (Phase 5).
 - Editing bills (already in 6.2).
-- Changing the upload de-duplication rules.
+- Changing the upload de-duplication rules. One upload (6.1) note: the PO-spread check now rounds sums of unrounded shares (kept to 6 decimals) instead of summing shares already rounded to whole BDT; same result on his current file, pinned by the answer-key test.
 
 ## Tests
 

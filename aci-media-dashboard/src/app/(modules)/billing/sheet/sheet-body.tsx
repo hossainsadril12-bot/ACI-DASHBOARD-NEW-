@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { TableBody, TableCell, TableHeader, TableHead, TableRow } from "@/components/ui/table";
+import { TableCell, TableHeader, TableHead, TableRow } from "@/components/ui/table";
 import { formatBdt } from "@/lib/pages/channel";
 import {
   SHEET_NOTE, SHEET_TOTALS_LABEL, TABLE_EMPTY, sheetCaption, sheetHref, sheetMoreText, type SheetKind, type SheetView,
 } from "@/lib/pages/billing";
-import { columnClass, labelClass } from "@/lib/pages/billing-sheet-columns";
+import { labelClass } from "@/lib/pages/billing-sheet-columns";
 import { cn } from "@/lib/utils";
 import { LinkGroup, SearchForm } from "../billing-controls";
 import { RIGHT, ScrollTable, TOTAL_CELL } from "../billing-parts";
@@ -13,14 +13,24 @@ import { SheetColumnsMenu, SheetColumnsScope } from "./sheet-columns";
 
 // The 5.3 body: the Search box, All lines | Unbilled only, the Columns menu, then the Billing lines card and the
 // footnote. Only maps billingSheet to markup; every cell text comes from the builder and stays React text. The table is
-// always drawn with all 22 columns; the Columns menu hides some through the scope's classes.
+// always drawn with all 22 columns; the Columns menu hides some through the scope's rules.
+//
+// Show all draws every line (2,956 in his file), so a line is plain <tr> and <td>s: the cells' shared look sits once on
+// the <tbody> (BODY), and a cell carries at most one short class, its alignment or the wrap marker.
 
-const KIND_CLASS: Record<SheetKind, string> = {
-  number: RIGHT,
-  percent: RIGHT,
-  wrap: "min-w-40 whitespace-normal",
-  text: "",
+const KIND_CLASS: Record<SheetKind, string | undefined> = {
+  number: "text-right",
+  percent: "text-right",
+  wrap: "bs-wrap",
+  text: undefined,
 };
+/** The look of every line cell (and the hover of every line), once for the whole body. The totals row is the body's
+ *  last row: it keeps its own background and has no line under it. */
+const BODY = cn(
+  "text-xs [&>tr]:transition-colors [&>tr:not(:last-child):hover]:bg-muted/50",
+  "[&>tr>td]:px-3 [&>tr>td]:py-2 [&>tr>td]:align-middle [&>tr>td]:whitespace-nowrap [&>tr>td]:tabular-nums [&>tr:not(:last-child)>td]:border-b",
+  "[&_td.bs-wrap]:min-w-40 [&_td.bs-wrap]:whitespace-normal",
+);
 
 function Toolbar({ view }: { view: SheetView }) {
   const base = { fy: view.fy, q: view.q, all: view.all };
@@ -55,23 +65,23 @@ function Lines({ view }: { view: SheetView }) {
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   {view.columns.map((c, i) => (
-                    <TableHead key={i} className={cn("sticky top-0 z-20 bg-gray-50", (c.kind === "number" || c.kind === "percent") && "text-right", columnClass(i))}>
+                    <TableHead key={i} className={cn("sticky top-0 z-20 bg-gray-50", (c.kind === "number" || c.kind === "percent") && "text-right")}>
                       {c.heading}
                     </TableHead>
                   ))}
                 </TableRow>
               </TableHeader>
-              <TableBody className="text-xs">
+              <tbody className={BODY}>
                 {view.rows.map((r, n) => (
-                  <TableRow key={n} data-testid="bs-row">
+                  <tr key={n} data-testid="bs-row">
                     {r.map((cell, i) => (
-                      <TableCell key={i} className={cn("border-b py-2", KIND_CLASS[view.columns[i].kind], columnClass(i))}>{cell}</TableCell>
+                      <td key={i} className={KIND_CLASS[view.columns[i].kind]}>{cell}</td>
                     ))}
-                  </TableRow>
+                  </tr>
                 ))}
                 <TableRow data-testid="bs-total-row" className="bg-gray-200 font-semibold text-gray-900 hover:bg-gray-200">
                   {view.columns.map((c, i) => (
-                    <TableCell key={i} className={cn("py-2", TOTAL_CELL, c.kind === "number" && RIGHT, columnClass(i))}>
+                    <TableCell key={i} className={cn("py-2", TOTAL_CELL, c.kind === "number" && RIGHT)}>
                       {c.kind === "number"
                         ? formatBdt(view.totals[i] ?? 0)
                         // The label sits in every text column; the scope shows it in the first one still shown.
@@ -79,7 +89,7 @@ function Lines({ view }: { view: SheetView }) {
                     </TableCell>
                   ))}
                 </TableRow>
-              </TableBody>
+              </tbody>
             </ScrollTable>
           </SheetColumnsScope>
         )}

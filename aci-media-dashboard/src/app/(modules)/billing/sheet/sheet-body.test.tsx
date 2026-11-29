@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SHEET_NOTE, SHEET_NUMBER_COLUMNS, TABLE_EMPTY } from "@/lib/pages/billing";
-import { columnClass, labelClass } from "@/lib/pages/billing-sheet-columns";
+import { readBilling } from "@/lib/ingest/readers/billing";
+import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
+import { openWorkbook } from "@/lib/ingest/workbook";
+import { SHEET_NOTE, SHEET_NUMBER_COLUMNS, TABLE_EMPTY, billingSheet } from "@/lib/pages/billing";
+import { SHEET_HIDE_RULES, labelClass } from "@/lib/pages/billing-sheet-columns";
 import { BillingControls } from "../billing-controls";
 import { allByTestId, byTestId, cellTags, headings, rows, text } from "../test-html";
 import { SALT, SHEET_HEADINGS, sheetView } from "../test-view";
@@ -17,7 +20,7 @@ vi.mock("next/link", () => ({
 // The 5.3 components only render billingSheet; these check the markup contract.
 
 const render = (v = sheetView()) => renderToStaticMarkup(<SheetBody view={v} />);
-const amp = (s: string) => s.replace(/&amp;/g, "&");
+const amp = (s: string) => s.replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
 describe("5.3 FY form", () => {
   it("is a GET form to /billing/sheet that keeps the search and the Unbilled only switch", () => {
@@ -83,14 +86,19 @@ describe("SheetBody (5.3)", () => {
     ]);
     expect(lines[2][1]).toBe("Gamma <b>Ads</b>"); // his text stays text
     expect(card).not.toContain("<b>Ads");
+    // Each line cell is a bare <td>, with at most one short class: the number columns' alignment or the wrap marker.
     const tags = cellTags(allByTestId(card, "bs-row")[0]);
-    for (const i of SHEET_NUMBER_COLUMNS) expect(tags[i], String(i)).toMatch(/text-right/);
-    expect(tags[18]).toMatch(/text-right/);
-    expect(tags[1]).not.toMatch(/text-right/);
-    for (const i of [20, 21]) expect(tags[i]).toMatch(/whitespace-normal/);
+    tags.forEach((t, i) => {
+      const want = SHEET_NUMBER_COLUMNS.includes(i) || i === 18 ? '<td class="text-right">' : i === 20 || i === 21 ? '<td class="bs-wrap">' : "<td>";
+      expect(t, String(i)).toBe(want);
+    });
+    // The shared look sits once on the body: padding, the line under each row, no wrapping except the wrap columns.
+    const body = amp(card.match(/<tbody[^>]*class="([^"]*)"/)![1]).split(" ");
+    for (const c of ["[&>tr>td]:px-3", "[&>tr>td]:py-2", "[&>tr>td]:whitespace-nowrap", "[&>tr>td]:tabular-nums", "[&>tr:not(:last-child)>td]:border-b",
+      "[&_td.bs-wrap]:min-w-40", "[&_td.bs-wrap]:whitespace-normal"]) expect(body, c).toContain(c);
   });
 
-  it("gives every heading and cell its column's class, so the Columns menu can hide it without changing the markup", () => {
+  it("hides columns from the scope by position, so no heading or cell carries a column class", () => {
     const card = byTestId(render(), "bs-table")!;
     const head = card.match(/<thead[\s\S]*?<\/thead>/)![0];
     const th = cellTags(head);
@@ -98,12 +106,26 @@ describe("SheetBody (5.3)", () => {
     const total = cellTags(byTestId(card, "bs-total-row")!);
     for (const tags of [th, row, total]) {
       expect(tags).toHaveLength(22);
-      tags.forEach((t, i) => expect(amp(t.match(/class="([^"]*)"/)![1]).split(" "), String(i)).toContain(columnClass(i)));
+      for (const t of tags) expect(t).not.toContain("bs-hide");
     }
+    const scope = amp(byTestId(render(), "bs-scope")!.match(/^<div[^>]*>/)![0]);
+    expect(scope).toContain(SHEET_HIDE_RULES);
     // The totals row stays in sight at the foot of the 640px scroller, on a solid background, like the sticky header.
     for (const t of total) expect(t).toMatch(/class="[^"]*\bsticky bottom-0\b[^"]*\bbg-gray-200\b/);
     // The scope around the table starts with every column shown; the totals label sits in the SL column.
-    expect(byTestId(render(), "bs-scope")).toMatch(/^<div data-testid="bs-scope" class="bs-label-0"/);
+    expect(scope).toMatch(/class="[^"]* bs-label-0"/);
+    expect(scope).not.toMatch(/ bs-hide-\d/);
+  });
+
+  it("keeps Show all light: 100 lines take under 60 KB of markup, the whole body under 80 KB", () => {
+    const v = sheetView();
+    const many = { ...v, rows: Array.from({ length: 100 }, (_, n) => v.rows[n % v.rows.length]), shown: 100, matched: 100 };
+    const html = render(many);
+    const lines = allByTestId(html, "bs-row");
+    expect(lines, "positive control: 100 lines drawn").toHaveLength(100);
+    // About 540 bytes a line today; a class on every cell would add 22 times its length to each line.
+    expect(Buffer.byteLength(lines.join(""))).toBeLessThan(60_000);
+    expect(Buffer.byteLength(html)).toBeLessThan(80_000);
   });
 
   it("totals row: the label in each text column (shown in the first shown one) and whole-number totals under the 9 number columns", () => {
@@ -137,4 +159,15 @@ describe("SheetBody (5.3)", () => {
     expect(text(card)).toContain("0 of 0 lines shown");
     expect(byTestId(card, "bs-row")).toBeNull();
   });
+});
+
+describe.skipIf(!hasClientFiles)("SheetBody (5.3) with his billing file", () => {
+  it("All years, Show all: every one of his 2,956 lines in under 3 MB of markup", () => {
+    const br = readBilling(openWorkbook(new Uint8Array(clientFile("Dashboard_Media_Final_Fixed_26th_October_2026.xlsx")))).data.br;
+    const v = billingSheet({ br, businessOf: () => null, brandOf: () => null, business: null, params: { fy: "all", q: null, unbilled: false, all: true } });
+    expect(v.rows, "positive control: every line shown").toHaveLength(2956);
+    const bytes = Buffer.byteLength(render(v));
+    console.log(`5.3 fy=all&all=1 markup: ${bytes} bytes`);
+    expect(bytes).toBeLessThan(3_000_000);
+  }, 120_000);
 });

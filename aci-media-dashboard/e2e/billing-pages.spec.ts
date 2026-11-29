@@ -218,6 +218,10 @@ test("his billing and billboard files on 5.1 to 5.4: cards, statement, sheet tot
     expect(cell.y + cell.height, "the totals row ends inside the scroller").toBeLessThanOrEqual(box.y + box.height + 1);
     await page.evaluate(() => window.scrollTo(0, 0));
     await shot(page, "5.3-sheet-all-years-1280");
+    // Show all draws every one of his lines; the page's HTML stays light (each cell is a bare <td>).
+    const allHtml = await (await page.request.get("/billing/sheet?fy=all&all=1")).text();
+    expect(allHtml, "positive control: every line is in the page").toContain(`${bl.sheetRows} of ${bl.sheetRows} lines shown`);
+    console.log(`5.3 fy=all&all=1 HTML: ${Buffer.byteLength(allHtml)} bytes`);
 
     // 5. A vendor name in the Search box narrows the lines to his rows that hold it.
     const q = bl.topVendor;
@@ -274,13 +278,19 @@ test("his billing and billboard files on 5.1 to 5.4: cards, statement, sheet tot
     await expect(page.getByTestId("ob-table")).toContainText(`${Math.min(bb.open, 60)} of ${bb.open} bills`);
     await expect(page.getByTestId("ob-table").getByRole("link", { name: "Not yet paid", exact: true })).toHaveAttribute("aria-current", "page");
 
-    // 8. Phone width: 5.1 and 5.4 do not scroll sideways; their tables scroll inside their cards.
+    // 8. Phone width: 5.1 to 5.4 do not scroll sideways; their tables scroll inside their cards.
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/billing/overview?fy=all");
     await expect(cardOf("bo", "po")).toContainText(mn(bl.po));
     await noSideScroll(page);
     await valuesOnOneLine(page, "bo", ["po", "billed", "unbilled", "asf"]);
     await shot(page, "5.1-overview-phone-375");
+    await page.goto("/billing/vendors");
+    await expect(page.getByTestId("vs-statement")).toContainText(`${bl.topVendor} · statement · FY `);
+    await noSideScroll(page);
+    await page.goto("/billing/sheet?fy=all");
+    await expect(page.getByTestId("bs-table")).toContainText(`100 of ${bl.sheetRows} lines shown`);
+    await noSideScroll(page);
     await page.goto("/billing/ooh?fy=all");
     await expect(cardOf("ob", "bills").locator("p").nth(1)).toHaveText(String(bb.bills));
     await noSideScroll(page);

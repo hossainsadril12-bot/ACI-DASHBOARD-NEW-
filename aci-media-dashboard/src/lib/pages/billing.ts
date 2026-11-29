@@ -5,6 +5,7 @@ import { normName } from "@/lib/names-normal";
 import {
   matchesSearch, parseFlag, parseFy, parseSearch, plural, query, resolveFy, str, type FyChoice, type SearchParams,
 } from "@/lib/pages/billing-params";
+import { RAW, SHEET_COLUMN_COUNT, SHEET_NUMBER_COLUMNS } from "@/lib/pages/billing-sheet-shape";
 import { formatBdt } from "@/lib/pages/channel";
 import { formatMn } from "@/lib/pages/fy-spend";
 import { r6, sum, tidy } from "@/lib/pages/numbers";
@@ -287,16 +288,8 @@ export function vendorStatement(input: BillingInput): VendorView {
 
 // ---- 5.3 Media Billing Data Sheet ----------------------------------------------------------------------------------
 
-/** The `br.r` columns: his 22 Master columns as readBilling keeps them, then the reader's two hidden fields. */
-export const RAW = {
-  SL: 0, VENDOR: 1, BIZ: 2, BRAND: 3, MONTH_TEXT: 4, MEDIA: 5, PO: 6, PO_EX_VAT: 7, PO_AMOUNT: 8, INVOICE: 9, BILLED: 10, NET_BILL: 11,
-  ASF: 12, REMIT_TAX: 13, ADD_COST: 14, VAT: 15, UNBILLED: 16, CHALAN: 17, BILL_QTY: 18, CHEQUE: 19, REMARKS: 20, LOCATION: 21,
-  BIZ_GROUP: 22, // his fixed grouping; not used (the catalog decides)
-  MONTH: 23, // "YYYY-MM", or null when the month text can't be read
-} as const;
-const SHEET_COLS = 22;
-/** The 9 amount columns: right-aligned, grouped, and totalled. */
-export const SHEET_NUMBER_COLUMNS: readonly number[] = [RAW.PO_EX_VAT, RAW.PO_AMOUNT, RAW.BILLED, RAW.NET_BILL, RAW.ASF, RAW.REMIT_TAX, RAW.ADD_COST, RAW.VAT, RAW.UNBILLED];
+// RAW (the `br.r` columns) and the 9 amount columns live in billing-sheet-shape, which the Columns menu shares.
+export { RAW, SHEET_NUMBER_COLUMNS };
 export const SHEET_ROWS = 100;
 
 export type SheetKind = "number" | "percent" | "wrap" | "text";
@@ -358,7 +351,7 @@ export function billingSheet(input: SheetInput): SheetView {
   for (const r of br.r) { const m = monthOfRaw(r); if (m) ys.add(fyOfMonth(m)); }
   const years = [...ys].sort((a, b) => b - a);
   const fy = resolveFy(params.fy, years);
-  const columns = Array.from({ length: SHEET_COLS }, (_, i) => ({ heading: br.h[i] ?? "", kind: sheetKind(i) }));
+  const columns = Array.from({ length: SHEET_COLUMN_COUNT }, (_, i) => ({ heading: br.h[i] ?? "", kind: sheetKind(i) }));
 
   const matched: RawCell[][] = [];
   for (const r of br.r) {
@@ -371,7 +364,7 @@ export function billingSheet(input: SheetInput): SheetView {
     if (params.unbilled && !(typeof u === "number" && u > 0)) continue;
     const rawBrand = text(r[RAW.BRAND]);
     const brand = rawBrand ? input.brandOf(rawBrand)?.name ?? rawBrand : "";
-    const shown = r.slice(0, SHEET_COLS);
+    const shown = r.slice(0, SHEET_COLUMN_COUNT);
     shown[RAW.BIZ] = biz?.name ?? rawBiz;
     shown[RAW.BRAND] = brand;
     const searched = [RAW.VENDOR, RAW.MEDIA, RAW.PO, RAW.INVOICE, RAW.REMARKS, RAW.LOCATION].map((i) => text(r[i]));

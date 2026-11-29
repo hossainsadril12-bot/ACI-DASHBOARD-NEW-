@@ -1,11 +1,12 @@
-import { SHEET_NUMBER_COLUMNS } from "@/lib/pages/billing";
+import { SHEET_COLUMN_COUNT, SHEET_NUMBER_COLUMNS } from "./billing-sheet-shape";
 
 // The 5.3 Columns menu: which of the 22 sheet columns this browser hides. Columns are kept by number (0 to 21), since
 // the headings follow his file. The table is always drawn with every column; a column is hidden by a class on a scope
-// around it (`bs-hide-N`), so the server markup never changes with the ticks.
+// around it (`bs-hide-N`), so the server markup never changes with the ticks. The scope's own rules hide the Nth cell
+// of every row, so no cell carries a class for it (Show all draws thousands of rows).
 
+export { SHEET_COLUMN_COUNT };
 export const SHEET_COLUMNS_KEY = "aci-billing-sheet-columns";
-export const SHEET_COLUMN_COUNT = 22;
 
 const isColumn = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) < SHEET_COLUMN_COUNT;
 const inOrder = (xs: Iterable<number>) => [...new Set(xs)].sort((a, b) => a - b);
@@ -50,13 +51,18 @@ export function toggleSheetColumn(hidden: readonly number[], i: number, on: bool
   return next.length >= SHEET_COLUMN_COUNT ? [...hidden] : next;
 }
 
-// Written out in full so Tailwind finds every class in the source.
-const COLUMN_CLASSES = [
-  "[.bs-hide-0_&]:hidden", "[.bs-hide-1_&]:hidden", "[.bs-hide-2_&]:hidden", "[.bs-hide-3_&]:hidden", "[.bs-hide-4_&]:hidden", "[.bs-hide-5_&]:hidden",
-  "[.bs-hide-6_&]:hidden", "[.bs-hide-7_&]:hidden", "[.bs-hide-8_&]:hidden", "[.bs-hide-9_&]:hidden", "[.bs-hide-10_&]:hidden", "[.bs-hide-11_&]:hidden",
-  "[.bs-hide-12_&]:hidden", "[.bs-hide-13_&]:hidden", "[.bs-hide-14_&]:hidden", "[.bs-hide-15_&]:hidden", "[.bs-hide-16_&]:hidden", "[.bs-hide-17_&]:hidden",
-  "[.bs-hide-18_&]:hidden", "[.bs-hide-19_&]:hidden", "[.bs-hide-20_&]:hidden", "[.bs-hide-21_&]:hidden",
-];
+/** The scope's rules, one per column: while the scope carries `bs-hide-N`, the (N+1)th heading and cell of every row
+ *  is hidden. Written out in full so Tailwind finds every class in the source. */
+export const SHEET_HIDE_RULES = [
+  "[&.bs-hide-0_tr>:nth-child(1)]:hidden", "[&.bs-hide-1_tr>:nth-child(2)]:hidden", "[&.bs-hide-2_tr>:nth-child(3)]:hidden",
+  "[&.bs-hide-3_tr>:nth-child(4)]:hidden", "[&.bs-hide-4_tr>:nth-child(5)]:hidden", "[&.bs-hide-5_tr>:nth-child(6)]:hidden",
+  "[&.bs-hide-6_tr>:nth-child(7)]:hidden", "[&.bs-hide-7_tr>:nth-child(8)]:hidden", "[&.bs-hide-8_tr>:nth-child(9)]:hidden",
+  "[&.bs-hide-9_tr>:nth-child(10)]:hidden", "[&.bs-hide-10_tr>:nth-child(11)]:hidden", "[&.bs-hide-11_tr>:nth-child(12)]:hidden",
+  "[&.bs-hide-12_tr>:nth-child(13)]:hidden", "[&.bs-hide-13_tr>:nth-child(14)]:hidden", "[&.bs-hide-14_tr>:nth-child(15)]:hidden",
+  "[&.bs-hide-15_tr>:nth-child(16)]:hidden", "[&.bs-hide-16_tr>:nth-child(17)]:hidden", "[&.bs-hide-17_tr>:nth-child(18)]:hidden",
+  "[&.bs-hide-18_tr>:nth-child(19)]:hidden", "[&.bs-hide-19_tr>:nth-child(20)]:hidden", "[&.bs-hide-20_tr>:nth-child(21)]:hidden",
+  "[&.bs-hide-21_tr>:nth-child(22)]:hidden",
+].join(" ");
 const LABEL_CLASSES = [
   "hidden [.bs-label-0_&]:inline", "hidden [.bs-label-1_&]:inline", "hidden [.bs-label-2_&]:inline", "hidden [.bs-label-3_&]:inline",
   "hidden [.bs-label-4_&]:inline", "hidden [.bs-label-5_&]:inline", "hidden [.bs-label-6_&]:inline", "hidden [.bs-label-7_&]:inline",
@@ -66,8 +72,6 @@ const LABEL_CLASSES = [
   "hidden [.bs-label-20_&]:inline", "hidden [.bs-label-21_&]:inline",
 ];
 
-/** The class on every cell of column `i`: hidden while the scope carries `bs-hide-i`. */
-export const columnClass = (i: number): string => COLUMN_CLASSES[i];
 /** The class on the totals label in text column `i`: shown only while the scope carries `bs-label-i`. */
 export const labelClass = (i: number): string => LABEL_CLASSES[i];
 

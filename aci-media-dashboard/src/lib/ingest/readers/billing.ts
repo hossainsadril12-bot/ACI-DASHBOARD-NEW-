@@ -53,7 +53,9 @@ export function readBilling(wb: Workbook): ReadResult<BillingData> {
     }
   }
 
-  // PO-level unbilled spread: several invoices on one PO whose PO amounts agree.
+  // PO-level unbilled spread: several invoices on one PO whose PO amounts agree. Since the shares above are kept to 6
+  // decimals, the check rounds each invoice's sum of unrounded shares (his JS summed shares already rounded to whole
+  // BDT). Same result on his current file; the answer-key test pins it.
   const pog = new Map<Cell, Map<Cell, Cell[][]>>();
   out.forEach((o) => {
     if (!pog.has(o[7])) pog.set(o[7], new Map());

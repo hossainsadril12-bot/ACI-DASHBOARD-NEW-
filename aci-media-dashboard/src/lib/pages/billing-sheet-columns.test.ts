@@ -1,6 +1,8 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  SHEET_COLUMNS_KEY, SHEET_COLUMN_COUNT, columnClass, labelClass, parseSheetHidden, readSheetColumns, scopeClass, toggleSheetColumn, writeSheetColumns,
+  SHEET_COLUMNS_KEY, SHEET_COLUMN_COUNT, SHEET_HIDE_RULES, labelClass, parseSheetHidden, readSheetColumns, scopeClass, toggleSheetColumn, writeSheetColumns,
 } from "./billing-sheet-columns";
 
 // The 5.3 Columns menu: which of the 22 sheet columns are hidden, remembered in this browser.
@@ -53,10 +55,10 @@ describe("5.3 Columns: ticking", () => {
 });
 
 describe("5.3 Columns: CSS classes", () => {
-  it("each column has its own class that hides it under the scope's bs-hide-N class", () => {
-    expect(columnClass(0)).toBe("[.bs-hide-0_&]:hidden");
-    expect(columnClass(21)).toBe("[.bs-hide-21_&]:hidden");
-    expect(new Set(Array.from({ length: 22 }, (_, i) => columnClass(i))).size).toBe(22);
+  it("the scope's rules hide column N's heading and cells by position while the scope carries bs-hide-N", () => {
+    const rules = SHEET_HIDE_RULES.split(" ");
+    expect(rules).toHaveLength(22);
+    rules.forEach((r, i) => expect(r, String(i)).toBe(`[&.bs-hide-${i}_tr>:nth-child(${i + 1})]:hidden`));
   });
   it("the totals label shows in the first shown text column", () => {
     expect(labelClass(0)).toBe("hidden [.bs-label-0_&]:inline");
@@ -65,5 +67,20 @@ describe("5.3 Columns: CSS classes", () => {
     // Number columns (7, 8, 10 to 16) never hold the label; Bill qty (18) and the other text columns can.
     expect(scopeClass([0, 1, 2, 3, 4, 5, 6, 9, 17])).toBe("bs-hide-0 bs-hide-1 bs-hide-2 bs-hide-3 bs-hide-4 bs-hide-5 bs-hide-6 bs-hide-9 bs-hide-17 bs-label-18");
     expect(scopeClass([0, 1, 2, 3, 4, 5, 6, 9, 17, 18, 19, 20, 21])).toBe("bs-hide-0 bs-hide-1 bs-hide-2 bs-hide-3 bs-hide-4 bs-hide-5 bs-hide-6 bs-hide-9 bs-hide-17 bs-hide-18 bs-hide-19 bs-hide-20 bs-hide-21");
+  });
+});
+
+describe("5.3 Columns: browser bundle", () => {
+  // The Columns menu is a client island; its helpers must not pull the billing builders into the browser.
+  const src = (f: string) => fs.readFileSync(path.resolve("src", f), "utf8");
+  const imports = (f: string) => [...src(f).matchAll(/^import[^;]*?from\s+"([^"]+)"/gm)].map((m) => m[1]);
+  it("the menu's helpers import only the sheet's shape, which imports nothing", () => {
+    expect(imports("lib/pages/billing-sheet-columns.ts")).toEqual(["./billing-sheet-shape"]);
+    expect(src("lib/pages/billing-sheet-shape.ts")).not.toMatch(/^\s*(import|export [^;]* from)\b/m);
+  });
+  it("the menu itself imports nothing from billing.ts", () => {
+    const mine = imports("app/(modules)/billing/sheet/sheet-columns.tsx");
+    expect(mine, "positive control: it does use the helpers").toContain("@/lib/pages/billing-sheet-columns");
+    expect(mine.filter((m) => /pages\/billing$/.test(m))).toEqual([]);
   });
 });
