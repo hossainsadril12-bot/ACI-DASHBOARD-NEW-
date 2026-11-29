@@ -92,7 +92,7 @@ describe("applyBillChange", () => {
     expect(data.rows.map((r) => r.sl)).toEqual([1, 2, 3]);
     expect(data.rows[2]).toEqual({
       sl0: null, v: "Vendor C", po: "PO-3", bill: "B-3", poa: 1000, ba: 800, diff: 200, st: "2026-07-01", en: null, sb: "2026-08-02", pr: null,
-      stR: null, enR: null, biz: "AI", bz: "Others", b: "Savlon", billc: "", chq: "", loc: "Gulshan", cm: "", show: "", status: "Finance/Audit", sl: 3,
+      stR: null, enR: null, sbR: null, prR: null, biz: "AI", bz: "Others", b: "Savlon", billc: "", chq: "", loc: "Gulshan", cm: "", show: "", status: "Finance/Audit", sl: 3,
     });
     expect(summary).toBe("Added bill B-3 · Vendor C · Finance/Audit");
     expect(data.legend).toEqual(["Payment Done", "Finance/Audit"]);
@@ -100,6 +100,15 @@ describe("applyBillChange", () => {
   it("makes blank PO and Bill amounts 0, and keeps a typed Bill Difference", () => {
     expect(applyBillChange(null, { op: "add", bill: input({ poa: null, ba: null }) }, same).data.rows[0]).toMatchObject({ poa: 0, ba: 0, diff: 0 });
     expect(applyBillChange(null, { op: "add", bill: input({ diff: 50 }) }, same).data.rows[0].diff).toBe(50);
+  });
+  it("keeps the stored legend colours on every add, edit and delete; a version stored without them stays without", () => {
+    const colors = { "Payment Done": "#ffff00", "Finance/Audit": "#fbd4b4" };
+    const withColors = (): BillboardData => ({ ...base(), legendColors: colors });
+    for (const change of [{ op: "add", bill: input() }, { op: "edit", sl: 1, bill: input() }, { op: "delete", sl: 2 }] as const) {
+      expect(applyBillChange(withColors(), change, same).data.legendColors, change.op).toEqual(colors);
+      expect(applyBillChange(base(), change, same).data, change.op).not.toHaveProperty("legendColors");
+    }
+    expect(applyBillChange(null, { op: "add", bill: input() }, same).data).not.toHaveProperty("legendColors");
   });
   it("starts from his five standard statuses when nothing was uploaded", () => {
     const { data } = applyBillChange(null, { op: "add", bill: input() }, same);
@@ -133,6 +142,17 @@ describe("applyBillChange", () => {
     expect(kept.stR).toBe("12..3.26");
     const typed = applyBillChange(base(), { op: "edit", sl: 1, bill: input({ st: "2026-07-01" }) }, same).data.rows[0];
     expect(typed.stR).toBeNull();
+  });
+  it("does the same for the Submit and Payment Request text, and takes a bill stored before that text was kept", () => {
+    const stored = base();
+    stored.rows[0] = row(1, { sbR: "Sometime", prR: "Amborkhana, Sylhet" });
+    const kept = applyBillChange(stored, { op: "edit", sl: 1, bill: input({ sb: "", pr: "" }) }, same).data.rows[0];
+    expect([kept.sbR, kept.prR]).toEqual(["Sometime", "Amborkhana, Sylhet"]);
+    const typed = applyBillChange(stored, { op: "edit", sl: 1, bill: input({ sb: "2026-08-02", pr: "2026-08-03" }) }, same).data.rows[0];
+    expect([typed.sbR, typed.prR]).toEqual([null, null]);
+    expect("prR" in row(2)).toBe(false); // positive control: an old stored bill has no such fields
+    const old = applyBillChange(base(), { op: "edit", sl: 2, bill: input({ sb: "", pr: "" }) }, same).data.rows[1];
+    expect([old.sbR, old.prR]).toEqual([null, null]);
   });
   it("deletes a bill by SL and renumbers the rest from 1", () => {
     const { data, summary } = applyBillChange(base(), { op: "delete", sl: 1 }, same);

@@ -26,11 +26,10 @@ test("every sidebar link opens its page; unbuilt pages name their file", async (
   }
 });
 
-test("the admin gets the upload card link, and it opens that card", async ({ page }) => {
-  await page.goto("/billing/overview");
-  await page.getByRole("link", { name: "Open its upload card" }).click();
-  await expect(page).toHaveURL(/\/data-entry#card-billing$/);
-  await expect(page.locator("#card-billing")).toBeInViewport();
+test("an unbuilt page with no upload card names its file and gives the admin no upload link", async ({ page }) => {
+  await page.goto("/ooh");
+  await expect(page.getByText("It will read: the Billboard master sheet").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open its upload card" })).toHaveCount(0);
 });
 
 for (const [url, title, testIds] of [
@@ -98,10 +97,31 @@ test("4.1 Electronic Media with no data names its file; the admin can open the c
   await expect(page.locator("#card-channel")).toBeInViewport();
 });
 
+for (const [url, title, file, card, testIds] of [
+  ["/billing/overview", "5.1 Billing Overview", "Dashboard Media Final", "billing", ["bo-card-po", "bo-chart-fy", "bo-table-media"]],
+  ["/billing/vendors", "5.2 Vendor Statement", "Dashboard Media Final", "billing", ["vs-card-po", "vs-statement", "vs-vendors"]],
+  ["/billing/sheet", "5.3 Media Billing Data Sheet", "Dashboard Media Final", "billing", ["bs-table", "bs-total-row", "bs-columns"]],
+  ["/billing/ooh", "5.4 OOH Media Bill Details", "Billboard Billing Status", "billboard",
+    ["ob-card-bills", "ob-card-po", "ob-card-bill", "ob-card-awaiting", "ob-card-balance", "ob-chart-status", "ob-chart-vendor", "ob-table", "ob-total-row"]],
+] as const) {
+  test(`${title} with no data names its file; the admin can open the ${card} card`, async ({ page }) => {
+    await page.goto(url);
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expect(page.getByText("No data yet")).toBeVisible();
+    await expect(page.getByText(`This page needs the ${file} file.`)).toBeVisible();
+    for (const id of testIds) await expect(page.getByTestId(id)).toHaveCount(0);
+    await expect(page.getByRole("combobox", { name: /Financial year/ })).toHaveCount(0);
+    await expect(page.getByRole("searchbox", { name: "Search" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Upload it" }).click();
+    await expect(page).toHaveURL(new RegExp(`/data-entry#card-${card}$`));
+    await expect(page.locator(`#card-${card}`)).toBeInViewport();
+  });
+}
+
 test.describe("viewer", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
   test("sees the being-built note with no upload link", async ({ page }) => {
-    await page.goto("/billing/overview");
+    await page.goto("/ooh");
     await expect(page.getByText("This page is being built.").first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Open its upload card" })).toHaveCount(0);
   });
@@ -109,6 +129,18 @@ test.describe("viewer", () => {
     test(`sees ${name} has no data yet, with no upload link`, async ({ page }) => {
       await page.goto(url);
       await expect(page.getByText("This page needs the Digital file.")).toBeVisible();
+      await expect(page.getByText("Not uploaded yet. The admin uploads it in Data Entry.")).toBeVisible();
+      await expect(page.getByRole("link", { name: "Upload it" })).toHaveCount(0);
+    });
+  }
+  for (const [url, name, file] of [
+    ["/billing/overview", "5.1 Billing Overview", "Dashboard Media Final"],
+    ["/billing/sheet", "5.3 Media Billing Data Sheet", "Dashboard Media Final"],
+    ["/billing/ooh", "5.4 OOH Media Bill Details", "Billboard Billing Status"],
+  ] as const) {
+    test(`sees ${name} has no data yet, with no upload link`, async ({ page }) => {
+      await page.goto(url);
+      await expect(page.getByText(`This page needs the ${file} file.`)).toBeVisible();
       await expect(page.getByText("Not uploaded yet. The admin uploads it in Data Entry.")).toBeVisible();
       await expect(page.getByRole("link", { name: "Upload it" })).toHaveCount(0);
     });
@@ -154,5 +186,12 @@ test.describe("phone", () => {
     await expect(drawer).toBeHidden();
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(width).toBeLessThanOrEqual(375);
+  });
+  test("5.3 and 5.4 with no data have no sideways scroll", async ({ page }) => {
+    for (const url of ["/billing/sheet", "/billing/ooh"]) {
+      await page.goto(url);
+      await expect(page.getByText("No data yet")).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), url).toBeLessThanOrEqual(375);
+    }
   });
 });

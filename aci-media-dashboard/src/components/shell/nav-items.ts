@@ -39,10 +39,10 @@ export const PRD_SECTIONS: readonly PrdSection[] = [
     page("4.3", "Press & Radio", "/channel/press-radio", CHANNEL, "channel", false, true),
   ] },
   { code: "5", label: "Billing & Statement", pages: [
-    page("5.1", "Billing Overview", "/billing/overview", BILLING, "billing", true),
-    page("5.2", "Vendor Statement", "/billing/vendors", BILLING, "billing", true),
-    page("5.3", "Media Billing Data Sheet", "/billing/sheet", BILLING, "billing", true),
-    page("5.4", "OOH Media Bill Details", "/billing/ooh", "the Billboard Billing Status file, or Manual Entry", "billboard", true),
+    page("5.1", "Billing Overview", "/billing/overview", BILLING, "billing", true, true),
+    page("5.2", "Vendor Statement", "/billing/vendors", BILLING, "billing", true, true),
+    page("5.3", "Media Billing Data Sheet", "/billing/sheet", BILLING, "billing", true, true),
+    page("5.4", "OOH Media Bill Details", "/billing/ooh", "the Billboard Billing Status file, or Manual Entry", "billboard", true, true),
   ] },
   { code: "6", label: "Data Entry", pages: [
     page("6.1", "Upload Data", "/data-entry", null, null, false, true),

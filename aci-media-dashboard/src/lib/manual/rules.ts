@@ -118,12 +118,16 @@ function billRow(input: BillInput, prev: BillboardRow | null, biz: string, statu
   const day = (s: string) => s.trim() || null;
   const st = day(input.st);
   const en = day(input.en);
+  const sb = day(input.sb);
+  const pr = day(input.pr);
   return {
     sl0: prev ? prev.sl0 : null,
     v: input.v.trim(), po: input.po.trim(), bill: input.bill.trim(), poa, ba, diff: round(input.diff ?? poa - ba, 2),
-    st, en, sb: day(input.sb), pr: day(input.pr),
-    // the sheet's unreadable date text stays until the admin types a real date there
+    st, en, sb, pr,
+    // the sheet's unreadable date text stays until the admin types a real date there (a bill stored before sbR and prR
+    // were kept has none)
     stR: !st && prev && prev.st === null ? prev.stR : null, enR: !en && prev && prev.en === null ? prev.enR : null,
+    sbR: !sb && prev && prev.sb === null ? prev.sbR ?? null : null, prR: !pr && prev && prev.pr === null ? prev.prR ?? null : null,
     biz, bz: businessGroup(biz), b: input.b.trim(), billc: input.billc.trim(), chq: input.chq.trim(),
     loc: input.loc.trim(), cm: input.cm.trim(), show: prev ? prev.show : "", status, sl: 0,
   };
@@ -166,7 +170,9 @@ export function applyBillChange(
     }
   }
   const head = row.bill ? `${verb} bill ${row.bill}` : `${verb} bill`;
-  return { data: { legend, rows: rows.map((r, i) => ({ ...r, sl: i + 1 })) }, summary: [head, row.v, row.status].join(" · ") };
+  // The legend colours stay as stored; a version stored before they were kept has none (the 5.4 page then uses its own).
+  const colors = data?.legendColors ? { legendColors: { ...data.legendColors } } : {};
+  return { data: { legend, ...colors, rows: rows.map((r, i) => ({ ...r, sl: i + 1 })) }, summary: [head, row.v, row.status].join(" · ") };
 }
 
 export function billboardVersion(data: BillboardData, summary: string): ManualVersion<BillboardData> {
