@@ -50,8 +50,17 @@ describe("Detail", () => {
     for (const n of ["cat", "cmonth", "focus"]) expect(select(n)).toMatch(/class="[^"]*\bh-10\b/);
     expect(form).toMatch(/<label[^>]*>[\s\S]*?Category[\s\S]*?<select[^>]*name="cat"/);
     expect(form).toMatch(/<label[^>]*>[\s\S]*?Month[\s\S]*?<select[^>]*name="cmonth"/);
+    expect(select("cmonth")).toMatch(/aria-label="Detail month"/);
     expect(form).toMatch(/<label[^>]*>[\s\S]*?Focus brand[\s\S]*?<select[^>]*name="focus"/);
-    expect(form).toMatch(/<button type="submit" class="[^"]*\bh-10\b[^"]*">Show<\/button>/);
+    expect(form).toMatch(/<button type="submit" aria-label="Show detail" class="[^"]*\bh-10\b[^"]*">Show<\/button>/);
+  });
+
+  it("the GRP and SOV charts each take a full-width row, never two to a row", () => {
+    const html = render();
+    expect(html).not.toMatch(/\b(sm|md|lg|xl|2xl):grid-cols-2\b/);
+    const grp = html.indexOf('data-testid="atl-grp-chart"'), sov = html.indexOf('data-testid="atl-sov-chart"');
+    expect(grp).toBeGreaterThan(0);
+    expect(sov).toBeGreaterThan(grp);
   });
 
   it("six cards for the focus brand and month", () => {

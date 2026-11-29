@@ -30,16 +30,18 @@ export function GrpChart({ detail }: { detail: Detail }) {
         <CardTitle>{`${detail.focus.label} · GRP by month`}</CardTitle>
         <CardDescription>{grpChartSub(detail)}</CardDescription>
       </CardHeader>
-      {/* The columns scroll inside the card on a phone; the page never scrolls sideways. Relative, so the columns'
-          sr-only text (absolute) is placed and clipped inside this box rather than against the page. */}
-      <CardContent className="relative overflow-x-auto">
+      {/* The columns stretch across a wide card and scroll inside it only when they cannot fit (a phone); the page
+          never scrolls sideways. Right to left, so a scrolling chart opens on the newest month; its content reads left
+          to right. Relative, so the columns' sr-only text (absolute) is placed and clipped inside this box rather than
+          against the page. A focusable region, so a keyboard can scroll it. */}
+      <CardContent tabIndex={0} role="region" aria-label="GRP by month" className="relative overflow-x-auto [direction:rtl]">
         {empty ? (
-          <p className="py-10 text-center text-sm text-gray-500">{grpEmptyText(detail)}</p>
+          <p className="py-10 text-center text-sm text-gray-500 [direction:ltr]">{grpEmptyText(detail)}</p>
         ) : (
-          <div className="flex min-w-max items-end gap-1.5 pt-6">
+          <div className="flex w-full min-w-max items-end gap-1 pt-6 [direction:ltr]">
             {series.map((p, i) => (
-              <div key={p.label} data-testid="atl-grp-column" className="flex w-12 shrink-0 flex-col items-center gap-2">
-                <div className="relative h-[180px] w-8" aria-hidden>
+              <div key={p.label} data-testid="atl-grp-column" className="flex min-w-9 flex-1 flex-col items-center gap-2">
+                <div className="relative h-[180px] w-full max-w-8" aria-hidden>
                   <div className="absolute inset-x-0 bottom-0 rounded-t-[3px] bg-primary" style={{ height: `${heights[i]}%` }}>
                     {values && (
                       <span data-testid="atl-grp-value" className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs font-semibold whitespace-nowrap text-gray-900 tabular-nums">
@@ -70,30 +72,33 @@ export function SovChart({ detail }: { detail: Detail }) {
         <CardDescription>SOV = share of category NGRP · competitors ranked by total spend</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {/* The plot fills the card up to its natural width and shrinks to three quarters of it; a long history then
-            scrolls inside the card. The page never scrolls sideways. */}
-        <div className="overflow-x-auto">
-          <svg viewBox={`0 0 ${plot.width} ${plot.height}`} width="100%" style={{ minWidth: plot.minWidth, maxWidth: plot.width }} className="block h-auto overflow-visible" aria-hidden="true">
-            {plot.ticks.map((t) => (
-              <g key={t.label}>
-                <line x1={plot.left} x2={plot.right} y1={t.y} y2={t.y} className="stroke-gray-200" strokeWidth={1} />
-                <text data-tick="" x={plot.left - 6} y={t.y} dy="0.32em" textAnchor="end" className="fill-gray-500 text-[11px] tabular-nums">{t.label}</text>
-              </g>
-            ))}
-            {plot.labels.map((l) => (
-              <text key={l.label} data-month="" x={l.x} y={plot.bottom + 18} textAnchor="middle" className="fill-gray-500 text-[11px]">{l.label}</text>
-            ))}
-            {plot.lines.map((l) => (
-              <g key={l.name}>
-                <polyline data-line={l.name} className={cn("fill-none", LINE[l.tone].stroke)} points={l.points} strokeWidth={l.tone === "focus" ? 2.5 : 1.75} strokeLinejoin="round" strokeLinecap="round" />
-                {l.dots.map((d) => (
-                  <circle key={d.title} cx={d.x} cy={d.y} r={3.5} className={cn(LINE[l.tone].fill, "stroke-white")} strokeWidth={1.5}>
-                    <title>{d.title}</title>
-                  </circle>
-                ))}
-              </g>
-            ))}
-          </svg>
+        {/* The plot draws at its natural width, its text at full size; a long history scrolls inside the card on a
+            phone, starting at the newest month (right to left; the plot itself reads left to right, at the left of a
+            wide card). The page never scrolls sideways. A focusable region, so a keyboard can scroll it. */}
+        <div tabIndex={0} role="region" aria-label="Share of voice by month" className="overflow-x-auto [direction:rtl]">
+          <div className="w-max min-w-full [direction:ltr]">
+            <svg viewBox={`0 0 ${plot.width} ${plot.height}`} width={plot.width} height={plot.height} className="block max-w-none overflow-visible" aria-hidden="true">
+              {plot.ticks.map((t) => (
+                <g key={t.label}>
+                  <line x1={plot.left} x2={plot.right} y1={t.y} y2={t.y} className="stroke-gray-200" strokeWidth={1} />
+                  <text data-tick="" x={plot.left - 6} y={t.y} dy="0.32em" textAnchor="end" className="fill-gray-500 text-[11px] tabular-nums">{t.label}</text>
+                </g>
+              ))}
+              {plot.labels.map((l) => (
+                <text key={l.label} data-month="" x={l.x} y={plot.bottom + 18} textAnchor="middle" className="fill-gray-500 text-[11px]">{l.label}</text>
+              ))}
+              {plot.lines.map((l) => (
+                <g key={l.name}>
+                  <polyline data-line={l.name} className={cn("fill-none", LINE[l.tone].stroke)} points={l.points} strokeWidth={l.tone === "focus" ? 2.5 : 1.75} strokeLinejoin="round" strokeLinecap="round" />
+                  {l.dots.map((d) => (
+                    <circle key={d.title} cx={d.x} cy={d.y} r={3.5} className={cn(LINE[l.tone].fill, "stroke-white")} strokeWidth={1.5}>
+                      <title>{d.title}</title>
+                    </circle>
+                  ))}
+                </g>
+              ))}
+            </svg>
+          </div>
         </div>
         <ul data-testid="atl-sov-legend" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600">
           {detail.sovLines.map((l) => (
@@ -122,20 +127,23 @@ export function SovRanking({ detail }: { detail: Detail }) {
         <CardDescription>Share of voice, all brands on air</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <ul className="max-h-[360px] space-y-3 overflow-y-auto pr-1">
-          {detail.ranking.map((r, i) => (
-            <li data-testid="atl-ranking-bar" title={rankingTitle(r)} key={`${i}-${r.name}`} className="text-sm">
-              <div className="flex items-center justify-between gap-2" aria-hidden>
-                <span className={cn("min-w-0 break-words", r.tone === "focus" ? "font-semibold text-gray-900" : "text-gray-700")}>{r.name}</span>
-                <span className="shrink-0 font-medium text-gray-900 tabular-nums">{pctText(r.sov)}</span>
-              </div>
-              <div className="mt-1.5 h-2 rounded-full bg-gray-100" aria-hidden>
-                <div className={cn("h-2 rounded-full", BAR[r.tone])} style={{ width: `${widths[i]}%` }} />
-              </div>
-              <span className="sr-only">{`${r.name}: SOV ${pctText(r.sov)}, ${rankingTitle(r)}`}</span>
-            </li>
-          ))}
-        </ul>
+        {/* A focusable region, so a keyboard can scroll a long list; the list inside keeps its list role. */}
+        <div tabIndex={0} role="region" aria-label="SOV ranking" className="max-h-[360px] overflow-y-auto pr-1">
+          <ul className="space-y-3">
+            {detail.ranking.map((r, i) => (
+              <li data-testid="atl-ranking-bar" title={rankingTitle(r)} key={`${i}-${r.name}`} className="text-sm">
+                <div className="flex items-center justify-between gap-2" aria-hidden>
+                  <span className={cn("min-w-0 break-words", r.tone === "focus" ? "font-semibold text-gray-900" : "text-gray-700")}>{r.name}</span>
+                  <span className="shrink-0 font-medium text-gray-900 tabular-nums">{pctText(r.sov)}</span>
+                </div>
+                <div className="mt-1.5 h-2 rounded-full bg-gray-100" aria-hidden>
+                  <div className={cn("h-2 rounded-full", BAR[r.tone])} style={{ width: `${widths[i]}%` }} />
+                </div>
+                <span className="sr-only">{`${r.name}: SOV ${pctText(r.sov)}, ${rankingTitle(r)}`}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
         <ul data-testid="atl-ranking-legend" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600">
           {[[BAR.focus, detail.focus.label], [BAR.aci, "Other ACI brands"], [BAR.other, "Competitors"]].map(([c, label]) => (
             <li key={label} className="flex items-center gap-1.5">

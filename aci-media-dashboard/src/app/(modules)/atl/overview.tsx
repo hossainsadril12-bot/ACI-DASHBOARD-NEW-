@@ -4,6 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { atlHref, grpText, mnNum, noDataText, pctText, wholePct, ZERO, type AtlView } from "@/lib/pages/atl";
 import { cn } from "@/lib/utils";
 import { formKey, HiddenFields, SELECT, SHOW } from "./controls";
+import { ClickableRow } from "./row-link";
 
 // 2.1 section A: every category for one month. Only maps atlView's overview to markup.
 
@@ -51,36 +52,33 @@ function Cells({ r }: { r: Row }) {
 }
 
 function OverviewRow({ r, href, monthLabel }: { r: Row; href: string; monthLabel: string }) {
+  // A click anywhere in the row opens the detail (ClickableRow, with script). The name link is the path without script
+  // and the one a keyboard and a screen reader reach. Not prefetched: one link per category, most never opened.
   return (
-    <TableRow
+    <ClickableRow
+      href={href}
       data-testid="atl-overview-row"
       data-slug={r.slug}
       {...(r.selected ? { "data-selected": "true" } : {})}
-      className={cn("group relative cursor-pointer hover:bg-gray-50", r.selected && "bg-primary/5 outline-2 -outline-offset-2 outline-primary")}
+      className={cn("group cursor-pointer hover:bg-gray-50", r.selected && "bg-primary/5 outline-2 -outline-offset-2 outline-primary")}
     >
       <TableCell className={cn(nameCol, r.selected ? "bg-[color-mix(in_oklab,var(--primary)_5%,white)]" : "bg-white group-hover:bg-gray-50")}>
         <Link
           href={href}
+          prefetch={false}
           aria-current={r.selected ? "true" : undefined}
           className="flex min-h-10 items-center font-semibold text-gray-900 underline-offset-2 group-hover:text-primary group-hover:underline"
         >
           {r.own?.name ?? r.name}
         </Link>
       </TableCell>
-      <TableCell className="text-gray-600">
-        {r.business}
-        {/* The whole row opens the detail without script. The name cell is sticky, so it is the containing block of
-            anything inside it and the name link cannot stretch past it; this empty cover in a plain cell stretches over
-            the relative row instead, under the sticky name cell. The name link stays the one a keyboard and a screen
-            reader reach. */}
-        <Link href={href} aria-hidden="true" tabIndex={-1} className="absolute inset-0" />
-      </TableCell>
+      <TableCell className="text-gray-600">{r.business}</TableCell>
       {r.state === "no-data" ? (
         <TableCell colSpan={7} className="whitespace-normal text-gray-500">{noDataText(monthLabel, r.latestLabel)}</TableCell>
       ) : (
         <Cells r={r} />
       )}
-    </TableRow>
+    </ClickableRow>
   );
 }
 
@@ -98,12 +96,12 @@ export function Overview({ view }: { view: AtlView }) {
           <form key={formKey(overview.month, detail?.slug ?? "", detail?.month ?? "", detail?.focus.key ?? "")} action="/atl" className="flex flex-wrap items-end gap-2">
             <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">
               Month
-              <select name="month" defaultValue={overview.month} className={SELECT}>
+              <select name="month" aria-label="Overview month" defaultValue={overview.month} className={SELECT}>
                 {overview.months.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
               </select>
             </label>
             {detail && <HiddenFields pairs={[["cat", detail.slug], ["cmonth", detail.month], ["focus", detail.focus.key]]} />}
-            <button type="submit" className={SHOW}>Show</button>
+            <button type="submit" aria-label="Show month" className={SHOW}>Show</button>
           </form>
         )}
         <Table>

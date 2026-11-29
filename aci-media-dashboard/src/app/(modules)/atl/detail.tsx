@@ -37,7 +37,7 @@ function Controls({ view, detail }: { view: AtlView; detail: Detail }) {
       </Field>
       {detail.months.length > 0 && (
         <Field label="Month">
-          <select name="cmonth" defaultValue={detail.month} className={SELECT}>
+          <select name="cmonth" aria-label="Detail month" defaultValue={detail.month} className={SELECT}>
             {detail.months.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
           </select>
         </Field>
@@ -47,7 +47,7 @@ function Controls({ view, detail }: { view: AtlView; detail: Detail }) {
           {detail.focusOptions.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
         </select>
       </Field>
-      <button type="submit" className={SHOW}>Show</button>
+      <button type="submit" aria-label="Show detail" className={SHOW}>Show</button>
     </form>
   );
 }
@@ -161,10 +161,9 @@ export function Detail({ view, detail }: { view: AtlView; detail: Detail }) {
           {detail.cards ? <Cards cards={detail.cards} /> : <NotOnAir detail={detail} />}
         </CardContent>
       </Card>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <GrpChart detail={detail} />
-        <SovChart detail={detail} />
-      </div>
+      {/* Each chart has a full-width row, so up to 16 months fit side by side on a desktop without scrolling. */}
+      <GrpChart detail={detail} />
+      <SovChart detail={detail} />
       <div className="grid gap-6 xl:grid-cols-5">
         <SetTable detail={detail} />
         <div className="min-w-0 xl:col-span-2"><SovRanking detail={detail} /></div>

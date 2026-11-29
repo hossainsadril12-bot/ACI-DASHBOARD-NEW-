@@ -1,7 +1,16 @@
-import { describe, expect, it } from "vitest";
+import type { ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Overview } from "./overview";
+import { opensRow } from "./row-link";
 import { testView } from "./test-view";
+
+// The row's click handler needs the app router; markup tests only draw it. Link is drawn plainly, showing its prefetch.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
+vi.mock("next/link", () => ({
+  default: ({ href, prefetch, children, ...p }: { href: string; prefetch?: boolean; children?: ReactNode }) =>
+    <a href={href} data-prefetch={String(prefetch)} {...p}>{children}</a>,
+}));
 
 // The overview only renders atlView's rows; these check the markup contract.
 
@@ -29,10 +38,12 @@ describe("Overview", () => {
     const opts = [...form.matchAll(/<option value="([^"]+)"( selected="")?>([^<]+)</g)].map((m) => [m[1], !!m[2], m[3].replace(/&#x27;/g, "'")]);
     expect(opts).toEqual([["2026-10", false, "Oct'26"], ["2026-09", true, "Sep'26"], ["2026-08", false, "Aug'26"]]);
     expect(form).toMatch(/<select[^>]*name="month"[^>]*class="[^"]*\bh-10\b/);
+    // distinct names from the detail form's month and Show; the visible words stay "Month" and "Show"
+    expect(form).toMatch(/<label[^>]*>\s*Month\s*<select[^>]*aria-label="Overview month"/);
     expect(form).toContain('<input type="hidden" name="cat" value="septex"/>');
     expect(form).toContain('<input type="hidden" name="cmonth" value="2026-09"/>');
     expect(form).not.toContain('name="focus"'); // ours is the default, left out
-    expect(form).toMatch(/<button type="submit" class="[^"]*\bh-10\b[^"]*">Show<\/button>/);
+    expect(form).toMatch(/<button type="submit" aria-label="Show month" class="[^"]*\bh-10\b[^"]*">Show<\/button>/);
   });
 
   it("on air: whole GRP, 2-decimal spend, bold SOV, rank, leader with its whole percent, category spend", () => {
@@ -72,23 +83,33 @@ describe("Overview", () => {
     for (const tr of Object.values(r)) expect(tr).toMatch(/<a [^>]*class="[^"]*\bmin-h-10\b/);
   });
 
-  it("the whole row opens the detail without script: the row is relative and one hidden, untabbable link covers it", () => {
+  it("one link per row, the name: no cover link, no relative row; the row shows it is clickable", () => {
     const r = rows(render({ month: "2026-09" }));
     for (const [slug, tr] of Object.entries(r)) {
-      expect(tr).toMatch(/^<tr [^>]*class="[^"]*\brelative\b/);
+      expect(tr).toMatch(/^<tr [^>]*class="[^"]*\bcursor-pointer\b[^"]*\bhover:bg-gray-50\b/);
+      expect(tr).not.toMatch(/^<tr [^>]*class="[^"]*\brelative\b/);
+      expect(tr).not.toMatch(/\binset-0\b/);
       const links = [...tr.matchAll(/<a [^>]*>/g)].map((m) => m[0]);
-      expect(links).toHaveLength(2);
-      const href = `href="/atl?month=2026-09&amp;cat=${slug}${slug === "soap" ? "&amp;cmonth=2026-10" : ""}#atl-detail"`;
-      // the name link: the one a keyboard reaches and a screen reader reads
-      expect(links[0]).toContain(href);
+      expect(links).toHaveLength(1);
+      // the name link: the no-script, keyboard and screen reader path; not prefetched (one per category)
+      expect(links[0]).toContain(`href="/atl?month=2026-09&amp;cat=${slug}${slug === "soap" ? "&amp;cmonth=2026-10" : ""}#atl-detail"`);
       expect(links[0]).not.toMatch(/aria-hidden|tabindex/i);
-      // the cover: the same address, stretched over the row, out of the tab order and the reading order
-      expect(links[1]).toContain(href);
-      expect(links[1]).toMatch(/aria-hidden="true"/);
-      expect(links[1]).toMatch(/tabindex="-1"/i);
-      expect(links[1]).toMatch(/class="[^"]*\babsolute\b[^"]*\binset-0\b/);
-      expect(tr).toMatch(/<a [^>]*aria-hidden="true"[^>]*><\/a>/); // empty: nothing to read twice
+      expect(links[0]).toContain('data-prefetch="false"');
     }
+  });
+
+  it("a row click opens its detail unless it was on a link or form control, with a modifier, or selecting text", () => {
+    // a fake target: closest() answers from the selectors its ancestors match
+    const at = (...inside: string[]) => ({ closest: (sel: string) => (sel.split(",").some((s) => inside.includes(s.trim())) ? {} : null) }) as unknown as EventTarget;
+    const click = (o: Partial<Parameters<typeof opensRow>[0]> = {}) =>
+      ({ button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, defaultPrevented: false, target: at(), ...o });
+    expect(opensRow(click(), "")).toBe(true);
+    expect(opensRow(click({ target: at("a") }), "")).toBe(false);
+    for (const c of ["button", "input", "select", "textarea", "label"]) expect(opensRow(click({ target: at(c) }), ""), c).toBe(false);
+    expect(opensRow(click(), "Savlon")).toBe(false);
+    for (const k of ["metaKey", "ctrlKey", "shiftKey", "altKey"] as const) expect(opensRow(click({ [k]: true }), ""), k).toBe(false);
+    expect(opensRow(click({ button: 1 }), "")).toBe(false);
+    expect(opensRow(click({ defaultPrevented: true }), "")).toBe(false);
   });
 
   it("the selected row's link keeps the detail month and focus; the other rows start at their defaults", () => {

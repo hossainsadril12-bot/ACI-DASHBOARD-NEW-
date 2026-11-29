@@ -37,6 +37,26 @@ describe("GrpChart", () => {
     expect(box[1]).toMatch(/\brelative\b/);
   });
 
+  it("columns stretch to fill a wide card and only scroll when they cannot fit; the scroller starts at the newest month", () => {
+    const html = renderToStaticMarkup(<GrpChart detail={longView(16).detail!} />);
+    // a focusable, named region, so a keyboard can scroll it; right to left, so a phone opens on the newest month
+    const box = html.match(/<div[^>]*class="([^"]*\boverflow-x-auto\b[^"]*)"[^>]*>/)!;
+    expect(box[0]).toMatch(/tabindex="0"/i);
+    expect(box[0]).toMatch(/role="region"/);
+    expect(box[0]).toMatch(/aria-label="GRP by month"/);
+    expect(box[1]).toMatch(/\[direction:rtl\]/);
+    const row = html.match(/<div class="([^"]*)"><div data-testid="atl-grp-column"/)![1].split(" ");
+    expect(row).toEqual(expect.arrayContaining(["flex", "w-full", "min-w-max", "gap-1", "[direction:ltr]"]));
+    const cols = [...html.matchAll(/<div data-testid="atl-grp-column" class="([^"]*)"/g)].map((m) => m[1].split(" "));
+    expect(cols).toHaveLength(16);
+    for (const c of cols) {
+      expect(c).toEqual(expect.arrayContaining(["flex-1", "min-w-9"]));
+      expect(c).not.toContain("w-12");
+      expect(c).not.toContain("shrink-0");
+    }
+    expect(html).toMatch(/<div class="[^"]*\bw-full\b[^"]*\bmax-w-8\b[^"]*" aria-hidden="true">/);
+  });
+
   it("all zero: the no activity line instead of columns", () => {
     const d = detail();
     const html = unq(renderToStaticMarkup(<GrpChart detail={{ ...d, grpSeries: d.grpSeries.map((p) => ({ ...p, grp: 0 })) }} />));
@@ -73,15 +93,22 @@ describe("SovChart", () => {
     expect([...html.matchAll(/<text[^>]*data-month=""[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Aug'26", "Sep'26", "Oct'26"]);
   });
 
-  it("the plot fills the card up to its natural width and shrinks to three quarters before the card scrolls", () => {
+  it("the plot draws at its natural width, text at full size; it scrolls in a named region that starts at the newest month", () => {
     const svg = (d: ReturnType<typeof detail>) => renderToStaticMarkup(<SovChart detail={d} />).match(/<svg[^>]*>/)![0];
     const short = svg(detail());
-    expect(short).toMatch(/\bwidth="100%"/);
-    expect(short).not.toMatch(/\bheight="/); // the height follows the width through the viewBox
-    expect(short).toMatch(/style="min-width:240px;max-width:320px"/);
+    expect(short).toMatch(/\swidth="320"/);
+    expect(short).toMatch(/\sheight="200"/);
+    expect(short).not.toMatch(/width="100%"|min-width|max-width:\d/);
     // 16 months: 768 wide, so on a phone it scrolls inside its card
-    expect(svg(longView(16).detail!)).toMatch(/style="min-width:576px;max-width:768px"/);
-    expect(renderToStaticMarkup(<SovChart detail={detail()} />)).toMatch(/<div class="overflow-x-auto">\s*<svg/);
+    expect(svg(longView(16).detail!)).toMatch(/\swidth="768"/);
+    const html = renderToStaticMarkup(<SovChart detail={detail()} />);
+    const box = html.match(/<div[^>]*class="([^"]*\boverflow-x-auto\b[^"]*)"[^>]*>/)!;
+    expect(box[0]).toMatch(/tabindex="0"/i);
+    expect(box[0]).toMatch(/role="region"/);
+    expect(box[0]).toMatch(/aria-label="Share of voice by month"/);
+    expect(box[1]).toMatch(/\[direction:rtl\]/);
+    // the content is left to right and at least the box's width, so a short plot sits at the left
+    expect(html.match(/<div class="([^"]*)"><svg/)![1].split(" ")).toEqual(expect.arrayContaining(["[direction:ltr]", "min-w-full", "w-max"]));
   });
 
   it("no months: nothing", () => {
@@ -106,6 +133,11 @@ describe("SovRanking", () => {
     expect(bars[0][2]).toMatch(/>50.0%</);
     const legend = html.slice(html.indexOf('data-testid="atl-ranking-legend"'));
     expect([...legend.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(["Savlon Soap", "Other ACI brands", "Competitors"]);
+  });
+
+  it("the bars scroll in a focusable, named region; the list keeps its list role", () => {
+    const html = renderToStaticMarkup(<SovRanking detail={detail()} />);
+    expect(html).toMatch(/<div tabindex="0" role="region" aria-label="SOV ranking" class="[^"]*\boverflow-y-auto\b[^"]*"><ul/i);
   });
 
   it("no brand on air: nothing", () => {

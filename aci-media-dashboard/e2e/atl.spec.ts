@@ -86,13 +86,16 @@ test("his 13 TV files on 2.1: overview order, Savlon Soap's cells, row to detail
     await expect(row.locator("td").nth(3), "spend").toHaveText(mn(sumOf(ours.map((r) => r.sp))));
     await expect(row.locator("td").last(), "category spend").toHaveText(mn(sumOf(rows.map((r) => r.sp))));
 
-    // 4. A click anywhere on the row (here its SOV cell, not the name) opens the detail.
-    //    The row's cover link takes the click there, so the mouse clicks the cell's middle as a person would.
+    // 4. A click anywhere on the row (here its SOV cell, not the name) opens the detail. No link is under the
+    //    pointer there: the row's own click handler opens it. The mouse clicks the cell's middle as a person would.
     const cell = row.locator("td").nth(4);
     await cell.scrollIntoViewIfNeeded();
     const box = (await cell.boundingBox())!;
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-    expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.getAttribute("href"), [x, y])).toMatch(new RegExp(`[?&]cat=${soapSlug}(&|#)`));
+    expect(await page.evaluate(([px, py]) => {
+      const el = document.elementFromPoint(px, py);
+      return { inRow: !!el?.closest('[data-testid="atl-overview-row"]'), onLink: !!el?.closest("a") };
+    }, [x, y])).toEqual({ inRow: true, onLink: false });
     await page.mouse.click(x, y);
     await expect(page).toHaveURL(new RegExp(`[?&]cat=${soapSlug}(&|#|$)`));
     const detail = page.getByTestId("atl-detail");
@@ -107,18 +110,42 @@ test("his 13 TV files on 2.1: overview order, Savlon Soap's cells, row to detail
     await expect(page.getByTestId("atl-grp-chart")).toBeVisible();
     await expect(page.getByTestId("atl-sov-chart")).toBeVisible();
     await expect(page.getByTestId("atl-ranking")).toBeVisible();
+    // Each chart has a full-width row: at 1280px every shown month fits without scrolling (up to 16).
+    const fits = (name: string) => page.getByRole("region", { name, exact: true }).evaluate((el) => el.scrollWidth <= el.clientWidth);
+    expect(await fits("GRP by month"), "GRP columns fit at 1280px").toBe(true);
+    expect(await fits("Share of voice by month"), "SOV plot fits at 1280px").toBe(true);
     await shot(page, "desktop-1280");
 
     // 6. Focus on the biggest competitor by GRP that month: the GRP card shows its row.
     const rival = rows.filter((r) => !soap.own.has(normName(r.b))).reduce((a, r) => (r.grp > a.grp ? r : a));
     await detail.getByLabel("Focus brand").selectOption({ label: rival.b });
-    await detail.getByRole("button", { name: "Show", exact: true }).click();
+    await detail.getByRole("button", { name: "Show detail", exact: true }).click();
     await expect(page).toHaveURL(/[?&]focus=/);
     await expect(page.getByTestId("atl-grp-chart")).toContainText(`${rival.b} · GRP by month`);
     await expect(page.getByTestId("atl-card-grp")).toContainText(whole(rival.grp));
     await expect(page.getByTestId("atl-card-spend")).toContainText(mn(rival.sp));
 
-    // 7. The Business filter narrows the overview to that business's categories (positive control: all of his before).
+    // 7. An earlier month in the overview form: Savlon Soap's row shows that month's GRP and spend, plain sums of his rows.
+    const prev = Object.keys(soap.data.months).sort()
+      .filter((m) => m < latest && soap.data.months[m].some((r) => soap.own.has(normName(r.b)) && (r.grp > 0 || r.sp > 0))).pop()!;
+    expect(prev, "an earlier month with Savlon Soap on air").toBeTruthy();
+    const prevOurs = soap.data.months[prev].filter((r) => soap.own.has(normName(r.b)));
+    const overview = page.getByTestId("atl-overview");
+    await overview.getByLabel("Overview month").selectOption(prev);
+    await overview.getByRole("button", { name: "Show month", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`[?&]month=${prev}(&|#|$)`));
+    await expect(row.locator("td").nth(2), `GRP ${prev}`).toHaveText(whole(sumOf(prevOurs.map((r) => r.grp))));
+    await expect(row.locator("td").nth(3), `spend ${prev}`).toHaveText(mn(sumOf(prevOurs.map((r) => r.sp))));
+
+    // 8. The same earlier month in the detail form (cmonth), back on our brand: the GRP card shows that month's sum.
+    await detail.getByLabel("Focus brand").selectOption({ index: 0 }); // "<category> (ours)"
+    await detail.getByLabel("Detail month").selectOption(prev);
+    await detail.getByRole("button", { name: "Show detail", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`[?&]cmonth=${prev}(&|#|$)`));
+    await expect(page.getByTestId("atl-card-grp")).toHaveText(new RegExp(`^GRP${whole(sumOf(prevOurs.map((r) => r.grp)))}NGRP`));
+    await expect(page.getByTestId("atl-grp-chart")).toContainText(`${soap.title} · GRP by month`);
+
+    // 9. The Business filter narrows the overview to that business's categories (positive control: all of his before).
     const hygiene = his.filter((f) => f.business === "Hygiene").sort((a, b) => a.fileNo - b.fileNo).map((f) => f.title);
     expect(hygiene.length).toBeGreaterThan(0);
     await chooseBusiness(page, "Hygiene");
@@ -129,11 +156,14 @@ test("his 13 TV files on 2.1: overview order, Savlon Soap's cells, row to detail
   }
   await expect.poll(async () => page.getByTestId("atl-overview-row").count()).toBeGreaterThanOrEqual(13);
 
-  // 8. Phone width, on Savlon Soap's detail: the page does not scroll sideways; tables and charts scroll inside their cards.
+  // 10. Phone width, on Savlon Soap's detail: the page does not scroll sideways; tables and charts scroll inside their cards.
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`/atl?cat=${soapSlug}`);
   await expect(page.getByTestId("atl-detail")).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  // The GRP chart scrolls inside its card and opens on the newest month.
+  await page.getByRole("region", { name: "GRP by month", exact: true }).scrollIntoViewIfNeeded();
+  await expect(page.getByTestId("atl-grp-column").last(), "a phone opens the GRP chart on the newest month").toBeInViewport();
   await shot(page, "phone-375");
 });
