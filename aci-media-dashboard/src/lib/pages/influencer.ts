@@ -2,7 +2,7 @@ import type { DigitalAd } from "@/lib/ingest/readers/digital";
 import { monthLabel } from "@/lib/ingest/cells";
 import { formatMn } from "@/lib/pages/fy-spend";
 import { r6, sum } from "@/lib/pages/numbers";
-import { DEFAULT_USD_RATE } from "@/lib/usd-rate";
+import { rateText, usableRate } from "@/lib/usd-rate";
 import {
   PLATFORMS, ZERO, adTotals, barsOf, fullName, listNames, monthText, pct2, safeLink, shortCount, sourcesInView,
   type BrandOf, type Business, type DigitalSource, type Empty, type Platform, type PlatformChoice,
@@ -46,7 +46,7 @@ export type InfluencerInput = {
 export function influencerView(input: InfluencerInput): InfluencerView {
   const { empty, sources } = sourcesInView(input.sources, input.business, input.files);
   const { platform } = input;
-  const rate = Number.isFinite(input.rate) && input.rate > 0 ? input.rate : DEFAULT_USD_RATE;
+  const rate = usableRate(input.rate);
   const name = fullName(input.brandOf);
   const mn = (usd: number) => (usd * rate) / 1e6;
   const all = sources.flatMap((s) => s.data.dig.filter(isInfluencer).map((o) => ({ o, biz: s.name, brand: name(o.b) })));
@@ -94,8 +94,7 @@ const countOrZero = (n: number) => (n > 0 ? shortCount(n) : ZERO);
 
 /** "Paid boosting of influencer content · Toiletries, Hygiene and Salt · Meta, YouTube, TikTok · spend in BDT Mn (at BDT 123 per USD)". */
 export function influencerSubline(businesses: string[], rate: number): string {
-  const r = rate.toLocaleString("en-US", { maximumFractionDigits: 2 });
-  return `Paid boosting of influencer content · ${listNames(businesses)} · Meta, YouTube, TikTok · spend in BDT Mn (at BDT ${r} per USD)`;
+  return `Paid boosting of influencer content · ${listNames(businesses)} · Meta, YouTube, TikTok · spend in BDT Mn (at BDT ${rateText(rate)} per USD)`;
 }
 
 /** The five cards, in page order. */
