@@ -62,6 +62,37 @@ export function digitalHref(p: DigitalParams): string {
 
 export type Empty = "no-data" | "no-business" | null;
 
+const KEY = "digital:";
+
+/** The active `digital:<slug>` datasets as sources: the business's name from the catalog, else as the file names it, else
+ *  the slug. A hidden business's file is left out, as the Business filter leaves the business out. */
+export function digitalSources(loaded: { key: string; data: DigitalData }[], businesses: { slug: string; name: string; hidden: boolean }[]): DigitalSource[] {
+  return loaded.flatMap(({ key, data }) => {
+    if (!key.startsWith(KEY)) return [];
+    const slug = key.slice(KEY.length);
+    const biz = businesses.find((b) => b.slug === slug);
+    if (biz?.hidden) return [];
+    return [{ slug, name: biz?.name ?? data.dig[0]?.bz ?? slug, data }];
+  });
+}
+
+type Stack = { values: Record<Platform, number>; total: number };
+/** The stacked chart's geometry: each column's height as a % of the biggest month total, each platform's % of its column. */
+export function stackScale(monthly: Stack[]): { height: number; parts: Record<Platform, number> }[] {
+  const max = Math.max(0, ...monthly.map((m) => m.total));
+  return monthly.map((m) => ({
+    height: max ? r6((m.total / max) * 100) : 0,
+    parts: Object.fromEntries(PLATFORMS.map((p) => [p, m.total ? r6((m.values[p] / m.total) * 100) : 0])) as Record<Platform, number>,
+  }));
+}
+
+/** One chart column read out: each platform with spend, then the total ("Jul'26: Meta $30,000, total $30,000"). */
+export function monthText(m: Stack & { label: string }, text: (n: number) => string, unit = ""): string {
+  const parts = PLATFORMS.flatMap((p) => (m.values[p] > 0 ? [`${p} ${text(m.values[p])}`] : []));
+  return `${m.label}: ${[...parts, `total ${text(m.total)}`].join(", ")}${unit}`;
+}
+export const digitalMonthText = (m: DigitalView["monthly"][number]) => monthText(m, (n) => usd(n, 0));
+
 /** The datasets the Business filter keeps, and why the page is empty when none. */
 export function sourcesInView(sources: DigitalSource[], business: Business): { empty: Empty; sources: DigitalSource[] } {
   if (!sources.length) return { empty: "no-data", sources: [] };

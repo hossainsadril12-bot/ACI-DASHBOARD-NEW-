@@ -4,7 +4,7 @@ import { formatMn } from "@/lib/pages/fy-spend";
 import { r6, sum } from "@/lib/pages/numbers";
 import { DEFAULT_USD_RATE } from "@/store/settings";
 import {
-  PLATFORMS, ZERO, adTotals, barsOf, fullName, listNames, pct2, safeLink, shortCount, sourcesInView,
+  PLATFORMS, ZERO, adTotals, barsOf, fullName, listNames, monthText, pct2, safeLink, shortCount, sourcesInView,
   type BrandOf, type Business, type DigitalSource, type Empty, type Platform, type PlatformChoice,
 } from "./digital";
 
@@ -119,6 +119,9 @@ export function postCells(p: InfluencerPost) {
     ctr: p.ctr === null ? ZERO : pct2(p.ctr),
   };
 }
+
+/** One chart column read out in BDT Mn: "Jul'26: Meta 1.23, YouTube 0.86, total 2.09 BDT Mn". */
+export const influencerMonthText = (m: InfluencerView["monthly"][number]) => monthText(m, mnNum, " BDT Mn");
 
 /** The /influencer address for a Platform choice. */
 export const influencerHref = (p: PlatformChoice) => (p === "all" ? "/influencer" : `/influencer?platform=${p}`);

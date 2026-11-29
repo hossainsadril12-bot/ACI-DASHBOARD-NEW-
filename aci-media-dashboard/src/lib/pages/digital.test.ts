@@ -3,8 +3,8 @@ import { DCOLS, readDigital } from "@/lib/ingest/readers/digital";
 import { clientFile, hasClientFiles, makeXlsx } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
 import {
-  TOTAL_NOTE, cellFormat, digitalCardText, digitalHref, digitalSubline, digitalView, noFileText, parseDigitalParams, safeLink, shortCount,
-  showToggle, tabLabel, tableEmptyText, tableSub, usd, usdShort, type DigitalParams, type DigitalSource, type Platform,
+  TOTAL_NOTE, cellFormat, digitalCardText, digitalHref, digitalMonthText, digitalSources, digitalSubline, digitalView, noFileText, parseDigitalParams,
+  safeLink, shortCount, showToggle, stackScale, tabLabel, tableEmptyText, tableSub, usd, usdShort, type DigitalParams, type DigitalSource, type Platform,
 } from "./digital";
 import { SOURCES, T, ad, brandOf, data } from "./digital-test-data";
 
@@ -309,6 +309,39 @@ describe("digitalView: empty states and header", () => {
     const copy = [TOTAL_NOTE, digitalSubline(["A", "B"]), noFileText("X"), tableEmptyText("Meta"), tableSub(table(v, "Meta")), v.bars.title, v.bars.sub,
       ...v.tables.map((t) => t.title), ...digitalCardText(v.cards).flatMap((c) => [c.label, c.sub])];
     for (const t of copy) expect(t, t).not.toMatch(/[–—]/);
+  });
+});
+
+describe("digitalSources", () => {
+  const d = (bz: string) => data([ad("Meta", bz, { b: "A", m: "2026-07", spend: 1 })]);
+  const BIZ = [{ slug: "salt", name: "Salt Business", hidden: false }, { slug: "old", name: "Old", hidden: true }];
+  it("takes the slug from the digital:<slug> key and the name from the catalog, else the file, else the slug", () => {
+    const got = digitalSources([
+      { key: "digital:salt", data: d("Salt") }, { key: "digital:gone", data: d("Gone Biz") }, { key: "digital:empty", data: data([]) }, { key: "atl:soap", data: d("X") },
+    ], BIZ);
+    expect(got.map((s) => [s.slug, s.name])).toEqual([["salt", "Salt Business"], ["gone", "Gone Biz"], ["empty", "empty"]]);
+  });
+  it("leaves out a hidden business's file", () => {
+    expect(digitalSources([{ key: "digital:old", data: d("Old") }, { key: "digital:salt", data: d("Salt") }], BIZ).map((s) => s.slug)).toEqual(["salt"]);
+  });
+});
+
+describe("stackScale and monthText", () => {
+  it("columns as a % of the biggest month, segments as a % of their column", () => {
+    const s = stackScale(view().monthly);
+    expect(s[0].height).toBe(100);
+    expect(s[1].height).toBeCloseTo((12000 / 37000) * 100, 4);
+    expect(s[0].parts.Meta).toBeCloseTo((30000 / 37000) * 100, 4);
+    expect(s[0].parts.TikTok).toBe(0);
+    expect(s[2].parts.TikTok).toBe(100);
+    const none = stackScale([{ values: { Meta: 0, YouTube: 0, TikTok: 0 }, total: 0 }]);
+    expect(none).toEqual([{ height: 0, parts: { Meta: 0, YouTube: 0, TikTok: 0 } }]);
+  });
+  it("reads a column for a screen reader: each platform with spend, then the total", () => {
+    const [jul, , sep] = view().monthly;
+    expect(digitalMonthText(jul)).toBe("Jul'26: Meta $30,000, YouTube $7,000, total $37,000");
+    expect(digitalMonthText(sep)).toBe("Sep'26: TikTok $3,000, total $3,000");
+    expect(digitalMonthText({ ...sep, values: { Meta: 0, YouTube: 0, TikTok: 0 }, total: 0 })).toBe("Sep'26: total $0");
   });
 });
 

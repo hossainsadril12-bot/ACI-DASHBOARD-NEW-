@@ -5,7 +5,7 @@ import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
 import type { DigitalSource, Platform, PlatformChoice } from "./digital";
 import { SOURCES, T, ad, brandOf, data } from "./digital-test-data";
-import { INFLUENCER_NOTE, NO_POSTS, influencerCardText, influencerHref, influencerSubline, influencerView, isInfluencer, postCells } from "./influencer";
+import { INFLUENCER_NOTE, NO_POSTS, influencerCardText, influencerHref, influencerMonthText, influencerSubline, influencerView, isInfluencer, postCells } from "./influencer";
 
 const view = (platform: PlatformChoice = "all", more: Partial<Parameters<typeof influencerView>[0]> = {}) =>
   influencerView({ sources: SOURCES, brandOf, business: null, platform, rate: 123, ...more });
@@ -77,6 +77,12 @@ describe("influencerView: charts", () => {
     expect(m[2].values.TikTok).toBeCloseTo(0.369, 12);
     // Platform narrows the values, not the months
     expect(view("TikTok").monthly.map((x) => [x.label, x.total])).toEqual([["Jul'26", 0], ["Aug'26", 0], ["Sep'26", expect.closeTo(0.369, 12)]]);
+  });
+  it("reads a column for a screen reader in BDT Mn", () => {
+    const [jul, , sep] = view().monthly;
+    expect(influencerMonthText(jul)).toBe("Jul'26: Meta 1.23, YouTube 0.86, total 2.09 BDT Mn");
+    expect(influencerMonthText(view("YouTube").monthly[2])).toBe("Sep'26: total 0.00 BDT Mn");
+    expect(sep.label).toBe("Sep'26");
   });
   it("brands: full names, biggest first", () => {
     const b = view().brands;
