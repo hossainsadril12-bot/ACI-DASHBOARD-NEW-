@@ -27,8 +27,20 @@ test("every sidebar link opens its page; unbuilt pages name their file", async (
 });
 
 test("the admin gets the upload card link, and it opens that card", async ({ page }) => {
-  await page.goto("/atl");
+  await page.goto("/digital-performance");
   await page.getByRole("link", { name: "Open its upload card" }).click();
+  await expect(page).toHaveURL(/\/data-entry#card-digital$/);
+  await expect(page.locator("#card-digital")).toBeInViewport();
+});
+
+test("2.1 ATL Media Performance with no data names its file; the admin can open the ATL card", async ({ page }) => {
+  await page.goto("/atl");
+  await expect(page.getByRole("heading", { name: "2.1 ATL Media Performance" })).toBeVisible();
+  await expect(page.getByText("No data yet")).toBeVisible();
+  await expect(page.getByText("This page needs the ATL (TV) category file.")).toBeVisible();
+  await expect(page.getByTestId("atl-overview")).toHaveCount(0);
+  await expect(page.getByTestId("atl-detail")).toHaveCount(0);
+  await page.getByRole("link", { name: "Upload it" }).click();
   await expect(page).toHaveURL(/\/data-entry#card-atl$/);
   await expect(page.locator("#card-atl")).toBeInViewport();
 });
@@ -73,9 +85,15 @@ test("4.1 Electronic Media with no data names its file; the admin can open the c
 test.describe("viewer", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
   test("sees the being-built note with no upload link", async ({ page }) => {
-    await page.goto("/atl");
+    await page.goto("/digital-performance");
     await expect(page.getByText("This page is being built.").first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Open its upload card" })).toHaveCount(0);
+  });
+  test("sees 2.1 ATL Media Performance has no data yet, with no upload link", async ({ page }) => {
+    await page.goto("/atl");
+    await expect(page.getByText("This page needs the ATL (TV) category file.")).toBeVisible();
+    await expect(page.getByText("Not uploaded yet. The admin uploads it in Data Entry.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Upload it" })).toHaveCount(0);
   });
   test("sees 3.1 Monthly Activity Calendar has no data yet, with no upload link", async ({ page }) => {
     await page.goto("/calendar");

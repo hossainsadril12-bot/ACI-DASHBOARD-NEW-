@@ -85,12 +85,36 @@ export const pickBusiness = async (page: Page, selectLabel: string, boxLabel: st
   await box.press("Enter");
 };
 
+/**
+ * An ATL file's category decision, until the file is Ready. A new category keeps the suggested business and our
+ * brands; where no business is suggested (his "Others" files), `business` is picked or added. A category already on
+ * the list asks nothing.
+ */
+export const addAtlCategory = async (page: Page, row: Locator, business: string) => {
+  const ask = row.getByText(/^New category found: /);
+  await expect(ready(row).or(ask).first()).toBeVisible({ timeout: 30_000 });
+  if (await ask.isVisible()) {
+    await settled(page);
+    const title = (await ask.textContent())!.replace(/^New category found: /, "");
+    const select = `Business for category ${title}`;
+    if ((await page.getByLabel(select, { exact: true }).inputValue()) === "") await pickBusiness(page, select, `New business name for ${title}`, business);
+    await row.getByRole("button", { name: "Add category" }).click();
+  }
+  await expect(ready(row)).toBeVisible({ timeout: 30_000 });
+  await settled(page);
+};
+
 /** Chooses a business in the shared Business filter (buttons when there are few, else the searchable dropdown). */
 export const chooseBusiness = async (page: Page, name: string) => {
   const buttons = page.getByRole("group", { name: "Business" });
   if (await buttons.count()) return buttons.getByRole("button", { name, exact: true }).click();
-  await page.getByRole("button", { name: /^Business: / }).click();
-  await page.getByLabel("Search businesses").fill(name);
+  // A click before the page has hydrated opens nothing: click again until the menu's search box shows.
+  const search = page.getByLabel("Search businesses");
+  await expect(async () => {
+    if (!(await search.isVisible())) await page.getByRole("button", { name: /^Business: / }).click();
+    await expect(search).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await search.fill(name);
   await page.getByRole("menuitemradio", { name, exact: true }).click();
 };
 
