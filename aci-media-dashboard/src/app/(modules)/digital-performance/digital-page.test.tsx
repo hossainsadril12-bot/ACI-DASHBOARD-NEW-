@@ -171,6 +171,13 @@ describe("DigitalPage: ad table", () => {
   });
 
   it("has no em dash, and the only en dash is the empty-value marker", () => {
-    expect(text(render())).not.toMatch(/—/);
+    // A rate with a 0 denominator shows the marker: no views and no clicks.
+    const blank = view({}, null, [{ slug: "z", name: "Z", data: data([ad("Meta", "Z", { b: "A", m: "2026-07", spend: 5, imp: 100 })]) }]);
+    for (const html of [render(), render(blank)]) {
+      expect(text(html)).not.toMatch(/—/);
+      // Each en dash stands alone (between spaces or tags), never inside a word or a range like "Jul–Aug".
+      expect(html.replace(/(?<=^|[\s>])–(?=[\s<]|$)/g, "")).not.toMatch(/–/);
+    }
+    expect(text(render(blank))).toContain("CPV –");
   });
 });

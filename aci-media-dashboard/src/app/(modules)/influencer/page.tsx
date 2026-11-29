@@ -8,7 +8,7 @@ import { PageSkeleton } from "@/components/data/page-skeleton";
 import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
 import { PageHeader } from "@/components/shell/page-header";
 import type { DigitalData } from "@/lib/ingest/readers/digital";
-import { digitalSources, noFileText, parsePlatform, type PlatformChoice } from "@/lib/pages/digital";
+import { digitalSources, emptyTitle, parsePlatform, type PlatformChoice } from "@/lib/pages/digital";
 import { influencerSubline, influencerView } from "@/lib/pages/influencer";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
@@ -54,10 +54,11 @@ async function Influencer({ searchParams }: { searchParams: Search }) {
 
   const keys = versions.map((v) => v.datasetKey).filter((k) => k.startsWith("digital:"));
   const loaded = await Promise.all(keys.map(async (key) => ({ key, active: await getActiveData<DigitalData>(store, key) })));
-  const sources = digitalSources(loaded.flatMap(({ key, active }) => (active ? [{ key, data: active.data }] : [])), catalog.businesses);
+  const files = loaded.flatMap(({ key, active }) => (active ? [{ key, data: active.data }] : []));
+  const sources = digitalSources(files, catalog.businesses);
 
   const platform = parsePlatform(sp.platform);
-  const view = influencerView({ sources, brandOf: catalog.brandOf, business: choice, platform, rate });
+  const view = influencerView({ sources, files: files.length, brandOf: catalog.brandOf, business: choice, platform, rate });
 
   if (view.empty === "no-data") {
     return (
@@ -67,11 +68,11 @@ async function Influencer({ searchParams }: { searchParams: Search }) {
       </>
     );
   }
-  if (view.empty === "no-business") {
+  if (view.empty === "none-shown" || view.empty === "no-business") {
     return (
       <>
         <Header />
-        <EmptyState title={noFileText(choice?.name ?? "this business")} />
+        <EmptyState title={emptyTitle(view.empty, choice?.name ?? "this business")} />
       </>
     );
   }

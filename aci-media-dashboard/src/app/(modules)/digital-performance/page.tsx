@@ -8,7 +8,7 @@ import { PageSkeleton } from "@/components/data/page-skeleton";
 import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
 import { PageHeader } from "@/components/shell/page-header";
 import type { DigitalData } from "@/lib/ingest/readers/digital";
-import { digitalSources, digitalSubline, digitalView, noFileText, parseDigitalParams, type DigitalView } from "@/lib/pages/digital";
+import { digitalSources, digitalSubline, digitalView, emptyTitle, parseDigitalParams, type DigitalView } from "@/lib/pages/digital";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData, listActiveVersions } from "@/store/datasets";
@@ -51,9 +51,10 @@ async function Digital({ searchParams }: { searchParams: Search }) {
 
   const keys = versions.map((v) => v.datasetKey).filter((k) => k.startsWith("digital:"));
   const loaded = await Promise.all(keys.map(async (key) => ({ key, active: await getActiveData<DigitalData>(store, key) })));
-  const sources = digitalSources(loaded.flatMap(({ key, active }) => (active ? [{ key, data: active.data }] : [])), catalog.businesses);
+  const files = loaded.flatMap(({ key, active }) => (active ? [{ key, data: active.data }] : []));
+  const sources = digitalSources(files, catalog.businesses);
 
-  const view = digitalView({ sources, brandOf: catalog.brandOf, business: choice, params: parseDigitalParams(sp) });
+  const view = digitalView({ sources, files: files.length, brandOf: catalog.brandOf, business: choice, params: parseDigitalParams(sp) });
 
   if (view.empty === "no-data") {
     return (
@@ -63,11 +64,11 @@ async function Digital({ searchParams }: { searchParams: Search }) {
       </>
     );
   }
-  if (view.empty === "no-business") {
+  if (view.empty === "none-shown" || view.empty === "no-business") {
     return (
       <>
         <Header />
-        <EmptyState title={noFileText(choice?.name ?? "this business")} />
+        <EmptyState title={emptyTitle(view.empty, choice?.name ?? "this business")} />
       </>
     );
   }

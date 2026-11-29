@@ -3,7 +3,7 @@ import { DCOLS, readDigital } from "@/lib/ingest/readers/digital";
 import { clientFile, hasClientFiles, makeXlsx } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
 import {
-  TOTAL_NOTE, cellFormat, digitalCardText, digitalHref, digitalMonthText, digitalSources, digitalSubline, digitalView, noFileText, parseDigitalParams,
+  TOTAL_NOTE, cellFormat, digitalCardText, digitalHref, emptyTitle, digitalMonthText, digitalSources, digitalSubline, digitalView, noFileText, parseDigitalParams,
   safeLink, shortCount, showToggle, stackScale, tabLabel, tableEmptyText, tableSub, usd, usdShort, type DigitalParams, type DigitalSource, type Platform,
 } from "./digital";
 import { SOURCES, T, ad, brandOf, data } from "./digital-test-data";
@@ -315,14 +315,31 @@ describe("digitalView: empty states and header", () => {
 describe("digitalSources", () => {
   const d = (bz: string) => data([ad("Meta", bz, { b: "A", m: "2026-07", spend: 1 })]);
   const BIZ = [{ slug: "salt", name: "Salt Business", hidden: false }, { slug: "old", name: "Old", hidden: true }];
-  it("takes the slug from the digital:<slug> key and the name from the catalog, else the file, else the slug", () => {
-    const got = digitalSources([
-      { key: "digital:salt", data: d("Salt") }, { key: "digital:gone", data: d("Gone Biz") }, { key: "digital:empty", data: data([]) }, { key: "atl:soap", data: d("X") },
-    ], BIZ);
-    expect(got.map((s) => [s.slug, s.name])).toEqual([["salt", "Salt Business"], ["gone", "Gone Biz"], ["empty", "empty"]]);
+  it("takes the slug from the digital:<slug> key and the name from the catalog", () => {
+    const got = digitalSources([{ key: "digital:salt", data: d("Salt") }, { key: "atl:soap", data: d("X") }], BIZ);
+    expect(got.map((s) => [s.slug, s.name])).toEqual([["salt", "Salt Business"]]);
+  });
+  it("leaves out a file whose business is not in the catalog, as ATL does", () => {
+    const got = digitalSources([{ key: "digital:gone", data: d("Gone Biz") }, { key: "digital:salt", data: d("Salt") }, { key: "digital:empty", data: data([]) }], BIZ);
+    expect(got.map((s) => s.slug)).toEqual(["salt"]);
   });
   it("leaves out a hidden business's file", () => {
     expect(digitalSources([{ key: "digital:old", data: d("Old") }, { key: "digital:salt", data: d("Salt") }], BIZ).map((s) => s.slug)).toEqual(["salt"]);
+  });
+});
+
+describe("empty states when every Digital file is left out", () => {
+  it("is none-shown, not no-data, when files exist but none is shown", () => {
+    expect(digitalView({ sources: [], files: 2, brandOf, business: null, params: P() }).empty).toBe("none-shown");
+    expect(digitalView({ sources: [], files: 2, brandOf, business: TOI, params: P() }).empty).toBe("none-shown");
+    expect(digitalView({ sources: [], files: 0, brandOf, business: null, params: P() }).empty).toBe("no-data");
+    expect(digitalView({ sources: [], brandOf, business: null, params: P() }).empty).toBe("no-data");
+    expect(view({}, { files: 5 }).empty).toBeNull();
+  });
+  it("names one clear message for each", () => {
+    expect(emptyTitle("none-shown", "Salt")).toBe("No digital file for the businesses shown.");
+    expect(emptyTitle("no-business", "Salt")).toBe("No digital file for Salt yet.");
+    expect(emptyTitle("none-shown", "Salt")).not.toMatch(/[–—]/);
   });
 });
 

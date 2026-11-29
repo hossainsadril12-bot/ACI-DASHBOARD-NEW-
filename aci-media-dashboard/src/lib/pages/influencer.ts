@@ -2,7 +2,7 @@ import type { DigitalAd } from "@/lib/ingest/readers/digital";
 import { monthLabel } from "@/lib/ingest/cells";
 import { formatMn } from "@/lib/pages/fy-spend";
 import { r6, sum } from "@/lib/pages/numbers";
-import { DEFAULT_USD_RATE } from "@/store/settings";
+import { DEFAULT_USD_RATE } from "@/lib/usd-rate";
 import {
   PLATFORMS, ZERO, adTotals, barsOf, fullName, listNames, monthText, pct2, safeLink, shortCount, sourcesInView,
   type BrandOf, type Business, type DigitalSource, type Empty, type Platform, type PlatformChoice,
@@ -37,10 +37,14 @@ export type InfluencerView = {
   /** Sorted by spend, biggest first; equal spend keeps file order. */
   posts: InfluencerPost[];
 };
-export type InfluencerInput = { sources: DigitalSource[]; brandOf: BrandOf; business: Business; platform: PlatformChoice; rate: number };
+export type InfluencerInput = {
+  sources: DigitalSource[]; brandOf: BrandOf; business: Business; platform: PlatformChoice; rate: number;
+  /** Active Digital files before the catalog left any out; defaults to the sources. */
+  files?: number;
+};
 
 export function influencerView(input: InfluencerInput): InfluencerView {
-  const { empty, sources } = sourcesInView(input.sources, input.business);
+  const { empty, sources } = sourcesInView(input.sources, input.business, input.files);
   const { platform } = input;
   const rate = Number.isFinite(input.rate) && input.rate > 0 ? input.rate : DEFAULT_USD_RATE;
   const name = fullName(input.brandOf);

@@ -2,8 +2,9 @@ import { eq } from "drizzle-orm";
 import { ValidationError } from "@/server/errors";
 import { setting } from "./schema";
 import type { Store } from "./client";
+import { DEFAULT_USD_RATE } from "@/lib/usd-rate";
 
-export const DEFAULT_USD_RATE = 123;
+export { DEFAULT_USD_RATE };
 const USD_RATE = "usd_rate";
 
 /** BDT per USD, set by the admin. Used for every digital figure outside Digital Performance. */

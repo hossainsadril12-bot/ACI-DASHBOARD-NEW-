@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { readDigital } from "@/lib/ingest/readers/digital";
-import { DEFAULT_USD_RATE } from "@/store/settings";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { DEFAULT_USD_RATE } from "@/lib/usd-rate";
+import { DEFAULT_USD_RATE as SETTINGS_RATE } from "@/store/settings";
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
 import type { DigitalSource, Platform, PlatformChoice } from "./digital";
@@ -127,6 +130,15 @@ describe("influencerView: empty states and links", () => {
     expect(influencerView({ sources: [], brandOf, business: null, platform: "all", rate: 123 }).empty).toBe("no-data");
     expect(view("all", { business: { slug: "salt", name: "Salt" } }).empty).toBe("no-business");
     expect(view().businesses).toEqual(["Toiletries", "Hygiene"]);
+  });
+  it("is none-shown when Digital files exist but every one is left out", () => {
+    expect(influencerView({ sources: [], files: 1, brandOf, business: null, platform: "all", rate: 123 }).empty).toBe("none-shown");
+    expect(influencerView({ sources: [], files: 0, brandOf, business: null, platform: "all", rate: 123 }).empty).toBe("no-data");
+  });
+  it("does not import the store module (a pure builder)", () => {
+    const src = readFileSync(path.join(__dirname, "influencer.ts"), "utf8");
+    expect(src).not.toMatch(/from\s+["']@\/store\//);
+    expect(DEFAULT_USD_RATE).toBe(SETTINGS_RATE);
   });
   it("links the platform choice", () => {
     expect(influencerHref("all")).toBe("/influencer");

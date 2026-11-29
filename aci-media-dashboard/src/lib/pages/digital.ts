@@ -60,19 +60,20 @@ export function digitalHref(p: DigitalParams): string {
 
 // ---- Shared with 2.4 -----------------------------------------------------------------------------------------------
 
-export type Empty = "no-data" | "no-business" | null;
+/** "none-shown": Digital files exist, but every one belongs to a business that is hidden or not in the catalog. */
+export type Empty = "no-data" | "none-shown" | "no-business" | null;
 
 const KEY = "digital:";
 
-/** The active `digital:<slug>` datasets as sources: the business's name from the catalog, else as the file names it, else
- *  the slug. A hidden business's file is left out, as the Business filter leaves the business out. */
+/** The active `digital:<slug>` datasets as sources, named as the catalog names the business. A file whose business is
+ *  hidden or not in the catalog is left out, as ATL leaves it out (an upload always creates the catalog business). */
 export function digitalSources(loaded: { key: string; data: DigitalData }[], businesses: { slug: string; name: string; hidden: boolean }[]): DigitalSource[] {
   return loaded.flatMap(({ key, data }) => {
     if (!key.startsWith(KEY)) return [];
     const slug = key.slice(KEY.length);
     const biz = businesses.find((b) => b.slug === slug);
-    if (biz?.hidden) return [];
-    return [{ slug, name: biz?.name ?? data.dig[0]?.bz ?? slug, data }];
+    if (!biz || biz.hidden) return [];
+    return [{ slug, name: biz.name, data }];
   });
 }
 
@@ -93,9 +94,10 @@ export function monthText(m: Stack & { label: string }, text: (n: number) => str
 }
 export const digitalMonthText = (m: DigitalView["monthly"][number]) => monthText(m, (n) => usd(n, 0));
 
-/** The datasets the Business filter keeps, and why the page is empty when none. */
-export function sourcesInView(sources: DigitalSource[], business: Business): { empty: Empty; sources: DigitalSource[] } {
-  if (!sources.length) return { empty: "no-data", sources: [] };
+/** The datasets the Business filter keeps, and why the page is empty when none. `files` counts the active Digital files
+ *  before digitalSources left any out. */
+export function sourcesInView(sources: DigitalSource[], business: Business, files = sources.length): { empty: Empty; sources: DigitalSource[] } {
+  if (!sources.length) return { empty: files > 0 ? "none-shown" : "no-data", sources: [] };
   const kept = business ? sources.filter((s) => s.slug === business.slug) : sources;
   return { empty: kept.length ? null : "no-business", sources: kept };
 }
@@ -233,14 +235,18 @@ export type DigitalView = {
   /** The table shown: the chosen platform, else the asked tab, else the first with rows. */
   tab: Platform;
 };
-export type DigitalInput = { sources: DigitalSource[]; brandOf: BrandOf; business: Business; params: DigitalParams };
+export type DigitalInput = {
+  sources: DigitalSource[]; brandOf: BrandOf; business: Business; params: DigitalParams;
+  /** Active Digital files before the catalog left any out; defaults to the sources. */
+  files?: number;
+};
 
 const TITLES: Record<Platform, string> = { Meta: "Meta (Facebook & Instagram) · ads data", YouTube: "YouTube · ads data", TikTok: "TikTok · ads data" };
 
 export function digitalView(input: DigitalInput): DigitalView {
-  const { empty, sources } = sourcesInView(input.sources, input.business);
+  const { empty, sources } = sourcesInView(input.sources, input.business, input.files);
   const name = fullName(input.brandOf);
-  const ads = sources.flatMap((s) => s.data.dig.map((o) => ({ o, biz: s.name, brand: name(o.b) })));
+  const ads =sources.flatMap((s) => s.data.dig.map((o) => ({ o, biz: s.name, brand: name(o.b) })));
 
   const brands = [...new Set(ads.map((a) => a.brand))].sort((a, b) => a.localeCompare(b, "en"));
   const monthKeys = [...new Set(ads.map((a) => a.o.m).filter((m): m is string => !!m))].sort();
@@ -322,6 +328,10 @@ export function digitalSubline(businesses: string[]): string {
 }
 
 export const noFileText = (business: string) => `No digital file for ${business} yet.`;
+const NONE_SHOWN = "No digital file for the businesses shown.";
+
+/** The empty-state title on 2.2 and 2.4 when files exist but none is in view. */
+export const emptyTitle = (empty: "none-shown" | "no-business", business: string) => (empty === "none-shown" ? NONE_SHOWN : noFileText(business));
 
 const rate = (prefix: string, v: number | null, text: (n: number) => string) => `${prefix} ${v === null ? ZERO : text(v)}`;
 
