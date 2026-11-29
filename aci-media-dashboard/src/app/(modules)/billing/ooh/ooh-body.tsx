@@ -6,7 +6,7 @@ import { mnNum, statementCell } from "@/lib/pages/billing";
 import { barScale, formatBdt } from "@/lib/pages/channel";
 import { formatMn } from "@/lib/pages/fy-spend";
 import {
-  CHECK_TIP, OOH_EMPTY, OOH_HEADINGS, OOH_NOTE, OOH_STATUS_CAPTION, OOH_VENDOR_CAPTION, PAID, oohCaption, oohCards, oohHref, oohMoreText, oohTotalLabel,
+  CHECK_TIP, OOH_EMPTY, OOH_HEADINGS, OOH_NOTE, OOH_STATUS_CAPTION, OOH_VENDOR_CAPTION, oohCaption, oohCards, oohHref, oohMoreText, oohTotalLabel,
   type OohDate, type OohRow, type OohView,
 } from "@/lib/pages/ooh-bills";
 import { cn } from "@/lib/utils";
@@ -17,21 +17,17 @@ import { BillingCards, Head, RIGHT, ScrollTable } from "../billing-parts";
 // status chips and the footnote. Only maps oohBills to markup; every figure and text comes from the builder, and his
 // text stays React text.
 
-/** The status tag colours. His file's legend keeps only the status names (not their colours), so these are fixed. */
-const STATUS_DOT: Record<string, string> = {
-  [PAID]: "bg-emerald-600",
-  "Finance/Audit": "bg-amber-500",
-  Unmarked: "border border-gray-300 bg-white",
-};
-const statusDot = (s: string) => STATUS_DOT[s] ?? "bg-gray-500";
+/** A thin outline, so a white or yellow status colour still shows on white. */
+const OUTLINE = "ring-1 ring-inset ring-black/15";
 const PAID_BG = "bg-amber-600";
 const AWAITING_BG = "bg-amber-200";
 const bdt = (mn: number) => `${formatBdt(mn * 1e6)} BDT`;
 
-function StatusTag({ status }: { status: string }) {
+/** The status in normal text beside a dot in its colour ("#rrggbb" from oohBills, checked there). */
+function StatusTag({ status, color }: { status: string; color: string }) {
   return (
     <span data-testid="ob-status" className="inline-flex items-center gap-1.5 whitespace-nowrap">
-      <span className={cn("size-2.5 shrink-0 rounded-full", statusDot(status))} aria-hidden />
+      <span className={cn("size-2.5 shrink-0 rounded-full", OUTLINE)} style={{ backgroundColor: color }} aria-hidden />
       <span>{status}</span>
     </span>
   );
@@ -58,11 +54,11 @@ function StatusChart({ view }: { view: OohView }) {
           {view.byStatus.map((s, i) => (
             <li key={s.status} data-testid="ob-status-bar" title={`${plural(s.count, "bill", "bills")} · ${bdt(s.amount)}`} className="text-sm">
               <div className="flex flex-wrap items-center justify-between gap-x-2" aria-hidden>
-                <StatusTag status={s.status} />
+                <StatusTag status={s.status} color={s.color} />
                 <span className="font-medium text-gray-900 tabular-nums">{s.label}</span>
               </div>
               <div className="mt-1.5 h-2 rounded-full bg-gray-100" aria-hidden>
-                <div className={cn("h-2 rounded-full", statusDot(s.status))} style={{ width: `${widths[i]}%` }} />
+                <div className={cn("h-2 rounded-full", OUTLINE)} style={{ backgroundColor: s.color, width: `${widths[i]}%` }} />
               </div>
               <span className="sr-only">{`${s.status}: ${formatMn(s.amount)}, ${plural(s.count, "bill", "bills")}`}</span>
             </li>
@@ -144,7 +140,7 @@ function BillRow({ r }: { r: OohRow }) {
       <TableCell className={c}>{r.cheque}</TableCell>
       <TableCell className={cn(c, "min-w-40 whitespace-normal")}>{r.location}</TableCell>
       <TableCell className={cn(c, "min-w-40 whitespace-normal")}>{r.comments}</TableCell>
-      <TableCell className={c}><StatusTag status={r.status} /></TableCell>
+      <TableCell className={c}><StatusTag status={r.status} color={r.color} /></TableCell>
     </TableRow>
   );
 }

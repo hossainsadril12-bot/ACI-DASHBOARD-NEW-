@@ -1,4 +1,4 @@
-import type { BillboardData, BillboardRow } from "@/lib/ingest/readers/billboard";
+import { DEFAULT_BILL_COLORS, type BillboardData, type BillboardRow } from "@/lib/ingest/readers/billboard";
 import { dayLabel } from "@/lib/month";
 import { fyLabel, fyOfMonth, fyOptions, type BrandOf, type Business, type BusinessOf, type CardText } from "@/lib/pages/billing";
 import {
@@ -36,6 +36,8 @@ export type OohRow = {
   sl: number; vendor: string; po: string; bill: string; poAmount: number; billAmount: number; diff: number;
   start: OohDate; end: OohDate; check: boolean; business: string; brand: string; submit: OohDate; payReq: OohDate;
   billNote: string; cheque: string; location: string; comments: string; status: string; paid: boolean;
+  /** The status colour, "#rrggbb". */
+  color: string;
 };
 export type OohCards = {
   bills: number; open: number;
@@ -53,8 +55,8 @@ export type OohView = {
   status: string;
   all: boolean;
   cards: OohCards;
-  /** BDT Mn; one per legend status, in legend order. */
-  byStatus: { status: string; amount: number; count: number; label: string }[];
+  /** BDT Mn; one per legend status, in legend order, with its colour ("#rrggbb"). */
+  byStatus: { status: string; amount: number; count: number; label: string; color: string }[];
   /** BDT Mn; largest total first. */
   byVendor: { name: string; paid: number; awaiting: number; total: number }[];
   chips: OohChip[];
@@ -72,6 +74,19 @@ const mn = (bdt: number) => r6(bdt / 1e6);
 const byName = new Intl.Collator("en");
 const cellText = (c: unknown): string => (c == null ? "" : tidy(String(c)));
 const isPaid = (b: BillboardRow) => b.status === PAID;
+
+const HEX = /^#[0-9a-f]{6}$/i;
+export const UNMARKED_COLOR = "#ffffff";
+export const OTHER_STATUS_COLOR = "#6b7280";
+/** A status's colour as "#rrggbb": his legend's colour kept with the data when it is plain hex, else his standard
+ *  colour for that status, white for Unmarked, gray for any other. The page puts it in an inline style, so nothing
+ *  but a checked hex value leaves here. */
+function statusColor(status: string, colors: Record<string, string> | undefined): string {
+  const own: unknown = colors && Object.hasOwn(colors, status) ? colors[status] : null;
+  if (typeof own === "string" && HEX.test(own)) return own.toLowerCase();
+  if (Object.hasOwn(DEFAULT_BILL_COLORS, status)) return DEFAULT_BILL_COLORS[status];
+  return status === "Unmarked" ? UNMARKED_COLOR : OTHER_STATUS_COLOR;
+}
 function shownDate(iso: string | null, raw: string | null): OohDate {
   if (iso) return { text: dayLabel(new Date(`${iso}T00:00:00Z`)), unread: false };
   return raw ? { text: raw, unread: true } : { text: "", unread: false };
@@ -102,7 +117,7 @@ export function oohBills(input: OohInput): OohView {
   };
   const byStatus = legend.map((s) => {
     const g = inView.filter((b) => b.status === s);
-    return { status: s, amount: mn(amount(g)), count: g.length, label: `${formatMn(mn(amount(g)))} · ${g.length}` };
+    return { status: s, amount: mn(amount(g)), count: g.length, label: `${formatMn(mn(amount(g)))} · ${g.length}`, color: statusColor(s, data.legendColors) };
   });
   const vendors = new Map<string, { paid: number; awaiting: number }>();
   for (const b of inView) {
@@ -132,7 +147,7 @@ export function oohBills(input: OohInput): OohView {
     sl: b.sl, vendor: cellText(b.v), po: cellText(b.po), bill: cellText(b.bill), poAmount: b.poa, billAmount: b.ba, diff: b.diff,
     start: shownDate(b.st, b.stR), end: shownDate(b.en, b.enR), check: !!(b.st && b.en && b.en < b.st), business, brand,
     submit: shownDate(b.sb, b.sbR ?? null), payReq: shownDate(b.pr, b.prR ?? null), billNote: cellText(b.billc), cheque: cellText(b.chq),
-    location: cellText(b.loc), comments: cellText(b.cm), status: b.status, paid: isPaid(b),
+    location: cellText(b.loc), comments: cellText(b.cm), status: b.status, paid: isPaid(b), color: statusColor(b.status, data.legendColors),
   }));
   const ms = matched.map((x) => x.b);
   return {

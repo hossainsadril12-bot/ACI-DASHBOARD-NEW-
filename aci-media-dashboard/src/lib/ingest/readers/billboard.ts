@@ -11,13 +11,27 @@ export type BillboardRow = {
   sbR?: string | null; prR?: string | null;
   biz: string; bz: string; b: string; billc: CellValue; chq: CellValue; loc: string; cm: string; show: string; status: string; sl: number;
 };
-export type BillboardData = { legend: string[]; rows: BillboardRow[] };
+/**
+ * `legendColors`: each legend status's colour as "#rrggbb", from his legend cells (else his five standard colours).
+ * Missing in versions stored before it was kept; the 5.4 page then uses its fixed colours.
+ */
+export type BillboardData = { legend: string[]; legendColors?: Record<string, string>; rows: BillboardRow[] };
 
 const f2 = (n: number): string => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const BBLEG_DEFAULT: Record<string, string> = { FFFF00: "Payment Done", "00B0F0": "Cheque in Hand", FBD4B4: "Finance/Audit", FF0000: "Bill Error/DOC Problem", "00B050": "Cheque in Counter" };
 
 /** His five standard statuses in his legend order: the Status choices before any file is uploaded. */
 export const DEFAULT_BILL_STATUSES: readonly string[] = Object.values(BBLEG_DEFAULT);
+/** A legend fill ("RRGGBB", six hex digits and nothing else) as "#rrggbb"; anything else is null. */
+export const legendHex = (fill: unknown): string | null => (typeof fill === "string" && /^[0-9a-f]{6}$/i.test(fill) ? `#${fill.toLowerCase()}` : null);
+/** Each legend status's colour, the first fill found for it; a fill that is not plain hex is left out. */
+function colorsOf(leg: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [fill, name] of Object.entries(leg)) { const hex = legendHex(fill); if (hex && !Object.hasOwn(out, name)) out[name] = hex; }
+  return out;
+}
+/** His five standard statuses' colours (BBLEG_DEFAULT), as "#rrggbb". */
+export const DEFAULT_BILL_COLORS: Readonly<Record<string, string>> = colorsOf(BBLEG_DEFAULT);
 /** The group the OOH page filters by: Toiletries, Hygiene or Salt, else Others. */
 export const businessGroup = (biz: string): string => (["Toiletries", "Hygiene", "Salt"].includes(biz) ? biz : "Others");
 /** "Billboard billing, N bills", as the reader labels it. */
@@ -103,7 +117,7 @@ export function readBillboard(wb: Workbook): ReadResult<BillboardData> {
     summary: `${rows.length} bills · ${Object.entries(cnt).map(([k, v]) => `${k} ${v}`).join(" · ")} · bill amount ${f2(rows.reduce((t, o) => t + o.ba, 0) / 1e6)} Mn`,
     months: [],
     rowCount: rows.length,
-    data: { legend: [...new Set(Object.values(LEG))], rows },
+    data: { legend: [...new Set(Object.values(LEG))], legendColors: colorsOf(LEG), rows },
     warnings,
   };
 }

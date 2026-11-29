@@ -40,6 +40,7 @@ describe.skipIf(!hasClientFiles)("Billing master: the real file", () => {
     const mine = r!.data.bl;
     expect(mine.length).toBe(key.length);
     const n = { date: 0, trim: 0, finer: 0, spread: 0 };
+    let drift = 0;
     mine.forEach((row, i) => {
       expect(row.length).toBe(key[i].length);
       row.forEach((v, c) => {
@@ -54,7 +55,7 @@ describe.skipIf(!hasClientFiles)("Billing master: the real file", () => {
         // is at most half a taka away from his key. On a PO-spread line (flag 2) his PO amount and unbilled are spread
         // from his already-rounded shares, so those two may drift further: up to 2 taka (measured 1.55).
         const tol = key[i][16] === 2 && (c === 9 || c === 11) ? 2 : 0.5;
-        if (typeof v === "number" && typeof k === "number" && c >= 9 && c <= 15 && Math.abs(v - k) <= tol + 1e-6) { n.finer++; return; }
+        if (typeof v === "number" && typeof k === "number" && c >= 9 && c <= 15 && Math.abs(v - k) <= tol + 1e-6) { n.finer++; drift = Math.max(drift, Math.abs(v - k)); return; }
         expect.fail(`bl[${i}][${c}]: mine ${JSON.stringify(v)} vs his data ${JSON.stringify(k)}`);
       });
     });
@@ -62,8 +63,9 @@ describe.skipIf(!hasClientFiles)("Billing master: the real file", () => {
       expect([mine[+i][9], mine[+i][11], mine[+i][16]]).toEqual([s.po, s.unbilled, s.flag]);
       expect(mine[+i][7]).toBe("2505004341");
     }
-    expect({ ...n, finer: 0 }).toEqual({ date: 26, trim: 50, finer: 0, spread: 6 }); // measured counts; any new divergence fails above or here
-    expect(n.finer).toBeGreaterThan(0); // positive control: his split bills do leave fractions of a taka on each line
+    // Measured counts and the largest amount drift: a new divergence fails above, or changes one of these.
+    expect(n).toEqual({ date: 26, trim: 50, finer: 8532, spread: 6 });
+    expect(drift).toBeCloseTo(1.549715, 5); // on a PO-spread line (flag 2); every other amount is within half a taka
   });
   it("equals his built-in data (br), except that we keep each number to 6 decimals where billraw.py rounds to cents", () => {
     const key = answerKey<BillingData["br"]>("billraw.json");

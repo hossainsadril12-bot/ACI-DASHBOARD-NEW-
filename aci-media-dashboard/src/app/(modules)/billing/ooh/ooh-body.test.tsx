@@ -64,11 +64,17 @@ describe("OohBody (5.4)", () => {
     ]);
     expect(text(bars[0])).toContain("0.60 BDT Mn · 1");
     expect(bars[0]).toContain('title="1 bill · 600,000 BDT"');
-    expect(bars[0]).toMatch(/bg-emerald-600/);
-    expect(bars[2]).toMatch(/bg-amber-500/);
-    expect(bars[1]).toMatch(/bg-gray-500/);
+    // Each bar and its dot in the status colour, as an inline hex background; the status name stays plain text.
+    const fills = (b: string) => [...b.matchAll(/style="background-color:(#[0-9a-f]{6})/g)].map((m) => m[1]);
+    expect(fills(bars[0])).toEqual(["#ffff00", "#ffff00"]);
+    expect(fills(bars[2])).toEqual(["#fbd4b4", "#fbd4b4"]);
+    expect(fills(bars[1])).toEqual(["#00b0f0", "#00b0f0"]);
+    expect(bars[0]).toMatch(/<span>Payment Done<\/span>/);
     expect(bars[0]).toContain("width:100%");
     expect(bars[2]).toMatch(/width:83\.3333\d*%/);
+    // His legend colours, kept with the data, win over the fixed ones.
+    const his = allByTestId(byTestId(render(oohView({}, null, { "Payment Done": "#aabbcc" })), "ob-chart-status")!, "ob-status-bar");
+    expect(fills(his[0])).toEqual(["#aabbcc", "#aabbcc"]);
   });
 
   it("the vendor chart: largest first, paid dark and awaiting light, with the amounts in the tooltip and sr text", () => {
@@ -142,13 +148,17 @@ describe("OohBody (5.4)", () => {
     expect(text(r4)).toContain("1234");
   });
 
-  it("status tags: Payment Done emerald, Finance/Audit amber, Unmarked an outline, any other gray", () => {
+  it("status tags: a dot in the status colour (an outlined white one for Unmarked) beside the status in normal text", () => {
     const lines = allByTestId(byTestId(render(oohView({ fy: "all" })), "ob-table")!, "ob-row");
     const tag = (sl: string) => lines.find((r) => cells(r)[0] === sl)!.match(/<span data-testid="ob-status"[\s\S]*?<\/span><\/span>/)![0];
-    expect(tag("1")).toMatch(/bg-emerald-600/);
-    expect(tag("2")).toMatch(/bg-amber-500/);
-    expect(tag("3")).toMatch(/border-gray-300/);
-    expect(tag("4")).toMatch(/bg-gray-500/);
+    const dot = (sl: string) => tag(sl).match(/<span class="([^"]*)" style="background-color:(#[0-9a-f]{6})" aria-hidden="true"><\/span>/)!;
+    expect(dot("1")[2]).toBe("#ffff00");
+    expect(dot("2")[2]).toBe("#fbd4b4");
+    expect(dot("3")[2]).toBe("#ffffff");
+    expect(dot("4")[2]).toBe("#00b0f0");
+    for (const sl of ["1", "2", "3", "4"]) expect(dot(sl)[1], sl).toMatch(/\bring-1\b/); // an outline, so white and yellow show on white
+    expect(tag("1")).toMatch(/<span>Payment Done<\/span>/);
+    expect(tag("1")).not.toMatch(/<span[^>]*style="[^"]*"[^>]*>Payment Done/); // the text is never on the colour
   });
 
   it("prints a Total row over every matching bill", () => {

@@ -144,6 +144,13 @@ describe("billingOverview: cards", () => {
     const byVendor = w.vendors.map((x) => vendors({ vendor: x.name }, { bl }).cards!.openLines);
     expect(byVendor.reduce((a, b) => a + b, 0)).toBe(3);
   });
+  it("a line is open when its unbilled shows as a whole taka, the rule that shows the dash in the 5.2 Unbilled column", () => {
+    const bl = [L({ po: "P1", inv: "I1", unbilled: 0.3 }), L({ po: "P2", inv: "I2", unbilled: 0.6 })];
+    expect(overview({}, { bl }).cards.openLines).toBe(1);
+    expect(vendors({}, { bl }).cards!.openLines).toBe(1);
+    // The same rule as the dash: 0.3 shows "–", 0.6 shows 1.
+    expect(vendors({}, { bl }).statement!.lines.map((l) => statementCell(l.unbilled, true))).toEqual(["–", "1"]);
+  });
   it("leaves blank POs out of both the PO count and the invoice count", () => {
     const v = overview({}, { bl: [L({ po: "", inv: "I9" }), L({ po: "", inv: "I8" }), L({ po: "P1", inv: "I1" })] });
     expect([v.cards.pos, v.cards.invoices]).toEqual([1, 1]);
@@ -394,18 +401,18 @@ function hisSums() {
   };
   const C = {
     vendor: head("Media/ Vendor"), po: head("PO Number"), poAmt: head("PO Amount (incl. VAT)"), inv: head("Invoice No"),
-    bill: head("Bill Amount"), asf: head("ASF"), vat: head("VAT"), unbilled: head("Unbilled Amount"),
+    bill: head("Bill Amount"), asf: head("ASF"), vat: head("VAT"), unbilled: head("Unbilled Amount"), month: head("Month"),
   };
   const raw = (r: number, c: number) => { const cl = ws.cell(r, c); return cl.date ? cl.date.toISOString().slice(0, 10) : cl.v; };
   const num = (v: unknown) => { const k = typeof v === "number" ? v : parseFloat(String(v)); return isFinite(k) ? k : 0; };
   const text = (v: unknown) => (v == null ? "" : String(v).trim());
 
-  type Row = { key: string; vendor: string; po: string; inv: string; poAmt: number; bill: number; unbilled: number; asf: number; vat: number };
+  type Row = { key: string; vendor: string; po: string; inv: string; month: string; poAmt: number; bill: number; unbilled: number; asf: number; vat: number };
   const rows: Row[] = [];
   for (let r = 2; r <= ws.maxRow; r++) {
     if (!text(ws.v(r, C.vendor))) continue;
     rows.push({
-      key: `${raw(r, C.po)}|${raw(r, C.inv)}`, vendor: text(ws.v(r, C.vendor)), po: text(raw(r, C.po)), inv: text(raw(r, C.inv)),
+      key: `${raw(r, C.po)}|${raw(r, C.inv)}`, vendor: text(ws.v(r, C.vendor)), po: text(raw(r, C.po)), inv: text(raw(r, C.inv)), month: text(raw(r, C.month)),
       poAmt: num(ws.v(r, C.poAmt)), bill: num(ws.v(r, C.bill)), unbilled: num(ws.v(r, C.unbilled)), asf: num(ws.v(r, C.asf)), vat: num(ws.v(r, C.vat)),
     });
   }
@@ -510,6 +517,20 @@ describe.skipIf(!hasClientFiles)("billing builder with his real Dashboard Media 
     expect(hisVat).toBeGreaterThan(0);
     expect(s.statement!.total.vat).toBeCloseTo(hisVat, 2);
     expect(statementCell(s.statement!.total.vat)).toBe(formatBdt(hisVat));
+  });
+
+  it("5.1 open lines over All years: his de-duplicated lines per vendor, PO, invoice and month whose unbilled shows as a whole taka", () => {
+    const base = { bl, businessOf: () => null, brandOf: () => null, business: null };
+    // Plain sums over his rows: merged per vendor, PO, invoice and month; open when Math.round(unbilled) > 0. His Month
+    // cells spell one month more than one way ("Jun'23", "June'23"), so the month is its first three letters and year.
+    const monthKey = (m: string) => { const x = m.toLowerCase().match(/^([a-z]{3})[a-z]*[^a-z0-9]*(\d{2,4})$/); return x ? `${x[1]}${x[2].slice(-2)}` : m; };
+    const merged = new Map<string, number>();
+    for (const r of his!.lines) { const k = `${r.vendor}|${r.po}|${r.inv}|${monthKey(r.month)}`; merged.set(k, (merged.get(k) ?? 0) + r.unbilled); }
+    const sums = [...merged.values()];
+    const open = sums.filter((u) => Math.round(u) > 0).length;
+    // Positive control: some of his merged lines hold an unbilled above 0 that rounds to 0, so the rule matters here.
+    expect(sums.filter((u) => u > 0 && Math.round(u) === 0).length).toBeGreaterThan(0);
+    expect(billingOverview({ ...base, params: P({ fy: "all" }) }).cards.openLines).toBe(open);
   });
 
   it("5.1 open lines: the card counts statement lines, the same as the 5.2 lines open over every vendor", () => {

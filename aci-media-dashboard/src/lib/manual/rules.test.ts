@@ -101,6 +101,15 @@ describe("applyBillChange", () => {
     expect(applyBillChange(null, { op: "add", bill: input({ poa: null, ba: null }) }, same).data.rows[0]).toMatchObject({ poa: 0, ba: 0, diff: 0 });
     expect(applyBillChange(null, { op: "add", bill: input({ diff: 50 }) }, same).data.rows[0].diff).toBe(50);
   });
+  it("keeps the stored legend colours on every add, edit and delete; a version stored without them stays without", () => {
+    const colors = { "Payment Done": "#ffff00", "Finance/Audit": "#fbd4b4" };
+    const withColors = (): BillboardData => ({ ...base(), legendColors: colors });
+    for (const change of [{ op: "add", bill: input() }, { op: "edit", sl: 1, bill: input() }, { op: "delete", sl: 2 }] as const) {
+      expect(applyBillChange(withColors(), change, same).data.legendColors, change.op).toEqual(colors);
+      expect(applyBillChange(base(), change, same).data, change.op).not.toHaveProperty("legendColors");
+    }
+    expect(applyBillChange(null, { op: "add", bill: input() }, same).data).not.toHaveProperty("legendColors");
+  });
   it("starts from his five standard statuses when nothing was uploaded", () => {
     const { data } = applyBillChange(null, { op: "add", bill: input() }, same);
     expect(data.legend).toEqual(["Payment Done", "Cheque in Hand", "Finance/Audit", "Bill Error/DOC Problem", "Cheque in Counter"]);

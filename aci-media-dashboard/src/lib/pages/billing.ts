@@ -227,9 +227,10 @@ const byName = new Intl.Collator("en");
 
 /** A statement line's key within one vendor: PO, invoice and month (his month text when it can't be read). */
 const lineKey = (l: Placed) => `${l.po}|${l.invoice}|${l.month ?? `?${l.monthText}`}`;
-/** The one "open lines" count (5.1 and 5.2): statement lines, merged per vendor, PO, invoice and month, unbilled above 0. */
+/** The one "open lines" count (5.1 and 5.2): statement lines, merged per vendor, PO, invoice and month, whose unbilled
+ *  shows as at least 1 taka: the same rounding that shows the dash in the 5.2 Unbilled column. */
 const openLines = (ls: Placed[]) =>
-  [...groupBy(ls, (l) => `${l.vendor}|${lineKey(l)}`).values()].filter((g) => sum(g.map((l) => l.unbilled)) > 0).length;
+  [...groupBy(ls, (l) => `${l.vendor}|${lineKey(l)}`).values()].filter((g) => Math.round(sum(g.map((l) => l.unbilled))) > 0).length;
 
 /** One line per PO, invoice and month, sorted by month (unreadable months last), then invoice, then PO. */
 function statementLines(ls: Placed[]): StatementLine[] {

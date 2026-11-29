@@ -170,7 +170,9 @@ export function applyBillChange(
     }
   }
   const head = row.bill ? `${verb} bill ${row.bill}` : `${verb} bill`;
-  return { data: { legend, rows: rows.map((r, i) => ({ ...r, sl: i + 1 })) }, summary: [head, row.v, row.status].join(" · ") };
+  // The legend colours stay as stored; a version stored before they were kept has none (the 5.4 page then uses its own).
+  const colors = data?.legendColors ? { legendColors: { ...data.legendColors } } : {};
+  return { data: { legend, ...colors, rows: rows.map((r, i) => ({ ...r, sl: i + 1 })) }, summary: [head, row.v, row.status].join(" · ") };
 }
 
 export function billboardVersion(data: BillboardData, summary: string): ManualVersion<BillboardData> {

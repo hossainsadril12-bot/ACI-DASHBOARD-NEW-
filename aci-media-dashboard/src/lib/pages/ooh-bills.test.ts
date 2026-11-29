@@ -214,14 +214,42 @@ describe("oohBills: rows", () => {
   });
 });
 
+describe("oohBills: status colours", () => {
+  const colorOf = (v: ReturnType<typeof ooh>, s: string) => v.byStatus.find((x) => x.status === s)?.color ?? v.rows.find((r) => r.status === s)?.color;
+  it("use the legend colours kept from his file, on the status bars and on each bill", () => {
+    const legendColors = { "Payment Done": "#AABBCC", "Finance/Audit": "#123456" };
+    const v = ooh({ fy: "all", all: true }, { data: { ...DATA, legendColors } });
+    expect(colorOf(v, "Payment Done")).toBe("#aabbcc");
+    expect(colorOf(v, "Finance/Audit")).toBe("#123456");
+    expect(v.rows.filter((r) => r.status === "Payment Done").map((r) => r.color)).toEqual(["#aabbcc", "#aabbcc"]);
+    expect(colorOf(v, "Cheque in Hand")).toBe("#00b0f0"); // not in his legend colours: his standard colour
+  });
+  it("fall back to fixed colours: his five standard ones, white for Unmarked, gray for any other status", () => {
+    const v = ooh({ fy: "all", all: true }, { data: { ...DATA, rows: [...ROWS, B({ sl: 8, status: "On hold" })] } });
+    expect("legendColors" in DATA).toBe(false); // positive control: a version stored before the colours were kept
+    expect(colorOf(v, "Payment Done")).toBe("#ffff00");
+    expect(colorOf(v, "Finance/Audit")).toBe("#fbd4b4");
+    expect(colorOf(v, "Unmarked")).toBe("#ffffff");
+    expect(colorOf(v, "On hold")).toBe("#6b7280");
+  });
+  it("take a stored colour only as #rrggbb; anything else falls back", () => {
+    for (const bad of ["red", "#fff", "#ffff00; background:url(x)", "url(javascript:x)", "ffff00", 123, null]) {
+      const v = ooh({ fy: "all" }, { data: { ...DATA, legendColors: { "Payment Done": bad as string } } });
+      expect(colorOf(v, "Payment Done"), String(bad)).toBe("#ffff00");
+    }
+    // Positive control: a valid colour in the same place is used.
+    expect(colorOf(ooh({ fy: "all" }, { data: { ...DATA, legendColors: { "Payment Done": "#010203" } } }), "Payment Done")).toBe("#010203");
+  });
+});
+
 describe("oohBills: charts follow FY and Business", () => {
   it("bill amount by status: one bar per legend status, in legend order, labelled x.xx BDT Mn · n", () => {
     expect(ooh({ q: "nobody", status: "open" }).byStatus).toEqual([
-      { status: "Payment Done", amount: mnOf(600_000), count: 1, label: "0.60 BDT Mn · 1" },
-      { status: "Cheque in Hand", amount: mnOf(50_000), count: 1, label: "0.05 BDT Mn · 1" },
-      { status: "Finance/Audit", amount: mnOf(510_000), count: 2, label: "0.51 BDT Mn · 2" },
-      { status: "Bill Error/DOC Problem", amount: 0, count: 0, label: "0.00 BDT Mn · 0" },
-      { status: "Cheque in Counter", amount: 0, count: 0, label: "0.00 BDT Mn · 0" },
+      { status: "Payment Done", amount: mnOf(600_000), count: 1, label: "0.60 BDT Mn · 1", color: "#ffff00" },
+      { status: "Cheque in Hand", amount: mnOf(50_000), count: 1, label: "0.05 BDT Mn · 1", color: "#00b0f0" },
+      { status: "Finance/Audit", amount: mnOf(510_000), count: 2, label: "0.51 BDT Mn · 2", color: "#fbd4b4" },
+      { status: "Bill Error/DOC Problem", amount: 0, count: 0, label: "0.00 BDT Mn · 0", color: "#ff0000" },
+      { status: "Cheque in Counter", amount: 0, count: 0, label: "0.00 BDT Mn · 0", color: "#00b050" },
     ]);
   });
   it("bill amount by vendor: paid and awaiting, largest total first", () => {
@@ -306,6 +334,7 @@ describe.skipIf(!hasClientFiles)("5.4 with his real Billboard Billing Status fil
     const chip = (s: string) => v.chips.find((c) => c.value === s)!.count;
     expect(chip("all")).toBe(169);
     expect(chip("Payment Done") + chip("open")).toBe(169);
+    expect(Object.fromEntries(v.byStatus.map((s) => [s.status, s.color]))).toEqual(data.legendColors); // his legend's colours
     expect(v.byStatus.reduce((t, s) => t + s.count, 0) + data.rows.filter((r) => !data.legend.includes(r.status)).length).toBe(169);
     const flagged = data.rows.filter((r) => r.st && r.en && r.en < r.st).map((r) => r.sl).sort((a, b) => b - a);
     expect(flagged.length).toBeGreaterThan(0);

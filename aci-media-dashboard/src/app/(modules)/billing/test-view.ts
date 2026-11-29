@@ -87,5 +87,5 @@ export const BILLS: BillboardRow[] = [
   bill({ sl: 5, poa: 7_000, ba: 7_000, sb: "2026-06-30" }),
 ];
 export const OP = (p: Partial<OohParams> = {}): OohParams => ({ fy: null, q: null, status: null, all: false, ...p });
-export const oohView = (p: Partial<OohParams> = {}, business: Business = null) =>
-  oohBills({ data: { legend: LEGEND, rows: BILLS }, businessOf, brandOf, business, params: OP(p) });
+export const oohView = (p: Partial<OohParams> = {}, business: Business = null, legendColors?: Record<string, string>) =>
+  oohBills({ data: { legend: LEGEND, ...(legendColors ? { legendColors } : {}), rows: BILLS }, businessOf, brandOf, business, params: OP(p) });
