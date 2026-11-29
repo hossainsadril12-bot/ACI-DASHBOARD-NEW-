@@ -3,6 +3,10 @@
 export const SELECT = "h-10 min-w-0 max-w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 shadow-xs focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none";
 export const SHOW = "inline-flex h-10 min-w-16 cursor-pointer items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none";
 
+/** A form's React key from the view's choices. The selects are uncontrolled (defaultValue), so a form drawn again with
+ *  other choices after a client navigation (a row link, the Business filter) must remount to show them. */
+export const formKey = (...choices: string[]) => JSON.stringify(choices);
+
 /** The other view choices, carried along so a form changes only its own. Empty values are left out (the default). */
 export function HiddenFields({ pairs }: { pairs: [string, string][] }) {
   return pairs.filter(([, v]) => v).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />);

@@ -31,6 +31,12 @@ describe("GrpChart", () => {
     expect(renderToStaticMarkup(<GrpChart detail={longView(12).detail!} />).split('data-testid="atl-grp-value"')).toHaveLength(13);
   });
 
+  it("the columns scroll in a positioned box, so their sr-only text (absolute) is clipped with them, not widening the page", () => {
+    const html = renderToStaticMarkup(<GrpChart detail={longView(16).detail!} />);
+    const box = html.match(/<div[^>]*class="([^"]*\boverflow-x-auto\b[^"]*)"[^>]*>(?=[\s\S]*data-testid="atl-grp-column")/)!;
+    expect(box[1]).toMatch(/\brelative\b/);
+  });
+
   it("all zero: the no activity line instead of columns", () => {
     const d = detail();
     const html = unq(renderToStaticMarkup(<GrpChart detail={{ ...d, grpSeries: d.grpSeries.map((p) => ({ ...p, grp: 0 })) }} />));

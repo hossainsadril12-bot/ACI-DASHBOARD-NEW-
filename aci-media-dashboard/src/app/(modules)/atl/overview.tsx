@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { atlHref, grpText, mnNum, noDataText, pctText, wholePct, ZERO, type AtlView } from "@/lib/pages/atl";
 import { cn } from "@/lib/utils";
-import { HiddenFields, SELECT, SHOW } from "./controls";
+import { formKey, HiddenFields, SELECT, SHOW } from "./controls";
 
 // 2.1 section A: every category for one month. Only maps atlView's overview to markup.
 
@@ -95,7 +95,7 @@ export function Overview({ view }: { view: AtlView }) {
       {/* The table scrolls inside its card (the Table wrapper is overflow-x-auto); the page never scrolls sideways. */}
       <CardContent className="space-y-4">
         {overview.months.length > 0 && (
-          <form action="/atl" className="flex flex-wrap items-end gap-2">
+          <form key={formKey(overview.month, detail?.slug ?? "", detail?.month ?? "", detail?.focus.key ?? "")} action="/atl" className="flex flex-wrap items-end gap-2">
             <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">
               Month
               <select name="month" defaultValue={overview.month} className={SELECT}>

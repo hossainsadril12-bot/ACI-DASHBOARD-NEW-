@@ -30,8 +30,9 @@ export function GrpChart({ detail }: { detail: Detail }) {
         <CardTitle>{`${detail.focus.label} · GRP by month`}</CardTitle>
         <CardDescription>{grpChartSub(detail)}</CardDescription>
       </CardHeader>
-      {/* The columns scroll inside the card on a phone; the page never scrolls sideways. */}
-      <CardContent className="overflow-x-auto">
+      {/* The columns scroll inside the card on a phone; the page never scrolls sideways. Relative, so the columns'
+          sr-only text (absolute) is placed and clipped inside this box rather than against the page. */}
+      <CardContent className="relative overflow-x-auto">
         {empty ? (
           <p className="py-10 text-center text-sm text-gray-500">{grpEmptyText(detail)}</p>
         ) : (

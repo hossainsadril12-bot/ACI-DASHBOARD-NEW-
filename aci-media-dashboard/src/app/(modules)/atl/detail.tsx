@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { acdNum, bdtText, cardNotes, grpText, mnNum, notOnAirText, pctText, wholePct, ZERO, type AtlView } from "@/lib/pages/atl";
 import { cn } from "@/lib/utils";
 import { GrpChart, SovChart, SovRanking } from "./atl-charts";
-import { HiddenFields, SELECT, SHOW } from "./controls";
+import { formKey, HiddenFields, SELECT, SHOW } from "./controls";
 import { TAG } from "./overview";
 
 // 2.1 section B: one category in detail. Only maps atlView's detail to markup.
@@ -19,10 +19,12 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-medium text-gray-600">{label}{children}</label>;
 }
 
-/** One GET form for the three choices; `from` tells the builder which category the form was on, so a new category starts at its defaults. */
+/** One GET form for the three choices; `from` tells the builder which category the form was on, so a new category starts at its defaults.
+ *  Keyed on the view's choices: the selects are uncontrolled, so after a client navigation (a row link) they would
+ *  otherwise keep the choices they were first drawn with. */
 function Controls({ view, detail }: { view: AtlView; detail: Detail }) {
   return (
-    <form action="/atl#atl-detail" className="flex flex-wrap items-end gap-2">
+    <form key={formKey(view.overview.month, detail.slug, detail.month, detail.focus.key)} action="/atl#atl-detail" className="flex flex-wrap items-end gap-2">
       <HiddenFields pairs={[["month", view.overview.month], ["from", detail.slug]]} />
       <Field label="Category">
         <select name="cat" defaultValue={detail.slug} className={SELECT}>
