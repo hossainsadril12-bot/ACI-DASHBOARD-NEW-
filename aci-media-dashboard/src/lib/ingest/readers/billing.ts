@@ -36,7 +36,9 @@ export function readBilling(wb: Workbook): ReadResult<BillingData> {
   if (!R.length) throw new ReadError('The "Master" sheet has no rows.');
   const n = (v: unknown): number => { const k = typeof v === "number" ? v : parseFloat(v as string); return isFinite(k) ? k : 0; };
 
-  // A bill split across lines (same PO and invoice, same amounts) is counted once.
+  // A bill split across lines (same PO and invoice, same amounts) is counted once. Each amount is kept to 6 decimals
+  // (his JS rounded each share to whole BDT), so a split bill adds back to his cell; the pages round at display.
+  const r6 = (v: number) => round(v, 6);
   const g = new Map<string, unknown[][]>();
   R.forEach((r) => { const k = r[6] + "|" + r[9]; if (!g.has(k)) g.set(k, []); g.get(k)!.push(r); });
   const out: Cell[][] = [];
@@ -46,7 +48,7 @@ export function readBilling(wb: Workbook): ReadResult<BillingData> {
     for (const x of v) {
       const med = xstr(x[5]);
       out.push([xstr(x[1]).replace(/\.\s*$/, "").trim(), look(BBIZ, xstr(x[2])) || "Others", xstr(x[2]), xstr(x[3]), bMonth(x[4]), look(BMG, med) || "Other", med, xstr(x[6]), xstr(x[9]),
-        Math.round(n(x[8]) * share), Math.round(n(x[10]) * share), Math.round(n(x[16]) * share), Math.round(n(x[12]) * share), Math.round(n(x[15]) * share), Math.round(n(x[13]) * share), Math.round(n(x[11]) * share),
+        r6(n(x[8]) * share), r6(n(x[10]) * share), r6(n(x[16]) * share), r6(n(x[12]) * share), r6(n(x[15]) * share), r6(n(x[13]) * share), r6(n(x[11]) * share),
         same ? 1 : 0, xstr(x[4]), (xstr(x[20]) + " " + xstr(x[21])).trim()]);
     }
   }
@@ -65,11 +67,11 @@ export function readBilling(wb: Workbook): ReadResult<BillingData> {
     if (new Set(vals.map(Math.round)).size !== 1) continue;
     const P = vals[0], B = [...invs.values()].flat().reduce((t, x) => t + (x[10] as number), 0);
     if (P <= 0 || B > P * 1.02) continue;
-    const U = Math.max(P - B, 0), nl = [...invs.values()].flat().length;
+    const U = Math.max(r6(P - B), 0), nl = [...invs.values()].flat().length;
     for (const v of invs.values()) for (const x of v) {
       const w = B ? (x[10] as number) / B : 1 / nl;
-      x[9] = Math.round((x[10] as number) + U * w);
-      x[11] = Math.round(U * w);
+      x[9] = r6((x[10] as number) + U * w);
+      x[11] = r6(U * w);
       x[16] = 2;
     }
   }

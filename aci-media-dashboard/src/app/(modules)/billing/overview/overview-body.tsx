@@ -11,7 +11,9 @@ import { BILLED_BG, BillingCards, Head, PctCell, RIGHT, ScrollTable, UNBILLED_BG
 // The 5.1 body: four cards, two charts in plain elements, the By media and By business tables and the note. Only
 // maps billingOverview to markup; every figure and text comes from the builder.
 
-const share = (part: number, whole: number) => (whole > 0 ? (Math.max(0, part) / whole) * 100 : 0);
+/** A part's share of its column, 0 to 100%. `whole` adds the parts floored at 0, so a negative Unbilled (his sheet
+ *  has some) never pushes the billed part past its column. */
+const share = (part: number, whole: number) => (whole > 0 ? Math.min(100, (Math.max(0, part) / whole) * 100) : 0);
 const columnText = (c: ChartColumn) =>
   `${c.label} · Billed ${mnNum(c.billed)} · Unbilled ${mnNum(c.unbilled)} · Total ${formatMn(c.total)} · ${c.poNote}`;
 
@@ -26,15 +28,16 @@ function BilledChart({ view }: { view: OverviewView }) {
         <CardDescription>BDT Mn · billed and unbilled</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {columns.length === 0 ? (
+        {view.empty || columns.length === 0 ? (
           <p className="py-6 text-center text-sm text-gray-500">{TABLE_EMPTY}</p>
         ) : (
-          // The columns scroll inside the card only when they cannot fit (a phone). Relative, so the sr-only text is
-          // placed inside this box. A focusable region, so a keyboard can scroll it.
-          <div tabIndex={0} role="region" aria-label={title} className="relative overflow-x-auto">
-            <div className="flex w-full min-w-max items-end gap-2 pt-6">
+          // The columns scroll inside the card only when they cannot fit (a phone), opening on the newest months: the
+          // scroller runs right to left, the columns inside left to right. Relative, so the sr-only text is placed
+          // inside this box. A focusable region, so a keyboard can scroll it.
+          <div tabIndex={0} role="region" aria-label={title} className="relative overflow-x-auto [direction:rtl]">
+            <div className="flex w-full min-w-max items-end gap-2 pt-6 [direction:ltr]">
               {columns.map((c, i) => {
-                const parts = c.billed + c.unbilled;
+                const parts = Math.max(0, c.billed) + Math.max(0, c.unbilled);
                 return (
                   <div key={c.label} data-testid="bo-column" title={columnText(c)} className="flex min-w-12 flex-1 flex-col items-center gap-2">
                     <div className="relative h-[200px] w-full max-w-12" aria-hidden>

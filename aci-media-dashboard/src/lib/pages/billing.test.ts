@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readBilling, type BillingData } from "@/lib/ingest/readers/billing";
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
+import { formatBdt } from "@/lib/pages/channel";
 import {
   BL, BILLING_NOTE, NO_UNBILLED, TABLE_EMPTY, VENDOR_EMPTY, billingFys, billingHref, billingOverview, fyLabel, fyOptions, overviewCards, overviewChartTitle,
   parseBillingParams, statementCell, vendorCards, vendorStatement, type BillingParams,
@@ -124,9 +125,24 @@ describe("billingOverview: cards", () => {
     });
     expect(v.empty).toBe(false);
   });
-  it("counts distinct POs, distinct PO and invoice pairs, and lines with unbilled above 0", () => {
+  it("counts distinct POs, distinct PO and invoice pairs, and open statement lines", () => {
     const v = overview({}, { bl: [L({ po: "P1", inv: "I1" }), L({ po: "P1", inv: "I2", unbilled: 5 }), L({ po: "P1", inv: "I2", unbilled: 5 }), L({ po: "P2", inv: "I1", unbilled: -3 })] });
-    expect([v.cards.pos, v.cards.invoices, v.cards.openLines]).toEqual([2, 3, 2]);
+    // P1 / I2's two lines are one statement line.
+    expect([v.cards.pos, v.cards.invoices, v.cards.openLines]).toEqual([2, 3, 1]);
+  });
+  it("open lines are statement lines as 5.2 merges them: per vendor, PO, invoice and month, unbilled above 0", () => {
+    const bl = [
+      L({ po: "P1", inv: "I1", unbilled: 5 }),
+      L({ po: "P1", inv: "I1", unbilled: 5 }), // same statement line
+      L({ po: "P1", inv: "I1", month: "2026-09", monthText: "Sep'26", unbilled: 5 }), // another month: another line
+      L({ vendor: "Beta Ads", po: "P1", inv: "I1", unbilled: 5 }), // another vendor: another line
+      L({ po: "P3", inv: "I3", unbilled: 5 }), L({ po: "P3", inv: "I3", unbilled: -5 }), // merged to 0: not open
+    ];
+    const v = overview({}, { bl });
+    expect(v.cards.openLines).toBe(3);
+    const w = vendors({}, { bl });
+    const byVendor = w.vendors.map((x) => vendors({ vendor: x.name }, { bl }).cards!.openLines);
+    expect(byVendor.reduce((a, b) => a + b, 0)).toBe(3);
   });
   it("leaves blank POs out of both the PO count and the invoice count", () => {
     const v = overview({}, { bl: [L({ po: "", inv: "I9" }), L({ po: "", inv: "I8" }), L({ po: "P1", inv: "I1" })] });
@@ -363,11 +379,11 @@ const FILE = "Dashboard_Media_Final_Fixed_26th_October_2026.xlsx";
  *  - Rows with a blank vendor cell are skipped (reader line 33, `if (v[1] == null || !xstr(v[1])) continue`).
  *  - Split bill (reader lines 39 to 52): rows with the same PO number and invoice number (raw cells) whose PO amount
  *    (incl. VAT), bill amount and unbilled amount all agree are one bill split over brands; each row takes an equal
- *    share of every amount. Every amount is then rounded to whole BDT per row.
+ *    share of every amount, unrounded, so the shares add back to his cell.
  *  - Multi-invoice PO (reader lines 54 to 75): for a PO (trimmed, not blank) with 2 or more invoices (trimmed) whose
  *    per-invoice PO amounts round to the same value P: when P > 0 and all its bills B are at most 102% of P, the
  *    unbilled U = max(P - B, 0) is shared over its rows by bill (equally when B is 0), and each row's PO amount becomes
- *    its bill plus its share, both rounded to whole BDT.
+ *    its bill plus its share.
  * Columns are found by his row-1 headings, not by the reader's indexes.
  */
 function hisSums() {
@@ -384,23 +400,23 @@ function hisSums() {
   const num = (v: unknown) => { const k = typeof v === "number" ? v : parseFloat(String(v)); return isFinite(k) ? k : 0; };
   const text = (v: unknown) => (v == null ? "" : String(v).trim());
 
-  type Row = { key: string; po: string; inv: string; poAmt: number; bill: number; unbilled: number; asf: number; vat: number };
+  type Row = { key: string; vendor: string; po: string; inv: string; poAmt: number; bill: number; unbilled: number; asf: number; vat: number };
   const rows: Row[] = [];
   for (let r = 2; r <= ws.maxRow; r++) {
     if (!text(ws.v(r, C.vendor))) continue;
     rows.push({
-      key: `${raw(r, C.po)}|${raw(r, C.inv)}`, po: text(raw(r, C.po)), inv: text(raw(r, C.inv)),
+      key: `${raw(r, C.po)}|${raw(r, C.inv)}`, vendor: text(ws.v(r, C.vendor)), po: text(raw(r, C.po)), inv: text(raw(r, C.inv)),
       poAmt: num(ws.v(r, C.poAmt)), bill: num(ws.v(r, C.bill)), unbilled: num(ws.v(r, C.unbilled)), asf: num(ws.v(r, C.asf)), vat: num(ws.v(r, C.vat)),
     });
   }
-  // Split bills: equal shares, rounded per row.
+  // Split bills: equal shares, unrounded.
   const byKey = new Map<string, Row[]>();
   for (const r of rows) byKey.set(r.key, [...(byKey.get(r.key) ?? []), r]);
   const lines: Row[] = [];
   for (const g of byKey.values()) {
     const same = g.length > 1 && g.every((r) => r.poAmt === g[0].poAmt && r.bill === g[0].bill && r.unbilled === g[0].unbilled);
     const k = same ? 1 / g.length : 1;
-    for (const r of g) lines.push({ ...r, poAmt: Math.round(r.poAmt * k), bill: Math.round(r.bill * k), unbilled: Math.round(r.unbilled * k), asf: Math.round(r.asf * k), vat: Math.round(r.vat * k) });
+    for (const r of g) lines.push({ ...r, poAmt: r.poAmt * k, bill: r.bill * k, unbilled: r.unbilled * k, asf: r.asf * k, vat: r.vat * k });
   }
   // Multi-invoice POs: PO value counted once, unbilled = PO value minus all its bills.
   const byPo = new Map<string, Map<string, Row[]>>();
@@ -418,10 +434,10 @@ function hisSums() {
     if (P0 <= 0 || B > P0 * 1.02) continue;
     const U = Math.max(P0 - B, 0);
     spreadPos++;
-    for (const r of all) { const w = B ? r.bill / B : 1 / all.length; r.poAmt = Math.round(r.bill + U * w); r.unbilled = Math.round(U * w); }
+    for (const r of all) { const w = B ? r.bill / B : 1 / all.length; r.poAmt = r.bill + U * w; r.unbilled = U * w; }
   }
   const add = (f: (r: Row) => number) => lines.reduce((t, r) => t + f(r), 0);
-  return { rows: rows.length, spreadPos, po: add((r) => r.poAmt), billed: add((r) => r.bill), unbilled: add((r) => r.unbilled), asf: add((r) => r.asf), vat: add((r) => r.vat) };
+  return { rows: rows.length, spreadPos, lines, po: add((r) => r.poAmt), billed: add((r) => r.bill), unbilled: add((r) => r.unbilled), asf: add((r) => r.asf), vat: add((r) => r.vat) };
 }
 
 describe.skipIf(!hasClientFiles)("billing builder with his real Dashboard Media Final file", () => {
@@ -436,32 +452,73 @@ describe.skipIf(!hasClientFiles)("billing builder with his real Dashboard Media 
 
   it("All years, no business: PO value, Billed, Unbilled, ASF and VAT equal the sums of his cells counted once", () => {
     const v = billingOverview({ bl, businessOf: () => null, brandOf: () => null, business: null, params: P({ fy: "all" }) });
-    const bdt = (mn: number) => Math.round(mn * 1e6);
-    expect(bdt(v.cards.po)).toBe(his!.po);
-    expect(bdt(v.cards.billed)).toBe(his!.billed);
-    expect(bdt(v.cards.unbilled)).toBe(his!.unbilled);
-    expect(bdt(v.cards.asf)).toBe(his!.asf);
-    expect(bdt(v.cards.vat)).toBe(his!.vat);
+    // The cards are BDT Mn kept to 6 decimals, so they hold his sums to the nearest taka (within half a taka).
+    expect(v.cards.po).toBeCloseTo(his!.po / 1e6, 6);
+    expect(v.cards.billed).toBeCloseTo(his!.billed / 1e6, 6);
+    expect(v.cards.unbilled).toBeCloseTo(his!.unbilled / 1e6, 6);
+    expect(v.cards.asf).toBeCloseTo(his!.asf / 1e6, 6);
+    expect(v.cards.vat).toBeCloseTo(his!.vat / 1e6, 6);
+    // The statement totals are BDT, unrounded: his plain sums to the cent.
+    const all = vendorStatement({ bl, businessOf: () => null, brandOf: () => null, business: null, params: P({ fy: "all" }) }).vendors
+      .map((x) => vendorStatement({ bl, businessOf: () => null, brandOf: () => null, business: null, params: P({ fy: "all", vendor: x.name }) }).statement!.total);
+    const add = (k: "poAmount" | "billed" | "unbilled" | "asf" | "vat") => all.reduce((t, s) => t + s[k], 0);
+    expect(add("poAmount")).toBeCloseTo(his!.po, 2);
+    expect(add("billed")).toBeCloseTo(his!.billed, 2);
+    expect(add("unbilled")).toBeCloseTo(his!.unbilled, 2);
+    expect(add("asf")).toBeCloseTo(his!.asf, 2);
+    expect(add("vat")).toBeCloseTo(his!.vat, 2);
     // His sheet disagrees with itself: on 183 de-duplicated lines PO amount minus Bill amount is not the Unbilled
     // Amount cell (e.g. PO 2204002237 / T-01268: 1,723,134 - 1,714,360 = 8,774, the cell says 8,775; PO 2202002375 / D339
     // is billed above its PO and the cell is negative). All years: PO value - Billed = 146,927,949 BDT, the Unbilled
     // cells add to 147,349,922 BDT. We follow the de-duplicated lines: Unbilled is the sum of his Unbilled cells.
-    expect(his!.po - his!.billed).not.toBe(his!.unbilled);
-    // One PO value definition: the tables add to the card.
-    expect(Math.round(v.byMedia.reduce((t, r) => t + r.po, 0) * 1e6)).toBe(his!.po);
-    expect(Math.round(v.byBusiness.reduce((t, r) => t + r.po, 0) * 1e6)).toBe(his!.po);
+    expect(Math.abs(his!.po - his!.billed - his!.unbilled)).toBeGreaterThan(1);
+    // One PO value definition: the tables add to the card (each row kept to the nearest taka).
+    expect(Math.abs(v.byMedia.reduce((t, r) => t + r.po, 0) * 1e6 - his!.po)).toBeLessThanOrEqual(0.5 * v.byMedia.length + 0.5);
+    expect(Math.abs(v.byBusiness.reduce((t, r) => t + r.po, 0) * 1e6 - his!.po)).toBeLessThanOrEqual(0.5 * v.byBusiness.length + 0.5);
   });
 
   it("5.2 over All years: the vendors add to his PO value, and each statement's total is its vendor's PO value", () => {
     const base = { bl, businessOf: () => null, brandOf: () => null, business: null };
     const v = vendorStatement({ ...base, params: P({ fy: "all" }) });
     expect(v.vendors.length).toBe(35);
-    expect(Math.round(v.vendors.reduce((t, r) => t + r.po, 0) * 1e6)).toBe(his!.po);
+    // Each vendor's PO value is BDT Mn kept to the nearest taka.
+    expect(Math.abs(v.vendors.reduce((t, r) => t + r.po, 0) * 1e6 - his!.po)).toBeLessThanOrEqual(0.5 * v.vendors.length);
     for (const name of v.vendors.slice(0, 3).map((x) => x.name)) {
       const s = vendorStatement({ ...base, params: P({ fy: "all", vendor: name }) });
       expect(s.vendor).toBe(name);
-      expect(s.statement!.total.poAmount).toBe(Math.round(s.cards!.po * 1e6));
-      expect(s.statement!.lines.at(-1)!.running).toBe(s.statement!.total.unbilled);
+      expect(s.statement!.total.poAmount / 1e6).toBeCloseTo(s.cards!.po, 6); // the card is the total to the nearest taka
+      expect(s.statement!.lines.at(-1)!.running).toBeCloseTo(s.statement!.total.unbilled, 2);
+    }
+  });
+
+  it("5.2 Media Source Ltd: a bill split over brands shows his VAT cell once, and the VAT total is his cells counted once", () => {
+    const base = { bl, businessOf: () => null, brandOf: () => null, business: null };
+    const s = vendorStatement({ ...base, params: P({ fy: "all", vendor: "Media Source Ltd" }) });
+    expect(s.vendor).toBe("Media Source Ltd");
+    // His Master rows for PO 2308002655 / MS-10353 repeat VAT 457 on every brand row (sheet rows 426 and on).
+    const ws = openWorkbook(new Uint8Array(clientFile(FILE))).sheet("Master")!;
+    const col = (name: string) => { for (let c = 1; c <= 22; c++) if (String(ws.v(1, c) ?? "").trim() === name) return c; throw new Error(name); };
+    const [cPo, cInv, cVat] = [col("PO Number"), col("Invoice No"), col("VAT")];
+    const vats: number[] = [];
+    for (let r = 2; r <= ws.maxRow; r++) if (String(ws.v(r, cPo)).trim() === "2308002655" && String(ws.v(r, cInv)).trim() === "MS-10353") vats.push(Number(ws.v(r, cVat)));
+    expect(vats.length).toBeGreaterThan(1); // positive control: the bill is repeated on several rows
+    expect(new Set(vats).size).toBe(1);
+    const line = s.statement!.lines.find((l) => l.po === "2308002655" && l.invoice === "MS-10353")!;
+    expect(statementCell(line.vat, true)).toBe(formatBdt(vats[0]));
+    // The vendor's VAT total: his VAT cells, each split bill counted once (plain sums over his rows, no rounding).
+    const hisVat = his!.lines.filter((r) => r.vendor === "Media Source Ltd").reduce((t, r) => t + r.vat, 0);
+    expect(hisVat).toBeGreaterThan(0);
+    expect(s.statement!.total.vat).toBeCloseTo(hisVat, 2);
+    expect(statementCell(s.statement!.total.vat)).toBe(formatBdt(hisVat));
+  });
+
+  it("5.1 open lines: the card counts statement lines, the same as the 5.2 lines open over every vendor", () => {
+    const base = { bl, businessOf: () => null, brandOf: () => null, business: null };
+    for (const fy of ["all", 2025] as const) {
+      const all = vendorStatement({ ...base, params: P({ fy }) });
+      const open = all.vendors.reduce((t, v) => t + vendorStatement({ ...base, params: P({ fy, vendor: v.name }) }).cards!.openLines, 0);
+      expect(open, String(fy)).toBeGreaterThan(0);
+      expect(billingOverview({ ...base, params: P({ fy }) }).cards.openLines, String(fy)).toBe(open);
     }
   });
 });

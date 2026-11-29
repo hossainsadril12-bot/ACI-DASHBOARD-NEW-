@@ -14,8 +14,8 @@ type Cell = string | number | null;
  * We port the JS reader, so these documented differences are expected and counted. Everything else is exact.
  *  - date: billing.py `str(x[9] or '')` turns a datetime invoice cell into "YYYY-MM-DD 00:00:00"; his JS gives "YYYY-MM-DD".
  *  - trim: billing.py keeps spaces around strings; his xstr (template.html ~506) trims. Same text otherwise.
- *  - round: Python round() is half-to-even; his JS Math.round is half-up (billing.py `round(n(x[8])*share)` etc.,
- *    billraw.py `round(x,2)`). At an exact .5 the JS value is the key value + 1 (or + 0.01) and the key value is even.
+ *  - finer: billing.py rounds every amount to whole BDT per line (`round(n(x[8])*share)` etc.); we keep each amount
+ *    to 6 decimals so a bill split over brands adds back to his cell, rounding only at display.
  *  - po-spread: see SPREAD_ROWS.
  */
 // Only the PO (bl index 7) and invoice (bl index 8) columns may differ by trim; only the invoice column by the date suffix.
@@ -28,8 +28,8 @@ const normText = (k: Cell, c: number): Cell =>
  * (trimmed): one invoice, so `invs.size < 2` skips the spread (template.html parseBilling line 636). We assert OUR values.
  */
 const SPREAD_ROWS: Record<number, { po: number; unbilled: number; flag: number }> = {
-  2306: { po: 360882, unbilled: 318739, flag: 0 },
-  2466: { po: 360882, unbilled: 312523, flag: 0 },
+  2306: { po: 360881.5, unbilled: 318738.5425, flag: 0 },
+  2466: { po: 360881.5, unbilled: 312523.0225, flag: 0 },
 };
 
 describe.skipIf(!hasClientFiles)("Billing master: the real file", () => {
@@ -39,7 +39,7 @@ describe.skipIf(!hasClientFiles)("Billing master: the real file", () => {
     const key = answerKey<BillingData["bl"]>("billing.json");
     const mine = r!.data.bl;
     expect(mine.length).toBe(key.length);
-    const n = { date: 0, trim: 0, round: 0, spread: 0 };
+    const n = { date: 0, trim: 0, finer: 0, spread: 0 };
     mine.forEach((row, i) => {
       expect(row.length).toBe(key[i].length);
       row.forEach((v, c) => {
@@ -50,7 +50,11 @@ describe.skipIf(!hasClientFiles)("Billing master: the real file", () => {
           if (c === 8 && k.endsWith(" 00:00:00")) n.date++; else n.trim++;
           return;
         }
-        if (typeof v === "number" && typeof k === "number" && c >= 9 && c <= 15 && v - k === 1 && k % 2 === 0) { n.round++; return; }
+        // His key rounds every amount to whole BDT (Python round, billing.py); we keep each to 6 decimals, so an amount
+        // is at most half a taka away from his key. On a PO-spread line (flag 2) his PO amount and unbilled are spread
+        // from his already-rounded shares, so those two may drift further: up to 2 taka (measured 1.55).
+        const tol = key[i][16] === 2 && (c === 9 || c === 11) ? 2 : 0.5;
+        if (typeof v === "number" && typeof k === "number" && c >= 9 && c <= 15 && Math.abs(v - k) <= tol + 1e-6) { n.finer++; return; }
         expect.fail(`bl[${i}][${c}]: mine ${JSON.stringify(v)} vs his data ${JSON.stringify(k)}`);
       });
     });
@@ -58,7 +62,8 @@ describe.skipIf(!hasClientFiles)("Billing master: the real file", () => {
       expect([mine[+i][9], mine[+i][11], mine[+i][16]]).toEqual([s.po, s.unbilled, s.flag]);
       expect(mine[+i][7]).toBe("2505004341");
     }
-    expect(n).toEqual({ date: 26, trim: 50, round: 143, spread: 6 }); // measured counts; any new divergence fails above or here
+    expect({ ...n, finer: 0 }).toEqual({ date: 26, trim: 50, finer: 0, spread: 6 }); // measured counts; any new divergence fails above or here
+    expect(n.finer).toBeGreaterThan(0); // positive control: his split bills do leave fractions of a taka on each line
   });
   it("equals his built-in data (br), except that we keep each number to 6 decimals where billraw.py rounds to cents", () => {
     const key = answerKey<BillingData["br"]>("billraw.json");
@@ -85,7 +90,7 @@ describe("Billing master rules", () => {
   it("counts a bill split across lines once (same PO and invoice, same amounts)", () => {
     const line = (sl: number) => [sl, "Asiatic", "Toiletries", "Savlon Soap", "Oct'26", "TVC", "PO1", 100, 115, "INV1", 115, 100, 0, 0, 0, 15, 0, "", "", "", "", ""];
     const r = readBilling(open(makeXlsx([{ name: "Master", rows: [H, line(1), line(2)] }])));
-    expect(r.data.bl.map((x) => x[9])).toEqual([58, 58]); // 115 shared between the two lines, his Math.round(115 * 0.5)
+    expect(r.data.bl.map((x) => x[9])).toEqual([57.5, 57.5]); // 115 shared between the two lines, kept to 6 decimals so they add to 115
     expect(r.data.bl.map((x) => x[16])).toEqual([1, 1]);
   });
   const mk = (sl: number, po: string, inv: string, poAmt: number, bill: number, month = "Oct'26") =>

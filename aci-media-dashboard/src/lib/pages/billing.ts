@@ -14,7 +14,7 @@ import { r6, sum, tidy } from "@/lib/pages/numbers";
 // charts, the 5.1 tables and the All vendors list are BDT Mn; the 5.2 statement and the 5.3 sheet are BDT.
 // Values stay unrounded; rounding happens in the text helpers or the page.
 
-/** The `bl` columns, as readBilling writes each cleaned, de-duplicated line. Amounts are whole BDT. */
+/** The `bl` columns, as readBilling writes each cleaned, de-duplicated line. Amounts are BDT, kept to 6 decimals. */
 export const BL = {
   VENDOR: 0,
   BIZ_GROUP: 1, // his fixed Toiletries / Hygiene / Salt / Others grouping; not used (the catalog decides)
@@ -186,7 +186,7 @@ export function billingOverview(input: BillingInput): OverviewView {
     cards: {
       po: mn(s.poAmount), billed: mn(s.billed), unbilled: mn(s.unbilled), asf: mn(s.asf), vat: mn(s.vat),
       pos: poCount(lines), invoices: pairCount(lines),
-      openLines: lines.filter((l) => l.unbilled > 0).length, billedPct: billedPct(s.billed, s.poAmount),
+      openLines: openLines(lines), billedPct: billedPct(s.billed, s.poAmount),
     },
     chart: { title: overviewChartTitle(fy), columns },
     unbilledByMedia: byMedia.filter((r) => r.unbilled > 0).sort((a, b) => b.unbilled - a.unbilled).map((r) => ({ name: r.name, unbilled: r.unbilled, billed: r.billed })),
@@ -225,9 +225,15 @@ const byInvoice = new Intl.Collator("en", { numeric: true, sensitivity: "base" }
 /** Vendor names in a fixed English order, whatever the server's locale. */
 const byName = new Intl.Collator("en");
 
+/** A statement line's key within one vendor: PO, invoice and month (his month text when it can't be read). */
+const lineKey = (l: Placed) => `${l.po}|${l.invoice}|${l.month ?? `?${l.monthText}`}`;
+/** The one "open lines" count (5.1 and 5.2): statement lines, merged per vendor, PO, invoice and month, unbilled above 0. */
+const openLines = (ls: Placed[]) =>
+  [...groupBy(ls, (l) => `${l.vendor}|${lineKey(l)}`).values()].filter((g) => sum(g.map((l) => l.unbilled)) > 0).length;
+
 /** One line per PO, invoice and month, sorted by month (unreadable months last), then invoice, then PO. */
 function statementLines(ls: Placed[]): StatementLine[] {
-  const merged = [...groupBy(ls, (l) => `${l.po}|${l.invoice}|${l.month ?? `?${l.monthText}`}`).values()].map((g) => {
+  const merged = [...groupBy(ls, lineKey).values()].map((g) => {
     const first = g[0];
     return {
       at: first.month,
@@ -269,7 +275,7 @@ export function vendorStatement(input: BillingInput): VendorView {
     vendor,
     cards: {
       po: mn(total.poAmount), billed: mn(total.billed), unbilled: mn(total.unbilled), billedPct: billedPct(total.billed, total.poAmount),
-      lines: pairCount(mine), openLines: st.filter((l) => l.unbilled > 0).length,
+      lines: pairCount(mine), openLines: openLines(mine),
       share: all > 0 ? Math.round((total.poAmount / all) * 100) : null,
       rank: vendors.findIndex((v) => v.name === vendor) + 1, of: vendors.length,
     },

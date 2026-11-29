@@ -105,6 +105,32 @@ describe("OverviewBody (5.1)", () => {
     expect(text(chart)).toMatch(/Billed.*Unbilled/); // the legend
   });
 
+  it("a negative Unbilled month never draws the billed part past its column", () => {
+    const v = overviewView();
+    const sep = v.chart.columns[2];
+    v.chart.columns[2] = { ...sep, billed: 1, unbilled: -0.5, total: 0.5 };
+    const col = allByTestId(byTestId(render(v), "bo-chart-fy")!, "bo-column")[2];
+    const billed = col.match(/<div data-part="billed"[^>]*>/)![0];
+    expect(billed).toContain("height:100%");
+    expect(col).not.toContain('data-part="unbilled"');
+    // Positive control: a normal month splits its column between the two parts.
+    const aug = allByTestId(byTestId(render(), "bo-chart-fy")!, "bo-column")[1];
+    expect(aug.match(/<div data-part="billed"[^>]*>/)![0]).toMatch(/height:75%/);
+  });
+
+  it("with no lines for the filters the chart says so instead of drawing empty columns", () => {
+    const chart = byTestId(render(overviewView({}, SALT)), "bo-chart-fy")!;
+    expect(text(chart)).toContain(TABLE_EMPTY);
+    expect(byTestId(chart, "bo-column")).toBeNull();
+    expect(text(byTestId(render(), "bo-chart-fy")!)).not.toContain(TABLE_EMPTY);
+  });
+
+  it("on a phone the month chart opens on the newest months: the scroller runs right to left, its columns left to right", () => {
+    const chart = byTestId(render(), "bo-chart-fy")!;
+    expect(chart).toMatch(/<div tabindex="0" role="region"[^>]*class="[^"]*overflow-x-auto[^"]*\[direction:rtl\]/);
+    expect(chart).toMatch(/<div class="[^"]*min-w-max[^"]*\[direction:ltr\]/);
+  });
+
   it("All years: one column per FY, oldest first", () => {
     const chart = byTestId(render(overviewView({ fy: "all" })), "bo-chart-fy")!;
     expect(text(chart)).toContain("Billed vs unbilled by financial year");
