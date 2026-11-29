@@ -69,7 +69,13 @@ test("his real channel file on 4.1 to 4.3: cards, totals, blank months, rows fil
     }
     const first = page.getByTestId("ch-row").first().locator("td");
     for (let i = reported; i < 12; i++) await expect(first.nth(2 + i)).toHaveText("");
-    for (const i of [reported - 1]) await expect(first.nth(2 + i)).not.toHaveText("");
+    await expect(first.nth(2 + reported - 1)).not.toHaveText("");
+
+    // 3b. "With spend" counts the rows with any non-zero month; the top card names the row with the biggest month sum.
+    const withSpendN = rows.filter((r) => r.m.some((x) => x !== 0)).length;
+    await expect(page.getByTestId("ch-card-count")).toHaveText(new RegExp(`with spend\\s*${withSpendN}\\s*of ${rows.length} listed`));
+    const top = rows.reduce((best, r) => (sumOf(r.m) > sumOf(best.m) ? r : best), rows[0]);
+    await expect(page.getByTestId("ch-card-top").locator("[title]").first()).toHaveAttribute("title", top.n);
     await shot(page, `desktop-${key}`);
   }
 

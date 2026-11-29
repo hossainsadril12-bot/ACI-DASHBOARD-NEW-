@@ -79,17 +79,33 @@ describe("ChannelTable", () => {
     expect(rowsOf(render("spend"), "ch-row").map((r) => cells(r)[1])).toEqual(["Asian TV", "Somoy <TV>", "Late"]);
   });
 
-  it("keeps the SL and name columns sticky, in the header and in every row", () => {
+  it("keeps the name column sticky everywhere and SL sticky from sm up, in the header and in every row", () => {
     const html = render();
+    const tag = (c: string) => c.split(">")[0];
     for (const r of [...rowsOf(html, "ch-row"), ...rowsOf(html, "ch-total-row"), ...rowsOf(html, "ch-contribution-row")]) {
       const [sl, name] = r.split(/<td\b/).slice(1, 3);
-      expect(sl.split(">")[0]).toMatch(/\bsticky\b.*\bleft-0\b|\bleft-0\b.*\bsticky\b/);
-      expect(name.split(">")[0]).toMatch(/\bsticky\b/);
-      expect(name.split(">")[0]).toMatch(/\bleft-12\b/);
+      expect(tag(sl)).toMatch(/\bsm:sticky\b/);
+      expect(tag(sl)).toMatch(/\bsm:left-0\b/);
+      expect(tag(sl)).not.toMatch(/(^|[\s"])sticky\b/); // on a phone SL scrolls away
+      expect(tag(name)).toMatch(/(^|[\s"])sticky\b/);
+      expect(tag(name)).toMatch(/(^|[\s"])left-0\b/);
+      expect(tag(name)).toMatch(/\bsm:left-12\b/);
+      expect(tag(name)).toMatch(/\bmin-w-28\b/);
+      expect(tag(name)).toMatch(/\bsm:min-w-36\b/);
+      expect(tag(name)).toMatch(/\bbg-(white|gray-200|muted)\b/); // opaque
+      expect(tag(name)).toContain("shadow-[inset_-1px_0_0_var(--color-gray-200)]");
     }
     const th = html.split("<thead")[1].split(/<th\b/).slice(1, 3);
-    expect(th[0].split(">")[0]).toMatch(/\bsticky\b/);
-    expect(th[1].split(">")[0]).toMatch(/\bleft-12\b/);
+    expect(th[0].split(">")[0]).toMatch(/\bsm:sticky\b/);
+    expect(th[1].split(">")[0]).toMatch(/\bsm:left-12\b/);
+    expect(th[1].split(">")[0]).toMatch(/\bbg-gray-50\b/);
+    expect(th[1].split(">")[0]).toContain("shadow-[inset_-1px_0_0_var(--color-gray-200)]");
+  });
+
+  it("shows the dash in Total, % and In Million of the Totals row when nothing was spent", () => {
+    const none: ChannelSheet = { rows: [{ sl: 1, n: "Ghost TV", m: z() }], notes: [] };
+    const [total] = rowsOf(render("all", none), "ch-total-row").map(cells);
+    expect(total.slice(-3)).toEqual(["–", "–", "–"]);
   });
 
   it("scrolls inside its card and carries the table testid", () => {

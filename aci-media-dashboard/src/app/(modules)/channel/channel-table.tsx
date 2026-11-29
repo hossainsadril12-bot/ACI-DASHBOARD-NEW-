@@ -7,9 +7,9 @@ import { cn } from "@/lib/utils";
 // The row by month table of 4.1 to 4.3, laid out like his sheet. Only maps the view to markup: every figure comes from channelView.
 
 const edge = "shadow-[inset_-1px_0_0_var(--color-gray-200)]";
-/** SL and name stay put while the months scroll; SL is 3rem wide, so the name column starts there. */
-const slCol = "sticky left-0 z-10 w-12 min-w-12 max-w-12";
-const nameCol = cn("sticky left-12 z-10 min-w-36 max-w-56 whitespace-normal", edge);
+/** The name stays put while the months scroll. SL (3rem wide) sticks only from sm up, so on a phone it scrolls away and two months fit beside the name. */
+const slCol = "sm:sticky sm:left-0 sm:z-10 w-12 min-w-12 max-w-12";
+const nameCol = cn("sticky left-0 sm:left-12 z-10 min-w-28 sm:min-w-36 max-w-56 whitespace-normal", edge);
 const right = "text-right tabular-nums";
 
 /** Accent tint for a month cell: stronger with the value, relative to the biggest cell on screen (as on 3.2). */
@@ -67,7 +67,7 @@ export function ChannelTable({ view, noun }: { view: ChannelView; noun: string }
               <Months m={view.totals.m} />
               <TableCell className={cn(right, "text-gray-900")}>{view.totals.total === 0 ? ZERO : formatBdt(view.totals.total)}</TableCell>
               <TableCell className={right}>{view.totals.total === 0 ? ZERO : "100%"}</TableCell>
-              <TableCell className={right}>{mnNum(view.totals.mn)}</TableCell>
+              <TableCell className={right}>{view.totals.total === 0 ? ZERO : mnNum(view.totals.mn)}</TableCell>
             </TableRow>
             <TableRow data-testid="ch-contribution-row" className="bg-muted text-gray-600 hover:bg-muted">
               <TableCell className={cn(slCol, "bg-muted")} />
