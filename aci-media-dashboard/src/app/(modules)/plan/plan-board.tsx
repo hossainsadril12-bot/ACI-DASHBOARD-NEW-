@@ -55,7 +55,7 @@ export function PlanBoard({
   if (brands.length === 0) {
     return (
       <EmptyState title="No brands yet" message="Add ACI's brands in Settings first, then plan their campaigns here.">
-        <a href="/settings" className="text-sm font-medium underline">Open Settings</a>
+        <a href="/old-settings" className="text-sm font-medium underline">Open Settings</a>
       </EmptyState>
     );
   }

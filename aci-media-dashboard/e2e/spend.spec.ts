@@ -19,7 +19,7 @@ test("upload spend with a total mismatch, see it everywhere, block duplicates, a
   const station = `E2E TV ${stamp}`;
   const file = { name: `e2e-spend-${stamp}.xlsx`, mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: spendXlsx(brand, station, 4_700_000) };
 
-  await page.goto("/settings");
+  await page.goto("/old-settings");
   await page.getByLabel("Brand name").fill(brand);
   await page.getByRole("button", { name: "Add brand" }).click();
   await expect(page.getByTestId(`brand-${brand}`)).toBeVisible();

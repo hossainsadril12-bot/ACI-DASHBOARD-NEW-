@@ -85,4 +85,5 @@ export const OLD_PAGE_TITLES: Readonly<Record<string, string>> = {
   "/spend": "Spend",
   "/billing": "Billing (old)",
   "/uploads": "Uploads & History",
+  "/old-settings": "Settings (old)",
 };

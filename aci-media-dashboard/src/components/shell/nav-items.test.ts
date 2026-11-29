@@ -59,6 +59,6 @@ describe("activeHref", () => {
     expect(activeHref("/billing/overview", null)).toBe("/billing/overview");
   });
   it("highlights nothing on an old page", () => {
-    for (const p of ["/billing", "/spend", "/old-home", "/digital"]) expect(activeHref(p, null), p).toBeNull();
+    for (const p of ["/billing", "/spend", "/old-home", "/digital", "/old-settings"]) expect(activeHref(p, null), p).toBeNull();
   });
 });

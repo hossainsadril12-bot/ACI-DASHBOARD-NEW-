@@ -7,7 +7,7 @@ import { E2E_ADMIN } from "./admin-credentials";
 test.describe.configure({ mode: "serial" });
 
 test("viewer opens the link and reads every page without signing in", async ({ page }) => {
-  for (const p of ["/", "/spend", "/performance", "/digital", "/competitors", "/billing", "/uploads", "/data-entry", "/settings"]) {
+  for (const p of ["/", "/spend", "/performance", "/digital", "/competitors", "/billing", "/uploads", "/data-entry", "/settings", "/old-settings"]) {
     const res = await page.goto(p);
     expect(res?.status(), p).toBeLessThan(400);
   }
@@ -32,7 +32,7 @@ test("viewer sees a Login button at the far right, and no admin-only chrome", as
 
 test("viewer tries to change data and the server refuses", async ({ page }) => {
   const vendor = `E2E Viewer ${Date.now()}`;
-  await page.goto("/settings");
+  await page.goto("/old-settings");
   await page.getByLabel("Vendor name").fill(vendor);
   await page.getByRole("button", { name: "Add vendor" }).click();
   await expect(page.locator("p[role=alert]")).toHaveText("Only the admin can change data. Please sign in.");

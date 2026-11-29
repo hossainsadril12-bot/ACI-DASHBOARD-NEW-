@@ -15,7 +15,7 @@ test("enter channel results, compare cost per 1,000 reached, upload more", async
   const stamp = Date.now();
   const brand = `E2E Perf Brand ${stamp}`;
 
-  await page.goto("/settings");
+  await page.goto("/old-settings");
   await page.getByLabel("Brand name").fill(brand);
   await page.getByRole("button", { name: "Add brand" }).click();
   await expect(page.getByTestId(`brand-${brand}`)).toBeVisible();

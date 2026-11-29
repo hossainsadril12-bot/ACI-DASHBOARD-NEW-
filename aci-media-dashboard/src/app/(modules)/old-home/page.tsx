@@ -63,7 +63,7 @@ async function HomeContent({ searchParams }: { searchParams: Search }) {
       {h.budgets.length === 0 && (
         <EmptyState icon={FlaskConical} title="No brands yet"
           message="Load the sample data in Settings to see every page filled in, or add your first real brand there.">
-          <Link href="/settings" className={buttonVariants()}>Open Settings</Link>
+          <Link href="/old-settings" className={buttonVariants()}>Open Settings</Link>
         </EmptyState>
       )}
       <RememberView month={month} brand={false} />

@@ -5,7 +5,7 @@ test("plan a campaign, see it on timeline, calendar and list, then set a budget"
   const brand = `E2E Plan Brand ${stamp}`;
   const campaign = `E2E Puja ${stamp}`;
 
-  await page.goto("/settings");
+  await page.goto("/old-settings");
   await page.getByLabel("Brand name").fill(brand);
   await page.getByRole("button", { name: "Add brand" }).click();
   await expect(page.getByTestId(`brand-${brand}`)).toBeVisible();

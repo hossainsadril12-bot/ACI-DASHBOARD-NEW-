@@ -1,0 +1,86 @@
+import { z } from "zod";
+import { digitalCardSlugs, type CardKey } from "@/lib/ingest/cards";
+import { dayLabel } from "@/lib/month";
+import type { PrdPage } from "@/components/shell/nav-items";
+import type { CatalogBusiness } from "@/store/catalog";
+import type { ActiveVersion } from "@/store/datasets";
+
+// Pure: 7.2 Data Sources rows, the 7.3 role text and the USD rate check.
+
+export type DataSourceTag = "Uploaded" | "Manual edit" | "Empty";
+export type DataSourceRow = {
+  key: CardKey;
+  name: string;
+  feeds: string;
+  nowShowing: string;
+  tag: DataSourceTag;
+  /** ATL and Digital only: "3 categories loaded", "2 businesses loaded"; null when nothing is loaded. */
+  loaded: string | null;
+  /** The upload card on 6.1; the page links it for the admin only. */
+  href: string;
+};
+
+/** The spec order. */
+const ROWS: readonly { key: CardKey; name: string }[] = [
+  { key: "atl", name: "ATL (TV)" },
+  { key: "digital", name: "Digital" },
+  { key: "fy", name: "FY spend" },
+  { key: "channel", name: "Channel cost" },
+  { key: "billing", name: "Media billing" },
+  { key: "calendar", name: "Activity calendar" },
+  { key: "billboard", name: "OOH bills" },
+];
+
+export const NOTHING_UPLOADED = "Nothing uploaded yet";
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many} loaded`;
+const latest = (list: ActiveVersion[]) => list.reduce((a, x) => (x.createdAt > a.createdAt ? x : a));
+
+/** The active versions behind one row: every ATL category, the visible businesses' Digital files, else the type's one dataset. */
+function versionsFor(key: CardKey, active: ActiveVersion[], businesses: CatalogBusiness[]): ActiveVersion[] {
+  if (key === "atl") return active.filter((x) => x.datasetKey.startsWith("atl:"));
+  if (key === "digital") {
+    const shown = digitalCardSlugs(active.map((x) => x.datasetKey), businesses);
+    return active.filter((x) => x.datasetKey.startsWith("digital:") && shown.has(x.datasetKey.slice("digital:".length)));
+  }
+  return active.filter((x) => x.datasetKey === key);
+}
+
+export function dataSourceRows(active: ActiveVersion[], registry: readonly PrdPage[], catalog: { businesses: CatalogBusiness[] }): DataSourceRow[] {
+  return ROWS.map(({ key, name }) => {
+    const pages = registry.filter((p) => p.card === key).map((p) => `${p.code} ${p.label}`);
+    const list = versionsFor(key, active, catalog.businesses);
+    const base = { key, name, feeds: `Feeds: ${pages.join(", ")}`, href: `/data-entry#card-${key}` };
+    if (list.length === 0) return { ...base, nowShowing: NOTHING_UPLOADED, tag: "Empty", loaded: null };
+    const last = latest(list);
+    const day = dayLabel(last.createdAt);
+    const manual = last.source === "manual";
+    return {
+      ...base,
+      nowShowing: manual ? `Manual edit · ${day}` : `Now showing: ${last.fileName ?? last.label} · ${day}`,
+      tag: manual ? "Manual edit" : "Uploaded",
+      loaded: key === "atl" ? count(list.length, "category", "categories") : key === "digital" ? count(list.length, "business", "businesses") : null,
+    };
+  });
+}
+
+export type RoleView = { role: "Admin" | "Viewer"; text: string; signIn: string | null };
+
+export function roleView(isAdmin: boolean): RoleView {
+  return isAdmin
+    ? { role: "Admin", text: "You can see every page, upload Excel files and edit data in 6 Data Entry, and set the USD rate.", signIn: null }
+    : { role: "Viewer", text: "You can see every page. Only the admin uploads or edits data.", signIn: "/sign-in" };
+}
+
+export const RATE_MESSAGE = "Enter a rate between 50 and 500.";
+
+/** Exactly one "rate" value: plain digits with at most 2 decimals, above 50 and below 500. */
+const RateForm = z
+  .tuple([z.string().trim().regex(/^\d{1,3}(\.\d{1,2})?$/)])
+  .transform(([raw]) => Number(raw))
+  .refine((rate) => rate > 50 && rate < 500);
+
+export function parseRate(form: FormData): { ok: true; rate: number } | { ok: false; error: string } {
+  const parsed = RateForm.safeParse(form.getAll("rate"));
+  return parsed.success ? { ok: true, rate: parsed.data } : { ok: false, error: RATE_MESSAGE };
+}

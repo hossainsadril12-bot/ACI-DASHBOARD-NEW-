@@ -13,7 +13,7 @@ test("sidebar shows every PRD page", async ({ page }) => {
 
 test("add a brand and a rival in settings", async ({ page }) => {
   const brand = `E2E Brand ${Date.now()}`;
-  await page.goto("/settings");
+  await page.goto("/old-settings");
   await page.getByLabel("Brand name").fill(brand);
   await page.getByLabel("Business").selectOption({ label: "Hygiene" });
   await page.getByRole("button", { name: "Add brand" }).click();

@@ -50,7 +50,7 @@ async function CompetitorsContent({ searchParams }: { searchParams: Search }) {
   if (active.length === 0) {
     return (
       <EmptyState title="No brands yet" message="Add a brand and its rivals in Settings first.">
-        <Link href="/settings" className={buttonVariants({ variant: "secondary" })}>Open Settings</Link>
+        <Link href="/old-settings" className={buttonVariants({ variant: "secondary" })}>Open Settings</Link>
       </EmptyState>
     );
   }
@@ -74,7 +74,7 @@ async function CompetitorsContent({ searchParams }: { searchParams: Search }) {
         <p className="text-sm text-gray-600" data-testid="rivals-line">
           <span className="font-medium text-gray-900">{brand.name}</span>
           {brand.rivals.length ? ` vs ${brand.rivals.map((r) => r.name).join(", ")}` : " has no rivals yet"}
-          {brand.rivals.length < 3 && <> · <Link href="/settings" className="text-primary underline">Add rivals in Settings</Link></>}
+          {brand.rivals.length < 3 && <> · <Link href="/old-settings" className="text-primary underline">Add rivals in Settings</Link></>}
         </p>
       </div>
 

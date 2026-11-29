@@ -46,7 +46,7 @@ test("Competitors does not lock other pages to one brand, and a deleted brand is
 test("after saving a file for another month, the message offers to open that month", async ({ page }) => {
   const stamp = Date.now();
   const brand = `E2E Month Brand ${stamp}`;
-  await page.goto("/settings");
+  await page.goto("/old-settings");
   await page.getByLabel("Brand name").fill(brand);
   await page.getByRole("button", { name: "Add brand" }).click();
   await expect(page.getByTestId(`brand-${brand}`)).toBeVisible();
