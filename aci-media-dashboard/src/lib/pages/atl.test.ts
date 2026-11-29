@@ -187,6 +187,7 @@ describe("atlView: overview", () => {
     expect(r.own!.acd).toBeCloseTo(17.5, 9); // (20 × 30 + 10 × 10) / 40
     expect(r.own!.cprp).toBeCloseTo(6250, 9); // 500,000 / 80 NGRP, his own CPRP definition (spend ÷ NGRP)
     expect(r.rank).toBe(2);
+    expect(r.onAir).toBe(2); // Radhuni and our combined line: our two variants count as one entry, so "#2 of 2"
     expect(r.leader).toEqual({ name: "Radhuni", sov: 0.6, ours: false });
   });
   it("a single own row keeps his CPRP cell", () => {
@@ -210,6 +211,8 @@ describe("atlView: overview", () => {
     expect(mk({ month: "2026-09" }).overview.rows[0].own!.cprp).toBe(5000); // 400,000 ÷ 80
     expect(mk({}).overview.rows[0].own!.cprp).toBe(7500); // 300,000 ÷ 40, not 0
     expect(mk({}).detail!.cards!.cprp).toBe(7500);
+    // the competitive set's row for the same brand agrees with the card
+    expect(mk({}).detail!.set.map((s) => [s.name, s.cprp])).toEqual([["Radhuni", 8333], ["Pure Masala", 7500]]);
     // spend without NGRP, or NGRP without spend, stays 0 (shown "–")
     const thin = (o: Partial<AtlRow>) => atlView({
       sources: [{ slug: "freedom", data: cat("Freedom", ["Freedom"], ["Freedom"], { "2026-10": [row("Freedom", { grp: 5, sov: 1, ...o })] }), fileName: null }],
@@ -235,6 +238,7 @@ describe("atlView: overview", () => {
     // A 30% + B 30% = 60% beats X at 40%, though X beats each variant alone
     const won = mk({ "2026-10": [row("X", { grp: 40, sov: 0.4 }), row("A", { grp: 30, sov: 0.3 }), row("B", { grp: 30, sov: 0.3 })] });
     expect(won.rank).toBe(1);
+    expect(won.onAir).toBe(2); // X and our line, not three rows
     expect(won.leader).toEqual({ name: "Variants (all variants)", sov: 0.6, ours: true });
     // a tie goes to the higher sheet row, as rank does: X sits above us
     const tie = mk({ "2026-10": [row("X", { grp: 50, sov: 0.5 }), row("A", { grp: 25, sov: 0.25 }), row("B", { grp: 25, sov: 0.25 })] });
@@ -309,7 +313,9 @@ describe("atlView: detail cards", () => {
   });
   it("combined own cards", () => {
     const c = detail({ cat: "spice" }).cards!;
-    expect([c.grp, c.sp, c.rank, c.onAir, c.spots, c.reach]).toEqual([40, 500_000, 2, 3, 15, 0.6]);
+    expect([c.grp, c.sp, c.rank, c.onAir, c.spots, c.reach]).toEqual([40, 500_000, 2, 2, 15, 0.6]); // our two variants: one entry of 2
+    // a single brand in focus counts as one too; the others stay rows (rank 1 of 3: Radhuni, Pure Masala, Pure Halim)
+    expect([detail({ cat: "spice", focus: "Radhuni" }).cards!.rank, detail({ cat: "spice", focus: "Radhuni" }).cards!.onAir]).toEqual([1, 3]);
     expect(c.acd).toBeCloseTo(17.5, 9);
   });
   it("focus not on air: no cards, competitors on air and category spend", () => {
@@ -365,7 +371,26 @@ describe("atlView: detail charts", () => {
     expect(d.grpSeries[15]).toEqual({ label: "Jun'26", grp: 18 });
     for (const l of d.sovLines) expect(l.points.map((p) => p.label)).toEqual(d.grpSeries.map((p) => p.label));
   });
-  it("SOV lines: focus plus the top 3 competitors by total spend over all months, missing months as 0", () => {
+  it("SOV lines: the top 3 competitors by spend over the shown 16 months only, never one on air only before them", () => {
+    const months: Record<string, AtlRow[]> = {};
+    const keys = Array.from({ length: 18 }, (_, i) => `${2025 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`);
+    for (const m of keys) months[m] = [row("Us", { grp: 1, sp: 1, sov: 0.5 })];
+    // Old and D spent most, but in Jan'25 and Feb'25, before the shown window (Mar'25 to Jun'26)
+    months["2025-01"].push(row("Old", { grp: 1, sp: 1_000_000, sov: 0.5 }), row("D", { grp: 1, sp: 1000, sov: 0.5 }));
+    months["2025-02"].push(row("C", { grp: 1, sp: 500, sov: 0.5 }));
+    months["2026-05"].push(row("B", { grp: 1, sp: 200, sov: 0.5 }));
+    months["2026-06"].push(row("A", { grp: 1, sp: 300, sov: 0.3 }), row("D", { grp: 1, sp: 10, sov: 0.2 }));
+    const long = cat("Long", ["Us"], ["Us", "Old", "A", "B", "C", "D"], months);
+    const d = atlView({ sources: [{ slug: "long", data: long, fileName: null }], catalog: { ...CATALOG, atl: [entry("long", "Long", "toiletries", ["Us"])] }, business: null, params: P() }).detail!;
+    expect(d.sovLines.map((l) => [l.name, l.tone])).toEqual([["Long", "focus"], ["A", "c1"], ["B", "c2"], ["D", "c3"]]);
+    // fewer than 3 on air in the window: no flat-zero line for a brand seen only before it
+    const few = { ...months };
+    for (const m of keys.slice(2)) few[m] = [row("Us", { grp: 1, sp: 1, sov: 1 })];
+    few["2026-06"] = [row("Us", { grp: 1, sp: 1, sov: 0.5 }), row("A", { grp: 1, sp: 0, sov: 0.5 })];
+    const f = atlView({ sources: [{ slug: "long", data: { ...long, months: few }, fileName: null }], catalog: { ...CATALOG, atl: [entry("long", "Long", "toiletries", ["Us"])] }, business: null, params: P() }).detail!;
+    expect(f.sovLines.map((l) => l.name)).toEqual(["Long", "A"]);
+  });
+  it("SOV lines: focus plus the top 3 competitors by spend over the shown months, missing months as 0", () => {
     const m = (rows: AtlRow[]) => rows;
     const c = cat("C", ["Us"], ["Us", "A", "B", "Cc", "D", "E"], {
       "2026-01": m([row("Us", { grp: 1, sov: 0.1 }), row("A", { grp: 1, sp: 100, sov: 0.2 }), row("D", { grp: 1, sp: 500, sov: 0.7 })]),
@@ -405,6 +430,15 @@ describe("atlView: competitive set and ranking", () => {
     expect(detail({ focus: "Lux" }).ranking.map((r) => [r.name, r.tone])).toEqual([["Lux", "focus"], ["Septex", "aci"], ["Savlon Soap", "aci"]]);
     expect(detail().ranking[0]).toEqual({ name: "Lux", sov: 0.5, grp: 200, sp: 6_000_000, tone: "other" });
     expect(detail({ cat: "spice" }).ranking.map((r) => [r.name, r.tone])).toEqual([["Radhuni", "other"], ["Pure Masala", "focus"], ["Pure Halim", "focus"]]);
+  });
+  it("a set row with his CPRP cell empty uses spend ÷ NGRP when both are on air, as the card does; else his cell or 0", () => {
+    const set = detail({ cat: "spice" }).set;
+    expect(set.find((s) => s.name === "Radhuni")!.cprp).toBeCloseTo(500_000 / 120, 9);
+    expect(set.find((s) => s.name === "Pure Masala")!.cprp).toBe(10000); // his cell when he filled it
+    const thin = cat("T", ["Us"], ["Us", "A", "B"], { "2026-10": [row("Us", { grp: 5, ngrp: 5, sp: 50, sov: 0.5 }), row("A", { grp: 5, ngrp: 0, sp: 50, sov: 0.5 }), row("B", { grp: 0, ngrp: 0, sp: 10 })] });
+    const d = atlView({ sources: [{ slug: "t", data: thin, fileName: null }], catalog: { ...CATALOG, atl: [entry("t", "T", "toiletries", ["Us"])] }, business: null, params: P() }).detail!;
+    expect(d.set.map((s) => [s.name, s.cprp])).toEqual([["Us", 10], ["A", 0], ["B", 0]]);
+    expect(d.cards!.cprp).toBe(10);
   });
   it("our own brand is never tagged ACI, even when the catalog lists it", () => {
     const d = detail({ cat: "septex" });
@@ -488,9 +522,8 @@ describe("sovPlot", () => {
     expect(many.top).toBe(0.5);
     expect(many.width).toBe(16 * 48);
   });
-  it("min width: three quarters of the natural width, so a short history fits a phone and a long one scrolls", () => {
-    expect(sovPlot(detail().sovLines).minWidth).toBe(240);
-    expect(sovPlot([{ name: "A", tone: "focus", points: Array.from({ length: 16 }, (_, i) => ({ label: `m${i}`, sov: 0.4 })) }]).minWidth).toBe(576);
+  it("draws at its natural width only: no shrunk minimum, so its text stays full size", () => {
+    expect(sovPlot(detail().sovLines)).not.toHaveProperty("minWidth");
   });
   it("no points: an empty plot", () => {
     expect(sovPlot([{ name: "A", tone: "focus", points: [] }]).lines[0].points).toBe("");

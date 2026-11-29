@@ -79,14 +79,16 @@ const rowsOf = (c: Cat, m: string) => (c.data.months[m] ?? []).filter(onAir);
 const label = (m: string) => (m ? monthLabel(m) : "");
 const opt = (m: string): MonthOpt => ({ key: m, label: label(m) });
 
+/** One row's CPRP: his cell; where it is blank but spend and NGRP are both on air, spend ÷ NGRP (his own definition),
+ *  so a card or set row does not show "–" one month and a value the next. */
+const cprpOf = (r: AtlRow) => (r.cprp > 0 ? r.cprp : r.sp > 0 && r.ngrp > 0 ? r.sp / r.ngrp : 0);
+
 /** Several rows of one brand (our variants) as one line: sums, largest reach, GRP-weighted ACD, CPRP = spend ÷ NGRP
- *  (his own CPRP cells are spend ÷ NGRP). A single row keeps his cells; where his CPRP cell is blank but spend and
- *  NGRP are both on air, spend ÷ NGRP, so the card does not show "–" one month and a value the next. */
+ *  (his own CPRP cells are spend ÷ NGRP). A single row keeps his cells, CPRP as `cprpOf`. */
 function combine(name: string, rows: AtlRow[]): OwnLine {
   if (rows.length === 1) {
     const r = rows[0];
-    const cprp = r.cprp > 0 ? r.cprp : r.sp > 0 && r.ngrp > 0 ? r.sp / r.ngrp : 0;
-    return { name, grp: r.grp, ngrp: r.ngrp, acd: r.acd, sp: r.sp, sov: r.sov, soe: r.soe, reach: r.reach, spots: r.spots, cprp };
+    return { name, grp: r.grp, ngrp: r.ngrp, acd: r.acd, sp: r.sp, sov: r.sov, soe: r.soe, reach: r.reach, spots: r.spots, cprp: cprpOf(r) };
   }
   const grp = r6(sum(rows.map((r) => r.grp)));
   const ngrp = r6(sum(rows.map((r) => r.ngrp)));
@@ -108,6 +110,9 @@ function rankOf(rows: AtlRow[], isFocus: (r: AtlRow) => boolean, sov: number): n
   const at = rows.findIndex(isFocus);
   return 1 + rows.filter((r, i) => !isFocus(r) && (r.sov > sov || (r.sov === sov && i < at))).length;
 }
+
+/** The N of "rank n of N": the month's rows on air with the focus rows (our variants) counted as one entry, as rank does. */
+const entriesOf = (rows: AtlRow[], isFocus: (r: AtlRow) => boolean) => rows.filter((r) => !isFocus(r)).length + (rows.some(isFocus) ? 1 : 0);
 
 /** The highest-SOV row, the first in sheet order on a tie. */
 function leaderOf(rows: AtlRow[]): AtlRow | null {
@@ -168,7 +173,7 @@ export function atlView(input: AtlInput): AtlView {
       state: own ? ("on-air" as const) : ("not-on-air" as const),
       own,
       rank,
-      onAir: rs.length,
+      onAir: entriesOf(rs, isOwn(c)),
       leader,
       categorySp: r6(sum(rs.map((r) => r.sp))),
     };
@@ -190,14 +195,18 @@ export function atlView(input: AtlInput): AtlView {
   const rs = rowsOf(c, cmonth);
   const categorySp = r6(sum(rs.map((r) => r.sp)));
   const f = focusLine(cmonth);
-  const cards = f ? { grp: f.grp, ngrp: f.ngrp, acd: f.acd, sp: f.sp, categorySp, sov: f.sov, rank: rankOf(rs, isFocus, f.sov), onAir: rs.length, soe: f.soe, reach: f.reach, spots: f.spots, cprp: f.cprp } : null;
+  const cards = f ? { grp: f.grp, ngrp: f.ngrp, acd: f.acd, sp: f.sp, categorySp, sov: f.sov, rank: rankOf(rs, isFocus, f.sov), onAir: entriesOf(rs, isFocus), soe: f.soe, reach: f.reach, spots: f.spots, cprp: f.cprp } : null;
 
   const span = c.months.slice(-SERIES_MONTHS);
   const sovOf = (m: string, pick: (r: AtlRow) => boolean) => r6(sum(rowsOf(c, m).filter(pick).map((r) => r.sov)));
-  const totalSp = (b: string) => sum(c.months.map((m) => sum(rowsOf(c, m).filter((r) => normName(r.b) === normName(b)).map((r) => r.sp))));
+  // Competitors are ranked by spend over the shown months only, among brands on air in them, so no line is a flat 0
+  // drawn from spend before the window.
+  const shown = span.flatMap((m) => rowsOf(c, m));
+  const shownSp = (b: string) => sum(shown.filter((r) => normName(r.b) === normName(b)).map((r) => r.sp));
+  const inWindow = new Set(shown.map((r) => normName(r.b)));
   const competitors = brands
-    .filter((b) => !c.own.has(normName(b)) && normName(b) !== normName(focusBrand ?? ""))
-    .map((b) => ({ b, sp: totalSp(b) }))
+    .filter((b) => inWindow.has(normName(b)) && !c.own.has(normName(b)) && normName(b) !== normName(focusBrand ?? ""))
+    .map((b) => ({ b, sp: shownSp(b) }))
     .sort((x, y) => y.sp - x.sp)
     .slice(0, TONES.length);
 
@@ -217,7 +226,7 @@ export function atlView(input: AtlInput): AtlView {
   }
 
   const tag = (b: string) => (c.own.has(normName(b)) ? ("ours" as const) : isAci(c, b) ? ("aci" as const) : null);
-  const set = [...rs].sort((a, b) => b.grp - a.grp).map((r) => ({ name: r.b, tag: tag(r.b), grp: r.grp, acd: r.acd, sp: r.sp, sov: r.sov, soe: r.soe, reach: r.reach, spots: r.spots, cprp: r.cprp }));
+  const set = [...rs].sort((a, b) => b.grp - a.grp).map((r) => ({ name: r.b, tag: tag(r.b), grp: r.grp, acd: r.acd, sp: r.sp, sov: r.sov, soe: r.soe, reach: r.reach, spots: r.spots, cprp: cprpOf(r) }));
   const tone = (r: AtlRow) => (isFocus(r) ? ("focus" as const) : isOwn(c)(r) || isAci(c, r.b) ? ("aci" as const) : ("other" as const));
 
   return {
@@ -320,11 +329,11 @@ export const rankingTitle = (r: Detail["ranking"][number]) => `GRP ${grpText(r.g
 
 // ---- SOV line chart geometry ---------------------------------------------------------------------------------------
 
-const PLOT = { baseWidth: 320, perMonth: 48, height: 200, left: 40, right: 12, top: 12, bottom: 28, shrink: 0.75 };
+const PLOT = { baseWidth: 320, perMonth: 48, height: 200, left: 40, right: 12, top: 12, bottom: 28 };
 const at1 = (n: number) => Math.round(n * 10) / 10;
 
 /** Inline SVG coordinates for the SOV lines: the y axis tops out at the highest SOV rounded up to 10% (at least 10%).
- *  The drawing shrinks to `minWidth` (three quarters of `width`) before its card scrolls, so its text stays legible. */
+ *  The drawing is shown at its natural `width` (its text at full size); a long history scrolls inside its card. */
 export function sovPlot(lines: SovLine[]) {
   const n = Math.max(0, ...lines.map((l) => l.points.length));
   const width = Math.max(PLOT.baseWidth, n * PLOT.perMonth);
@@ -335,7 +344,7 @@ export function sovPlot(lines: SovLine[]) {
   const x = (i: number) => at1(PLOT.left + (n === 1 ? plotW / 2 : (i * plotW) / (n - 1)));
   const y = (sov: number) => at1(PLOT.top + plotH * (1 - sov / top));
   return {
-    width, minWidth: Math.round(width * PLOT.shrink), height: PLOT.height, top, left: PLOT.left, right: width - PLOT.right, bottom: PLOT.top + plotH,
+    width, height: PLOT.height, top, left: PLOT.left, right: width - PLOT.right, bottom: PLOT.top + plotH,
     ticks: [0, top / 2, top].map((t) => ({ y: y(t), label: wholePct(t) })),
     labels: (lines[0]?.points ?? []).map((p, i) => ({ x: x(i), label: p.label })),
     lines: lines.map((l) => {

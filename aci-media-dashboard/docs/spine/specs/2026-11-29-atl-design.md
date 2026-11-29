@@ -49,12 +49,12 @@ The detail section covers our brand's GRP, spend, share of voice (SOV), share of
 - **Cells:**
   - GRP is a whole number. Spend has 2 decimals.
   - SOV is bold with 1 decimal; SOE has 1 decimal.
-  - Rank reads "#2 of 13".
+  - Rank reads "#2 of 13". N counts the brands on air with our variants as one entry (amended 29 Nov 2026 after review).
   - The leader shows the brand plus its SOV as a whole percent, with a green "ACI leads" tag when the leader is our brand.
   - Category spend has 2 decimals.
 - **Our brand not on air that month:** the SOV cell shows a grey "Not on air" tag, and the rest of our columns show "–".
 - **Category has no data that month:** one merged cell, "No TV monitoring for Oct'26 · latest Sep'26".
-- **Rows are links** to `?cat=<slug>#atl-detail` (keeping the other parameters). The selected row is outlined.
+- **Rows are links** to `?cat=<slug>#atl-detail` (keeping the other parameters). The name is the link, for no script, a keyboard and a screen reader; a click anywhere else in the row opens the same address. The selected row is outlined.
 
 **Section B, card id `atl-detail`, "<Category> · TV competitive monitoring".**
 - Sub line: "Category: … · TG … · population n Mn · Jul'25 to Oct'26". Each part shows only when it has a value.
@@ -75,9 +75,10 @@ The detail section covers our brand's GRP, spend, share of voice (SOV), share of
   - sub line "Gross rating points delivered", plus " · last 16 months" when more months exist;
   - columns for the last 16 months, with values above the columns when there are 12 or fewer;
   - all zero shows "No TV activity · <name> was not on air in <first> to <last>".
+  - The GRP and SOV charts each take a full-width row; they scroll inside their card only when they cannot fit (a phone).
 - **Chart "Share of voice vs top spenders":**
   - sub line "SOV = share of category NGRP · competitors ranked by total spend";
-  - lines for the focus brand plus the 3 competitors with the highest total spend over the shown history;
+  - lines for the focus brand plus the 3 competitors on air with the highest spend over the shown history, the last 16 months the charts draw (amended 29 Nov 2026 after review: spend before the window no longer picks a line);
   - a missing month counts as 0%;
   - legend, and per-point tooltips via `title`.
 - **Table "Competitive set · Oct'26":**
@@ -85,7 +86,7 @@ The detail section covers our brand's GRP, spend, share of voice (SOV), share of
   - columns: "Brand", "GRP", "ACD", "Spend (BDT Mn)", "SOV", "SOE", "1+ reach", "Spots", "CPRP";
   - sorted by GRP, high to low, with tags "Ours" (green) and "ACI" (blue);
   - Total row: GRP sum, Spend sum, SOV 100%, SOE 100%, Spots sum; ACD, reach and CPRP blank;
-  - zero ACD, reach and CPRP show "–";
+  - zero ACD, reach and CPRP show "–"; a blank CPRP cell with spend and NGRP on air shows spend ÷ NGRP, as the card does;
   - empty: "No brand was on air this month."
 - **Bars "SOV ranking · Oct'26":**
   - sub line "Share of voice, all brands on air";
