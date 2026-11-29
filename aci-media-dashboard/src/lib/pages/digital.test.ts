@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DCOLS, readDigital } from "@/lib/ingest/readers/digital";
-import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
+import { clientFile, hasClientFiles, makeXlsx } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
 import {
   TOTAL_NOTE, cellFormat, digitalCardText, digitalHref, digitalSubline, digitalView, noFileText, parseDigitalParams, safeLink, shortCount,
@@ -11,8 +11,9 @@ import { SOURCES, T, ad, brandOf, data } from "./digital-test-data";
 const P = (p: Partial<DigitalParams> = {}): DigitalParams => ({ platform: "all", brand: null, month: null, tab: null, all: false, ...p });
 const view = (p: Partial<DigitalParams> = {}, more: Partial<Parameters<typeof digitalView>[0]> = {}) =>
   digitalView({ sources: SOURCES, brandOf, business: null, params: P(p), ...more });
-const TOI = { slug: "toiletries", name: "Toiletries" };
+const TOI = { slug: "toiletries-biz", name: "Toiletries" };
 const table = (v: ReturnType<typeof view>, p: Platform) => v.tables.find((t) => t.platform === p)!;
+const NOW = new Date("2026-11-29T06:00:00Z");
 const texts = (row: { cells: { text: string }[] }) => row.cells.map((c) => c.text);
 
 // ---- Address parameters ----------------------------------------------------------------------------------------
@@ -60,8 +61,14 @@ describe("usd", () => {
     expect(usd(0.04, 4)).toBe("$0.0400");
     expect(usd(-0.001, 2)).toBe("$0.00");
     expect(usd(-5, 2)).toBe("-$5.00");
-    expect(usdShort(12345)).toBe("$12.3K");
   });
+});
+
+describe("usdShort", () => {
+  it.each([
+    [0, "$0"], [950, "$950"], [1234, "$1.2K"], [9_940, "$9.9K"], [9_960, "$10K"], [12_345, "$12K"], [37_000, "$37K"], [999_400, "$999K"],
+    [999_600, "$1.0M"], [3_400_000, "$3.4M"], [12_300_000, "$12M"], [1_050_000_000, "$1.05B"], [12_000_000_000, "$12B"], [-1234, "-$1.2K"],
+  ])("%s is %s: no decimal from 10 of its unit up", (n, s) => expect(usdShort(n)).toBe(s));
 });
 
 describe("safeLink", () => {
@@ -154,6 +161,10 @@ describe("digitalView: filters", () => {
     expect(v.showBusiness).toBe(false);
     expect(view().showBusiness).toBe(true);
   });
+  it("matches the business by its slug (the digital:<slug> key), never by its name", () => {
+    expect(view({}, { business: { slug: "toiletries-biz", name: "Toiletries Business" } }).cards.spend).toBe(32000);
+    expect(view({}, { business: { slug: "toiletries", name: "Toiletries" } }).empty).toBe("no-business");
+  });
   it("offers the brands in view by their full names, A to Z, and the months oldest first", () => {
     expect(view().brands).toEqual(["Freedom Sanitary Napkin", "Savlon Soap", "SkinZen Shower Gel"]);
     expect(view({}, { business: TOI }).brands).toEqual(["Savlon Soap", "SkinZen Shower Gel"]);
@@ -177,7 +188,7 @@ describe("digitalView: charts", () => {
       { month: "2026-09", label: "Sep'26", values: { Meta: 0, YouTube: 0, TikTok: 3000 }, total: 3000 },
     ]);
     expect(view({ month: "2026-08", platform: "Meta" }).monthly.map((m) => [m.label, m.total])).toEqual([["Jul'26", 0], ["Aug'26", 12000], ["Sep'26", 0]]);
-    expect(view().monthly.map((m) => usdShort(m.total))).toEqual(["$37.0K", "$12.0K", "$3.0K"]);
+    expect(view().monthly.map((m) => usdShort(m.total))).toEqual(["$37K", "$12K", "$3.0K"]);
   });
   it("bars: by business when All, else by brand, biggest first", () => {
     expect(view().bars).toEqual({ title: "Spend by business", sub: "USD", items: [{ name: "Toiletries", value: 32000 }, { name: "Hygiene", value: 20000 }] });
@@ -245,6 +256,22 @@ describe("digitalView: ad tables", () => {
     expect(view({ platform: "TikTok", brand: "SkinZen Shower Gel" }).tab).toBe("TikTok");
     expect(tableEmptyText("YouTube")).toBe("No YouTube rows for these filters.");
   });
+  it("adds a spend or count cell written as text the same way the cards do", () => {
+    const head = ["Brand", "Month", "Content Type", "Content Link", "Bid Type", "Reach", "Impressions", "Spent (USD)"];
+    const wb = openWorkbook(new Uint8Array(makeXlsx([
+      { name: "Meta", rows: [head, [], ["A", "Jul'26", "Video", "x", "CPV", 10, 1000, "1,234"], ["A", "Jul'26", "Video", "x", "CPV", "20", 1000, 66], ["A", "Jul'26", "Video", "x", "CPV", 5, 1000, "NA"]] },
+      { name: "YouTube", rows: [head] }, { name: "TikTok", rows: [head] },
+    ])));
+    const one = { slug: "salt", name: "Salt", data: readDigital(wb, { fileName: "d.xlsx", business: { slug: "salt", name: "Salt" }, now: NOW }).data };
+    const v = digitalView({ sources: [one], brandOf, business: null, params: P() });
+    const meta = table(v, "Meta");
+    expect(v.cards.spend).toBe(1300);
+    expect(meta.total[DCOLS.Meta.indexOf("Spent (USD)")]).toBe(v.cards.spend);
+    expect(meta.totalCells[DCOLS.Meta.indexOf("Spent (USD)")]).toBe("$1,300.00");
+    expect(meta.total[DCOLS.Meta.indexOf("Reach")]).toBe(v.cards.reach);
+    expect(v.cards.reach).toBe(35);
+    expect(meta.rows[0].cells[DCOLS.Meta.indexOf("Spent (USD)")].text).toBe("1,234"); // the cell itself stays his text
+  });
   it("shows the first 50 rows until all=1", () => {
     const many = (n: number) => [{ slug: "t", name: "T", data: data(Array.from({ length: n }, (_, i) => ad("Meta", T, { b: "A", m: "2026-07", spend: i + 1 }))) }];
     const cut = table(digitalView({ sources: many(51), brandOf, business: null, params: P() }), "Meta");
@@ -292,7 +319,6 @@ const FILES = [
   ["Hygiene_Business.xlsx", "hygiene", "Hygiene"],
   ["Salt_Business.xlsx", "salt", "Salt"],
 ] as const;
-const NOW = new Date("2026-11-29T06:00:00Z");
 
 /** The plain sum of a sheet's spend column, straight from his cells: the column headed "Spent (USD)" or "Cost". */
 function sheetSpend(file: string, sheet: Platform): number {

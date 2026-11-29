@@ -29,6 +29,8 @@ const DAL: Record<string, string[]> = {
 };
 const MONTH_KEYS = ["jul", "aug", "sep", "oct", "nov", "dec", "jan", "feb", "mar", "apr", "may", "jun"] as const;
 const TOTAL = /^(grand )?total$/i;
+/** His line 598-602 fill for an empty Content Type, with " - " where his code wrote an en dash (the dash is his code's, not his sheet's). */
+const TVC = "Master TVC - ";
 
 /**
  * The FY start a file name holds ("FY_26-27", "FY 26-27", "FY2026-27", "FY 2026-2027", "2026-27"), when its two years
@@ -52,7 +54,8 @@ function fyMonthMap(ctx: ReaderContext): { monk: Record<string, string>; note: s
   return { monk, note: `Months read as FY ${fyName(start)} (${named !== null ? "from the file name" : "from today's date"})` };
 }
 
-const xnum = (v: CellValue): number | null => {
+/** A cell as a number the way his reader reads one: a number as is, text like "1,234" or "0.34 USD" by its first number. */
+export const xnum = (v: CellValue): number | null => {
   if (typeof v === "number") return v;
   if (typeof v === "string") { const m = v.replace(/,/g, "").match(/-?\d+(\.\d+)?/); return m ? +m[0] : null; }
   return null;
@@ -128,9 +131,9 @@ export function readDigital(wb: Workbook, ctx: ReaderContext): ReadResult<Digita
         else { const nv = xnum(v); if (nv != null) o[k] = nv; }
       }
       const mm = (b || "").match(/\(([^)]+)\)|\|\s*(.+)$| - (.+)$/);
-      if (mm && !o.content && (b || "").toLowerCase().includes("savlon")) o.content = "Master TVC – " + (mm[1] || mm[2] || mm[3]).trim();
-      if (mm && !o.content && (b || "").includes(" - ")) o.content = "Master TVC – " + b!.split(" - ")[1].trim();
-      const lk = (o.link as string | undefined) || "";
+      if (mm && !o.content && (b || "").toLowerCase().includes("savlon")) o.content = TVC + (mm[1] || mm[2] || mm[3]).trim();
+      if (mm && !o.content && (b || "").includes(" - ")) o.content = TVC + b!.split(" - ")[1].trim();
+      const lk = ((o.link as string | undefined) || "").toLowerCase();
       o.p2 = plat === "Meta" && lk.includes("facebook") ? "Facebook" : plat === "Meta" && lk.includes("instagram") ? "Instagram" : plat;
       o.b = dNorm(b || "");
       dig.push(o as DigitalAd);
@@ -143,7 +146,7 @@ export function readDigital(wb: Workbook, ctx: ReaderContext): ReadResult<Digita
         if (typeof v === "string") v = v.trim() || null;
         return v as string | number | null;
       });
-      if (!row[2] && mm && (b || "").toLowerCase().includes("savlon")) row[2] = "Master TVC – " + (mm[1] || mm[2] || mm[3]).trim();
+      if (!row[2] && mm && (b || "").toLowerCase().includes("savlon")) row[2] = TVC + (mm[1] || mm[2] || mm[3]).trim();
       row[0] = dNorm(b || "");
       raw[plat].push({ bz: biz, m: mo, r: row });
       n++;

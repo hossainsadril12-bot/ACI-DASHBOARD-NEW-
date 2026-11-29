@@ -1,4 +1,4 @@
-import { DCOLS, type DigitalAd, type DigitalData, type DigitalRawRow } from "@/lib/ingest/readers/digital";
+import { DCOLS, xnum, type DigitalAd, type DigitalData, type DigitalRawRow } from "@/lib/ingest/readers/digital";
 import { monthLabel } from "@/lib/ingest/cells";
 import { isMonth } from "@/lib/month";
 import { normName } from "@/lib/names-normal";
@@ -129,18 +129,27 @@ export function usd(n: number, decimals: number): string {
   return `${n < 0 && /[1-9]/.test(t) ? "-" : ""}$${t}`;
 }
 
-/** "950", "1.2K", "3.4M", "1.05B" (his `sh`), moving up a unit when rounding reaches 1000. */
-export function shortCount(n: number): string {
+/** `n` in K, M or B; `wholeFromTen` drops the decimals from 10 of the unit up. Moves up a unit when rounding reaches 1000. */
+function short(n: number, wholeFromTen: boolean): { sign: string; text: string } {
   const a = Math.abs(n), sign = n < 0 ? "-" : "";
   const units = [[1e3, 1, "K"], [1e6, 1, "M"], [1e9, 2, "B"]] as const;
+  const places = (j: number) => (wholeFromTen && Number((a / units[j][0]).toFixed(units[j][1])) >= 10 ? 0 : units[j][1]);
   let i = a >= 1e9 ? 2 : a >= 1e6 ? 1 : a >= 1e3 ? 0 : -1;
-  if (i < 0) { if (Math.round(a) < 1000) return `${sign}${Math.round(a)}`; i = 0; }
-  while (i < 2 && Number((a / units[i][0]).toFixed(units[i][1])) >= 1000) i++;
-  const [d, k, s] = units[i];
-  return `${sign}${(a / d).toFixed(k)}${s}`;
+  if (i < 0) { if (Math.round(a) < 1000) return { sign, text: `${Math.round(a)}` }; i = 0; }
+  while (i < 2 && Number((a / units[i][0]).toFixed(places(i))) >= 1000) i++;
+  return { sign, text: `${(a / units[i][0]).toFixed(places(i))}${units[i][2]}` };
 }
-/** A column total in short form: "$12.3K". */
-export const usdShort = (n: number) => `$${shortCount(n)}`;
+
+/** "950", "1.2K", "3.4M", "1.05B" (his `sh`), moving up a unit when rounding reaches 1000. */
+export function shortCount(n: number): string {
+  const { sign, text } = short(n, false);
+  return `${sign}${text}`;
+}
+/** A chart total in short form: "$1.2K" below 10 of its unit, "$12K" from there up. */
+export function usdShort(n: number): string {
+  const { sign, text } = short(n, true);
+  return `${sign}$${text}`;
+}
 /** A fraction as a percent with 2 decimals: "0.26%". */
 export const pct2 = (f: number) => `${fixed(f * 100, 2)}%`;
 /** A whole number with en-US grouping. */
@@ -249,7 +258,8 @@ function tableOf(p: Platform, rows: { r: DigitalRawRow; biz: string; brand: stri
   const kinds = KINDS[p];
   const link = columns.indexOf("Content Link");
   const cut = !all && rows.length > PAGE_ROWS;
-  const total = columns.map((_, i) => (i > 0 && ADDED.has(kinds[i]) ? r6(sum(rows.map((x) => x.r.r[i]).filter((v): v is number => typeof v === "number"))) : null));
+  // A cell is added as the reader reads it for the cards (text "1,234" is 1234), so the totals and the cards agree.
+  const total = columns.map((_, i) => (i > 0 && ADDED.has(kinds[i]) ? r6(sum(rows.map((x) => xnum(x.r.r[i]) ?? 0))) : null));
   return {
     platform: p,
     title: TITLES[p],

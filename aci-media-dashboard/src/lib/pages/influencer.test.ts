@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readDigital } from "@/lib/ingest/readers/digital";
+import { DEFAULT_USD_RATE } from "@/store/settings";
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
 import type { DigitalSource, Platform, PlatformChoice } from "./digital";
@@ -37,6 +38,14 @@ describe("influencerView: cards", () => {
     expect(influencerCardText(view("all", { rate: 110 }).cards)[0].value).toBe("2.42 BDT Mn");
     expect(influencerSubline(["Toiletries", "Hygiene"], 110)).toBe("Paid boosting of influencer content · Toiletries and Hygiene · Meta, YouTube, TikTok · spend in BDT Mn (at BDT 110 per USD)");
     expect(influencerSubline(["Toiletries", "Hygiene", "Salt"], 123.5)).toBe("Paid boosting of influencer content · Toiletries, Hygiene and Salt · Meta, YouTube, TikTok · spend in BDT Mn (at BDT 123.5 per USD)");
+  });
+  it("falls back to the default rate when the stored one is not a positive number", () => {
+    for (const bad of [0, -5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const v = view("all", { rate: bad });
+      expect(v.rate, String(bad)).toBe(DEFAULT_USD_RATE);
+      expect(influencerCardText(v.cards)[0].value, String(bad)).toBe("2.71 BDT Mn");
+    }
+    expect(view("all", { rate: 110 }).rate).toBe(110); // positive control: a good rate is kept
   });
   it("narrows by platform; Engagements is the dash without Meta rows", () => {
     expect(influencerCardText(view("Meta").cards).map((x) => `${x.value} | ${x.sub}`)).toEqual([

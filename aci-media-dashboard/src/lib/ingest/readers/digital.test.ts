@@ -21,12 +21,15 @@ type KeyRow = DigitalData["raw"]["Meta"][number] & { ob?: string };
  * - template.html line 602 fills an empty Content Type with "Master TVC – …" for Savlon rows; digraw.py does not.
  *   That hits exactly these 3 Toiletries YouTube rows, so their expected Content Type is patched to his live upload's value.
  * Every other raw row must be equal as is.
+ * Our one change from his reader: the filled-in text uses " - ", not his en dash (the en dash is ours, not his sheet's).
  */
 const LINE_602_FILL: Record<string, string> = {
-  "Savlon Relaunch - All Placement": "Master TVC – All Placement",
-  "Savlon Relaunch - TV": "Master TVC – TV",
-  "Savlon Relaunch - Mobile": "Master TVC – Mobile",
+  "Savlon Relaunch - All Placement": "Master TVC - All Placement",
+  "Savlon Relaunch - TV": "Master TVC - TV",
+  "Savlon Relaunch - Mobile": "Master TVC - Mobile",
 };
+/** His built-in data with the filled-in Content Type written with " - " instead of his en dash. */
+const plainDash = (rows: DigitalData["dig"]) => rows.map((o) => (o.content?.startsWith("Master TVC – ") ? { ...o, content: o.content.replace("Master TVC – ", "Master TVC - ") } : o));
 function expectedRaw(rows: KeyRow[], biz: string, plat: string): DigitalData["raw"]["Meta"] {
   return rows.filter((x) => x.bz === biz).map(({ ob, ...row }) => {
     const fill = biz === "Toiletries" && plat === "YouTube" && ob ? LINE_602_FILL[ob] : undefined;
@@ -48,14 +51,14 @@ describe.skipIf(!hasClientFiles)("Digital: the 3 real files match his built-in d
     const r = readDigital(open(clientFile(file)), { fileName: "renamed.xlsx", business: { slug: biz.toLowerCase(), name: biz }, now: NOW });
     expect(r.datasetKey).toBe(`digital:${biz.toLowerCase()}`);
     expect(r.label).toMatch(new RegExp(`^Digital, ${biz}, \\w{3}'\\d{2} to \\w{3}'\\d{2}$`));
-    expect(r.data.dig).toEqual(dig3.filter((x) => x.bz === biz));
+    expect(r.data.dig).toEqual(plainDash(dig3.filter((x) => x.bz === biz)));
     for (const p of ["Meta", "YouTube", "TikTok"] as const) expect(r.data.raw[p], p).toEqual(expectedRaw(digraw.rows[p], biz, p));
   });
   it("reads the Toiletries file's FY from its own name, whatever today is", () => {
     const [file, biz] = FILES[0];
     const later = new Date("2028-09-01T06:00:00Z"); // FY 2028-29
     const r = readDigital(open(clientFile(file)), { fileName: file, business: { slug: "toiletries", name: biz }, now: later });
-    expect(r.data.dig).toEqual(dig3.filter((x) => x.bz === biz));
+    expect(r.data.dig).toEqual(plainDash(dig3.filter((x) => x.bz === biz)));
     expect(r.months).toEqual([...new Set(dig3.filter((x) => x.bz === biz).map((x) => x.m!))].sort());
     expect(r.warnings).toContain("Months read as FY 2026-27 (from the file name)");
   });
@@ -112,6 +115,30 @@ describe("Digital months follow the file's FY", () => {
   });
   it.each([["Salt FY 20-21.xlsx", "2020-21"], ["Salt FY 2099-2100.xlsx", "2099-00"], ["Salt 2099-00.xlsx", "2099-00"]])("accepts the edge years in %s", (name, fy) => {
     expect(read(name, NOW).warnings).toContain(`Months read as FY ${fy} (from the file name)`);
+  });
+});
+
+describe("Digital platform split and filled-in content", () => {
+  const head = ["Brand", "Month", "Content Type", "Content Link", "Bid Type", "Reach", "Impressions", "Spent (USD)"];
+  const read = (rows: unknown[][], sheet = "Meta") => readDigital(openWorkbook(new Uint8Array(makeXlsx([
+    ...["Meta", "YouTube", "TikTok"].map((name) => ({ name, rows: name === sheet ? [head, [], ...rows] : [head] })),
+  ]))), { fileName: "d.xlsx", business: { slug: "salt", name: "Salt" }, now: NOW });
+  it("splits Meta into Facebook and Instagram by the link, whatever its case", () => {
+    const r = read([
+      ["A", "Jul'26", "Video", "https://www.Facebook.com/x", "CPV", 1, 10, 1],
+      ["A", "Jul'26", "Video", "https://WWW.INSTAGRAM.COM/p/1", "CPV", 1, 10, 1],
+      ["A", "Jul'26", "Video", "https://www.facebook.com/y", "CPV", 1, 10, 1],
+      ["A", "Jul'26", "Video", "https://fb.me/z", "CPV", 1, 10, 1],
+    ]);
+    expect(r.data.dig.map((o) => o.p2)).toEqual(["Facebook", "Instagram", "Facebook", "Meta"]);
+    expect(read([["A", "Jul'26", "Video", "https://facebook.com/x", "CPV", 1, 10, 1]], "YouTube").data.dig[0].p2).toBe("YouTube");
+  });
+  it("fills an empty Savlon Content Type with \"Master TVC - \" and no en dash", () => {
+    const r = read([["Savlon Relaunch - TV", "Jul'26", null, "https://facebook.com/x", "CPV", 1, 10, 1], ["Lizol (Kitchen)", "Jul'26", null, null, "CPV", 1, 10, 1]]);
+    expect(r.data.dig.map((o) => o.content)).toEqual(["Master TVC - TV", undefined]);
+    expect(r.data.raw.Meta[0].r[2]).toBe("Master TVC - TV");
+    const other = read([["Lizol - Floor", "Jul'26", null, null, "CPV", 1, 10, 1]]);
+    expect(other.data.dig[0].content).toBe("Master TVC - Floor");
   });
 });
 

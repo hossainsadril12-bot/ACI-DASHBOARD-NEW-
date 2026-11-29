@@ -2,6 +2,7 @@ import type { DigitalAd } from "@/lib/ingest/readers/digital";
 import { monthLabel } from "@/lib/ingest/cells";
 import { formatMn } from "@/lib/pages/fy-spend";
 import { r6, sum } from "@/lib/pages/numbers";
+import { DEFAULT_USD_RATE } from "@/store/settings";
 import {
   PLATFORMS, ZERO, adTotals, barsOf, fullName, listNames, pct2, safeLink, shortCount, sourcesInView,
   type BrandOf, type Business, type DigitalSource, type Empty, type Platform, type PlatformChoice,
@@ -25,6 +26,8 @@ export type InfluencerPost = {
 };
 export type InfluencerView = {
   empty: Empty;
+  /** BDT per USD used: the stored rate, or the default when that is not a positive number. */
+  rate: number;
   businesses: string[];
   cards: { spendMn: number; posts: number; views: number; cpv: number | null; imp: number; cpm: number | null; eng: number; clicks: number; ctr: number | null };
   /** The months with influencer posts, BDT Mn per platform under the Platform choice. */
@@ -38,7 +41,8 @@ export type InfluencerInput = { sources: DigitalSource[]; brandOf: BrandOf; busi
 
 export function influencerView(input: InfluencerInput): InfluencerView {
   const { empty, sources } = sourcesInView(input.sources, input.business);
-  const { rate, platform } = input;
+  const { platform } = input;
+  const rate = Number.isFinite(input.rate) && input.rate > 0 ? input.rate : DEFAULT_USD_RATE;
   const name = fullName(input.brandOf);
   const mn = (usd: number) => (usd * rate) / 1e6;
   const all = sources.flatMap((s) => s.data.dig.filter(isInfluencer).map((o) => ({ o, biz: s.name, brand: name(o.b) })));
@@ -63,6 +67,7 @@ export function influencerView(input: InfluencerInput): InfluencerView {
 
   return {
     empty,
+    rate,
     businesses: sources.map((s) => s.name),
     cards: {
       spendMn: mn(t.spend), posts: rows.length, views: t.views, imp: t.imp, eng: t.eng, clicks: t.clicks, ctr: t.ctr,

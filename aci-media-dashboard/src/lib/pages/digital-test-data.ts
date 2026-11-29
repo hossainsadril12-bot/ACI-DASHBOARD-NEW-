@@ -16,7 +16,7 @@ export function ad(p: Platform, bz: string, s: Spec): Ad {
     Impressions: s.imp ?? null, [p === "YouTube" ? "Unique User" : "Reach"]: s.reach ?? null, [VIEWS[p]]: s.views ?? null,
     Clicks: s.clicks ?? null, [SPEND[p]]: s.spend ?? null, ...(p === "Meta" ? { "Post Engagements": s.eng ?? null } : {}),
   };
-  const link = s.link ?? "";
+  const link = (s.link ?? "").toLowerCase();
   const p2 = p === "Meta" && link.includes("facebook") ? "Facebook" : p === "Meta" && link.includes("instagram") ? "Instagram" : p;
   const all = { bz, p, b: s.b, m: s.m, content: s.content, link: s.link, reach: s.reach, imp: s.imp, views: s.views, eng: s.eng, clicks: s.clicks, spend: s.spend, p2 };
   const dig = Object.fromEntries(Object.entries(all).filter(([, v]) => v !== undefined)) as DigitalAd;
@@ -44,7 +44,8 @@ const HYGIENE = data([
 
 /** Toiletries (6 ads, 4 of them influencer posts) and Hygiene (1 ad). */
 export const SOURCES: DigitalSource[] = [
-  { slug: "toiletries", name: "Toiletries", data: TOILETRIES },
+  // A slug unlike the name, so the Business filter is pinned to the slug (the `digital:<slug>` key), never the name.
+  { slug: "toiletries-biz", name: "Toiletries", data: TOILETRIES },
   { slug: "hygiene", name: "Hygiene", data: HYGIENE },
 ];
 
