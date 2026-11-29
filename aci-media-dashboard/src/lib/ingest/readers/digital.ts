@@ -1,6 +1,7 @@
 import { monthLabel, round, xstr } from "../cells";
 import { NeedsBusinessError, ReadError, type ReaderContext, type ReadResult } from "../read-result";
 import type { CellValue, Workbook } from "../workbook";
+import { currentFyStart, fyMonths, fyName } from "../../manual/rules";
 
 /** Line-by-line port of his parseDigital (template.html 583-605). Spend is in USD. */
 
@@ -25,8 +26,25 @@ const DAL: Record<string, string[]> = {
   content: ["content type"], link: ["content link"], bid: ["bid type", "objectives"], reach: ["reach", "unique user"], imp: ["impressions"],
   views: ["thruplays", "trueview", "video views"], eng: ["post engagements"], clicks: ["clicks"], freq: ["frequency", "avg. imp. freq. /user"], spend: ["spent (usd)", "cost"],
 };
-const MONK: Record<string, string> = { jul: "2026-07", aug: "2026-08", sep: "2026-09", oct: "2026-10", nov: "2026-11", dec: "2026-12", jan: "2027-01", feb: "2027-02", mar: "2027-03", apr: "2027-04", may: "2027-05", jun: "2027-06" };
+const MONTH_KEYS = ["jul", "aug", "sep", "oct", "nov", "dec", "jan", "feb", "mar", "apr", "may", "jun"] as const;
 const TOTAL = /^(grand )?total$/i;
+
+/** The FY start a file name holds ("FY_26-27", "FY 26-27", "FY2026-27", "2026-27"), when its two years are one FY; else null. */
+function fyStartInName(fileName: string): number | null {
+  const m = fileName.match(/fy[\s_-]*(\d{4}|\d{2})\s*[-_]\s*(\d{2})(?!\d)/i) ?? fileName.match(/(?<!\d)(\d{4})-(\d{2})(?!\d)/);
+  if (!m) return null;
+  const start = m[1].length === 2 ? 2000 + Number(m[1]) : Number(m[1]);
+  return (start + 1) % 100 === Number(m[2]) ? start : null;
+}
+
+/** Month name to "YYYY-MM" in the FY the file is about: from its name, else the FY the upload falls in (Dhaka). */
+function fyMonthMap(ctx: ReaderContext): { monk: Record<string, string>; note: string } {
+  const named = fyStartInName(ctx.fileName);
+  const start = named ?? currentFyStart(ctx.now ?? new Date());
+  const months = fyMonths(start);
+  const monk = Object.fromEntries(MONTH_KEYS.map((k, i) => [k, months[i]]));
+  return { monk, note: `Months read as FY ${fyName(start)} (${named !== null ? "from the file name" : "from today's date"})` };
+}
 
 const xnum = (v: CellValue): number | null => {
   if (typeof v === "number") return v;
@@ -68,7 +86,8 @@ export function readDigital(wb: Workbook, ctx: ReaderContext): ReadResult<Digita
 
   const dig: DigitalAd[] = [];
   const raw: DigitalData["raw"] = { Meta: [], YouTube: [], TikTok: [] };
-  const warn: string[] = [];
+  const { monk: MONK, note } = fyMonthMap(ctx);
+  const warn: string[] = [note];
   for (const plat of PLATFORMS) {
     const ws = wb.sheet(plat);
     if (!ws) { warn.push(`No "${plat}" sheet`); continue; }

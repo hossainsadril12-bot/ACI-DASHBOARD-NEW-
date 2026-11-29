@@ -29,6 +29,8 @@ export type ReadResult<T> = {
 
 export type ReaderContext = {
   fileName: string;
+  /** The upload time. Digital reads its months in the FY this falls in (Dhaka) when the file name names no FY; default: the clock. */
+  now?: Date;
   /** Digital: required, else NeedsBusinessError. */
   business?: { slug: string; name: string } | null;
   /** ATL: required, else NeedsCategoryError. `ownBrands` are matched to the file's brand rows by normName. */

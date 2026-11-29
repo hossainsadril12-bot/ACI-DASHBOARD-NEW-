@@ -12,6 +12,7 @@ import { OOH_MASTER_MESSAGE, cardForType, notThisFileMessage, wrongCardMessage }
 import type { FileType } from "@/lib/ingest/file-types";
 import type { AtlCategory } from "@/lib/ingest/readers/atl";
 import type { Store } from "@/store/client";
+import { currentFyStart, fyName } from "@/lib/manual/rules";
 import { DecisionsSchema, previewUploads, publishUploads, type Decisions, type FilePreview, type UploadInput } from "./ingest";
 
 /**
@@ -294,6 +295,33 @@ describe("file business (Digital)", () => {
       expect(spy.mock.calls.at(-1)?.[1].business).toBeNull(); // the server check, not only the reader's own
       await previewUploads(store, [decide(file("digital.xlsx", digitalBook()), { business: "salt" })]);
       expect(spy.mock.calls.at(-1)?.[1].business).toEqual({ slug: "salt", name: "Salt" }); // positive control
+    } finally {
+      spy.mockRestore();
+    }
+  });
+  it("reads the months in the file name's FY, the same in the preview and the publish, and says so", async () => {
+    const store = await storeWith("Salt");
+    const input = decide(file("Salt_FY_27-28.xlsx", digitalBook()), { business: "salt" });
+    const [p] = await previewUploads(store, [input]);
+    expect(p).toMatchObject({ canPublish: true, label: "Digital, Salt, Jul'27 to Jul'27" });
+    expect(p.warnings).toContain("Months read as FY 2027-28 (from the file name)");
+    const res = await publishUploads(store, [input]);
+    expect(res.published[0].label).toBe("Digital, Salt, Jul'27 to Jul'27");
+    expect((await listHistory(store))[0]).toMatchObject({ summary: { months: ["2027-07"] } });
+  });
+  it("hands the reader one upload time for the batch, and reads a name without an FY in its FY", async () => {
+    const spy = vi.spyOn(READERS as Required<typeof READERS>, "digital");
+    try {
+      const store = await storeWith("Salt", "Hygiene");
+      const before = Date.now();
+      await previewUploads(store, [decide(file("a.xlsx", digitalBook()), { business: "salt" }), decide(file("b.xlsx", digitalBook()), { business: "hygiene" })]);
+      const [a, b] = spy.mock.calls.map((c) => c[1].now);
+      expect(a).toBeInstanceOf(Date);
+      expect(a).toBe(b);
+      expect(a!.getTime()).toBeGreaterThanOrEqual(before);
+      expect(a!.getTime()).toBeLessThanOrEqual(Date.now());
+      const fy = currentFyStart(a!);
+      expect(spy.mock.results[0].value.warnings).toContain(`Months read as FY ${fyName(fy)} (from today's date)`);
     } finally {
       spy.mockRestore();
     }

@@ -5,6 +5,8 @@ import { openWorkbook } from "../workbook";
 import { answerKey, clientFile, hasClientFiles, makeXlsx } from "../test-workbooks";
 
 const open = (b: Buffer) => openWorkbook(new Uint8Array(b));
+/** A moment in FY 2026-27, the FY his files are about. */
+const NOW = new Date("2026-11-29T06:00:00Z");
 const FILES = [
   ["Toiletries_Business_Digital_Media_Data_FY_26-27.xlsx", "Toiletries"],
   ["Hygiene_Business.xlsx", "Hygiene"],
@@ -42,11 +44,53 @@ describe.skipIf(!hasClientFiles)("Digital: the 3 real files match his built-in d
     expect(hits.map((x) => x.ob)).toEqual(Object.keys(LINE_602_FILL));
   });
   it.each(FILES)("%s is %s and equals his data", (file, biz) => {
-    const r = readDigital(open(clientFile(file)), { fileName: "renamed.xlsx", business: { slug: biz.toLowerCase(), name: biz } });
+    // A name without an FY and a "now" in FY 2026-27: the months his built-in data has.
+    const r = readDigital(open(clientFile(file)), { fileName: "renamed.xlsx", business: { slug: biz.toLowerCase(), name: biz }, now: NOW });
     expect(r.datasetKey).toBe(`digital:${biz.toLowerCase()}`);
     expect(r.label).toMatch(new RegExp(`^Digital, ${biz}, \\w{3}'\\d{2} to \\w{3}'\\d{2}$`));
     expect(r.data.dig).toEqual(dig3.filter((x) => x.bz === biz));
     for (const p of ["Meta", "YouTube", "TikTok"] as const) expect(r.data.raw[p], p).toEqual(expectedRaw(digraw.rows[p], biz, p));
+  });
+  it("reads the Toiletries file's FY from its own name, whatever today is", () => {
+    const [file, biz] = FILES[0];
+    const later = new Date("2028-09-01T06:00:00Z"); // FY 2028-29
+    const r = readDigital(open(clientFile(file)), { fileName: file, business: { slug: "toiletries", name: biz }, now: later });
+    expect(r.data.dig).toEqual(dig3.filter((x) => x.bz === biz));
+    expect(r.months).toEqual([...new Set(dig3.filter((x) => x.bz === biz).map((x) => x.m!))].sort());
+    expect(r.warnings).toContain("Months read as FY 2026-27 (from the file name)");
+  });
+});
+
+describe("Digital months follow the file's FY", () => {
+  const head = ["Brand", "Month", "Content Type", "Content Link", "Bid Type", "Reach", "Impressions", "Spent (USD)"];
+  const row = (m: string) => ["Mystery Brand", m, "Video", "https://facebook.com/x", "CPV", 10, 100, 5];
+  const book = () => openWorkbook(new Uint8Array(makeXlsx([
+    { name: "Meta", rows: [head, [], row("Jul'26"), row("Dec"), row("January"), row("Jun'27")] },
+    { name: "YouTube", rows: [head] }, { name: "TikTok", rows: [head] },
+  ])));
+  const SALT = { slug: "salt", name: "Salt" };
+  const read = (fileName: string, now: Date) => readDigital(book(), { fileName, business: SALT, now });
+
+  it.each(["Salt_FY_27-28.xlsx", "Salt FY 27-28.xlsx", "Salt_FY2027-28.xlsx", "Salt 2027-28.xlsx", "salt_fy27-28.xlsx"])("takes FY 2027-28 from %s", (name) => {
+    const r = read(name, NOW);
+    expect(r.months).toEqual(["2027-07", "2027-12", "2028-01", "2028-06"]);
+    expect(r.data.dig.map((o) => o.m)).toEqual(["2027-07", "2027-12", "2028-01", "2028-06"]);
+    expect(r.data.raw.Meta.map((o) => o.m)).toEqual(["2027-07", "2027-12", "2028-01", "2028-06"]);
+    expect(r.label).toBe("Digital, Salt, Jul'27 to Jun'28");
+    expect(r.warnings).toContain("Months read as FY 2027-28 (from the file name)");
+  });
+  it("uses the FY today falls in, in Dhaka, when the name holds none", () => {
+    const r = read("Salt_Business.xlsx", new Date("2027-06-30T18:30:00Z")); // 1 Jul 2027 00:30 in Dhaka: FY 2027-28
+    expect(r.months).toEqual(["2027-07", "2027-12", "2028-01", "2028-06"]);
+    expect(r.warnings).toContain("Months read as FY 2027-28 (from today's date)");
+    const before = read("Salt_Business.xlsx", new Date("2027-06-30T17:30:00Z")); // 30 Jun 2027 23:30 in Dhaka: FY 2026-27
+    expect(before.months).toEqual(["2026-07", "2026-12", "2027-01", "2027-06"]);
+    expect(before.warnings).toContain("Months read as FY 2026-27 (from today's date)");
+  });
+  it("ignores a year pair that is not one FY", () => {
+    const r = read("Salt FY 27-29.xlsx", NOW);
+    expect(r.months).toEqual(["2026-07", "2026-12", "2027-01", "2027-06"]);
+    expect(r.warnings).toContain("Months read as FY 2026-27 (from today's date)");
   });
 });
 
@@ -61,7 +105,7 @@ describe("Digital read errors", () => {
   });
   it("uses the caller's business for the key, label and every row", () => {
     const b = makeXlsx([sheet("Meta", [head, [], ["Mystery Brand", "Jul'26", "Video", "https://facebook.com/x", "CPV", 10, 100, 5]]), sheet("YouTube", [head]), sheet("TikTok", [head])]);
-    const r = readDigital(open(b), { fileName: "digital.xlsx", business: { slug: "home-care", name: "Home Care" } });
+    const r = readDigital(open(b), { fileName: "digital.xlsx", business: { slug: "home-care", name: "Home Care" }, now: NOW });
     expect(r.datasetKey).toBe("digital:home-care");
     expect(r.label).toBe("Digital, Home Care, Jul'26 to Jul'26");
     expect(r.summary).toMatch(/^Home Care: 1 ads/);
