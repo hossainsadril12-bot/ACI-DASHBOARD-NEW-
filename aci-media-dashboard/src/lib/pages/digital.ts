@@ -228,7 +228,7 @@ export type DigitalView = {
   brands: string[];
   months: { key: string; label: string }[];
   cards: { spend: number; ads: number; imp: number; reach: number; views: number; clicks: number; cpm: number | null; cpv: number | null; ctr: number | null; cpc: number | null };
-  /** Every month in the data, with USD per platform under the current filters. */
+  /** Every month in the data, with USD per platform under the Business, Platform and Brand filters (not Month). */
   monthly: { month: string; label: string; values: Record<Platform, number>; total: number }[];
   bars: { title: string; sub: string; items: { name: string; value: number }[] };
   tables: DigitalTable[];
@@ -246,7 +246,7 @@ const TITLES: Record<Platform, string> = { Meta: "Meta (Facebook & Instagram) ·
 export function digitalView(input: DigitalInput): DigitalView {
   const { empty, sources } = sourcesInView(input.sources, input.business, input.files);
   const name = fullName(input.brandOf);
-  const ads =sources.flatMap((s) => s.data.dig.map((o) => ({ o, biz: s.name, brand: name(o.b) })));
+  const ads = sources.flatMap((s) => s.data.dig.map((o) => ({ o, biz: s.name, brand: name(o.b) })));
 
   const brands = [...new Set(ads.map((a) => a.brand))].sort((a, b) => a.localeCompare(b, "en"));
   const monthKeys = [...new Set(ads.map((a) => a.o.m).filter((m): m is string => !!m))].sort();
@@ -256,11 +256,13 @@ export function digitalView(input: DigitalInput): DigitalView {
   const { platform } = asked;
 
   const byBrandMonth = (b: string, m: string | null) => (!brand || b === brand) && (!month || m === month);
-  const shown = ads.filter((a) => (platform === "all" || a.o.p === platform) && byBrandMonth(a.brand, a.o.m));
+  // The chart shows every month (the spec: "all months even when a Month filter is set"), so it skips only that filter.
+  const trend = ads.filter((a) => (platform === "all" || a.o.p === platform) && (!brand || a.brand === brand));
+  const shown = trend.filter((a) => !month || a.o.m === month);
   const t = adTotals(shown.map((a) => a.o));
 
   const monthly = monthKeys.map((m) => {
-    const values = Object.fromEntries(PLATFORMS.map((p) => [p, r6(sum(shown.filter((a) => a.o.m === m && a.o.p === p).map((a) => a.o.spend ?? 0)))])) as Record<Platform, number>;
+    const values = Object.fromEntries(PLATFORMS.map((p) => [p, r6(sum(trend.filter((a) => a.o.m === m && a.o.p === p).map((a) => a.o.spend ?? 0)))])) as Record<Platform, number>;
     return { month: m, label: monthLabel(m), values, total: r6(sum(PLATFORMS.map((p) => values[p]))) };
   });
 

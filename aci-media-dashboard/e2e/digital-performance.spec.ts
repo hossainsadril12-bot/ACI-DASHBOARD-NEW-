@@ -26,6 +26,8 @@ const RATE = 123;
 const sumOf = (xs: number[]) => xs.reduce((a, x) => a + x, 0);
 const usd = (n: number, d: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
 const count = (n: number) => n.toLocaleString("en-US");
+/** His short count ("950", "1.2K", "3.4M", "1.05B"), written out here so the test does not lean on the page's helper. */
+const shortCount = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : `${Math.round(n)}`);
 
 // Screenshots for the controller, only with DG_SHOTS=1, so normal runs write no files.
 const SHOTS = process.env.DG_SHOTS === "1" ? (process.env.DG_SHOTS_DIR ?? path.join(os.tmpdir(), "dg-shots")) : null;
@@ -89,7 +91,11 @@ test("his 3 Digital files on 2.2 and 2.4: spend, Meta filter and total, show all
   const named = (await sub.textContent())!.replace(/ business · .*$/, "").split(/, | and /);
   expect(named.sort()).toEqual(his.map((f) => f.name).sort());
   await expect(spendCard).toHaveText(new RegExp(`^Spend\\s*${escapeRegExp(usd(spendOf(ads), 0))}\\s*${count(ads.length)} ads / placements$`));
-  for (const id of ["imp", "reach", "views", "clicks"]) await expect(page.getByTestId(`dg-card-${id}`)).toBeVisible();
+  // The Impressions card is the short count of the plain sum of his impressions over the 3 files.
+  const imp = sumOf(ads.map((o) => o.imp ?? 0));
+  expect(imp, "his files have impressions").toBeGreaterThan(0);
+  await expect(page.getByTestId("dg-card-imp")).toHaveText(new RegExp(`^Impressions\\s*${escapeRegExp(shortCount(imp))}\\s*CPM `));
+  for (const id of ["reach", "views", "clicks"]) await expect(page.getByTestId(`dg-card-${id}`)).toBeVisible();
   await expect(page.getByTestId("dg-chart-monthly")).toBeVisible();
   await expect(page.getByTestId("dg-bars")).toBeVisible();
   await shot(page, "desktop-dg-all");

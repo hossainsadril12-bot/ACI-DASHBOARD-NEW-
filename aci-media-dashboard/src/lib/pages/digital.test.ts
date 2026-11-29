@@ -181,13 +181,16 @@ describe("digitalView: filters", () => {
 });
 
 describe("digitalView: charts", () => {
-  it("monthly: every month in the data, USD per platform under the current filters", () => {
+  it("monthly: every month in the data, USD per platform under the filters other than Month", () => {
     expect(view().monthly).toEqual([
       { month: "2026-07", label: "Jul'26", values: { Meta: 30000, YouTube: 7000, TikTok: 0 }, total: 37000 },
       { month: "2026-08", label: "Aug'26", values: { Meta: 12000, YouTube: 0, TikTok: 0 }, total: 12000 },
       { month: "2026-09", label: "Sep'26", values: { Meta: 0, YouTube: 0, TikTok: 3000 }, total: 3000 },
     ]);
-    expect(view({ month: "2026-08", platform: "Meta" }).monthly.map((m) => [m.label, m.total])).toEqual([["Jul'26", 0], ["Aug'26", 12000], ["Sep'26", 0]]);
+    // A Month filter leaves the trend whole; Platform still narrows it.
+    expect(view({ month: "2026-08", platform: "Meta" }).monthly.map((m) => [m.label, m.total])).toEqual([["Jul'26", 30000], ["Aug'26", 12000], ["Sep'26", 0]]);
+    expect(view({ month: "2026-08" }).monthly).toEqual(view().monthly);
+    expect(view({ month: "2026-08" }).cards.spend).toBe(12000); // the cards still follow Month
     expect(view().monthly.map((m) => usdShort(m.total))).toEqual(["$37K", "$12K", "$3.0K"]);
   });
   it("bars: by business when All, else by brand, biggest first", () => {
