@@ -115,6 +115,8 @@ test("8. republish the same file with a warning, then restore the older one", as
     confirms.push(d.message());
     void d.accept();
   });
+  // The specs share one store, and atl.spec also publishes his Savlon file: count from here.
+  const before = await (await historyRows(page)).filter({ hasText: SAVLON_LABEL }).count();
   const dialog = await uploadToCard(page, "atl", [fileOf(SAVLON)]);
   await expect(dialog.getByTestId("preview-row").getByText("This is the same file as the one in use.")).toBeVisible();
   await publishBtn(page).click();
@@ -122,7 +124,7 @@ test("8. republish the same file with a warning, then restore the older one", as
 
   const rows = await historyRows(page);
   const savlon = () => rows.filter({ hasText: SAVLON_LABEL });
-  await expect(savlon()).toHaveCount(2);
+  await expect(savlon()).toHaveCount(before + 1);
   await expect(savlon().first()).toContainText("In use"); // newest first
   await expect(savlon().first().getByRole("button", { name: /Restore/ })).toHaveCount(0);
   const older = savlon().nth(1);
