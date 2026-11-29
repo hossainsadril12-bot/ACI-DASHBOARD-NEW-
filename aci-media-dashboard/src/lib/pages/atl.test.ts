@@ -7,7 +7,10 @@ import { clientFiles, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { openWorkbook, type Workbook } from "@/lib/ingest/workbook";
 import { normName } from "@/lib/names-normal";
 import { formatMn } from "./fy-spend";
-import { atlView, parseAtlParams, type AtlParams, type AtlSource } from "./atl";
+import {
+  acdText, atlHref, atlSubtitle, atlView, bdtText, cardNotes, grpChartSub, grpEmptyText, grpText as grpLabel, mnNum, noDataText, notOnAirText, parseAtlParams,
+  pctText as sovText, rankingTitle, sovLineText, sovPlot, wholePct, type AtlParams, type AtlSource,
+} from "./atl";
 
 // ---- Synthetic data ------------------------------------------------------------------------------------------------
 
@@ -65,7 +68,7 @@ const SOURCES: AtlSource[] = [
   { slug: "soap", data: SOAP, fileName: "2._2026_Dash_Board_-_Savlon_Soap.xlsx" },
   { slug: "orphan", data: one("Orphan"), fileName: "3._Orphan.xlsx" }, // no catalog entry
 ];
-const P = (p: Partial<AtlParams> = {}): AtlParams => ({ month: null, cat: null, cmonth: null, focus: null, ...p });
+const P = (p: Partial<AtlParams> = {}): AtlParams => ({ month: null, cat: null, cmonth: null, focus: null, from: null, ...p });
 const view = (p: Partial<AtlParams> = {}, more: Partial<Parameters<typeof atlView>[0]> = {}) =>
   atlView({ sources: SOURCES, catalog: CATALOG, business: null, params: P(p), ...more });
 const detail = (p: Partial<AtlParams> = {}) => view(p).detail!;
@@ -74,7 +77,10 @@ const detail = (p: Partial<AtlParams> = {}) => view(p).detail!;
 
 describe("parseAtlParams", () => {
   it("keeps well-shaped strings", () => {
-    expect(parseAtlParams({ month: "2026-10", cat: "savlon-soap-2", cmonth: "2026-09", focus: " Lux  Soap " })).toEqual({ month: "2026-10", cat: "savlon-soap-2", cmonth: "2026-09", focus: "Lux Soap" });
+    expect(parseAtlParams({ month: "2026-10", cat: "savlon-soap-2", cmonth: "2026-09", focus: " Lux  Soap " })).toEqual({ month: "2026-10", cat: "savlon-soap-2", cmonth: "2026-09", focus: "Lux Soap", from: null });
+    expect(parseAtlParams({ from: "soap" }).from).toBe("soap");
+    expect(parseAtlParams({ from: "../soap" }).from).toBeNull();
+    expect(parseAtlParams({ from: ["soap"] }).from).toBeNull();
   });
   it("drops anything else: arrays, bad months, slug characters, empty or over-long focus", () => {
     expect(parseAtlParams({})).toEqual(P());
@@ -245,6 +251,20 @@ describe("atlView: detail parameters", () => {
     expect(detail({ focus: "Radhuni" }).focus.key).toBe(""); // another category's brand
     expect(detail({ focus: "Savlon Soap" }).focus).toEqual({ key: "Savlon Soap", label: "Savlon Soap", ours: true });
   });
+  it("switching category in the detail form (from = the category it was on) resets month and focus to the defaults", () => {
+    // from spice to soap: Sep'26 and Lux are valid in soap, so they would carry over; they reset
+    const d = detail({ from: "spice", cat: "soap", cmonth: "2026-09", focus: "Lux" });
+    expect([d.slug, d.month, d.focus.key]).toEqual(["soap", "2026-10", ""]);
+    const s = detail({ from: "soap", cat: "spice", cmonth: "2026-10", focus: "Radhuni" });
+    expect([s.slug, s.month, s.focus.key]).toEqual(["spice", "2026-10", ""]);
+    // the same category keeps them
+    const same = detail({ from: "soap", cat: "soap", cmonth: "2026-09", focus: "Lux" });
+    expect([same.month, same.focus.key]).toEqual(["2026-09", "Lux"]);
+    // no from (a plain link) keeps them too
+    expect(detail({ cat: "soap", cmonth: "2026-09", focus: "Lux" }).focus.key).toBe("Lux");
+    // the overview month is not touched
+    expect(view({ from: "soap", cat: "spice", month: "2026-08" }).overview.month).toBe("2026-08");
+  });
   it("sub line: only the parts that have a value", () => {
     expect(detail().sub).toBe("Category: Soap · TG Female 25+ · population 60.5 Mn · Aug'26 to Oct'26");
     expect(detail({ cat: "septex" }).sub).toBe("Sep'26");
@@ -364,6 +384,83 @@ describe("atlView: competitive set and ranking", () => {
     const d = detail({ cat: "septex" });
     expect(d.set.map((s) => s.tag)).toEqual(["ours"]);
     expect(d.ranking.map((r) => r.tone)).toEqual(["focus"]);
+  });
+});
+
+// ---- Display helpers -----------------------------------------------------------------------------------------------
+
+describe("atl display text", () => {
+  it("numbers: GRP and BDT whole, Mn 2 decimals, SOV 1 decimal, whole percent, ACD 1 decimal in seconds", () => {
+    expect([grpLabel(1234.5), grpLabel(0.4), grpLabel(99.5)]).toEqual(["1,235", "0", "100"]);
+    expect([bdtText(16666.6), bdtText(0)]).toEqual(["16,667", "0"]);
+    expect([mnNum(2_000_000), mnNum(1_234_567_890), mnNum(4_999)]).toEqual(["2.00", "1,234.57", "0.00"]);
+    expect([sovText(0.2345), sovText(0.25), sovText(1), sovText(0)]).toEqual(["23.5%", "25.0%", "100.0%", "0.0%"]);
+    expect([wholePct(0.456), wholePct(0.5), wholePct(1)]).toEqual(["46%", "50%", "100%"]);
+    expect([acdText(17.5), acdText(10)]).toEqual(["17.5 s", "10.0 s"]);
+  });
+  it("header subline names the category count", () => {
+    expect(atlSubtitle(13)).toBe("TV competitive monitoring across 13 categories · GRP, spend, share of voice (SOV) and share of spend (SOE)");
+    expect(atlSubtitle(1)).toBe("TV competitive monitoring across 1 category · GRP, spend, share of voice (SOV) and share of spend (SOE)");
+  });
+  it("address: allowlisted pairs in a fixed order, empty ones left out, values encoded, optional hash", () => {
+    expect(atlHref({})).toBe("/atl");
+    expect(atlHref({ month: "2026-10", cat: "soap" }, "atl-detail")).toBe("/atl?month=2026-10&cat=soap#atl-detail");
+    expect(atlHref({ focus: "Lux & Co", cmonth: "2026-09", cat: "soap", month: "" })).toBe("/atl?cat=soap&cmonth=2026-09&focus=Lux%20%26%20Co");
+  });
+  it("overview no-data cell", () => {
+    expect(noDataText("Oct'26", "Sep'26")).toBe("No TV monitoring for Oct'26 · latest Sep'26");
+    expect(noDataText("Oct'26", null)).toBe("No TV monitoring for Oct'26");
+    expect(noDataText("", null)).toBe("No TV monitoring yet");
+  });
+  it("card notes", () => {
+    expect(cardNotes(detail().cards!)).toEqual({
+      grp: "NGRP 100 · ACD 10.0 s", spend: "category 10.00 BDT Mn", sov: "rank 3 of 3 brands on air", soe: "of category TV spend", reach: "50 spots", cprp: "BDT per rating point",
+    });
+    expect(cardNotes({ ...detail().cards!, onAir: 1, rank: 1, spots: 1 })).toMatchObject({ sov: "rank 1 of 1 brand on air", reach: "1 spot" });
+  });
+  it("not on air card line", () => {
+    expect(notOnAirText(detail({ cmonth: "2026-09", focus: "Septex" }))).toBe("No TV activity in Sep'26 · 2 competitor brands on air, 2.00 BDT Mn spend");
+    expect(notOnAirText(detail({ cmonth: "2026-08" }))).toBe("No TV activity in Aug'26 · 1 competitor brand on air, 1.00 BDT Mn spend");
+  });
+  it("GRP chart sub line and its empty line", () => {
+    expect(grpChartSub(detail())).toBe("Gross rating points delivered");
+    expect(grpChartSub({ grpCut: true })).toBe("Gross rating points delivered · last 16 months");
+    expect(grpEmptyText({ focus: { label: "Dove" }, grpSeries: [{ label: "Aug'26" }, { label: "Sep'26" }, { label: "Oct'26" }] })).toBe("No TV activity · Dove was not on air in Aug'26 to Oct'26");
+    expect(grpEmptyText({ focus: { label: "Dove" }, grpSeries: [{ label: "Oct'26" }] })).toBe("No TV activity · Dove was not on air in Oct'26");
+    expect(grpEmptyText({ focus: { label: "Dove" }, grpSeries: [] })).toBe("No TV activity · Dove was not on air");
+  });
+  it("SOV line and ranking text", () => {
+    expect(sovLineText(detail().sovLines[0])).toBe("Savlon Soap: Aug'26 0.0%, Sep'26 60.0%, Oct'26 25.0%");
+    expect(rankingTitle(detail().ranking[0])).toBe("GRP 200 · Spend 6.00 BDT Mn");
+  });
+});
+
+describe("sovPlot", () => {
+  it("scales to the highest SOV rounded up to 10%, x evenly across, y from the top", () => {
+    const p = sovPlot(detail().sovLines); // highest SOV is Lux's 100% in Aug'26
+    expect(p.top).toBe(1);
+    expect(p.width).toBe(320);
+    expect(p.height).toBe(200);
+    expect(p.ticks.map((t) => t.label)).toEqual(["0%", "50%", "100%"]);
+    const [ours, lux] = p.lines;
+    expect([ours.name, ours.tone, lux.name]).toEqual(["Savlon Soap", "focus", "Lux"]);
+    // plot area x 40 to 308, y 12 to 172
+    expect(ours.dots.map((d) => [d.x, d.y])).toEqual([[40, 172], [174, 76], [308, 132]]);
+    expect(ours.points).toBe("40,172 174,76 308,132");
+    expect(ours.dots[1].title).toBe("Savlon Soap · Sep'26: 60.0%");
+    expect(p.labels).toEqual([{ x: 40, label: "Aug'26" }, { x: 174, label: "Sep'26" }, { x: 308, label: "Oct'26" }]);
+  });
+  it("a low top stays at least 10%; one month sits in the middle; many months widen the plot", () => {
+    const one = sovPlot([{ name: "A", tone: "focus", points: [{ label: "Oct'26", sov: 0.034 }] }]);
+    expect(one.top).toBe(0.1);
+    expect(one.ticks.map((t) => t.label)).toEqual(["0%", "5%", "10%"]);
+    expect(one.lines[0].dots[0]).toMatchObject({ x: 174, y: 117.6 });
+    const many = sovPlot([{ name: "A", tone: "focus", points: Array.from({ length: 16 }, (_, i) => ({ label: `m${i}`, sov: 0.42 })) }]);
+    expect(many.top).toBe(0.5);
+    expect(many.width).toBe(16 * 48);
+  });
+  it("no points: an empty plot", () => {
+    expect(sovPlot([{ name: "A", tone: "focus", points: [] }]).lines[0].points).toBe("");
   });
 });
 

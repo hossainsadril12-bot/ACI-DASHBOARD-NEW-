@@ -2,13 +2,16 @@ import type { AtlCategory, AtlRow } from "@/lib/ingest/readers/atl";
 import { monthLabel } from "@/lib/ingest/cells";
 import { isMonth } from "@/lib/month";
 import { normName } from "@/lib/names-normal";
+import { formatMn } from "@/lib/pages/fy-spend";
 import { r6, sum, tidy } from "@/lib/pages/numbers";
 
 // 2.1 ATL Media Performance: his TV category files as the page's numbers. Pure; the page only renders this.
 // Values stay as stored (sp whole BDT, sov/soe fractions); rounding happens at display.
 
 export type AtlSource = { slug: string; data: AtlCategory; fileName: string | null };
-export type AtlParams = { month: string | null; cat: string | null; cmonth: string | null; focus: string | null };
+/** `from` is the category the detail form was on when sent: a different `cat` means the category changed, so the
+ *  detail month and focus go back to their defaults (spec: changing the category resets them). */
+export type AtlParams = { month: string | null; cat: string | null; cmonth: string | null; focus: string | null; from: string | null };
 
 const SLUG_RE = /^[a-z0-9-]{1,60}$/;
 const MAX_FOCUS = 120;
@@ -18,11 +21,13 @@ export function parseAtlParams(sp: Record<string, string | string[] | undefined>
   const str = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
   const month = (k: string) => (isMonth(str(k)) ? str(k) : null);
   const focus = tidy(str("focus"));
+  const slug = (k: string) => (SLUG_RE.test(str(k)) ? str(k) : null);
   return {
     month: month("month"),
-    cat: SLUG_RE.test(str("cat")) ? str("cat") : null,
+    cat: slug("cat"),
     cmonth: month("cmonth"),
     focus: focus && focus.length <= MAX_FOCUS ? focus : null,
+    from: slug("from"),
   };
 }
 
@@ -166,10 +171,13 @@ export function atlView(input: AtlInput): AtlView {
 
   // ---- Detail ----
   const c = detailCat;
-  const cmonth = params.cmonth && c.months.includes(params.cmonth) ? params.cmonth : c.months[c.months.length - 1] ?? "";
+  const switched = params.from !== null && params.from !== c.slug;
+  const askedMonth = switched ? null : params.cmonth;
+  const askedFocus = switched ? null : params.focus;
+  const cmonth = askedMonth && c.months.includes(askedMonth) ? askedMonth : c.months[c.months.length - 1] ?? "";
   const seen = new Set(c.months.flatMap((m) => rowsOf(c, m).map((r) => normName(r.b))));
   const brands = c.data.brands.filter((b) => seen.has(normName(b)));
-  const focusBrand = params.focus ? brands.find((b) => normName(b) === normName(params.focus!)) ?? null : null;
+  const focusBrand = askedFocus ? brands.find((b) => normName(b) === normName(askedFocus)) ?? null : null;
   const isFocus = focusBrand ? (r: AtlRow) => normName(r.b) === normName(focusBrand) : isOwn(c);
   const focusName = focusBrand ?? c.name;
   const focusLine = (m: string) => { const f = rowsOf(c, m).filter(isFocus); return f.length ? combine(focusName, f) : null; };
@@ -228,5 +236,103 @@ export function atlView(input: AtlInput): AtlView {
       setTotal: { grp: r6(sum(rs.map((r) => r.grp))), sp: categorySp, spots: r6(sum(rs.map((r) => r.spots))) },
       ranking: [...rs].sort((a, b) => b.sov - a.sov).map((r) => ({ name: r.b, sov: r.sov, grp: r.grp, sp: r.sp, tone: tone(r) })),
     },
+  };
+}
+
+// ---- Display text: the one place values are rounded ----------------------------------------------------------------
+
+type Detail = NonNullable<AtlView["detail"]>;
+export type SovLine = Detail["sovLines"][number];
+
+/** The single-character marker for an empty or zero cell. */
+export const ZERO = "–";
+// r6 first, so a stored 0.2345 (234.49999… after × 1000) rounds half up as written, to 23.5%.
+const half = (n: number) => Math.round(r6(n));
+const whole = (n: number) => half(n).toLocaleString("en-US");
+const plural = (n: number, one: string, many = `${one}s`) => `${whole(n)} ${half(n) === 1 ? one : many}`;
+/** GRP, NGRP and spots: whole numbers. */
+export const grpText = whole;
+/** CPRP: whole BDT. */
+export const bdtText = whole;
+/** Spend stored in whole BDT, shown as BDT Mn with 2 decimals, without the unit (the column or sub line names it). */
+export const mnNum = (bdt: number) => formatMn(bdt / 1e6).replace(/ BDT Mn$/, "");
+/** SOV and SOE (stored as fractions): a percent with 1 decimal. */
+export const pctText = (f: number) => `${(half(f * 1000) / 10).toFixed(1)}%`;
+/** Reach and the leader's SOV: a whole percent. */
+export const wholePct = (f: number) => `${half(f * 100)}%`;
+/** Average commercial duration: 1 decimal, seconds. */
+export const acdText = (n: number) => `${n.toFixed(1)} s`;
+
+export function atlSubtitle(count: number): string {
+  return `TV competitive monitoring across ${plural(count, "category", "categories")} · GRP, spend, share of voice (SOV) and share of spend (SOE)`;
+}
+
+/** The /atl address: the allowlisted pairs in a fixed order, empty ones left out, values encoded. */
+export function atlHref(p: { month?: string; cat?: string; cmonth?: string; focus?: string }, hash?: string): string {
+  const pairs = (["month", "cat", "cmonth", "focus"] as const).filter((k) => p[k]).map((k) => `${k}=${encodeURIComponent(p[k]!)}`);
+  return `/atl${pairs.length ? `?${pairs.join("&")}` : ""}${hash ? `#${hash}` : ""}`;
+}
+
+/** The merged overview cell of a category with no rows that month. */
+export function noDataText(month: string, latest: string | null): string {
+  if (!month) return "No TV monitoring yet";
+  return `No TV monitoring for ${month}${latest ? ` · latest ${latest}` : ""}`;
+}
+
+export function cardNotes(c: NonNullable<Detail["cards"]>) {
+  return {
+    grp: `NGRP ${grpText(c.ngrp)} · ACD ${acdText(c.acd)}`,
+    spend: `category ${formatMn(c.categorySp / 1e6)}`,
+    sov: `rank ${c.rank} of ${plural(c.onAir, "brand")} on air`,
+    soe: "of category TV spend",
+    reach: plural(c.spots, "spot"),
+    cprp: "BDT per rating point",
+  };
+}
+
+export function notOnAirText(d: Pick<Detail, "monthLabel" | "notOnAir">): string {
+  const n = d.notOnAir ?? { competitors: 0, categorySp: 0 };
+  return `No TV activity in ${d.monthLabel || "this file"} · ${plural(n.competitors, "competitor brand")} on air, ${formatMn(n.categorySp / 1e6)} spend`;
+}
+
+export function grpChartSub(d: Pick<Detail, "grpCut">): string {
+  return `Gross rating points delivered${d.grpCut ? ` · last ${SERIES_MONTHS} months` : ""}`;
+}
+
+/** The GRP chart's line when the focus had no GRP in any shown month. */
+export function grpEmptyText(d: { focus: { label: string }; grpSeries: { label: string }[] }): string {
+  const s = d.grpSeries;
+  const span = !s.length ? "" : s.length === 1 ? ` in ${s[0].label}` : ` in ${s[0].label} to ${s[s.length - 1].label}`;
+  return `No TV activity · ${d.focus.label} was not on air${span}`;
+}
+
+/** One SOV line for screen readers: "Lux: Aug'26 100.0%, Sep'26 40.0%". */
+export const sovLineText = (l: SovLine) => `${l.name}: ${l.points.map((p) => `${p.label} ${pctText(p.sov)}`).join(", ")}`;
+
+export const rankingTitle = (r: Detail["ranking"][number]) => `GRP ${grpText(r.grp)} · Spend ${formatMn(r.sp / 1e6)}`;
+
+// ---- SOV line chart geometry ---------------------------------------------------------------------------------------
+
+const PLOT = { minWidth: 320, perMonth: 48, height: 200, left: 40, right: 12, top: 12, bottom: 28 };
+const at1 = (n: number) => Math.round(n * 10) / 10;
+
+/** Inline SVG coordinates for the SOV lines: the y axis tops out at the highest SOV rounded up to 10% (at least 10%). */
+export function sovPlot(lines: SovLine[]) {
+  const n = Math.max(0, ...lines.map((l) => l.points.length));
+  const width = Math.max(PLOT.minWidth, n * PLOT.perMonth);
+  const plotW = width - PLOT.left - PLOT.right;
+  const plotH = PLOT.height - PLOT.top - PLOT.bottom;
+  const high = Math.max(0, ...lines.flatMap((l) => l.points.map((p) => p.sov)));
+  const top = Math.min(1, Math.max(0.1, Math.ceil(r6(high * 10)) / 10));
+  const x = (i: number) => at1(PLOT.left + (n === 1 ? plotW / 2 : (i * plotW) / (n - 1)));
+  const y = (sov: number) => at1(PLOT.top + plotH * (1 - sov / top));
+  return {
+    width, height: PLOT.height, top, left: PLOT.left, right: width - PLOT.right, bottom: PLOT.top + plotH,
+    ticks: [0, top / 2, top].map((t) => ({ y: y(t), label: wholePct(t) })),
+    labels: (lines[0]?.points ?? []).map((p, i) => ({ x: x(i), label: p.label })),
+    lines: lines.map((l) => {
+      const dots = l.points.map((p, i) => ({ x: x(i), y: y(p.sov), title: `${l.name} · ${p.label}: ${pctText(p.sov)}` }));
+      return { name: l.name, tone: l.tone, dots, points: dots.map((d) => `${d.x},${d.y}`).join(" ") };
+    }),
   };
 }

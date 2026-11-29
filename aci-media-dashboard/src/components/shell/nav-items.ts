@@ -24,7 +24,7 @@ const BILLING = "the Dashboard Media Final file";
 export const PRD_SECTIONS: readonly PrdSection[] = [
   { code: "1", label: "Home", pages: [page("1", "Home", "/", "the CB Media Spent Report, the ATL files and the Digital files", null, true)] },
   { code: "2", label: "Campaign Performance", pages: [
-    page("2.1", "ATL Media Performance", "/atl", "the 13 ATL files (2026 Dash Board)", "atl", true),
+    page("2.1", "ATL Media Performance", "/atl", "the 13 ATL files (2026 Dash Board)", "atl", true, true),
     page("2.2", "Digital Media Performance", "/digital-performance", "the Digital files", "digital", true),
     page("2.3", "OOH Media Performance", "/ooh", "the Billboard master sheet", null, true),
     page("2.4", "Influencer Campaign Performance", "/influencer", "the Digital files", "digital", true),
