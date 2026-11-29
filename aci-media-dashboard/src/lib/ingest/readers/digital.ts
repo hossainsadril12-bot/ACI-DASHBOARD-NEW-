@@ -17,7 +17,8 @@ export type DigitalAd = {
 export type DigitalRawRow = { bz: string; m: string | null; r: (string | number | null)[] };
 export type DigitalData = { dig: DigitalAd[]; raw: Record<Platform, DigitalRawRow[]> };
 
-const DCOLS: Record<Platform, string[]> = {
+/** His sheet's headings per platform: the raw rows hold their cells in this order (the 2.2 tables show them as is). */
+export const DCOLS: Record<Platform, string[]> = {
   Meta: ["Brand", "Month", "Content Type", "Content Link", "Bid Type", "Reach", "Impressions", "CPM", "ThruPlays", "CPV", "Video Play at % 25%", "Video Play at % 50%", "Video Play at % 75%", "Video Play at % 95%", "Video Play at % 100%", "Post Engagements", "CPE", "Clicks", "CTR", "CPC", "Frequency", "VTR (6/10/15 Sec)", "Spent (USD)"],
   YouTube: ["Brand", "Month", "Content Type", "Content Link", "Bid Type", "Impressions", "CPM", "TrueView", "CPV", "Video Play at % 25%", "Video Play at % 50%", "Video Play at % 75%", "Video Play at % 100%", "Clicks", "CTR", "CPC", "Unique User", "Avg. Imp. Freq. /User", "Spent (USD)"],
   TikTok: ["Brand", "Month", "Content Type", "Content Link", "Objectives", "Reach", "Impressions", "CPM", "Video views", "CPV", "Video Plays at % 25%", "Video Plays at % 50%", "Video Plays at % 75%", "Video Plays at % 100%", "Clicks", "CTR", "CPC", "Frequency", "Cost"],

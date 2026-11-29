@@ -1,0 +1,311 @@
+import { DCOLS, type DigitalAd, type DigitalData, type DigitalRawRow } from "@/lib/ingest/readers/digital";
+import { monthLabel } from "@/lib/ingest/cells";
+import { isMonth } from "@/lib/month";
+import { normName } from "@/lib/names-normal";
+import { r6, sum, tidy } from "@/lib/pages/numbers";
+
+// 2.2 Digital Media Performance: his Digital files (one per business) as the page's numbers, in USD as uploaded.
+// Pure; the page only renders this. Values stay unrounded; rounding happens in the text helpers below.
+
+export const PLATFORMS = ["Meta", "YouTube", "TikTok"] as const;
+export type Platform = (typeof PLATFORMS)[number];
+export type PlatformChoice = Platform | "all";
+/** One `digital:<slug>` dataset with its business's name. */
+export type DigitalSource = { slug: string; name: string; data: DigitalData };
+export type BrandOf = (name: string) => { name: string } | null;
+export type Business = { slug: string; name: string } | null;
+export type DigitalParams = { platform: PlatformChoice; brand: string | null; month: string | null; tab: Platform | null; all: boolean };
+
+/** The single-character marker for a value that cannot be worked out. */
+export const ZERO = "–";
+export const PAGE_ROWS = 50;
+const MAX_BRAND = 120;
+const LINK_CHARS = 28;
+
+// ---- Address parameters --------------------------------------------------------------------------------------------
+
+type SearchParams = Record<string, string | string[] | undefined>;
+const str = (sp: SearchParams, k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
+
+/** Exactly "Meta", "YouTube" or "TikTok"; anything else is All. */
+export function parsePlatform(v: unknown): PlatformChoice {
+  return (PLATFORMS as readonly unknown[]).includes(v) ? (v as Platform) : "all";
+}
+
+/** The 2.2 address parameters, allowlisted by shape: strings only; anything else falls back. The view then checks
+ *  that the brand and month are in view. */
+export function parseDigitalParams(sp: SearchParams): DigitalParams {
+  const brand = tidy(str(sp, "brand"));
+  const month = str(sp, "month");
+  const tab = parsePlatform(sp.tab);
+  return {
+    platform: parsePlatform(sp.platform),
+    brand: brand && brand.length <= MAX_BRAND ? brand : null,
+    month: isMonth(month) ? month : null,
+    tab: tab === "all" ? null : tab,
+    all: str(sp, "all") === "1",
+  };
+}
+
+/** The /digital-performance address: the set pairs in a fixed order, defaults left out, values encoded. */
+export function digitalHref(p: DigitalParams): string {
+  const pairs: [string, string][] = [];
+  if (p.platform !== "all") pairs.push(["platform", p.platform]);
+  if (p.brand) pairs.push(["brand", p.brand]);
+  if (p.month) pairs.push(["month", p.month]);
+  if (p.tab) pairs.push(["tab", p.tab]);
+  if (p.all) pairs.push(["all", "1"]);
+  return `/digital-performance${pairs.length ? `?${pairs.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&")}` : ""}`;
+}
+
+// ---- Shared with 2.4 -----------------------------------------------------------------------------------------------
+
+export type Empty = "no-data" | "no-business" | null;
+
+/** The datasets the Business filter keeps, and why the page is empty when none. */
+export function sourcesInView(sources: DigitalSource[], business: Business): { empty: Empty; sources: DigitalSource[] } {
+  if (!sources.length) return { empty: "no-data", sources: [] };
+  const kept = business ? sources.filter((s) => s.slug === business.slug) : sources;
+  return { empty: kept.length ? null : "no-business", sources: kept };
+}
+
+/** A brand by its catalog full name, else as the file names it. */
+export const fullName = (brandOf: BrandOf) => (b: string) => brandOf(b)?.name ?? b;
+
+/** Sums and rates over ads. CPV is the spend of the rows with views ÷ all views. A rate is null when its denominator is 0. */
+export function adTotals(ads: DigitalAd[]) {
+  const add = (f: (o: DigitalAd) => number | undefined) => r6(sum(ads.map((o) => f(o) ?? 0)));
+  const spend = add((o) => o.spend), imp = add((o) => o.imp), views = add((o) => o.views), clicks = add((o) => o.clicks);
+  const viewSpend = r6(sum(ads.filter((o) => (o.views ?? 0) > 0).map((o) => o.spend ?? 0)));
+  return {
+    spend, imp, views, clicks,
+    reach: add((o) => o.reach),
+    eng: add((o) => o.eng),
+    cpm: imp ? (spend * 1000) / imp : null,
+    cpv: views ? viewSpend / views : null,
+    ctr: imp ? clicks / imp : null,
+    cpc: clicks ? spend / clicks : null,
+  };
+}
+
+/** Grouped sums, biggest first (equal values keep first-seen order), only those above 0. */
+export function barsOf<T>(items: T[], key: (x: T) => string, value: (x: T) => number): { name: string; value: number }[] {
+  const m = new Map<string, number>();
+  for (const x of items) m.set(key(x), (m.get(key(x)) ?? 0) + value(x));
+  return [...m].map(([name, v]) => ({ name, value: r6(v) })).filter((b) => b.value > 0).sort((a, b) => b.value - a.value);
+}
+
+/** "Toiletries, Hygiene and Salt". */
+export const listNames = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+
+/** The address when it is http(s), normalised; anything else (javascript:, data:, "NA", a bare domain) is null. */
+export function safeLink(url: unknown): string | null {
+  if (typeof url !== "string" || !url.trim()) return null;
+  try {
+    const u = new URL(url.trim());
+    return u.protocol === "http:" || u.protocol === "https:" ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
+// ---- Column formats ------------------------------------------------------------------------------------------------
+
+type Kind = "text" | "count" | "usd2" | "usd3" | "usd4" | "pct2" | "dec1" | "dec2" | "spend";
+const VP = (n: number, k: Kind): Kind[] => Array<Kind>(n).fill(k);
+/** One kind per DCOLS heading, as his DFMT (template.html 467) formats them. */
+const KINDS: Record<Platform, Kind[]> = {
+  Meta: ["text", "text", "text", "text", "text", "count", "count", "usd2", "count", "usd3", ...VP(5, "count"), "count", "usd3", "count", "pct2", "usd2", "dec2", "pct2", "spend"],
+  YouTube: ["text", "text", "text", "text", "text", "count", "usd2", "count", "usd4", ...VP(4, "pct2"), "count", "pct2", "usd2", "count", "dec1", "spend"],
+  TikTok: ["text", "text", "text", "text", "text", "count", "count", "usd2", "count", "usd4", ...VP(4, "count"), "count", "pct2", "usd2", "dec2", "spend"],
+};
+/** Counts and spend are added in a table's Total row; rates are not. */
+const ADDED = new Set<Kind>(["count", "spend"]);
+
+const fixed = (n: number, d: number) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+/** "$1,234.50": "$" with en-US grouping and `decimals`; never "-$0.00". */
+export function usd(n: number, decimals: number): string {
+  const t = fixed(Math.abs(n), decimals);
+  return `${n < 0 && /[1-9]/.test(t) ? "-" : ""}$${t}`;
+}
+
+/** "950", "1.2K", "3.4M", "1.05B" (his `sh`), moving up a unit when rounding reaches 1000. */
+export function shortCount(n: number): string {
+  const a = Math.abs(n), sign = n < 0 ? "-" : "";
+  const units = [[1e3, 1, "K"], [1e6, 1, "M"], [1e9, 2, "B"]] as const;
+  let i = a >= 1e9 ? 2 : a >= 1e6 ? 1 : a >= 1e3 ? 0 : -1;
+  if (i < 0) { if (Math.round(a) < 1000) return `${sign}${Math.round(a)}`; i = 0; }
+  while (i < 2 && Number((a / units[i][0]).toFixed(units[i][1])) >= 1000) i++;
+  const [d, k, s] = units[i];
+  return `${sign}${(a / d).toFixed(k)}${s}`;
+}
+/** A column total in short form: "$12.3K". */
+export const usdShort = (n: number) => `$${shortCount(n)}`;
+/** A fraction as a percent with 2 decimals: "0.26%". */
+export const pct2 = (f: number) => `${fixed(f * 100, 2)}%`;
+/** A whole number with en-US grouping. */
+export const whole = (n: number) => fixed(n, 0);
+
+/** One table cell as his sheet holds it: a blank cell blank, his text as written, a number in its column's format. */
+export function cellFormat(platform: Platform, columnIndex: number, value: string | number | null): string {
+  if (value === null) return "";
+  if (typeof value === "string") return value;
+  switch (KINDS[platform][columnIndex]) {
+    case "count": return whole(value);
+    case "usd2": case "spend": return usd(value, 2);
+    case "usd3": return usd(value, 3);
+    case "usd4": return usd(value, 4);
+    case "pct2": return pct2(value);
+    case "dec1": return fixed(value, 1);
+    case "dec2": return fixed(value, 2);
+    default: return String(value);
+  }
+}
+
+// ---- The view ------------------------------------------------------------------------------------------------------
+
+export type Cell = { text: string; href?: string | null; title?: string };
+export type DigitalTable = {
+  platform: Platform; title: string; columns: string[];
+  /** Rows after Brand and Month, in file order; the first 50 unless all=1. */
+  rows: { business: string; cells: Cell[] }[];
+  /** Added counts and spend over every row (not only those shown); null where the column is a rate or text. */
+  total: (number | null)[];
+  totalCells: string[];
+  count: number;
+  cut: boolean;
+};
+export type DigitalView = {
+  empty: Empty;
+  /** The businesses in view, in source order. */
+  businesses: string[];
+  /** Business is All: the tables name the business under each brand. */
+  showBusiness: boolean;
+  /** The parameters in force: a brand or month not in view is dropped. */
+  params: DigitalParams;
+  brands: string[];
+  months: { key: string; label: string }[];
+  cards: { spend: number; ads: number; imp: number; reach: number; views: number; clicks: number; cpm: number | null; cpv: number | null; ctr: number | null; cpc: number | null };
+  /** Every month in the data, with USD per platform under the current filters. */
+  monthly: { month: string; label: string; values: Record<Platform, number>; total: number }[];
+  bars: { title: string; sub: string; items: { name: string; value: number }[] };
+  tables: DigitalTable[];
+  /** The table shown: the chosen platform, else the asked tab, else the first with rows. */
+  tab: Platform;
+};
+export type DigitalInput = { sources: DigitalSource[]; brandOf: BrandOf; business: Business; params: DigitalParams };
+
+const TITLES: Record<Platform, string> = { Meta: "Meta (Facebook & Instagram) · ads data", YouTube: "YouTube · ads data", TikTok: "TikTok · ads data" };
+
+export function digitalView(input: DigitalInput): DigitalView {
+  const { empty, sources } = sourcesInView(input.sources, input.business);
+  const name = fullName(input.brandOf);
+  const ads = sources.flatMap((s) => s.data.dig.map((o) => ({ o, biz: s.name, brand: name(o.b) })));
+
+  const brands = [...new Set(ads.map((a) => a.brand))].sort((a, b) => a.localeCompare(b, "en"));
+  const monthKeys = [...new Set(ads.map((a) => a.o.m).filter((m): m is string => !!m))].sort();
+  const asked = input.params;
+  const brand = asked.brand ? brands.find((b) => normName(b) === normName(asked.brand!)) ?? null : null;
+  const month = asked.month && monthKeys.includes(asked.month) ? asked.month : null;
+  const { platform } = asked;
+
+  const byBrandMonth = (b: string, m: string | null) => (!brand || b === brand) && (!month || m === month);
+  const shown = ads.filter((a) => (platform === "all" || a.o.p === platform) && byBrandMonth(a.brand, a.o.m));
+  const t = adTotals(shown.map((a) => a.o));
+
+  const monthly = monthKeys.map((m) => {
+    const values = Object.fromEntries(PLATFORMS.map((p) => [p, r6(sum(shown.filter((a) => a.o.m === m && a.o.p === p).map((a) => a.o.spend ?? 0)))])) as Record<Platform, number>;
+    return { month: m, label: monthLabel(m), values, total: r6(sum(PLATFORMS.map((p) => values[p]))) };
+  });
+
+  const bars = input.business
+    ? { title: "Spend by brand", sub: "USD, current filters", items: barsOf(shown, (a) => a.brand, (a) => a.o.spend ?? 0) }
+    : { title: "Spend by business", sub: "USD", items: barsOf(shown, (a) => a.biz, (a) => a.o.spend ?? 0) };
+
+  const tables = PLATFORMS.map((p) => {
+    const rows = sources.flatMap((s) => s.data.raw[p].map((r) => ({ r, biz: s.name, brand: name(String(r.r[0] ?? "")) })))
+      .filter((x) => byBrandMonth(x.brand, x.r.m));
+    return tableOf(p, rows, asked.all);
+  });
+  const tab = platform !== "all" ? platform : asked.tab ?? tables.find((x) => x.count > 0)?.platform ?? "Meta";
+
+  return {
+    empty,
+    businesses: sources.map((s) => s.name),
+    showBusiness: input.business === null,
+    params: { platform, brand, month, tab: asked.tab, all: asked.all },
+    brands,
+    months: monthKeys.map((m) => ({ key: m, label: monthLabel(m) })),
+    cards: { spend: t.spend, ads: shown.length, imp: t.imp, reach: t.reach, views: t.views, clicks: t.clicks, cpm: t.cpm, cpv: t.cpv, ctr: t.ctr, cpc: t.cpc },
+    monthly,
+    bars,
+    tables,
+    tab,
+  };
+}
+
+function tableOf(p: Platform, rows: { r: DigitalRawRow; biz: string; brand: string }[], all: boolean): DigitalTable {
+  const columns = DCOLS[p];
+  const kinds = KINDS[p];
+  const link = columns.indexOf("Content Link");
+  const cut = !all && rows.length > PAGE_ROWS;
+  const total = columns.map((_, i) => (i > 0 && ADDED.has(kinds[i]) ? r6(sum(rows.map((x) => x.r.r[i]).filter((v): v is number => typeof v === "number"))) : null));
+  return {
+    platform: p,
+    title: TITLES[p],
+    columns,
+    rows: (cut ? rows.slice(0, PAGE_ROWS) : rows).map(({ r, biz, brand }) => ({
+      business: biz,
+      cells: columns.map((_, i): Cell => {
+        if (i === 0) return { text: brand };
+        if (i === 1) return { text: r.m ? monthLabel(r.m) : cellFormat(p, i, r.r[i]) };
+        if (i === link) {
+          const text = cellFormat(p, i, r.r[i]);
+          return { text: text.length > LINK_CHARS ? `${text.slice(0, LINK_CHARS)}…` : text, href: safeLink(r.r[i]), title: text };
+        }
+        return { text: cellFormat(p, i, r.r[i]) };
+      }),
+    })),
+    total,
+    totalCells: total.map((v, i) => (i === 0 ? "Total" : v === null ? "" : kinds[i] === "spend" ? usd(v, 2) : whole(v))),
+    count: rows.length,
+    cut,
+  };
+}
+
+// ---- Page text: the copy the components print, kept here so it is tested once ---------------------------------------
+
+/** "Toiletries, Hygiene and Salt business · Meta (Facebook, Instagram), YouTube and TikTok · spend in USD". */
+export function digitalSubline(businesses: string[]): string {
+  return `${listNames(businesses)} business · Meta (Facebook, Instagram), YouTube and TikTok · spend in USD`;
+}
+
+export const noFileText = (business: string) => `No digital file for ${business} yet.`;
+
+const rate = (prefix: string, v: number | null, text: (n: number) => string) => `${prefix} ${v === null ? ZERO : text(v)}`;
+
+/** The five cards, in page order. */
+export function digitalCardText(c: DigitalView["cards"]): { id: string; label: string; value: string; sub: string }[] {
+  return [
+    { id: "spend", label: "Spend", value: usd(c.spend, 0), sub: `${whole(c.ads)} ads / placements` },
+    { id: "imp", label: "Impressions", value: shortCount(c.imp), sub: rate("CPM", c.cpm, (n) => usd(n, 2)) },
+    { id: "reach", label: "Reach", value: shortCount(c.reach), sub: "added across ads, not de-duplicated" },
+    { id: "views", label: "Video views", value: shortCount(c.views), sub: rate("CPV", c.cpv, (n) => usd(n, 4)) },
+    { id: "clicks", label: "Clicks", value: shortCount(c.clicks), sub: `${rate("CTR", c.ctr, pct2)} · ${rate("CPC", c.cpc, (n) => usd(n, 3))}` },
+  ];
+}
+
+/** "Same headings as the sheet · 50 of 51 rows · scroll sideways for all 23 columns". */
+export function tableSub(t: DigitalTable): string {
+  return `Same headings as the sheet · ${whole(t.rows.length)} of ${whole(t.count)} rows · scroll sideways for all ${t.columns.length} columns`;
+}
+
+/** The paging button: only when there are more than 50 rows. */
+export function showToggle(t: DigitalTable, all: boolean): string | null {
+  if (t.count <= PAGE_ROWS) return null;
+  return all ? "Show first 50" : `Show all ${whole(t.count)} rows`;
+}
+
+export const tabLabel = (t: DigitalTable) => `${t.platform} (${whole(t.count)})`;
+export const tableEmptyText = (p: Platform) => `No ${p} rows for these filters.`;
+export const TOTAL_NOTE = "Total row adds spend and count columns only; rates (CPM, CPV, CTR, frequency) aren't added up.";
