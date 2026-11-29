@@ -17,8 +17,9 @@ Approved by Sadril on 29 Nov 2026 (FRAME). Content reference: `docs/page-specs/0
 - **Business:** each `digital:<slug>` dataset belongs to that business slug. The Business filter keeps only the chosen business's datasets. A business with no Digital file shows "No digital file for <business> yet." on both pages.
 - **Months:** taken from the data and labelled "Jul'26".
   - Today the reader maps month names to FY 2026-27 only (`MONK` in `src/lib/ingest/readers/digital.ts`). That breaks p3-18 ("months come from the data, never hard-coded").
-  - New rule: the reader takes the FY from the file name when it holds one ("FY_26-27", "FY 26-27", "2026-27"). Otherwise it uses the FY the upload date falls in (`currentFyStart` in Dhaka).
-  - The upload preview names the FY it used, as a warning: "Months read as FY 2026-27 (from the file name)" or "(from today's date)".
+  - New rule: the reader takes the month and the year from each month cell when the cell has a year ("Jul'26", " July '26 ", "Sept'26", "September'26", "Jul’26", "Jul 2026"; spaces, new lines and curly quotes allowed). His files' cells all carry a year.
+  - Only for a cell without a year ("Jul", "December") does it fall back: to the FY in the file name when it holds one ("FY_26-27", "FY 26-27", "2026-27"), else to the FY the upload date falls in (`currentFyStart` in Dhaka).
+  - The upload preview names the source in one warning: "Months read from the month cells" when every month came with a year, else "Months read as FY 2026-27 (from the file name)" or "(from today's date)".
 - **View controls in the address, all allowlisted:**
   - `platform`: Meta | YouTube | TikTok | all. Shared by 2.2 and 2.4 through the address only, not a cookie.
   - `brand` and `month` on 2.2.
@@ -42,7 +43,7 @@ Approved by Sadril on 29 Nov 2026 (FRAME). Content reference: `docs/page-specs/0
 
 **Charts**
 - "Spend by month and platform", sub "USD":
-  - stacked columns, one per month in the data, all months even when a Month filter is set;
+  - stacked columns, one per month in the data, all months even when a Month filter is set (the chart follows Business, Platform and Brand, not Month);
   - segments Meta, YouTube and TikTok;
   - the total above each column in short form ("$12K");
   - a legend.
@@ -100,6 +101,7 @@ Approved by Sadril on 29 Nov 2026 (FRAME). Content reference: `docs/page-specs/0
 
 - No `digital:*` data at all: `NoDataYet` with file "Digital" and card `digital`.
 - The chosen business has no Digital file: an `EmptyState` with "No digital file for <business> yet."
+- Digital files exist but every one belongs to a business that is hidden or not in the list: an `EmptyState` with "No digital file for the businesses shown."
 
 Viewer and admin see the same pages. Nothing on them is editable.
 

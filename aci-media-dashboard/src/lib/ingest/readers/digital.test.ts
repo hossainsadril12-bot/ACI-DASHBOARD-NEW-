@@ -54,21 +54,52 @@ describe.skipIf(!hasClientFiles)("Digital: the 3 real files match his built-in d
     expect(r.data.dig).toEqual(plainDash(dig3.filter((x) => x.bz === biz)));
     for (const p of ["Meta", "YouTube", "TikTok"] as const) expect(r.data.raw[p], p).toEqual(expectedRaw(digraw.rows[p], biz, p));
   });
-  it("reads the Toiletries file's FY from its own name, whatever today is", () => {
-    const [file, biz] = FILES[0];
+  it.each(FILES)("reads %s's months from its month cells, whatever today is and whatever its name", (file, biz) => {
     const later = new Date("2028-09-01T06:00:00Z"); // FY 2028-29
-    const r = readDigital(open(clientFile(file)), { fileName: file, business: { slug: "toiletries", name: biz }, now: later });
-    expect(r.data.dig).toEqual(plainDash(dig3.filter((x) => x.bz === biz)));
-    expect(r.months).toEqual([...new Set(dig3.filter((x) => x.bz === biz).map((x) => x.m!))].sort());
-    expect(r.warnings).toContain("Months read as FY 2026-27 (from the file name)");
+    for (const fileName of [file, "renamed.xlsx", "renamed FY 28-29.xlsx"]) {
+      const r = readDigital(open(clientFile(file)), { fileName, business: { slug: biz.toLowerCase(), name: biz }, now: later });
+      expect(r.data.dig, fileName).toEqual(plainDash(dig3.filter((x) => x.bz === biz)));
+      expect(r.months, fileName).toEqual([...new Set(dig3.filter((x) => x.bz === biz).map((x) => x.m!))].sort());
+      expect(r.warnings, fileName).toContain("Months read from the month cells");
+      expect(r.warnings.filter((w) => w.startsWith("Months read")), fileName).toHaveLength(1);
+    }
   });
 });
 
-describe("Digital months follow the file's FY", () => {
+describe("Digital months come from the month cells when they hold a year", () => {
+  const head = ["Brand", "Month", "Content Type", "Content Link", "Bid Type", "Reach", "Impressions", "Spent (USD)"];
+  const row = (m: string) => ["Mystery Brand", m, "Video", "https://facebook.com/x", "CPV", 10, 100, 5];
+  const read = (months: string[], fileName: string, now = NOW) => readDigital(openWorkbook(new Uint8Array(makeXlsx([
+    { name: "Meta", rows: [head, [], ...months.map(row)] }, { name: "YouTube", rows: [head] }, { name: "TikTok", rows: [head] },
+  ]))), { fileName, business: { slug: "salt", name: "Salt" }, now });
+
+  it("takes the cell's year over the file name's FY", () => {
+    const r = read(["Jul'25"], "Salt_FY_26-27.xlsx");
+    expect(r.months).toEqual(["2025-07"]);
+    expect(r.data.raw.Meta[0].m).toBe("2025-07");
+    expect(r.warnings).toContain("Months read from the month cells");
+    expect(r.warnings.filter((w) => w.startsWith("Months read"))).toHaveLength(1);
+  });
+  it.each([
+    ["Jul'26", "2026-07"], [" July '26 ", "2026-07"], ["Sept'26", "2026-09"], ["September'26", "2026-09"], ["July'26 \n\n\n", "2026-07"],
+    ["Jul’26", "2026-07"], ["Jan ‘ 27", "2027-01"], ["Jul 2026", "2026-07"], ["Mar'2029", "2029-03"], ["Dec'24", "2024-12"],
+  ])("reads %j as %s whatever the name and today", (cell, month) => {
+    expect(read([cell], "Salt_FY_27-28.xlsx", new Date("2031-01-01T00:00:00Z")).months).toEqual([month]);
+  });
+  it("uses the fallback FY for a cell without a year, and says so in one line", () => {
+    const r = read(["Jul'25", "Dec"], "Salt_FY_27-28.xlsx");
+    expect(r.months).toEqual(["2025-07", "2027-12"]);
+    expect(r.warnings).toContain("Months read as FY 2027-28 (from the file name)");
+    expect(r.warnings.filter((w) => w.startsWith("Months read"))).toHaveLength(1);
+    expect(read(["Dec"], "Salt.xlsx").warnings).toContain("Months read as FY 2026-27 (from today's date)");
+  });
+});
+
+describe("Digital months without a year follow the file's FY", () => {
   const head = ["Brand", "Month", "Content Type", "Content Link", "Bid Type", "Reach", "Impressions", "Spent (USD)"];
   const row = (m: string) => ["Mystery Brand", m, "Video", "https://facebook.com/x", "CPV", 10, 100, 5];
   const book = () => openWorkbook(new Uint8Array(makeXlsx([
-    { name: "Meta", rows: [head, [], row("Jul'26"), row("Dec"), row("January"), row("Jun'27")] },
+    { name: "Meta", rows: [head, [], row("Jul"), row("Dec"), row("January"), row("June")] },
     { name: "YouTube", rows: [head] }, { name: "TikTok", rows: [head] },
   ])));
   const SALT = { slug: "salt", name: "Salt" };

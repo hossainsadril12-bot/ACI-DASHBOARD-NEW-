@@ -236,10 +236,13 @@ describe("publishUploads", () => {
 });
 
 /** A Digital file with one Meta row per brand (Mystery Brand when none is given). */
-const digitalBook = (...brands: string[]) => makeXlsx(["Meta", "YouTube", "TikTok"].map((p) => ({ name: p, rows: [
+const digitalBookIn = (month: string, brands: string[]) => makeXlsx(["Meta", "YouTube", "TikTok"].map((p) => ({ name: p, rows: [
   ["Brand", "Month", "Content Type", "Content Link", "Bid Type", "Reach", "Impressions", "Spent (USD)"], [],
-  ...(p === "Meta" ? (brands.length ? brands : ["Mystery Brand"]).map((b) => [b, "Jul'26", "Video", "https://facebook.com/x", "CPV", 10, 100, 5]) : []),
+  ...(p === "Meta" ? (brands.length ? brands : ["Mystery Brand"]).map((b) => [b, month, "Video", "https://facebook.com/x", "CPV", 10, 100, 5]) : []),
 ] })));
+const digitalBook = (...brands: string[]) => digitalBookIn("Jul'26", brands);
+/** The same file with a month cell without a year ("Jul"): its year comes from the file name or the upload date. */
+const digitalBookNoYear = () => digitalBookIn("Jul", []);
 
 describe("file business (Digital)", () => {
   // A name without an FY is read in the FY of the upload date: pin "today" in FY 2026-27 so "Jul'26" holds on any day.
@@ -302,9 +305,14 @@ describe("file business (Digital)", () => {
       spy.mockRestore();
     }
   });
-  it("reads the months in the file name's FY, the same in the preview and the publish, and says so", async () => {
+  it("reads a month cell's own year, whatever the file name says", async () => {
+    const [p] = await previewUploads(await storeWith("Salt"), [decide(file("Salt_FY_27-28.xlsx", digitalBook()), { business: "salt" })]);
+    expect(p).toMatchObject({ canPublish: true, label: "Digital, Salt, Jul'26 to Jul'26" });
+    expect(p.warnings).toContain("Months read from the month cells");
+  });
+  it("reads a month without a year in the file name's FY, the same in the preview and the publish, and says so", async () => {
     const store = await storeWith("Salt");
-    const input = decide(file("Salt_FY_27-28.xlsx", digitalBook()), { business: "salt" });
+    const input = decide(file("Salt_FY_27-28.xlsx", digitalBookNoYear()), { business: "salt" });
     const [p] = await previewUploads(store, [input]);
     expect(p).toMatchObject({ canPublish: true, label: "Digital, Salt, Jul'27 to Jul'27" });
     expect(p.warnings).toContain("Months read as FY 2027-28 (from the file name)");
@@ -317,7 +325,7 @@ describe("file business (Digital)", () => {
     try {
       const store = await storeWith("Salt", "Hygiene");
       const before = Date.now();
-      await previewUploads(store, [decide(file("a.xlsx", digitalBook()), { business: "salt" }), decide(file("b.xlsx", digitalBook()), { business: "hygiene" })]);
+      await previewUploads(store, [decide(file("a.xlsx", digitalBookNoYear()), { business: "salt" }), decide(file("b.xlsx", digitalBookNoYear()), { business: "hygiene" })]);
       const [a, b] = spy.mock.calls.map((c) => c[1].now);
       expect(a).toBeInstanceOf(Date);
       expect(a).toBe(b);

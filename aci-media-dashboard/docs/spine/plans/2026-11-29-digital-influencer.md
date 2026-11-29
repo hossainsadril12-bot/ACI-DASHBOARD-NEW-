@@ -67,6 +67,7 @@
    - a name holding FY 27-28 gives 2027-07 and later.
 5. Keep the answer-key test meaning.
 6. Commit `fix(digital): months from the file's FY, not a fixed 2026-27`.
+7. Revised after the final review: a month cell with a year ("Jul'26") gives its own month and year; the FY above is only the fallback for a cell without one, and the warning reads "Months read from the month cells" when no row needed it. The FY helpers now live in `src/lib/fy.ts` (re-exported from `src/lib/manual/rules.ts`).
 
 ### Task 2: Builders `src/lib/pages/digital.ts` and `src/lib/pages/influencer.ts` (+ tests), checked against his files
 

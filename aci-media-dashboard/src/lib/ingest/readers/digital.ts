@@ -1,7 +1,7 @@
 import { monthLabel, round, xstr } from "../cells";
 import { NeedsBusinessError, ReadError, type ReaderContext, type ReadResult } from "../read-result";
 import type { CellValue, Workbook } from "../workbook";
-import { currentFyStart, fyMonths, fyName } from "../../manual/rules";
+import { currentFyStart, fyMonths, fyName } from "../../fy";
 
 /** Line-by-line port of his parseDigital (template.html 583-605). Spend is in USD. */
 
@@ -45,13 +45,30 @@ function fyStartInName(fileName: string): number | null {
   return oneFy && start >= 2020 && start <= 2099 ? start : null;
 }
 
-/** Month name to "YYYY-MM" in the FY the file is about: from its name, else the FY the upload falls in (Dhaka). */
+/** For a month cell without a year: month name to "YYYY-MM" in the FY the file is about, from its name, else the FY
+ *  the upload falls in (Dhaka). */
 function fyMonthMap(ctx: ReaderContext): { monk: Record<string, string>; note: string } {
   const named = fyStartInName(ctx.fileName);
   const start = named ?? currentFyStart(ctx.now ?? new Date());
   const months = fyMonths(start);
   const monk = Object.fromEntries(MONTH_KEYS.map((k, i) => [k, months[i]]));
   return { monk, note: `Months read as FY ${fyName(start)} (${named !== null ? "from the file name" : "from today's date"})` };
+}
+
+/** A month name, then maybe a year ("Jul'26", " July '26 ", "Sept'26", "Jul’26", "Jul 2026", "July'26\n\n"). */
+const MONTH_CELL = /^([a-z]+)\.?[\s'‘’`-]*(\d{4}|\d{2})?(?!\d)/i;
+const WITH_YEAR = "Months read from the month cells";
+
+/** A month cell as "YYYY-MM": its own year when it has one, else its month in the fallback FY; null when not a month. */
+function cellMonth(text: string, monk: Record<string, string>): { m: string; fromCell: boolean } | null {
+  const hit = text.toLowerCase().match(MONTH_CELL);
+  if (!hit) return null;
+  const k = hit[1].slice(0, 3);
+  const i = (MONTH_KEYS as readonly string[]).indexOf(k);
+  if (i < 0) return null;
+  if (!hit[2]) return { m: monk[k], fromCell: false };
+  const year = hit[2].length === 2 ? 2000 + Number(hit[2]) : Number(hit[2]);
+  return { m: `${year}-${monk[k].slice(5)}`, fromCell: true };
 }
 
 /** A cell as a number the way his reader reads one: a number as is, text like "1,234" or "0.34 USD" by its first number. */
@@ -96,7 +113,8 @@ export function readDigital(wb: Workbook, ctx: ReaderContext): ReadResult<Digita
   const dig: DigitalAd[] = [];
   const raw: DigitalData["raw"] = { Meta: [], YouTube: [], TikTok: [] };
   const { monk: MONK, note } = fyMonthMap(ctx);
-  const warn: string[] = [note];
+  const warn: string[] = [];
+  let usedFy = false;
   for (const plat of PLATFORMS) {
     const ws = wb.sheet(plat);
     if (!ws) { warn.push(`No "${plat}" sheet`); continue; }
@@ -117,13 +135,15 @@ export function readDigital(wb: Workbook, ctx: ReaderContext): ReadResult<Digita
     let start = 2;
     for (let c = 1; c <= ws.maxCol; c++) if (typeof ws.v(2, c) === "number") { start = 3; break; }
     const sp = h["spent (usd)"] || h["cost"], im = h["impressions"];
-    let b: string | null = null, mo: string | null = null, n = 0;
+    let b: string | null = null, mo: string | null = null, moFy = false, n = 0;
     for (let r = start; r <= ws.maxRow; r++) {
       const bv = ws.v(r, 1), mv = ws.v(r, 2);
       if (bv != null && xstr(bv)) { if (TOTAL.test(xstr(bv))) continue; b = xstr(bv); }
-      if (mv != null && xstr(mv)) mo = MONK[xstr(mv).toLowerCase().slice(0, 3)] || mo;
+      const cm = mv != null && xstr(mv) ? cellMonth(xstr(mv), MONK) : null;
+      if (cm) { mo = cm.m; moFy = !cm.fromCell; }
       const s_ = sp ? ws.v(r, sp) : null, i_ = im ? ws.v(r, im) : null;
       if (typeof s_ !== "number" && typeof i_ !== "number") continue;
+      if (mo && moFy) usedFy = true;
       const o: Record<string, unknown> = { bz: biz, p: plat, b, m: mo };
       for (const [k, c] of Object.entries(m)) {
         const v = ws.v(r, c);
@@ -154,6 +174,7 @@ export function readDigital(wb: Workbook, ctx: ReaderContext): ReadResult<Digita
     if (!n) warn.push(`${plat}: no rows with spend or impressions`);
   }
   if (!dig.length) throw new ReadError("No ad rows were found in the Meta, YouTube or TikTok sheets.");
+  warn.unshift(usedFy ? note : WITH_YEAR);
   if (dig.some((o) => !o.m)) warn.push(`${dig.filter((o) => !o.m).length} rows have no month`);
   const spend = dig.reduce((t, o) => t + (o.spend || 0), 0);
   const months = [...new Set(dig.map((o) => o.m).filter((x): x is string => !!x))].sort();

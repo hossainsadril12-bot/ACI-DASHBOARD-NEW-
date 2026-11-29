@@ -1,4 +1,5 @@
-import { monthLabel, pad2, round } from "../ingest/cells";
+import { round } from "../ingest/cells";
+import { currentFyStart, fyMonths, fyName } from "../fy";
 import { DEFAULT_BILL_STATUSES, billboardLabel, businessGroup, type BillboardData, type BillboardRow } from "../ingest/readers/billboard";
 import { channelLabel, channelSummary, type ChannelData, type ChannelSheet } from "../ingest/readers/channel";
 import type { FyRow } from "../ingest/readers/fy";
@@ -38,15 +39,8 @@ const f2 = (n: number): string => n.toLocaleString("en-US", { minimumFractionDig
 
 // ---- FY (July to June) --------------------------------------------------------------------------------------
 
-/** "YYYY-MM-DD" of a moment in Dhaka. */
-export const dhakaDate = (now: Date): string =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-
-/** The start year of the FY a moment falls in, in Dhaka. */
-export function currentFyStart(now: Date): number {
-  const [y, m] = dhakaDate(now).split("-").map(Number);
-  return m >= 7 ? y : y - 1;
-}
+// The FY helpers live in a lower module (readers use them too); re-exported so Manual Entry's importers keep working.
+export { currentFyStart, dhakaDate, fyMonthLabels, fyMonths, fyName } from "../fy";
 
 /** The FY a version is about: Manual Entry's own fyStart, else "FY 2026-27" in its label, else its first month, else today's FY. */
 export function fyStartOf(active: { label: string; summary: Record<string, unknown> } | null, now: Date): number {
@@ -63,14 +57,6 @@ export function fyStartOf(active: { label: string; summary: Record<string, unkno
   }
   return currentFyStart(now);
 }
-
-/** The 12 months of an FY, "YYYY-MM", Jul to Jun. */
-export const fyMonths = (fyStart: number): string[] =>
-  Array.from({ length: 12 }, (_, i) => (i < 6 ? `${fyStart}-${pad2(i + 7)}` : `${fyStart + 1}-${pad2(i - 5)}`));
-/** "Jul'26" … "Jun'27". */
-export const fyMonthLabels = (fyStart: number): string[] => fyMonths(fyStart).map(monthLabel);
-/** "2026-27". */
-export const fyName = (fyStart: number): string => `${fyStart}-${pad2((fyStart + 1) % 100)}`;
 
 /** The FY's months that have any amount in any row. */
 const usedMonths = (fyStart: number, rows: { m: number[] }[]) => fyMonths(fyStart).filter((_, i) => rows.some((r) => r.m[i]));
