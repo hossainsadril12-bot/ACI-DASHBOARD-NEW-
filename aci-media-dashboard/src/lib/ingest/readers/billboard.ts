@@ -7,6 +7,8 @@ import type { Cell as WbCell, CellValue, Workbook } from "../workbook";
 export type BillboardRow = {
   sl0: CellValue; v: string; po: string; bill: string; poa: number; ba: number; diff: number;
   st: string | null; en: string | null; sb: string | null; pr: string | null; stR: string | null; enR: string | null;
+  /** His text for a Submit or Payment Request date that could not be read. Missing in versions stored before it was kept. */
+  sbR?: string | null; prR?: string | null;
   biz: string; bz: string; b: string; billc: CellValue; chq: CellValue; loc: string; cm: string; show: string; status: string; sl: number;
 };
 export type BillboardData = { legend: string[]; rows: BillboardRow[] };
@@ -80,6 +82,7 @@ export function readBillboard(wb: Workbook): ReadResult<BillboardData> {
     rows.push({
       sl0: a, v: xstr(b), po: xstr(ws.v(r, 3)), bill: xstr(ws.v(r, 4)), poa: n(5), ba: n(6), diff: n(7), st, en, sb, pr,
       stR: st ? null : (ws.v(r, 8) ? xstr(ws.v(r, 8)) : null), enR: en ? null : (ws.v(r, 9) ? xstr(ws.v(r, 9)) : null),
+      sbR: sb ? null : (ws.v(r, 12) ? xstr(ws.v(r, 12)) : null), prR: pr ? null : (ws.v(r, 13) ? xstr(ws.v(r, 13)) : null),
       biz, bz: businessGroup(biz), b: xstr(ws.v(r, 11)),
       billc: ws.v(r, 14), chq: ws.v(r, 15), loc: xstr(ws.v(r, 16)), cm: xstr(ws.v(r, 17)), show: xstr(ws.v(r, 18)), status: status(r), sl: 0,
     });

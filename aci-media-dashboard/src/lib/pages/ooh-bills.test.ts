@@ -177,6 +177,14 @@ describe("oohBills: rows", () => {
     expect(r2.start).toEqual({ text: "Aug'25", unread: true });
     expect(r5.submit).toEqual({ text: "1 Jul 2026", unread: false });
   });
+  it("show his text for a Submit or Payment Request date he could not read; a bill stored before that text was kept still shows blank", () => {
+    const rows = [B({ sl: 1, sb: null, sbR: "Sometime", pr: null, prR: "Amborkhana, Sylhet" }), B({ sl: 2, pr: null })];
+    const [old, kept] = ooh({ fy: "all" }, { data: { legend: LEGEND, rows } }).rows;
+    expect(kept.submit).toEqual({ text: "Sometime", unread: true });
+    expect(kept.payReq).toEqual({ text: "Amborkhana, Sylhet", unread: true });
+    expect("prR" in rows[1]).toBe(false); // positive control: B() leaves the new fields out, as an old stored version does
+    expect(old.payReq).toEqual({ text: "", unread: false });
+  });
   it("flag End before Start with the check tag", () => {
     const v = ooh();
     expect(v.rows.filter((r) => r.check).map((r) => r.sl)).toEqual([3]);

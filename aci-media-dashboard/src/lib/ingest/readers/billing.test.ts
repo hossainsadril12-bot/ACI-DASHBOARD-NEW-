@@ -60,18 +60,19 @@ describe.skipIf(!hasClientFiles)("Billing master: the real file", () => {
     }
     expect(n).toEqual({ date: 26, trim: 50, round: 143, spread: 6 }); // measured counts; any new divergence fails above or here
   });
-  it("equals his built-in data (br), except cents rounding (JS round(v,2) in template.html ~507 vs billraw.py round(x,2))", () => {
+  it("equals his built-in data (br), except that we keep each number to 6 decimals where billraw.py rounds to cents", () => {
     const key = answerKey<BillingData["br"]>("billraw.json");
     expect(r!.data.br.h).toEqual(key.h);
     expect(r!.data.br.r.length).toBe(key.r.length);
-    let rounded = 0;
+    let finer = 0;
     r!.data.br.r.forEach((row, i) => row.forEach((v, c) => {
       const k = key.r[i][c];
       if (v === k) return;
-      if (typeof v === "number" && typeof k === "number" && Math.round((v - k) * 100) === 1) { rounded++; return; }
+      // His key is rounded to cents (or finer), so a cell kept to 6 decimals is at most half a cent away from it.
+      if (typeof v === "number" && typeof k === "number" && Math.abs(v - k) <= 0.005 + 1e-6) { finer++; return; }
       expect.fail(`br[${i}][${c}]: mine ${JSON.stringify(v)} vs his data ${JSON.stringify(k)}`);
     }));
-    expect(rounded).toBe(132); // measured count; any new divergence fails above or here
+    expect(finer).toBeGreaterThan(0); // positive control: some of his cells do carry more than 2 decimals
   });
   it("labels the file", () => {
     expect(r!.label).toBe("Billing master, 2,956 lines");
@@ -97,6 +98,11 @@ describe("Billing master rules", () => {
   it("does not split when the same PO and invoice have different amounts", () => {
     const r = readBilling(open(makeXlsx([{ name: "Master", rows: [H, mk(1, "PO1", "INV1", 115, 100), mk(2, "PO1", "INV1", 115, 200)] }])));
     expect(r.data.bl.map((x) => [x[9], x[10], x[16]])).toEqual([[115, 100, 0], [115, 200, 0]]);
+  });
+  it("keeps the sheet's number cells (br) to 6 decimals, so the 5.3 totals add his cells as his SUM does", () => {
+    const line = [1, "Asiatic", "Toiletries", "Savlon Soap", "Oct'26", "TVC", "PO1", 1234.5678912, 0.123456789, "INV1", 99.987654321, 100, 0, 0, 0, 15, 0, "", "", "", "", ""];
+    const r = readBilling(open(makeXlsx([{ name: "Master", rows: [H, line] }])));
+    expect(r.data.br.r[0].slice(7, 11)).toEqual([1234.567891, 0.123457, "INV1", 99.987654]);
   });
   it("rejects a Master sheet with only a header", () => {
     expect(() => readBilling(open(makeXlsx([{ name: "Master", rows: [H] }])))).toThrow(new ReadError('The "Master" sheet has no rows.'));

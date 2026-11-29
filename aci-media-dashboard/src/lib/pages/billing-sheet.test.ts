@@ -216,25 +216,20 @@ describe("5.3 copy", () => {
 const FILE = "Dashboard_Media_Final_Fixed_26th_October_2026.xlsx";
 const NUMBER_HEADINGS = ["PO Amount (W/H VAT)", "PO Amount (incl. VAT)", "Bill Amount", "Net Bill", "ASF", "Remittance Tax", "ADD Cost", "VAT", "Unbilled Amount"];
 
-/**
- * The plain column sums of his Master sheet: every numeric cell under each heading, rows 2 to the last, as Excel's SUM
- * adds them. `stored` is the same sum with each cell kept as the upload keeps it (content spec 6.1 / 5.3: numbers under
- * 10 in size to 4 decimals, others to 2); `fine` counts the cells that have more decimals than that.
- */
+/** The plain column sums of his Master sheet: every numeric cell under each heading, rows 2 to the last, as Excel's SUM adds them. */
 function hisColumnSums() {
   const ws = openWorkbook(new Uint8Array(clientFile(FILE))).sheet("Master")!;
   const col = (name: string) => { for (let c = 1; c <= 22; c++) if (String(ws.v(1, c) ?? "").trim() === name) return c; throw new Error(`no heading ${name}`); };
-  const keep = (v: number) => (Math.abs(v) < 10 ? Math.round(v * 1e4) / 1e4 : Math.round(v * 100) / 100);
-  const sums: Record<string, number> = {}, stored: Record<string, number> = {}, fine: Record<string, number> = {};
+  const sums: Record<string, number> = {};
   let rows = 0;
   for (let r = 2; r <= ws.maxRow; r++) if (String(ws.v(r, col("Media/ Vendor")) ?? "").trim()) rows++;
   for (const h of NUMBER_HEADINGS) {
     const c = col(h);
-    let t = 0, s = 0, n = 0;
-    for (let r = 2; r <= ws.maxRow; r++) { const v = ws.v(r, c); if (typeof v === "number") { t += v; s += keep(v); if (keep(v) !== v) n++; } }
-    sums[h] = t; stored[h] = s; fine[h] = n;
+    let t = 0;
+    for (let r = 2; r <= ws.maxRow; r++) { const v = ws.v(r, c); if (typeof v === "number") t += v; }
+    sums[h] = t;
   }
-  return { rows, sums, stored, fine };
+  return { rows, sums };
 }
 
 describe.skipIf(!hasClientFiles)("5.3 with his real Dashboard Media Final file", () => {
@@ -251,16 +246,12 @@ describe.skipIf(!hasClientFiles)("5.3 with his real Dashboard Media Final file",
       const i = v.columns.findIndex((c) => c.heading === h);
       expect(v.columns[i].kind, h).toBe("number");
       expect(his!.sums[h], h).not.toBe(0);
-      // Every one of his cells, as the upload keeps it, is in the total: exact to the paisa.
-      expect(v.totals[i]!, h).toBeCloseTo(his!.stored[h], 4);
-      // Against his plain SUM the total can only move by the upload's per-cell rounding (at most half a paisa a cell).
-      expect(Math.abs(v.totals[i]! - his!.sums[h]), h).toBeLessThanOrEqual(0.005 * his!.fine[h] + 1e-6);
+      // His plain SUM, to the paisa: the upload keeps each cell to 6 decimals, so ~3,000 cells move it by under 0.002.
+      expect(v.totals[i]!, h).toBeCloseTo(his!.sums[h], 2);
       if (Math.round(v.totals[i]!) !== Math.round(his!.sums[h])) offByRounding.push(h);
     }
-    // Recorded, not hidden: shown as whole BDT, 7 of the 9 totals equal his plain SUM. Bill Amount (his SUM
-    // 1,703,743,828.04, kept cells 1,703,743,828.54) and VAT (191,884,310.09 vs 191,884,310.59) show 1 BDT more,
-    // because the upload keeps each cell to 2 decimals (777 Bill Amount and 804 VAT cells have more). Reported.
-    expect(offByRounding).toEqual(["Bill Amount", "VAT"]);
+    // Shown as whole BDT, every one of the 9 totals is his plain SUM.
+    expect(offByRounding).toEqual([]);
   });
 
   it("the FYs split the lines without losing any", () => {

@@ -2,6 +2,9 @@ import type { BillingData } from "@/lib/ingest/readers/billing";
 import { monthLabel } from "@/lib/ingest/cells";
 import { fyMonthLabels, fyMonths, fyName } from "@/lib/fy";
 import { normName } from "@/lib/names-normal";
+import {
+  matchesSearch, parseFlag, parseFy, parseSearch, plural, query, resolveFy, str, type FyChoice, type SearchParams,
+} from "@/lib/pages/billing-params";
 import { formatBdt } from "@/lib/pages/channel";
 import { formatMn } from "@/lib/pages/fy-spend";
 import { r6, sum, tidy } from "@/lib/pages/numbers";
@@ -39,7 +42,7 @@ type Line = Cell[];
 export type BusinessOf = (name: string) => { slug: string; name: string } | null;
 export type BrandOf = (name: string) => { name: string } | null;
 export type Business = { slug: string; name: string } | null;
-export type FyChoice = number | "all";
+export type { FyChoice };
 /** `fy` null and `vendor` null mean "the default". */
 export type BillingParams = { fy: FyChoice | null; vendor: string | null };
 export type BillingInput = { bl: Line[]; businessOf: BusinessOf; brandOf: BrandOf; business: Business; params: BillingParams };
@@ -49,37 +52,12 @@ const MAX_VENDOR = 120;
 
 // ---- Address parameters --------------------------------------------------------------------------------------------
 
-type SearchParams = Record<string, string | string[] | undefined>;
-const str = (sp: SearchParams, k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
-
 /** The 5.1 and 5.2 address parameters, allowlisted by shape: strings only; `fy` is "all" or a 4-digit start year.
  *  The views then check that the FY and the vendor are in view. */
 export function parseBillingParams(sp: SearchParams): BillingParams {
   const vendor = tidy(str(sp, "vendor"));
   return { fy: parseFy(sp), vendor: vendor && vendor.length <= MAX_VENDOR ? vendor : null };
 }
-
-const MAX_SEARCH = 100;
-/** The `q` search text: a trimmed string of 1 to 100 characters, else none. */
-export function parseSearch(sp: SearchParams): string | null {
-  const q = str(sp, "q").trim();
-  return q && q.length <= MAX_SEARCH ? q : null;
-}
-/** The asked FY: "all" or a 4-digit start year, else none (the default). */
-export function parseFy(sp: SearchParams): FyChoice | null {
-  const fy = str(sp, "fy");
-  return fy === "all" ? "all" : /^\d{4}$/.test(fy) ? Number(fy) : null;
-}
-/** A "1" switch such as `unbilled=1` or `all=1`. */
-export const parseFlag = (sp: SearchParams, k: string): boolean => str(sp, k) === "1";
-/** Plain, case-insensitive substring search over the given texts; never a pattern. No search keeps everything. */
-export function matchesSearch(q: string | null, texts: string[]): boolean {
-  if (!q) return true;
-  const needle = q.toLowerCase();
-  return texts.some((t) => t.toLowerCase().includes(needle));
-}
-/** "k=v&k=v" with each value encoded. */
-export const query = (pairs: [string, string][]): string => pairs.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
 
 /** A billing page address: fy, then the vendor, encoded. */
 export function billingHref(path: "/billing/overview" | "/billing/vendors", p: { fy: FyChoice; vendor?: string | null }): string {
@@ -105,11 +83,6 @@ export const fyLabel = (fy: FyChoice): string => (fy === "all" ? "All years" : `
 export const fyOptions = (years: number[]): { value: string; label: string }[] =>
   [{ value: "all", label: fyLabel("all") }, ...years.map((y) => ({ value: String(y), label: fyLabel(y) }))];
 
-/** The asked FY when it is "all" or in the data; else the newest FY in the data (All years when there is none). */
-export function resolveFy(asked: FyChoice | null, years: number[]): FyChoice {
-  if (asked === "all" || (asked !== null && years.includes(asked))) return asked;
-  return years[0] ?? "all";
-}
 
 // ---- Lines in view -------------------------------------------------------------------------------------------------
 
@@ -430,8 +403,6 @@ export const NO_UNBILLED = "No unbilled balance.";
 export const TABLE_EMPTY = "No billing lines for these filters.";
 export const VENDOR_EMPTY = "No vendor activity for these filters.";
 
-/** "1 line", "2 lines". */
-export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** A whole percent, or the dash when there is no base. */
 export const pctText = (p: number | null): string => (p === null ? ZERO : `${p}%`);
 /** A BDT Mn figure with no unit; same rounding as formatMn. */

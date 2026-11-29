@@ -138,7 +138,7 @@ Totals must match his files.
 - a Total row;
 - the first 60 bills, then "Show all".
 
-**Footnote** on corrected dates and the "check" tag.
+**Footnote.** "Dates his sheet holds as text are shown as written, in grey. A "check" tag marks a bill whose End date is before its Start date."
 
 ## Empty states
 

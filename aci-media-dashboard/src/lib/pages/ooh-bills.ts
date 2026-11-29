@@ -1,9 +1,9 @@
 import type { BillboardData, BillboardRow } from "@/lib/ingest/readers/billboard";
 import { dayLabel } from "@/lib/month";
+import { fyLabel, fyOfMonth, fyOptions, type BrandOf, type Business, type BusinessOf, type CardText } from "@/lib/pages/billing";
 import {
-  fyLabel, fyOfMonth, fyOptions, matchesSearch, parseFlag, parseFy, parseSearch, plural, query, resolveFy,
-  type BrandOf, type Business, type BusinessOf, type CardText, type FyChoice,
-} from "@/lib/pages/billing";
+  matchesSearch, parseFlag, parseFy, parseSearch, plural, query, resolveFy, type FyChoice, type SearchParams,
+} from "@/lib/pages/billing-params";
 import { formatMn } from "@/lib/pages/fy-spend";
 import { r6, sum, tidy } from "@/lib/pages/numbers";
 
@@ -14,8 +14,6 @@ import { r6, sum, tidy } from "@/lib/pages/numbers";
 export const PAID = "Payment Done";
 export const OOH_ROWS = 60;
 const MAX_STATUS = 60;
-
-type SearchParams = Record<string, string | string[] | undefined>;
 
 /** `status` is "all", "open" or a legend status; the view checks it against the legend. */
 export type OohParams = { fy: FyChoice | null; q: string | null; status: string | null; all: boolean };
@@ -133,7 +131,7 @@ export function oohBills(input: OohInput): OohView {
   const rows: OohRow[] = page.map(({ b, brand, business }) => ({
     sl: b.sl, vendor: cellText(b.v), po: cellText(b.po), bill: cellText(b.bill), poAmount: b.poa, billAmount: b.ba, diff: b.diff,
     start: shownDate(b.st, b.stR), end: shownDate(b.en, b.enR), check: !!(b.st && b.en && b.en < b.st), business, brand,
-    submit: shownDate(b.sb, null), payReq: shownDate(b.pr, null), billNote: cellText(b.billc), cheque: cellText(b.chq),
+    submit: shownDate(b.sb, b.sbR ?? null), payReq: shownDate(b.pr, b.prR ?? null), billNote: cellText(b.billc), cheque: cellText(b.chq),
     location: cellText(b.loc), comments: cellText(b.cm), status: b.status, paid: isPaid(b),
   }));
   const ms = matched.map((x) => x.b);

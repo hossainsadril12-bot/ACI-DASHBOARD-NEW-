@@ -74,8 +74,9 @@ export function readBilling(wb: Workbook): ReadResult<BillingData> {
     }
   }
 
+  // The sheet as it is, each number kept to 6 decimals (only float noise goes), so 5.3's column totals are his SUM.
   const raw = R.map((v) => {
-    const o = v.map((x) => (typeof x === "number" ? (Math.abs(x) < 10 ? round(x, 4) : round(x, 2)) : x === "" ? null : x)) as Cell[];
+    const o = v.map((x) => (typeof x === "number" ? round(x, 6) : x === "" ? null : x)) as Cell[];
     o.push(look(BBIZ, xstr(v[2])) || "Others", bMonth(v[4]));
     return o;
   });
