@@ -23,7 +23,7 @@ The detail section covers our brand's GRP, spend, share of voice (SOV), share of
   - GRP, NGRP, spend, SOV, SOE and spots are summed;
   - reach is the largest;
   - ACD is the GRP-weighted average;
-  - CPRP is spend ÷ GRP.
+  - CPRP is spend ÷ NGRP, 0 when NGRP is 0 (amended 29 Nov 2026: his own CPRP cells are spend ÷ NGRP in 714 of 716 rows).
 
   The combined row is shown as "<category> (all variants)". A single own row shows the category name.
 - **View controls live in the address:**
