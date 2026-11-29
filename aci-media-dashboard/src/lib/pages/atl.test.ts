@@ -168,7 +168,7 @@ describe("atlView: overview", () => {
   it("own brands fall back to the data's own when the catalog has none", () => {
     expect(rowOf(view(), "freedom")).toMatchObject({ state: "on-air", rank: 1, own: { name: "Freedom", grp: 5 }, leader: { ours: true } });
   });
-  it("several own rows combine: sums, largest reach, GRP-weighted ACD, CPRP from spend and GRP, '(all variants)'", () => {
+  it("several own rows combine: sums, largest reach, GRP-weighted ACD, CPRP from spend and NGRP, '(all variants)'", () => {
     const r = rowOf(view(), "spice");
     expect(r.own!.name).toBe("ACI Pure Spices (all variants)");
     expect(r.own!.grp).toBeCloseTo(40, 9);
@@ -179,14 +179,38 @@ describe("atlView: overview", () => {
     expect(r.own!.spots).toBe(15);
     expect(r.own!.reach).toBe(0.6);
     expect(r.own!.acd).toBeCloseTo(17.5, 9); // (20 × 30 + 10 × 10) / 40
-    expect(r.own!.cprp).toBeCloseTo(12500, 9); // 500,000 / 40
+    expect(r.own!.cprp).toBeCloseTo(6250, 9); // 500,000 / 80 NGRP, his own CPRP definition (spend ÷ NGRP)
     expect(r.rank).toBe(2);
     expect(r.leader).toEqual({ name: "Radhuni", sov: 0.6, ours: false });
   });
-  it("combined CPRP and ACD are 0 when GRP is 0", () => {
+  it("a single own row keeps his CPRP cell", () => {
+    // Pure Masala alone: his cell 10,000, while spend ÷ NGRP would be 6,000
+    expect(detail({ cat: "spice", focus: "Pure Masala" }).cards!.cprp).toBe(10000);
+  });
+  it("combined CPRP is 0 when NGRP is 0, ACD 0 when GRP is 0", () => {
     const zero = cat("Z", ["A", "B"], ["A", "B"], { "2026-10": [row("A", { sp: 100, sov: 0.5, acd: 10 }), row("B", { sp: 100, sov: 0.5, acd: 20 })] });
     const v = atlView({ sources: [{ slug: "z", data: zero, fileName: null }], catalog: { ...CATALOG, atl: [entry("z", "Z", "toiletries", ["A", "B"])] }, business: null, params: P() });
     expect(v.overview.rows[0].own).toMatchObject({ grp: 0, sp: 200, acd: 0, cprp: 0 });
+    const gOnly = cat("G", ["A", "B"], ["A", "B"], { "2026-10": [row("A", { grp: 10, sp: 100, sov: 0.5 }), row("B", { grp: 10, sp: 100, sov: 0.5 })] });
+    const g = atlView({ sources: [{ slug: "g", data: gOnly, fileName: null }], catalog: { ...CATALOG, atl: [entry("g", "G", "toiletries", ["A", "B"])] }, business: null, params: P() });
+    expect(g.overview.rows[0].own).toMatchObject({ grp: 20, ngrp: 0, cprp: 0 });
+  });
+  it("the leader is our combined line when our variants together have the highest SOV, matching rank #1", () => {
+    const mk = (months: Record<string, AtlRow[]>) => atlView({
+      sources: [{ slug: "v", data: cat("V", ["A", "B"], ["X", "A", "B"], months), fileName: null }],
+      catalog: { ...CATALOG, atl: [entry("v", "Variants", "toiletries", ["A", "B"])] }, business: null, params: P(),
+    }).overview.rows[0];
+    // A 30% + B 30% = 60% beats X at 40%, though X beats each variant alone
+    const won = mk({ "2026-10": [row("X", { grp: 40, sov: 0.4 }), row("A", { grp: 30, sov: 0.3 }), row("B", { grp: 30, sov: 0.3 })] });
+    expect(won.rank).toBe(1);
+    expect(won.leader).toEqual({ name: "Variants (all variants)", sov: 0.6, ours: true });
+    // a tie goes to the higher sheet row, as rank does: X sits above us
+    const tie = mk({ "2026-10": [row("X", { grp: 50, sov: 0.5 }), row("A", { grp: 25, sov: 0.25 }), row("B", { grp: 25, sov: 0.25 })] });
+    expect(tie.rank).toBe(2);
+    expect(tie.leader).toEqual({ name: "X", sov: 0.5, ours: false });
+    // a single own row leads under its brand name
+    const single = mk({ "2026-10": [row("X", { grp: 40, sov: 0.4 }), row("A", { grp: 60, sov: 0.6 })] });
+    expect([single.rank, single.leader]).toEqual([1, { name: "A", sov: 0.6, ours: true }]);
   });
   it("selected marks the detail category", () => {
     expect(view({ cat: "spice" }).overview.rows.filter((r) => r.selected).map((r) => r.slug)).toEqual(["spice"]);
@@ -247,6 +271,30 @@ describe("atlView: detail cards", () => {
       expect(d.cards).toBeNull();
       expect(d.notOnAir).toEqual({ competitors: 1, categorySp: 1_000_000 });
     }
+  });
+  it("competitors not on air count every brand on air other than the focus, ours included when the focus is a competitor", () => {
+    // Sep'26: Lux and Savlon Soap on air; Septex (the focus) off air, so both count
+    expect(detail({ cmonth: "2026-09", focus: "Septex" }).notOnAir).toEqual({ competitors: 2, categorySp: 2_000_000 });
+    // Aug'26, focus ours: Lux alone
+    expect(detail({ cmonth: "2026-08" }).notOnAir).toEqual({ competitors: 1, categorySp: 1_000_000 });
+  });
+  it("a category with no month on air does not throw and shows as no data", () => {
+    const dead = cat("Dead", ["Dead"], ["Dead"], { "2026-10": [] }, { category: "Soap", tg: "All" });
+    const catalog = { ...CATALOG, atl: [...CATALOG.atl, entry("dead", "Dead", "toiletries", ["Dead"])] };
+    const withOthers = atlView({ sources: [...SOURCES, { slug: "dead", data: dead, fileName: "1._Dead.xlsx" }], catalog, business: null, params: P({ cat: "dead", cmonth: "2026-10" }) });
+    expect(withOthers.overview.rows.find((r) => r.slug === "dead")).toMatchObject({ state: "no-data", latestLabel: null, own: null, leader: null });
+    expect(withOthers.overview.month).toBe("2026-10");
+    const d = withOthers.detail!;
+    expect([d.slug, d.month, d.monthLabel, d.months, d.sub]).toEqual(["dead", "", "", [], "Category: Soap · TG All"]);
+    expect([d.cards, d.notOnAir, d.grpSeries, d.grpCut, d.set, d.ranking]).toEqual([null, { competitors: 0, categorySp: 0 }, [], false, [], []]);
+    expect(d.sovLines.every((l) => l.points.length === 0)).toBe(true);
+    expect(d.setTotal).toEqual({ grp: 0, sp: 0, spots: 0 });
+    // alone: no month anywhere
+    const alone = atlView({ sources: [{ slug: "dead", data: dead, fileName: null }], catalog, business: null, params: P({ month: "2026-10" }) });
+    expect(alone.empty).toBeNull();
+    expect([alone.overview.month, alone.overview.monthLabel, alone.overview.months]).toEqual(["", "", []]);
+    expect(alone.overview.rows).toMatchObject([{ slug: "dead", state: "no-data", latestLabel: null }]);
+    expect(alone.detail!.month).toBe("");
   });
 });
 
@@ -424,7 +472,6 @@ describe.skipIf(!hasClientFiles)("atlView with his 13 real TV files", () => {
     const own = new Set(x.data.own.map(normName));
     return Object.keys(x.data.months).sort().filter((m) => keep(x.data.months[m].filter((r) => own.has(normName(r.b))))).pop() ?? null;
   };
-  const differs = new Set<string>();
   // The latest month of each category (our brand is off air in 8 of them), then the latest month our brand is on air.
   it.each(read.map((x) => [x.slug, x, latest(x, () => true)!] as const))("%s: latest month GRP, spend, SOV and category spend equal his cells", (slug, x, m) => check(slug, x, m));
   // His files where our brand has no TV activity in any month (recorded 29 Nov 2026).
@@ -435,16 +482,31 @@ describe.skipIf(!hasClientFiles)("atlView with his 13 real TV files", () => {
     else expect(v({ cat: slug }).detail!.grpSeries.every((p) => p.grp === 0)).toBe(true);
   });
   it("his SOV% cells differ from the NGRP-based SOV only where recorded", () => {
+    // Its own pass over the same months as the checks above, so it holds when run alone.
+    const differs = new Set<string>();
+    for (const x of read) {
+      for (const m of [latest(x, () => true), latest(x, (own) => own.length > 0)]) {
+        if (!m) continue;
+        const { ours, hisSov } = hisOwn(x, m);
+        if (ours.length && pctText(add(ours.map((r) => r.sovCell))) !== pctText(hisSov)) differs.add(`${x.slug} ${m}`);
+      }
+    }
     expect([...differs].sort()).toEqual(SOV_CELL_DIFFERS);
   });
 
-  function check(slug: string, x: (typeof read)[number], m: string) {
+  /** His rows on air that month, ours among them, and the NGRP-based SOV computed from his cells. */
+  function hisOwn(x: (typeof read)[number], m: string) {
     const his = hisMonth(x.wb, m);
-    expect(his.length, "his rows on air").toBe(x.data.months[m].length);
     const own = new Set(x.data.own.map(normName));
     const ours = his.filter((r) => own.has(normName(r.b)));
     const totNgrp = add(his.map((r) => r.ngrp));
     const hisSov = totNgrp ? add(ours.map((r) => r.ngrp)) / totNgrp : add(ours.map((r) => r.grp)) / add(his.map((r) => r.grp));
+    return { his, ours, hisSov };
+  }
+
+  function check(slug: string, x: (typeof read)[number], m: string) {
+    const { his, ours, hisSov } = hisOwn(x, m);
+    expect(his.length, "his rows on air").toBe(x.data.months[m].length);
     const hisCatSp = add(his.map((r) => r.sp));
 
     const d = v({ cat: slug, cmonth: m }).detail!;
@@ -462,6 +524,5 @@ describe.skipIf(!hasClientFiles)("atlView with his 13 real TV files", () => {
       expect(mnText(got.sp), "spend").toBe(mnText(add(ours.map((r) => r.sp))));
       expect(pctText(got.sov), "SOV").toBe(pctText(hisSov));
     }
-    if (pctText(add(ours.map((r) => r.sovCell))) !== pctText(hisSov)) differs.add(`${slug} ${m}`);
   }
 });

@@ -70,23 +70,26 @@ type Cat = { slug: string; name: string; businessSlug: string; business: string;
 
 const onAir = (r: AtlRow) => r.grp > 0 || r.sp > 0;
 const rowsOf = (c: Cat, m: string) => (c.data.months[m] ?? []).filter(onAir);
-const opt = (m: string): MonthOpt => ({ key: m, label: monthLabel(m) });
+/** "Oct'26"; "" when there is no month (a file with nothing on air). */
+const label = (m: string) => (m ? monthLabel(m) : "");
+const opt = (m: string): MonthOpt => ({ key: m, label: label(m) });
 
-/** Several rows of one brand (our variants) as one line: sums, largest reach, GRP-weighted ACD, CPRP = spend ÷ GRP. */
+/** Several rows of one brand (our variants) as one line: sums, largest reach, GRP-weighted ACD, CPRP = spend ÷ NGRP
+ *  (his own CPRP cells are spend ÷ NGRP). A single row keeps his cells. */
 function combine(name: string, rows: AtlRow[]): OwnLine {
   if (rows.length === 1) { const r = rows[0]; return { name, grp: r.grp, ngrp: r.ngrp, acd: r.acd, sp: r.sp, sov: r.sov, soe: r.soe, reach: r.reach, spots: r.spots, cprp: r.cprp }; }
   const grp = r6(sum(rows.map((r) => r.grp)));
+  const ngrp = r6(sum(rows.map((r) => r.ngrp)));
   const sp = r6(sum(rows.map((r) => r.sp)));
   return {
     name: `${name} (all variants)`,
-    grp, sp,
-    ngrp: r6(sum(rows.map((r) => r.ngrp))),
+    grp, ngrp, sp,
     sov: r6(sum(rows.map((r) => r.sov))),
     soe: r6(sum(rows.map((r) => r.soe))),
     spots: r6(sum(rows.map((r) => r.spots))),
     reach: Math.max(...rows.map((r) => r.reach)),
     acd: grp ? r6(sum(rows.map((r) => r.acd * r.grp)) / grp) : 0,
-    cprp: grp ? sp / grp : 0,
+    cprp: ngrp ? sp / ngrp : 0,
   };
 }
 
@@ -136,29 +139,34 @@ export function atlView(input: AtlInput): AtlView {
 
   // ---- Overview ----
   const allMonths = [...new Set(cats.flatMap((c) => c.months))].sort().reverse();
-  const month = params.month && allMonths.includes(params.month) ? params.month : allMonths[0];
+  const month = params.month && allMonths.includes(params.month) ? params.month : allMonths[0] ?? "";
   const rows = cats.map((c) => {
     const rs = rowsOf(c, month);
     const latest = c.months[c.months.length - 1];
     const base = { slug: c.slug, name: c.name, business: c.business, latestLabel: latest ? monthLabel(latest) : null, selected: c === detailCat };
     if (!rs.length) return { ...base, state: "no-data" as const, own: null, rank: null, onAir: 0, leader: null, categorySp: 0 };
     const mine = rs.filter(isOwn(c));
-    const lead = leaderOf(rs)!;
     const own = mine.length ? combine(c.name, mine) : null;
+    const rank = own ? rankOf(rs, isOwn(c), own.sov) : null;
+    // Our variants compete as one line, so the leader agrees with rank #1; otherwise the top other brand leads.
+    const other = leaderOf(rs.filter((r) => !isOwn(c)(r)));
+    const leader = own && rank === 1
+      ? { name: mine.length === 1 ? mine[0].b : own.name, sov: own.sov, ours: true }
+      : { name: other!.b, sov: other!.sov, ours: false };
     return {
       ...base,
       state: own ? ("on-air" as const) : ("not-on-air" as const),
       own,
-      rank: own ? rankOf(rs, isOwn(c), own.sov) : null,
+      rank,
       onAir: rs.length,
-      leader: { name: lead.b, sov: lead.sov, ours: isOwn(c)(lead) },
+      leader,
       categorySp: r6(sum(rs.map((r) => r.sp))),
     };
   });
 
   // ---- Detail ----
   const c = detailCat;
-  const cmonth = params.cmonth && c.months.includes(params.cmonth) ? params.cmonth : c.months[c.months.length - 1];
+  const cmonth = params.cmonth && c.months.includes(params.cmonth) ? params.cmonth : c.months[c.months.length - 1] ?? "";
   const seen = new Set(c.months.flatMap((m) => rowsOf(c, m).map((r) => normName(r.b))));
   const brands = c.data.brands.filter((b) => seen.has(normName(b)));
   const focusBrand = params.focus ? brands.find((b) => normName(b) === normName(params.focus!)) ?? null : null;
@@ -185,7 +193,7 @@ export function atlView(input: AtlInput): AtlView {
     c.data.category ? `Category: ${c.data.category}` : "",
     c.data.tg ? `TG ${c.data.tg}` : "",
     c.data.pop > 0 ? `population ${(c.data.pop / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })} Mn` : "",
-    first === last ? monthLabel(first) : `${monthLabel(first)} to ${monthLabel(last)}`,
+    !first ? "" : first === last ? monthLabel(first) : `${monthLabel(first)} to ${monthLabel(last)}`,
   ].filter(Boolean).join(" · ");
 
   const categories: NonNullable<AtlView["detail"]>["categories"] = [];
@@ -202,14 +210,14 @@ export function atlView(input: AtlInput): AtlView {
   return {
     empty: null,
     categoryCount: cats.length,
-    overview: { month, monthLabel: monthLabel(month), months: allMonths.map(opt), rows },
+    overview: { month, monthLabel: label(month), months: allMonths.map(opt), rows },
     detail: {
       slug: c.slug, title: c.name, sub, categories,
-      month: cmonth, monthLabel: monthLabel(cmonth), months: [...c.months].reverse().map(opt),
+      month: cmonth, monthLabel: label(cmonth), months: [...c.months].reverse().map(opt),
       focus: { key: focusBrand ?? "", label: focusName, ours: !focusBrand || c.own.has(normName(focusBrand)) },
       focusOptions: [{ key: "", label: `${c.name} (ours)` }, ...brands.map((b) => ({ key: b, label: b }))],
       cards,
-      notOnAir: cards ? null : { competitors: rs.length, categorySp },
+      notOnAir: cards ? null : { competitors: rs.filter((r) => !isFocus(r)).length, categorySp },
       grpSeries: span.map((m) => ({ label: monthLabel(m), grp: focusLine(m)?.grp ?? 0 })),
       grpCut: c.months.length > SERIES_MONTHS,
       sovLines: [
