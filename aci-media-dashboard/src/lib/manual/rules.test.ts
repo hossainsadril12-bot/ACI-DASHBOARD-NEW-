@@ -34,14 +34,14 @@ describe("FY helpers", () => {
 });
 
 describe("channelVersion", () => {
-  it("drops nameless rows, trims names, renumbers SL per sheet, rounds to 2 decimals and clears the notes", () => {
+  it("drops nameless rows, trims names, renumbers SL per sheet, keeps 6 decimals and clears the notes", () => {
     const v = channelVersion({
       elec: [{ n: "  ATN Bangla ", m: months(100000.456) }, { n: "   ", m: months(5) }, { n: "Channel i", m: months(0, 250000) }],
       dig: [{ n: "Facebook", m: months(1000000) }],
       press: [],
     }, 2026);
     expect(v.data).toEqual({
-      elec: { rows: [{ sl: 1, n: "ATN Bangla", m: months(100000.46) }, { sl: 2, n: "Channel i", m: months(0, 250000) }], notes: [] },
+      elec: { rows: [{ sl: 1, n: "ATN Bangla", m: months(100000.456) }, { sl: 2, n: "Channel i", m: months(0, 250000) }], notes: [] },
       dig: { rows: [{ sl: 1, n: "Facebook", m: months(1000000) }], notes: [] },
       press: { rows: [], notes: [] },
     });

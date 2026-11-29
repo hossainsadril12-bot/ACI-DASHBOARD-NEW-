@@ -8,7 +8,13 @@ const open = (b: Buffer) => openWorkbook(new Uint8Array(b));
 describe.skipIf(!hasClientFiles)("Channel Cost: the real file", () => {
   it("equals his built-in data", () => {
     const r = readChannel(open(clientFile("Channel_Cost_26-27_Nov26_Updated_V5_11.11.26.xlsx")));
-    expect(r.data).toEqual(answerKey<ChannelData>("channel.json"));
+    // His built-in data is 2-decimal; the reader keeps 6, so numbers match within half a hundredth and names exactly.
+    const key = answerKey<ChannelData>("channel.json");
+    for (const k of ["elec", "dig", "press"] as const) expect(r.data[k].notes).toEqual(key[k].notes);
+    for (const k of ["elec", "dig", "press"] as const) {
+      expect(r.data[k].rows.map((x) => [x.sl, x.n])).toEqual(key[k].rows.map((x) => [x.sl, x.n]));
+      r.data[k].rows.forEach((row, i) => row.m.forEach((v, j) => expect(Math.abs(v - key[k].rows[i].m[j]), `${k} ${row.n} m${j}`).toBeLessThanOrEqual(0.005 + 1e-9)));
+    }
     expect(r.datasetKey).toBe("channel");
     expect(r.label).toBe("Channel Cost, Jul'26 to Nov'26");
   });

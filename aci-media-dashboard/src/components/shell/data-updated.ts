@@ -1,4 +1,5 @@
 import { FILE_TYPES, type FileType } from "@/lib/ingest/file-types";
+import { dayLabel } from "@/lib/month";
 import type { ActiveVersion } from "@/store/datasets";
 
 const SHORT: Record<FileType, string> = {
@@ -6,7 +7,7 @@ const SHORT: Record<FileType, string> = {
   billing: "billing", billboard: "OOH bills", digital: "digital", "ooh-sites": "OOH sites",
 };
 
-const day = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dhaka" });
+const day = dayLabel;
 
 /** "Data updated: ATL 21 Oct 2026 · FY spend 27 Oct 2026", latest publish per file kind; null when nothing is published. */
 export function dataUpdatedLine(active: ActiveVersion[]): string | null {

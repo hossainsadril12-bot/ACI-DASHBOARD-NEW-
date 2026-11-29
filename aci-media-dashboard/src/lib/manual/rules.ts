@@ -77,11 +77,11 @@ const usedMonths = (fyStart: number, rows: { m: number[] }[]) => fyMonths(fyStar
 
 // ---- Channel cost ---------------------------------------------------------------------------------------------
 
-/** Rows with no name dropped, names trimmed, SL 1..N per sheet, amounts to 2 decimals (as the reader), notes cleared. */
+/** Rows with no name dropped, names trimmed, SL 1..N per sheet, amounts to 6 decimals (as the reader), notes cleared. */
 export function cleanChannel(input: ChannelInput): ChannelData {
   const sheet = (rows: ChannelInput[ChannelKey]): ChannelSheet => ({
     rows: rows
-      .map((r) => ({ n: r.n.trim(), m: r.m.map((v) => round(v, 2)) }))
+      .map((r) => ({ n: r.n.trim(), m: r.m.map((v) => round(v, 6)) }))
       .filter((r) => r.n !== "")
       .map((r, i) => ({ sl: i + 1, n: r.n, m: r.m })),
     notes: [],

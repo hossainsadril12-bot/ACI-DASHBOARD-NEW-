@@ -4,7 +4,7 @@ import { Suspense, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { CalendarDays, ChevronRight } from "lucide-react";
-import { todayDhaka } from "@/lib/month";
+import { todayDhaka, weekdayDayLabel } from "@/lib/month";
 import { OLD_PAGE_TITLES, activeHref, prdPage } from "./nav-items";
 
 const noop = () => () => {};
@@ -56,7 +56,7 @@ export function TopBar({ adminSlot, menuSlot }: { adminSlot?: ReactNode; menuSlo
           {today && (
             <span className="hidden items-center gap-1.5 rounded-full border border-gray-200 px-3 py-1 text-xs text-gray-600 md:flex">
               <CalendarDays className="size-3.5" aria-hidden />
-              {new Date(`${today}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}
+              {weekdayDayLabel(new Date(`${today}T12:00:00+06:00`))}
             </span>
           )}
           <span className="hidden rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground md:inline">BDT · with VAT</span>

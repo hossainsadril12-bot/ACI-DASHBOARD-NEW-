@@ -31,6 +31,23 @@ export function todayDhaka(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
+const SHORT_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "3 Sep 2026": day, fixed short month name (Node's en-GB gives "Sept"), year, in `timeZone`. */
+export function dayLabel(date: Date, timeZone = "Asia/Dhaka"): string {
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "numeric", day: "numeric" }).formatToParts(date);
+  const g = (t: string) => Number(p.find((x) => x.type === t)!.value);
+  return `${g("day")} ${SHORT_NAMES[g("month") - 1]} ${g("year")}`;
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** "Tue, 24 Nov 2026": fixed short weekday and month names, the day in Dhaka. */
+export function weekdayDayLabel(date: Date): string {
+  const [y, m, d] = todayDhaka(date).split("-").map(Number);
+  return `${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}, ${dayLabel(date)}`;
+}
+
 export function addMonths(month: string, n: number): string {
   const [y, m] = month.split("-").map(Number);
   const d = new Date(Date.UTC(y, m - 1 + n, 1));

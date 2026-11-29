@@ -1,4 +1,5 @@
 import type { FileType } from "@/lib/ingest/file-types";
+import { dayLabel } from "@/lib/month";
 import { normName } from "@/lib/names-normal";
 import type { Decisions, FilePreview } from "@/server/ingest";
 
@@ -300,8 +301,10 @@ const files = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
 export const publishedMessage = (published: { label: string }[]) =>
   `Published ${files(published.length)}: ${published.map((p) => p.label).join("; ")}`;
 
-export const whenDhaka = (d: Date) =>
-  d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Dhaka" });
+export const whenDhaka = (d: Date) => {
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Dhaka" });
+  return `${dayLabel(d)}, ${time}`;
+};
 
 const hasContent = (d: Decisions | null | undefined): d is Decisions =>
   !!d && (!!d.business || d.businesses.length > 0 || !!d.atl || d.brands.length > 0);
