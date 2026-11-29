@@ -27,11 +27,27 @@ test("every sidebar link opens its page; unbuilt pages name their file", async (
 });
 
 test("the admin gets the upload card link, and it opens that card", async ({ page }) => {
-  await page.goto("/digital-performance");
+  await page.goto("/billing/overview");
   await page.getByRole("link", { name: "Open its upload card" }).click();
-  await expect(page).toHaveURL(/\/data-entry#card-digital$/);
-  await expect(page.locator("#card-digital")).toBeInViewport();
+  await expect(page).toHaveURL(/\/data-entry#card-billing$/);
+  await expect(page.locator("#card-billing")).toBeInViewport();
 });
+
+for (const [url, title, testIds] of [
+  ["/digital-performance", "2.2 Digital Media Performance", ["dg-card-spend", "dg-table", "dg-chart-monthly"]],
+  ["/influencer", "2.4 Influencer Campaign Performance", ["inf-card-spend", "inf-table", "inf-chart-monthly"]],
+] as const) {
+  test(`${title} with no data names its file; the admin can open the Digital card`, async ({ page }) => {
+    await page.goto(url);
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expect(page.getByText("No data yet")).toBeVisible();
+    await expect(page.getByText("This page needs the Digital file.")).toBeVisible();
+    for (const id of testIds) await expect(page.getByTestId(id)).toHaveCount(0);
+    await page.getByRole("link", { name: "Upload it" }).click();
+    await expect(page).toHaveURL(/\/data-entry#card-digital$/);
+    await expect(page.locator("#card-digital")).toBeInViewport();
+  });
+}
 
 test("2.1 ATL Media Performance with no data names its file; the admin can open the ATL card", async ({ page }) => {
   await page.goto("/atl");
@@ -85,10 +101,18 @@ test("4.1 Electronic Media with no data names its file; the admin can open the c
 test.describe("viewer", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
   test("sees the being-built note with no upload link", async ({ page }) => {
-    await page.goto("/digital-performance");
+    await page.goto("/billing/overview");
     await expect(page.getByText("This page is being built.").first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Open its upload card" })).toHaveCount(0);
   });
+  for (const [url, name] of [["/digital-performance", "2.2 Digital Media Performance"], ["/influencer", "2.4 Influencer Campaign Performance"]] as const) {
+    test(`sees ${name} has no data yet, with no upload link`, async ({ page }) => {
+      await page.goto(url);
+      await expect(page.getByText("This page needs the Digital file.")).toBeVisible();
+      await expect(page.getByText("Not uploaded yet. The admin uploads it in Data Entry.")).toBeVisible();
+      await expect(page.getByRole("link", { name: "Upload it" })).toHaveCount(0);
+    });
+  }
   test("sees 2.1 ATL Media Performance has no data yet, with no upload link", async ({ page }) => {
     await page.goto("/atl");
     await expect(page.getByText("This page needs the ATL (TV) category file.")).toBeVisible();

@@ -234,7 +234,7 @@ function known<T>(items: T[], nameOf: (x: T) => string, lookup: (name: string) =
 }
 
 /** Reads one file and checks its names against the catalog snapshot. No store, no network; only the batch's slug plan is shared. */
-function prepareFile(input: UploadInput, index: number, catalog: Catalog, plan: SlugPlan, digitalCards: ReadonlySet<string>): Prepared {
+function prepareFile(input: UploadInput, index: number, catalog: Catalog, plan: SlugPlan, digitalCards: ReadonlySet<string>, now: Date): Prepared {
   const fc = new FileChanges(catalog, plan);
   const preview: FilePreview = {
     index,
@@ -303,7 +303,7 @@ function prepareFile(input: UploadInput, index: number, catalog: Catalog, plan: 
   let result: ReadResult<unknown>;
   let rekey: Prepared["rekey"] = null;
   let atlRows: string[] = [];
-  const ctx: ReaderContext = { fileName: preview.fileName };
+  const ctx: ReaderContext = { fileName: preview.fileName, now };
   try {
     if (type === "digital") {
       const found = digitalBusiness(fc, decisions, digitalBrands(wb), preview.fileName, digitalCards);
@@ -443,7 +443,10 @@ async function prepareAll(store: Store, inputs: UploadInput[]): Promise<{ prepar
   const plan: SlugPlan = { business: new Map(), atl: new Map() };
   // The businesses with their own Digital card on the page (cardStates): visible, with an active digital:<slug> version.
   const digitalCards = digitalCardSlugs((await listActiveVersions(store)).map((v) => v.datasetKey), catalog.businesses);
-  const prepared = inputs.map((input, i) => prepareFile(input, i, catalog, plan, digitalCards));
+  // The upload time: one per call, for the whole batch. It sits in ctx, so a re-read inside the Publish transaction
+  // uses this call's time. A preview and a publish each call prepareAll and take their own.
+  const now = new Date();
+  const prepared = inputs.map((input, i) => prepareFile(input, i, catalog, plan, digitalCards, now));
 
   const counts = new Map<string, number>();
   for (const p of prepared) {

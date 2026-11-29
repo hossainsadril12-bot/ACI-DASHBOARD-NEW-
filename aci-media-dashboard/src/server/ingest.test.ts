@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { READERS } from "@/lib/ingest/readers";
 import { createTestStore as openTestStore } from "@/store/test-store";
 import * as datasets from "@/store/datasets";
@@ -12,6 +12,7 @@ import { OOH_MASTER_MESSAGE, cardForType, notThisFileMessage, wrongCardMessage }
 import type { FileType } from "@/lib/ingest/file-types";
 import type { AtlCategory } from "@/lib/ingest/readers/atl";
 import type { Store } from "@/store/client";
+import { currentFyStart, fyName } from "@/lib/manual/rules";
 import { DecisionsSchema, previewUploads, publishUploads, type Decisions, type FilePreview, type UploadInput } from "./ingest";
 
 /**
@@ -235,12 +236,18 @@ describe("publishUploads", () => {
 });
 
 /** A Digital file with one Meta row per brand (Mystery Brand when none is given). */
-const digitalBook = (...brands: string[]) => makeXlsx(["Meta", "YouTube", "TikTok"].map((p) => ({ name: p, rows: [
+const digitalBookIn = (month: string, brands: string[]) => makeXlsx(["Meta", "YouTube", "TikTok"].map((p) => ({ name: p, rows: [
   ["Brand", "Month", "Content Type", "Content Link", "Bid Type", "Reach", "Impressions", "Spent (USD)"], [],
-  ...(p === "Meta" ? (brands.length ? brands : ["Mystery Brand"]).map((b) => [b, "Jul'26", "Video", "https://facebook.com/x", "CPV", 10, 100, 5]) : []),
+  ...(p === "Meta" ? (brands.length ? brands : ["Mystery Brand"]).map((b) => [b, month, "Video", "https://facebook.com/x", "CPV", 10, 100, 5]) : []),
 ] })));
+const digitalBook = (...brands: string[]) => digitalBookIn("Jul'26", brands);
+/** The same file with a month cell without a year ("Jul"): its year comes from the file name or the upload date. */
+const digitalBookNoYear = () => digitalBookIn("Jul", []);
 
 describe("file business (Digital)", () => {
+  // A name without an FY is read in the FY of the upload date: pin "today" in FY 2026-27 so "Jul'26" holds on any day.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-29T06:00:00Z") }); });
+  afterEach(() => { vi.useRealTimers(); });
   it("asks for the business when the list can't settle it", async () => {
     const [p] = await previewUploads(await createTestStore(), [file("digital.xlsx", digitalBook())]);
     expect(p).toMatchObject({ type: "digital", canPublish: false, needsBusiness: true, business: null, blockReason: "Pick the business.", errors: [], pendingChanges: [] });
@@ -294,6 +301,38 @@ describe("file business (Digital)", () => {
       expect(spy.mock.calls.at(-1)?.[1].business).toBeNull(); // the server check, not only the reader's own
       await previewUploads(store, [decide(file("digital.xlsx", digitalBook()), { business: "salt" })]);
       expect(spy.mock.calls.at(-1)?.[1].business).toEqual({ slug: "salt", name: "Salt" }); // positive control
+    } finally {
+      spy.mockRestore();
+    }
+  });
+  it("reads a month cell's own year, whatever the file name says", async () => {
+    const [p] = await previewUploads(await storeWith("Salt"), [decide(file("Salt_FY_27-28.xlsx", digitalBook()), { business: "salt" })]);
+    expect(p).toMatchObject({ canPublish: true, label: "Digital, Salt, Jul'26 to Jul'26" });
+    expect(p.warnings).toContain("Months read from the month cells");
+  });
+  it("reads a month without a year in the file name's FY, the same in the preview and the publish, and says so", async () => {
+    const store = await storeWith("Salt");
+    const input = decide(file("Salt_FY_27-28.xlsx", digitalBookNoYear()), { business: "salt" });
+    const [p] = await previewUploads(store, [input]);
+    expect(p).toMatchObject({ canPublish: true, label: "Digital, Salt, Jul'27 to Jul'27" });
+    expect(p.warnings).toContain("Months read as FY 2027-28 (from the file name)");
+    const res = await publishUploads(store, [input]);
+    expect(res.published[0].label).toBe("Digital, Salt, Jul'27 to Jul'27");
+    expect((await listHistory(store))[0]).toMatchObject({ summary: { months: ["2027-07"] } });
+  });
+  it("hands the reader one upload time for the batch, and reads a name without an FY in its FY", async () => {
+    const spy = vi.spyOn(READERS as Required<typeof READERS>, "digital");
+    try {
+      const store = await storeWith("Salt", "Hygiene");
+      const before = Date.now();
+      await previewUploads(store, [decide(file("a.xlsx", digitalBookNoYear()), { business: "salt" }), decide(file("b.xlsx", digitalBookNoYear()), { business: "hygiene" })]);
+      const [a, b] = spy.mock.calls.map((c) => c[1].now);
+      expect(a).toBeInstanceOf(Date);
+      expect(a).toBe(b);
+      expect(a!.getTime()).toBeGreaterThanOrEqual(before);
+      expect(a!.getTime()).toBeLessThanOrEqual(Date.now());
+      const fy = currentFyStart(a!);
+      expect(spy.mock.results[0].value.warnings).toContain(`Months read as FY ${fyName(fy)} (from today's date)`);
     } finally {
       spy.mockRestore();
     }
