@@ -35,7 +35,7 @@ export function readChannel(wb: Workbook): ReadResult<ChannelData> {
       const a = ws.v(r, 1), b = ws.v(r, 2);
       if (b == null || !xstr(b) || /^(total|contribution)$/i.test(xstr(a))) continue;
       const m: number[] = [];
-      for (let c = 3; c <= 14; c++) { const v = ws.v(r, c); m.push(typeof v === "number" ? round(v, 2) : 0); }
+      for (let c = 3; c <= 14; c++) { const v = ws.v(r, c); m.push(typeof v === "number" ? round(v, 6) : 0); }
       const st = ws.v(r, 15), s = m.reduce((t, v) => t + v, 0);
       if (Math.abs(s - (typeof st === "number" ? st : 0)) > 1) notes.push([xstr(b), Math.round(s), typeof st === "number" ? st : null]);
       rows.push({ sl: a, n: xstr(b), m });

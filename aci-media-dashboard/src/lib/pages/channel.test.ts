@@ -221,10 +221,6 @@ describe("channelView: empty sheet", () => {
 
 const FILE = "Channel_Cost_26-27_Nov26_Updated_V5_11.11.26.xlsx";
 const SHEETS = [["Electronic", "elec"], ["Digital", "dig"], ["Press & Radio", "press"]] as const;
-// Recorded 29 Nov 2026: the only places where 2-decimal storage moves his whole-BDT text, both from Facebook Oct'26
-// (3,048,101.538... stored as 3,048,101.54). Facebook adds to 12,499,217.498 in his cells (his Total column shows
-// 12,499,217); the page shows 12,499,218. The Digital months add to 29,819,484.498; the page shows 29,819,485.
-const HALF_MOVES: Record<"elec" | "dig" | "press", string[]> = { elec: [], dig: ["grand total", "Facebook total"], press: [] };
 
 describe.skipIf(!hasClientFiles)("channelView with his real Channel Cost file", () => {
   const wb = hasClientFiles ? openWorkbook(new Uint8Array(clientFile(FILE))) : null;
@@ -264,14 +260,8 @@ describe.skipIf(!hasClientFiles)("channelView with his real Channel Cost file", 
       // His Total row agrees with his own rows month by month (checked, no disagreement found in this file).
       for (let i = 0; i < 12; i++) expect(formatBdt(plain(his.rows.map((r) => r.m[i]))), `${name} month ${i + 1}: his rows vs his Total row`).toBe(formatBdt(his.total[i]));
 
-      // Page text vs his cells. The reader keeps 2 decimals per cell, so a sum of his cells that sits a hair under a half
-      // can read 1 BDT higher on the page. That may happen only where recorded in HALF_MOVES; anything else must match.
-      const moved: string[] = [];
-      const same = (label: string, page: number, cells: number) => {
-        if (formatBdt(page) === formatBdt(cells)) return;
-        expect(Math.abs(page - cells), label).toBeLessThan(0.01);
-        moved.push(label);
-      };
+      // Page text vs his cells: the reader keeps 6 decimals, so every total must equal his cells as whole-BDT text.
+      const same = (label: string, page: number, cells: number) => expect(formatBdt(page), label).toBe(formatBdt(cells));
       for (let i = 0; i < 12; i++) {
         if (i < v.reported) same(`month ${i + 1}`, v.totals.m[i]!, his.total[i]);
         else { expect(v.totals.m[i]).toBeNull(); expect(his.total[i]).toBe(0); }
@@ -286,7 +276,6 @@ describe.skipIf(!hasClientFiles)("channelView with his real Channel Cost file", 
         for (let i = 0; i < v.reported; i++) same(`${mine.name} month ${i + 1}`, row.m[i]!, mine.m[i]);
         same(`${mine.name} total`, row.total, plain(mine.m));
       });
-      expect(moved).toEqual(HALF_MOVES[key]);
       expect(v.withSpend).toBe(his.rows.filter((r) => r.m.some((x) => x !== 0)).length);
     });
 
@@ -324,16 +313,11 @@ describe.skipIf(!hasClientFiles)("channelView with his real Channel Cost file", 
     expect([ft("elec").reported, ft("dig").reported, ft("press").reported]).toEqual([5, 4, 4]);
   });
 
-  it("Digital grand total: 2-decimal storage moves his exact half by 1 BDT (recorded, not a sheet error)", () => {
-    // His Digital months add to 29,819,484.498 BDT (Facebook Oct'26 is 3,048,101.538...). The reader stores each cell
-    // to 2 decimals (3,048,101.54), so the stored months add to 29,819,484.50 and the whole-BDT text rounds up.
-    // His sheet never shows this number (his Total column says 26,674,187, see above), and in BDT Mn both read 29.82.
+  it("Digital grand total: the page shows his 29,819,484 (Facebook Oct'26 kept at 3,048,101.538)", () => {
     const his = hisCells("Digital");
-    const stored = plain(his.total.map((x, i) => plain(his.rows.map((r) => Math.round(r.m[i] * 100) / 100))));
     const v = channelView({ sheet: data!.dig, fyStart: 2026, rows: "all" });
     expect(plain(his.total)).toBeCloseTo(29_819_484.498, 3);
-    expect(stored).toBeCloseTo(29_819_484.5, 6);
-    expect(v.totals.total).toBeCloseTo(stored, 6);
-    expect(formatMn(v.cards.fytd)).toBe(formatMn(plain(his.total) / 1e6));
+    expect(v.totals.total).toBeCloseTo(plain(his.total), 4);
+    expect(formatBdt(v.totals.total)).toBe("29,819,484");
   });
 });
