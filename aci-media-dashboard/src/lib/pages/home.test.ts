@@ -6,7 +6,7 @@ import { openWorkbook } from "@/lib/ingest/workbook";
 import type { AtlSource } from "./atl";
 import { ad, data, SOURCES as DIGITAL, brandOf as digitalBrandOf } from "./digital-test-data";
 import { formatMn } from "./fy-spend";
-import { homeView, type HomeInput } from "./home";
+import { homeView, snapshotHasData, type HomeInput } from "./home";
 
 // ---- Synthetic data ------------------------------------------------------------------------------------------------
 
@@ -344,6 +344,20 @@ describe("homeView digital snapshot", () => {
   });
   it("names the business when it has no Digital file", () => {
     expect(home({ business: OTHERS }).digital).toEqual({ title: "Digital snapshot", sub: "", figures: null, message: "No digital file for Food & Beverage." });
+  });
+});
+
+// ---- Snapshots without FY data -------------------------------------------------------------------------------------
+
+describe("snapshotHasData", () => {
+  it("is true when the snapshot names a category or businesses, false for a bare no-data card", () => {
+    const v = home();
+    expect([snapshotHasData(v.atl), snapshotHasData(v.digital)]).toEqual([true, true]);
+    expect(snapshotHasData(home({ business: HYGIENE }).atl)).toBe(true); // not on air this month: data still exists
+    const none = home({ atl: [], digital: [] });
+    expect([snapshotHasData(none.atl), snapshotHasData(none.digital)]).toEqual([false, false]);
+    const other = home({ business: OTHERS });
+    expect([snapshotHasData(other.atl), snapshotHasData(other.digital)]).toEqual([false, false]);
   });
 });
 

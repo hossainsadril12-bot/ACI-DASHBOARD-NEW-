@@ -60,6 +60,20 @@ test("2.1 ATL Media Performance with no data names its file; the admin can open 
   await expect(page.locator("#card-atl")).toBeInViewport();
 });
 
+test("1 Home with no data names the FY file, shows no snapshot, and the admin can open the FY card", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+  await expect(page.getByText("ACI Consumer Brands · all businesses · BDT Mn unless noted")).toBeVisible();
+  await expect(page.getByText("No data yet")).toBeVisible();
+  await expect(page.getByText("This page needs the CB Media Spent Report file.")).toBeVisible();
+  for (const id of ["home-card-spend", "home-card-month", "home-card-lastfy", "home-card-tv", "home-chart-monthly", "home-bars", "home-brands", "home-atl", "home-digital"]) {
+    await expect(page.getByTestId(id), id).toHaveCount(0);
+  }
+  await page.getByRole("link", { name: "Upload it" }).click();
+  await expect(page).toHaveURL(/\/data-entry#card-fy$/);
+  await expect(page.locator("#card-fy")).toBeInViewport();
+});
+
 test("3.1 Monthly Activity Calendar with no data names its file; the admin can open the calendar card", async ({ page }) => {
   await page.goto("/calendar");
   await expect(page.getByRole("heading", { name: "3.1 Monthly Activity Calendar" })).toBeVisible();
@@ -187,8 +201,8 @@ test.describe("phone", () => {
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(width).toBeLessThanOrEqual(375);
   });
-  test("5.3 and 5.4 with no data have no sideways scroll", async ({ page }) => {
-    for (const url of ["/billing/sheet", "/billing/ooh"]) {
+  test("Home, 5.3 and 5.4 with no data have no sideways scroll", async ({ page }) => {
+    for (const url of ["/", "/billing/sheet", "/billing/ooh"]) {
       await page.goto(url);
       await expect(page.getByText("No data yet")).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth), url).toBeLessThanOrEqual(375);

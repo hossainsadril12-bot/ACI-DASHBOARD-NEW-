@@ -140,6 +140,10 @@ function fyPart(input: HomeInput, fy: NonNullable<HomeInput["fy"]>) {
   return { view, part: { fyLabel: view.fyLabel, lastFyLabel: view.lastFyLabel, spendToDate: gt.fytd, media, cards, shownMedia, monthly, bars, brands } };
 }
 
+/** Whether the snapshot has data in view: its title then names a category or businesses ("ATL snapshot · …"); a bare
+ *  "ATL snapshot" or "Digital snapshot" card only carries a no-data message. Without FY data, Home shows only these. */
+export const snapshotHasData = (s: HomeSnapshot) => s.title.includes(" · ");
+
 /** The first ATL category of the chosen business in the 2.1 order, in its latest month with data: 2.1's detail cards. */
 function atlSnapshot(input: HomeInput): HomeSnapshot {
   const v = atlView({ sources: input.atl, catalog: input.catalog, business: input.business, params: { month: null, cat: null, cmonth: null, focus: null, from: null } });
