@@ -43,7 +43,7 @@ Totals must match his files.
 - "ASF + VAT on bills": sub "ASF x.xx · VAT y.yy".
 
 **Chart "Billed vs unbilled by financial year"** (All years), or "Billed vs unbilled by month · FY 2026-27" (one FY):
-- caption "BDT Mn · bar height = PO value";
+- caption "BDT Mn · billed and unbilled" (amended 29 Nov 2026: his Unbilled cells do not always equal PO minus Bill, so the column stacks Billed and Unbilled from his cells, the label above is their sum, and the PO value is in the tooltip);
 - stacked columns, Billed below and Unbilled on top, with the total above each column.
 
 **Chart "Unbilled balance by media":**
