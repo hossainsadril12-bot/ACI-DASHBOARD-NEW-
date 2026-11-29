@@ -71,4 +71,30 @@ describe("Overview", () => {
     // each link is a 40px target
     for (const tr of Object.values(r)) expect(tr).toMatch(/<a [^>]*class="[^"]*\bmin-h-10\b/);
   });
+
+  it("the whole row opens the detail without script: the row is relative and one hidden, untabbable link covers it", () => {
+    const r = rows(render({ month: "2026-09" }));
+    for (const [slug, tr] of Object.entries(r)) {
+      expect(tr).toMatch(/^<tr [^>]*class="[^"]*\brelative\b/);
+      const links = [...tr.matchAll(/<a [^>]*>/g)].map((m) => m[0]);
+      expect(links).toHaveLength(2);
+      const href = `href="/atl?month=2026-09&amp;cat=${slug}${slug === "soap" ? "&amp;cmonth=2026-10" : ""}#atl-detail"`;
+      // the name link: the one a keyboard reaches and a screen reader reads
+      expect(links[0]).toContain(href);
+      expect(links[0]).not.toMatch(/aria-hidden|tabindex/i);
+      // the cover: the same address, stretched over the row, out of the tab order and the reading order
+      expect(links[1]).toContain(href);
+      expect(links[1]).toMatch(/aria-hidden="true"/);
+      expect(links[1]).toMatch(/tabindex="-1"/i);
+      expect(links[1]).toMatch(/class="[^"]*\babsolute\b[^"]*\binset-0\b/);
+      expect(tr).toMatch(/<a [^>]*aria-hidden="true"[^>]*><\/a>/); // empty: nothing to read twice
+    }
+  });
+
+  it("the selected row's link keeps the detail month and focus; the other rows start at their defaults", () => {
+    const r = rows(render({ month: "2026-09", cat: "soap", cmonth: "2026-09", focus: "Lux" }));
+    expect(r.soap).toContain('href="/atl?month=2026-09&amp;cat=soap&amp;cmonth=2026-09&amp;focus=Lux#atl-detail"');
+    expect(r.septex).toContain('href="/atl?month=2026-09&amp;cat=septex#atl-detail"');
+    expect(r.freedom).toContain('href="/atl?month=2026-09&amp;cat=freedom#atl-detail"');
+  });
 });

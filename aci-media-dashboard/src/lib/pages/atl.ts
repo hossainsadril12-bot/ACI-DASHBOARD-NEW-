@@ -80,9 +80,14 @@ const label = (m: string) => (m ? monthLabel(m) : "");
 const opt = (m: string): MonthOpt => ({ key: m, label: label(m) });
 
 /** Several rows of one brand (our variants) as one line: sums, largest reach, GRP-weighted ACD, CPRP = spend ÷ NGRP
- *  (his own CPRP cells are spend ÷ NGRP). A single row keeps his cells. */
+ *  (his own CPRP cells are spend ÷ NGRP). A single row keeps his cells; where his CPRP cell is blank but spend and
+ *  NGRP are both on air, spend ÷ NGRP, so the card does not show "–" one month and a value the next. */
 function combine(name: string, rows: AtlRow[]): OwnLine {
-  if (rows.length === 1) { const r = rows[0]; return { name, grp: r.grp, ngrp: r.ngrp, acd: r.acd, sp: r.sp, sov: r.sov, soe: r.soe, reach: r.reach, spots: r.spots, cprp: r.cprp }; }
+  if (rows.length === 1) {
+    const r = rows[0];
+    const cprp = r.cprp > 0 ? r.cprp : r.sp > 0 && r.ngrp > 0 ? r.sp / r.ngrp : 0;
+    return { name, grp: r.grp, ngrp: r.ngrp, acd: r.acd, sp: r.sp, sov: r.sov, soe: r.soe, reach: r.reach, spots: r.spots, cprp };
+  }
   const grp = r6(sum(rows.map((r) => r.grp)));
   const ngrp = r6(sum(rows.map((r) => r.ngrp)));
   const sp = r6(sum(rows.map((r) => r.sp)));
@@ -260,8 +265,10 @@ export const mnNum = (bdt: number) => formatMn(bdt / 1e6).replace(/ BDT Mn$/, ""
 export const pctText = (f: number) => `${(half(f * 1000) / 10).toFixed(1)}%`;
 /** Reach and the leader's SOV: a whole percent. */
 export const wholePct = (f: number) => `${half(f * 100)}%`;
+/** Average commercial duration: 1 decimal, without the unit (the set table's column names it). */
+export const acdNum = (n: number) => (half(n * 10) / 10).toFixed(1);
 /** Average commercial duration: 1 decimal, seconds. */
-export const acdText = (n: number) => `${n.toFixed(1)} s`;
+export const acdText = (n: number) => `${acdNum(n)} s`;
 
 export function atlSubtitle(count: number): string {
   return `TV competitive monitoring across ${plural(count, "category", "categories")} · GRP, spend, share of voice (SOV) and share of spend (SOE)`;
@@ -313,13 +320,14 @@ export const rankingTitle = (r: Detail["ranking"][number]) => `GRP ${grpText(r.g
 
 // ---- SOV line chart geometry ---------------------------------------------------------------------------------------
 
-const PLOT = { minWidth: 320, perMonth: 48, height: 200, left: 40, right: 12, top: 12, bottom: 28 };
+const PLOT = { baseWidth: 320, perMonth: 48, height: 200, left: 40, right: 12, top: 12, bottom: 28, shrink: 0.75 };
 const at1 = (n: number) => Math.round(n * 10) / 10;
 
-/** Inline SVG coordinates for the SOV lines: the y axis tops out at the highest SOV rounded up to 10% (at least 10%). */
+/** Inline SVG coordinates for the SOV lines: the y axis tops out at the highest SOV rounded up to 10% (at least 10%).
+ *  The drawing shrinks to `minWidth` (three quarters of `width`) before its card scrolls, so its text stays legible. */
 export function sovPlot(lines: SovLine[]) {
   const n = Math.max(0, ...lines.map((l) => l.points.length));
-  const width = Math.max(PLOT.minWidth, n * PLOT.perMonth);
+  const width = Math.max(PLOT.baseWidth, n * PLOT.perMonth);
   const plotW = width - PLOT.left - PLOT.right;
   const plotH = PLOT.height - PLOT.top - PLOT.bottom;
   const high = Math.max(0, ...lines.flatMap((l) => l.points.map((p) => p.sov)));
@@ -327,7 +335,7 @@ export function sovPlot(lines: SovLine[]) {
   const x = (i: number) => at1(PLOT.left + (n === 1 ? plotW / 2 : (i * plotW) / (n - 1)));
   const y = (sov: number) => at1(PLOT.top + plotH * (1 - sov / top));
   return {
-    width, height: PLOT.height, top, left: PLOT.left, right: width - PLOT.right, bottom: PLOT.top + plotH,
+    width, minWidth: Math.round(width * PLOT.shrink), height: PLOT.height, top, left: PLOT.left, right: width - PLOT.right, bottom: PLOT.top + plotH,
     ticks: [0, top / 2, top].map((t) => ({ y: y(t), label: wholePct(t) })),
     labels: (lines[0]?.points ?? []).map((p, i) => ({ x: x(i), label: p.label })),
     lines: lines.map((l) => {

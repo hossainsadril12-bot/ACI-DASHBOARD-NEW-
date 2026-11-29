@@ -69,9 +69,10 @@ export function SovChart({ detail }: { detail: Detail }) {
         <CardDescription>SOV = share of category NGRP · competitors ranked by total spend</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {/* The plot scrolls inside the card on a phone; the page never scrolls sideways. */}
+        {/* The plot fills the card up to its natural width and shrinks to three quarters of it; a long history then
+            scrolls inside the card. The page never scrolls sideways. */}
         <div className="overflow-x-auto">
-          <svg viewBox={`0 0 ${plot.width} ${plot.height}`} width={plot.width} height={plot.height} className="block max-w-none overflow-visible" aria-hidden="true">
+          <svg viewBox={`0 0 ${plot.width} ${plot.height}`} width="100%" style={{ minWidth: plot.minWidth, maxWidth: plot.width }} className="block h-auto overflow-visible" aria-hidden="true">
             {plot.ticks.map((t) => (
               <g key={t.label}>
                 <line x1={plot.left} x2={plot.right} y1={t.y} y2={t.y} className="stroke-gray-200" strokeWidth={1} />

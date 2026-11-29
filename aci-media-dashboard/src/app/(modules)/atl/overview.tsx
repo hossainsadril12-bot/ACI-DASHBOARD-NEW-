@@ -50,6 +50,40 @@ function Cells({ r }: { r: Row }) {
   );
 }
 
+function OverviewRow({ r, href, monthLabel }: { r: Row; href: string; monthLabel: string }) {
+  return (
+    <TableRow
+      data-testid="atl-overview-row"
+      data-slug={r.slug}
+      {...(r.selected ? { "data-selected": "true" } : {})}
+      className={cn("group relative cursor-pointer hover:bg-gray-50", r.selected && "bg-primary/5 outline-2 -outline-offset-2 outline-primary")}
+    >
+      <TableCell className={cn(nameCol, r.selected ? "bg-[color-mix(in_oklab,var(--primary)_5%,white)]" : "bg-white group-hover:bg-gray-50")}>
+        <Link
+          href={href}
+          aria-current={r.selected ? "true" : undefined}
+          className="flex min-h-10 items-center font-semibold text-gray-900 underline-offset-2 group-hover:text-primary group-hover:underline"
+        >
+          {r.own?.name ?? r.name}
+        </Link>
+      </TableCell>
+      <TableCell className="text-gray-600">
+        {r.business}
+        {/* The whole row opens the detail without script. The name cell is sticky, so it is the containing block of
+            anything inside it and the name link cannot stretch past it; this empty cover in a plain cell stretches over
+            the relative row instead, under the sticky name cell. The name link stays the one a keyboard and a screen
+            reader reach. */}
+        <Link href={href} aria-hidden="true" tabIndex={-1} className="absolute inset-0" />
+      </TableCell>
+      {r.state === "no-data" ? (
+        <TableCell colSpan={7} className="whitespace-normal text-gray-500">{noDataText(monthLabel, r.latestLabel)}</TableCell>
+      ) : (
+        <Cells r={r} />
+      )}
+    </TableRow>
+  );
+}
+
 export function Overview({ view }: { view: AtlView }) {
   const { overview, detail } = view;
   return (
@@ -88,29 +122,13 @@ export function Overview({ view }: { view: AtlView }) {
           </TableHeader>
           <TableBody>
             {overview.rows.map((r) => (
-              <TableRow
+              <OverviewRow
                 key={r.slug}
-                data-testid="atl-overview-row"
-                data-slug={r.slug}
-                {...(r.selected ? { "data-selected": "true" } : {})}
-                className={cn("group hover:bg-gray-50", r.selected && "bg-primary/5 outline-2 -outline-offset-2 outline-primary")}
-              >
-                <TableCell className={cn(nameCol, r.selected ? "bg-[color-mix(in_oklab,var(--primary)_5%,white)]" : "bg-white group-hover:bg-gray-50")}>
-                  <Link
-                    href={atlHref({ month: overview.month, cat: r.slug }, "atl-detail")}
-                    aria-current={r.selected ? "true" : undefined}
-                    className="flex min-h-10 items-center font-semibold text-gray-900 underline-offset-2 hover:text-primary hover:underline"
-                  >
-                    {r.own?.name ?? r.name}
-                  </Link>
-                </TableCell>
-                <TableCell className="text-gray-600">{r.business}</TableCell>
-                {r.state === "no-data" ? (
-                  <TableCell colSpan={7} className="whitespace-normal text-gray-500">{noDataText(overview.monthLabel, r.latestLabel)}</TableCell>
-                ) : (
-                  <Cells r={r} />
-                )}
-              </TableRow>
+                r={r}
+                monthLabel={overview.monthLabel}
+                // The selected row keeps the detail's month and focus; another row opens its category at the defaults.
+                href={atlHref({ month: overview.month, cat: r.slug, ...(r.selected && detail ? { cmonth: detail.month, focus: detail.focus.key } : {}) }, "atl-detail")}
+              />
             ))}
           </TableBody>
         </Table>

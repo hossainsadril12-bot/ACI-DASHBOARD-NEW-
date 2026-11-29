@@ -67,6 +67,17 @@ describe("SovChart", () => {
     expect([...html.matchAll(/<text[^>]*data-month=""[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Aug'26", "Sep'26", "Oct'26"]);
   });
 
+  it("the plot fills the card up to its natural width and shrinks to three quarters before the card scrolls", () => {
+    const svg = (d: ReturnType<typeof detail>) => renderToStaticMarkup(<SovChart detail={d} />).match(/<svg[^>]*>/)![0];
+    const short = svg(detail());
+    expect(short).toMatch(/\bwidth="100%"/);
+    expect(short).not.toMatch(/\bheight="/); // the height follows the width through the viewBox
+    expect(short).toMatch(/style="min-width:240px;max-width:320px"/);
+    // 16 months: 768 wide, so on a phone it scrolls inside its card
+    expect(svg(longView(16).detail!)).toMatch(/style="min-width:576px;max-width:768px"/);
+    expect(renderToStaticMarkup(<SovChart detail={detail()} />)).toMatch(/<div class="overflow-x-auto">\s*<svg/);
+  });
+
   it("no months: nothing", () => {
     expect(renderToStaticMarkup(<SovChart detail={detail({ cat: "dead" })} />)).toBe("");
   });

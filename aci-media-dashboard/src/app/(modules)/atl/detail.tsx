@@ -2,8 +2,7 @@ import type { ReactNode } from "react";
 import { StatCard } from "@/components/data/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { bdtText, cardNotes, grpText, mnNum, notOnAirText, pctText, wholePct, ZERO, type AtlView } from "@/lib/pages/atl";
-import { formatMn } from "@/lib/pages/fy-spend";
+import { acdNum, bdtText, cardNotes, grpText, mnNum, notOnAirText, pctText, wholePct, ZERO, type AtlView } from "@/lib/pages/atl";
 import { cn } from "@/lib/utils";
 import { GrpChart, SovChart, SovRanking } from "./atl-charts";
 import { HiddenFields, SELECT, SHOW } from "./controls";
@@ -61,7 +60,7 @@ function Unit({ figure, unit }: { figure: string; unit: string }) {
 
 function Cards({ cards }: { cards: NonNullable<Detail["cards"]> }) {
   const notes = cardNotes(cards);
-  const spend = formatMn(cards.sp / 1e6).replace(/ BDT Mn$/, "");
+  const spend = mnNum(cards.sp);
   return (
     <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-3 2xl:grid-cols-6">
       <StatCard label="GRP" testId="atl-card-grp" tone="accent" value={grpText(cards.grp)} note={<Wrap>{notes.grp}</Wrap>} />
@@ -118,7 +117,7 @@ function SetTable({ detail }: { detail: Detail }) {
                       </span>
                     </TableCell>
                     <TableCell className={right}>{grpText(s.grp)}</TableCell>
-                    <TableCell className={right}>{s.acd > 0 ? s.acd.toFixed(1) : ZERO}</TableCell>
+                    <TableCell className={right}>{s.acd > 0 ? acdNum(s.acd) : ZERO}</TableCell>
                     <TableCell className={right}>{mnNum(s.sp)}</TableCell>
                     <TableCell className={cn(right, "font-medium text-gray-900")}>{pctText(s.sov)}</TableCell>
                     <TableCell className={right}>{pctText(s.soe)}</TableCell>

@@ -8,7 +8,7 @@ import { openWorkbook, type Workbook } from "@/lib/ingest/workbook";
 import { normName } from "@/lib/names-normal";
 import { formatMn } from "./fy-spend";
 import {
-  acdText, atlHref, atlSubtitle, atlView, bdtText, cardNotes, grpChartSub, grpEmptyText, grpText as grpLabel, mnNum, noDataText, notOnAirText, parseAtlParams,
+  acdNum, acdText, atlHref, atlSubtitle, atlView, bdtText, cardNotes, grpChartSub, grpEmptyText, grpText as grpLabel, mnNum, noDataText, notOnAirText, parseAtlParams,
   pctText as sovText, rankingTitle, sovLineText, sovPlot, wholePct, type AtlParams, type AtlSource,
 } from "./atl";
 
@@ -192,6 +192,32 @@ describe("atlView: overview", () => {
   it("a single own row keeps his CPRP cell", () => {
     // Pure Masala alone: his cell 10,000, while spend ÷ NGRP would be 6,000
     expect(detail({ cat: "spice", focus: "Pure Masala" }).cards!.cprp).toBe(10000);
+  });
+  it("a single own row with his CPRP cell empty but spend and NGRP on air uses spend ÷ NGRP, his own definition", () => {
+    // Spice-like: two variants on air in Sep'26 (combined, spend ÷ NGRP); in Oct'26 only Pure Masala, his CPRP cell blank
+    const spice = cat("ACI Pure Spices", ["Pure Masala", "Pure Halim"], ["Pure Masala", "Radhuni", "Pure Halim"], {
+      "2026-09": [
+        row("Pure Masala", { grp: 30, ngrp: 50, sp: 300_000, sov: 0.5, cprp: 6000 }),
+        row("Pure Halim", { grp: 10, ngrp: 30, sp: 100_000, sov: 0.5, cprp: 3333 }),
+      ],
+      "2026-10": [
+        row("Pure Masala", { grp: 30, ngrp: 40, sp: 300_000, sov: 0.4, cprp: 0 }),
+        row("Radhuni", { grp: 50, ngrp: 60, sp: 500_000, sov: 0.6, cprp: 8333 }),
+        row("Pure Halim", { grp: 0, ngrp: 0, sp: 0 }),
+      ],
+    });
+    const mk = (p: Partial<AtlParams>) => atlView({ sources: [{ slug: "spice", data: spice, fileName: null }], catalog: CATALOG, business: null, params: P(p) });
+    expect(mk({ month: "2026-09" }).overview.rows[0].own!.cprp).toBe(5000); // 400,000 ÷ 80
+    expect(mk({}).overview.rows[0].own!.cprp).toBe(7500); // 300,000 ÷ 40, not 0
+    expect(mk({}).detail!.cards!.cprp).toBe(7500);
+    // spend without NGRP, or NGRP without spend, stays 0 (shown "–")
+    const thin = (o: Partial<AtlRow>) => atlView({
+      sources: [{ slug: "freedom", data: cat("Freedom", ["Freedom"], ["Freedom"], { "2026-10": [row("Freedom", { grp: 5, sov: 1, ...o })] }), fileName: null }],
+      catalog: CATALOG, business: null, params: P(),
+    }).overview.rows[0].own!.cprp;
+    expect(thin({ sp: 100_000, ngrp: 0 })).toBe(0);
+    expect(thin({ sp: 0, ngrp: 5 })).toBe(0);
+    expect(thin({ sp: 100_000, ngrp: 5, cprp: 12_345 })).toBe(12_345); // his cell, when he filled it
   });
   it("combined CPRP is 0 when NGRP is 0, ACD 0 when GRP is 0", () => {
     const zero = cat("Z", ["A", "B"], ["A", "B"], { "2026-10": [row("A", { sp: 100, sov: 0.5, acd: 10 }), row("B", { sp: 100, sov: 0.5, acd: 20 })] });
@@ -397,6 +423,9 @@ describe("atl display text", () => {
     expect([sovText(0.2345), sovText(0.25), sovText(1), sovText(0)]).toEqual(["23.5%", "25.0%", "100.0%", "0.0%"]);
     expect([wholePct(0.456), wholePct(0.5), wholePct(1)]).toEqual(["46%", "50%", "100%"]);
     expect([acdText(17.5), acdText(10)]).toEqual(["17.5 s", "10.0 s"]);
+    // ACD without the unit (the set table's column names it), rounded half up as stored: 1.45 is 1.4499… in binary
+    expect([acdNum(17.5), acdNum(10), acdNum(1.45), acdNum(0.04)]).toEqual(["17.5", "10.0", "1.5", "0.0"]);
+    expect(acdText(1.45)).toBe("1.5 s");
   });
   it("header subline names the category count", () => {
     expect(atlSubtitle(13)).toBe("TV competitive monitoring across 13 categories · GRP, spend, share of voice (SOV) and share of spend (SOE)");
@@ -458,6 +487,10 @@ describe("sovPlot", () => {
     const many = sovPlot([{ name: "A", tone: "focus", points: Array.from({ length: 16 }, (_, i) => ({ label: `m${i}`, sov: 0.42 })) }]);
     expect(many.top).toBe(0.5);
     expect(many.width).toBe(16 * 48);
+  });
+  it("min width: three quarters of the natural width, so a short history fits a phone and a long one scrolls", () => {
+    expect(sovPlot(detail().sovLines).minWidth).toBe(240);
+    expect(sovPlot([{ name: "A", tone: "focus", points: Array.from({ length: 16 }, (_, i) => ({ label: `m${i}`, sov: 0.4 })) }]).minWidth).toBe(576);
   });
   it("no points: an empty plot", () => {
     expect(sovPlot([{ name: "A", tone: "focus", points: [] }]).lines[0].points).toBe("");
