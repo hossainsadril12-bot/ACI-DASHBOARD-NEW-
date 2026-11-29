@@ -7,8 +7,9 @@ import { formatMn } from "@/lib/pages/fy-spend";
 import { r6, sum, tidy } from "@/lib/pages/numbers";
 
 // 5.1 Billing Overview and 5.2 Vendor Statement: the billing dataset's cleaned lines (`bl`) as the pages' numbers.
-// Pure; the pages only render this. Units: cards, charts, the 5.1 tables and the All vendors list are BDT Mn;
-// the 5.2 statement is BDT. Values stay unrounded; rounding happens in the text helpers or the page.
+// 5.3 Media Billing Data Sheet: the raw sheet (`br`) as it is. Pure; the pages only render this. Units: cards,
+// charts, the 5.1 tables and the All vendors list are BDT Mn; the 5.2 statement and the 5.3 sheet are BDT.
+// Values stay unrounded; rounding happens in the text helpers or the page.
 
 /** The `bl` columns, as readBilling writes each cleaned, de-duplicated line. Amounts are whole BDT. */
 export const BL = {
@@ -54,18 +55,37 @@ const str = (sp: SearchParams, k: string) => (typeof sp[k] === "string" ? (sp[k]
 /** The 5.1 and 5.2 address parameters, allowlisted by shape: strings only; `fy` is "all" or a 4-digit start year.
  *  The views then check that the FY and the vendor are in view. */
 export function parseBillingParams(sp: SearchParams): BillingParams {
-  const fy = str(sp, "fy"), vendor = tidy(str(sp, "vendor"));
-  return {
-    fy: fy === "all" ? "all" : /^\d{4}$/.test(fy) ? Number(fy) : null,
-    vendor: vendor && vendor.length <= MAX_VENDOR ? vendor : null,
-  };
+  const vendor = tidy(str(sp, "vendor"));
+  return { fy: parseFy(sp), vendor: vendor && vendor.length <= MAX_VENDOR ? vendor : null };
 }
+
+const MAX_SEARCH = 100;
+/** The `q` search text: a trimmed string of 1 to 100 characters, else none. */
+export function parseSearch(sp: SearchParams): string | null {
+  const q = str(sp, "q").trim();
+  return q && q.length <= MAX_SEARCH ? q : null;
+}
+/** The asked FY: "all" or a 4-digit start year, else none (the default). */
+export function parseFy(sp: SearchParams): FyChoice | null {
+  const fy = str(sp, "fy");
+  return fy === "all" ? "all" : /^\d{4}$/.test(fy) ? Number(fy) : null;
+}
+/** A "1" switch such as `unbilled=1` or `all=1`. */
+export const parseFlag = (sp: SearchParams, k: string): boolean => str(sp, k) === "1";
+/** Plain, case-insensitive substring search over the given texts; never a pattern. No search keeps everything. */
+export function matchesSearch(q: string | null, texts: string[]): boolean {
+  if (!q) return true;
+  const needle = q.toLowerCase();
+  return texts.some((t) => t.toLowerCase().includes(needle));
+}
+/** "k=v&k=v" with each value encoded. */
+export const query = (pairs: [string, string][]): string => pairs.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
 
 /** A billing page address: fy, then the vendor, encoded. */
 export function billingHref(path: "/billing/overview" | "/billing/vendors", p: { fy: FyChoice; vendor?: string | null }): string {
   const pairs: [string, string][] = [["fy", String(p.fy)]];
   if (p.vendor) pairs.push(["vendor", p.vendor]);
-  return `${path}?${pairs.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&")}`;
+  return `${path}?${query(pairs)}`;
 }
 
 // ---- FY ------------------------------------------------------------------------------------------------------------
@@ -86,7 +106,7 @@ export const fyOptions = (years: number[]): { value: string; label: string }[] =
   [{ value: "all", label: fyLabel("all") }, ...years.map((y) => ({ value: String(y), label: fyLabel(y) }))];
 
 /** The asked FY when it is "all" or in the data; else the newest FY in the data (All years when there is none). */
-function resolveFy(asked: FyChoice | null, years: number[]): FyChoice {
+export function resolveFy(asked: FyChoice | null, years: number[]): FyChoice {
   if (asked === "all" || (asked !== null && years.includes(asked))) return asked;
   return years[0] ?? "all";
 }
@@ -285,6 +305,124 @@ export function vendorStatement(input: BillingInput): VendorView {
   };
 }
 
+// ---- 5.3 Media Billing Data Sheet ----------------------------------------------------------------------------------
+
+/** The `br.r` columns: his 22 Master columns as readBilling keeps them, then the reader's two hidden fields. */
+export const RAW = {
+  SL: 0, VENDOR: 1, BIZ: 2, BRAND: 3, MONTH_TEXT: 4, MEDIA: 5, PO: 6, PO_EX_VAT: 7, PO_AMOUNT: 8, INVOICE: 9, BILLED: 10, NET_BILL: 11,
+  ASF: 12, REMIT_TAX: 13, ADD_COST: 14, VAT: 15, UNBILLED: 16, CHALAN: 17, BILL_QTY: 18, CHEQUE: 19, REMARKS: 20, LOCATION: 21,
+  BIZ_GROUP: 22, // his fixed grouping; not used (the catalog decides)
+  MONTH: 23, // "YYYY-MM", or null when the month text can't be read
+} as const;
+const SHEET_COLS = 22;
+/** The 9 amount columns: right-aligned, grouped, and totalled. */
+export const SHEET_NUMBER_COLUMNS: readonly number[] = [RAW.PO_EX_VAT, RAW.PO_AMOUNT, RAW.BILLED, RAW.NET_BILL, RAW.ASF, RAW.REMIT_TAX, RAW.ADD_COST, RAW.VAT, RAW.UNBILLED];
+export const SHEET_ROWS = 100;
+
+export type SheetKind = "number" | "percent" | "wrap" | "text";
+const sheetKind = (i: number): SheetKind =>
+  SHEET_NUMBER_COLUMNS.includes(i) ? "number" : i === RAW.BILL_QTY ? "percent" : i === RAW.REMARKS || i === RAW.LOCATION ? "wrap" : "text";
+
+export type SheetParams = { fy: FyChoice | null; q: string | null; unbilled: boolean; all: boolean };
+export function parseSheetParams(sp: SearchParams): SheetParams {
+  return { fy: parseFy(sp), q: parseSearch(sp), unbilled: parseFlag(sp, "unbilled"), all: parseFlag(sp, "all") };
+}
+/** The 5.3 address: fy, then the search, unbilled=1 and all=1 when set. */
+export function sheetHref(p: { fy: FyChoice; q?: string | null; unbilled?: boolean; all?: boolean }): string {
+  const pairs: [string, string][] = [["fy", String(p.fy)]];
+  if (p.q) pairs.push(["q", p.q]);
+  if (p.unbilled) pairs.push(["unbilled", "1"]);
+  if (p.all) pairs.push(["all", "1"]);
+  return `/billing/sheet?${query(pairs)}`;
+}
+
+type RawCell = BillingData["br"]["r"][number][number];
+/** A number without "-0"; up to 2 decimals unless `fixed` asks for exactly that many. */
+function grouped(n: number, max: number, fixed = false): string {
+  const t = n.toLocaleString("en-US", { minimumFractionDigits: fixed ? max : 0, maximumFractionDigits: max });
+  return /^-[0.,]+$/.test(t) ? t.slice(1) : t;
+}
+/** One sheet cell as shown: amounts grouped with up to 2 decimals, Bill qty as a 1-decimal percent, text as his text,
+ *  empty cells blank. Text in an amount column (his "-") stays as it is. */
+export function sheetCell(c: RawCell, kind: SheetKind): string {
+  if (c == null) return "";
+  if (typeof c !== "number") return String(c);
+  if (kind === "number") return grouped(c, 2);
+  if (kind === "percent") return `${grouped(c * 100, 1, true)}%`;
+  return String(c);
+}
+
+export type SheetView = {
+  fy: FyChoice;
+  fyLabel: string;
+  fyOptions: { value: string; label: string }[];
+  q: string;
+  unbilled: boolean;
+  all: boolean;
+  columns: { heading: string; kind: SheetKind }[];
+  /** The lines shown, 22 cell texts each, in the sheet's order. */
+  rows: string[][];
+  /** One per column: the sum of the numeric cells of every matching line under the 9 amount columns, else null. BDT. */
+  totals: (number | null)[];
+  shown: number;
+  matched: number;
+  empty: boolean;
+};
+export type SheetInput = { br: BillingData["br"]; businessOf: BusinessOf; brandOf: BrandOf; business: Business; params: SheetParams };
+
+const monthOfRaw = (r: RawCell[]): string | null => (typeof r[RAW.MONTH] === "string" && r[RAW.MONTH] ? (r[RAW.MONTH] as string) : null);
+
+export function billingSheet(input: SheetInput): SheetView {
+  const { br, params } = input;
+  const ys = new Set<number>();
+  for (const r of br.r) { const m = monthOfRaw(r); if (m) ys.add(fyOfMonth(m)); }
+  const years = [...ys].sort((a, b) => b - a);
+  const fy = resolveFy(params.fy, years);
+  const columns = Array.from({ length: SHEET_COLS }, (_, i) => ({ heading: br.h[i] ?? "", kind: sheetKind(i) }));
+
+  const matched: RawCell[][] = [];
+  for (const r of br.r) {
+    const rawBiz = text(r[RAW.BIZ]);
+    const biz = input.businessOf(rawBiz);
+    if (input.business && biz?.slug !== input.business.slug) continue;
+    const month = monthOfRaw(r);
+    if (fy !== "all" && (!month || fyOfMonth(month) !== fy)) continue;
+    const u = r[RAW.UNBILLED];
+    if (params.unbilled && !(typeof u === "number" && u > 0)) continue;
+    const rawBrand = text(r[RAW.BRAND]);
+    const brand = rawBrand ? input.brandOf(rawBrand)?.name ?? rawBrand : "";
+    const shown = r.slice(0, SHEET_COLS);
+    shown[RAW.BIZ] = biz?.name ?? rawBiz;
+    shown[RAW.BRAND] = brand;
+    const searched = [RAW.VENDOR, RAW.MEDIA, RAW.PO, RAW.INVOICE, RAW.REMARKS, RAW.LOCATION].map((i) => text(r[i]));
+    if (!matchesSearch(params.q, [...searched, rawBrand, brand])) continue;
+    matched.push(shown);
+  }
+  const totals = columns.map((c, i) => (c.kind === "number" ? sum(matched.map((r) => (typeof r[i] === "number" && isFinite(r[i]) ? (r[i] as number) : 0))) : null));
+  const page = params.all ? matched : matched.slice(0, SHEET_ROWS);
+  return {
+    fy,
+    fyLabel: fyLabel(fy),
+    fyOptions: fyOptions(years),
+    q: params.q ?? "",
+    unbilled: params.unbilled,
+    all: params.all,
+    columns,
+    rows: page.map((r) => r.map((c, i) => sheetCell(c, columns[i].kind))),
+    totals,
+    shown: page.length,
+    matched: matched.length,
+    empty: matched.length === 0,
+  };
+}
+
+export const SHEET_TOTALS_LABEL = "Column totals (as in the sheet)";
+export const SHEET_NOTE = "Column totals add the sheet as it is. Where one bill covers several brands, or one PO is billed in parts, the sheet repeats the amount on each row; 5.1 and 5.2 count those once.";
+export const sheetCaption = (v: SheetView): string => `Same order as the sheet · ${v.shown} of ${v.matched} lines shown`;
+/** The paging button: "Show all N lines", "Show first 100", or none when every line fits. */
+export const sheetMoreText = (v: SheetView): string | null =>
+  v.matched <= SHEET_ROWS ? null : v.all ? `Show first ${SHEET_ROWS}` : `Show all ${v.matched} lines`;
+
 // ---- Page text: the copy the components print, kept here so it is tested once. ----
 
 export const BILLING_NOTE = "One bill covering several brands is split equally across them, and one PO billed through several invoices counts its PO value once.";
@@ -292,7 +430,8 @@ export const NO_UNBILLED = "No unbilled balance.";
 export const TABLE_EMPTY = "No billing lines for these filters.";
 export const VENDOR_EMPTY = "No vendor activity for these filters.";
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** "1 line", "2 lines". */
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** A whole percent, or the dash when there is no base. */
 export const pctText = (p: number | null): string => (p === null ? ZERO : `${p}%`);
 /** A BDT Mn figure with no unit; same rounding as formatMn. */

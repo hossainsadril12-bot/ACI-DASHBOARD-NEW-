@@ -1,0 +1,182 @@
+import type { BillboardData, BillboardRow } from "@/lib/ingest/readers/billboard";
+import { dayLabel } from "@/lib/month";
+import {
+  fyLabel, fyOfMonth, fyOptions, matchesSearch, parseFlag, parseFy, parseSearch, plural, query, resolveFy,
+  type BrandOf, type Business, type BusinessOf, type CardText, type FyChoice,
+} from "@/lib/pages/billing";
+import { formatMn } from "@/lib/pages/fy-spend";
+import { r6, sum, tidy } from "@/lib/pages/numbers";
+
+// 5.4 OOH Media Bill Details: the billboard bills (`readBillboard`, or Manual Entry's edits) as the page's numbers.
+// Pure; the page only renders this. Units: cards and charts are BDT Mn; the statement is BDT. A bill's FY is its
+// submit date's. Cards and charts follow the FY and Business only; the status chip and the search narrow the statement.
+
+export const PAID = "Payment Done";
+export const OOH_ROWS = 60;
+const MAX_STATUS = 60;
+
+type SearchParams = Record<string, string | string[] | undefined>;
+
+/** `status` is "all", "open" or a legend status; the view checks it against the legend. */
+export type OohParams = { fy: FyChoice | null; q: string | null; status: string | null; all: boolean };
+export function parseOohParams(sp: SearchParams): OohParams {
+  const status = typeof sp.status === "string" ? sp.status.trim() : "";
+  return { fy: parseFy(sp), q: parseSearch(sp), status: status && status.length <= MAX_STATUS ? status : null, all: parseFlag(sp, "all") };
+}
+/** The 5.4 address: fy, then the search, the status (left out when All) and all=1. */
+export function oohHref(p: { fy: FyChoice; q?: string | null; status?: string | null; all?: boolean }): string {
+  const pairs: [string, string][] = [["fy", String(p.fy)]];
+  if (p.q) pairs.push(["q", p.q]);
+  if (p.status && p.status !== "all") pairs.push(["status", p.status]);
+  if (p.all) pairs.push(["all", "1"]);
+  return `/billing/ooh?${query(pairs)}`;
+}
+
+/** A date as "1 Jan 2025"; his original text (shown grey) when it could not be read; blank when there is none. */
+export type OohDate = { text: string; unread: boolean };
+export type OohRow = {
+  sl: number; vendor: string; po: string; bill: string; poAmount: number; billAmount: number; diff: number;
+  start: OohDate; end: OohDate; check: boolean; business: string; brand: string; submit: OohDate; payReq: OohDate;
+  billNote: string; cheque: string; location: string; comments: string; status: string; paid: boolean;
+};
+export type OohCards = {
+  bills: number; open: number;
+  /** BDT Mn. */
+  po: number; billed: number; paid: number; awaiting: number; balance: number;
+  /** The statuses of the bills not yet paid: legend order, then any other in first-seen order. */
+  awaitingStatuses: string[];
+};
+export type OohChip = { value: string; label: string; count: number; active: boolean };
+export type OohView = {
+  fy: FyChoice;
+  fyLabel: string;
+  fyOptions: { value: string; label: string }[];
+  q: string;
+  status: string;
+  all: boolean;
+  cards: OohCards;
+  /** BDT Mn; one per legend status, in legend order. */
+  byStatus: { status: string; amount: number; count: number; label: string }[];
+  /** BDT Mn; largest total first. */
+  byVendor: { name: string; paid: number; awaiting: number; total: number }[];
+  chips: OohChip[];
+  /** The bills shown, newest first. */
+  rows: OohRow[];
+  /** BDT; every bill matching the filters, chip and search. */
+  total: { bills: number; poAmount: number; billAmount: number; diff: number };
+  shown: number;
+  matched: number;
+  empty: boolean;
+};
+export type OohInput = { data: BillboardData; businessOf: BusinessOf; brandOf: BrandOf; business: Business; params: OohParams };
+
+const mn = (bdt: number) => r6(bdt / 1e6);
+const byName = new Intl.Collator("en");
+const cellText = (c: unknown): string => (c == null ? "" : tidy(String(c)));
+const isPaid = (b: BillboardRow) => b.status === PAID;
+function shownDate(iso: string | null, raw: string | null): OohDate {
+  if (iso) return { text: dayLabel(new Date(`${iso}T00:00:00Z`)), unread: false };
+  return raw ? { text: raw, unread: true } : { text: "", unread: false };
+}
+
+export function oohBills(input: OohInput): OohView {
+  const { data, params } = input;
+  const ys = new Set<number>();
+  for (const b of data.rows) if (b.sb) ys.add(fyOfMonth(b.sb.slice(0, 7)));
+  const years = [...ys].sort((a, b) => b - a);
+  const fy = resolveFy(params.fy, years);
+  const legend = data.legend;
+  const status = params.status === "open" || (params.status !== null && legend.includes(params.status)) ? params.status : "all";
+
+  // The bills in the FY and the Business filter: what the cards, charts and chip counts add.
+  const inView = data.rows.filter((b) => {
+    if (input.business && input.businessOf(cellText(b.biz))?.slug !== input.business.slug) return false;
+    return fy === "all" || (!!b.sb && fyOfMonth(b.sb.slice(0, 7)) === fy);
+  });
+  const open = inView.filter((b) => !isPaid(b));
+  const amount = (bs: BillboardRow[]) => sum(bs.map((b) => b.ba));
+  const others = [...new Set(open.map((b) => b.status))].filter((s) => !legend.includes(s));
+  const cards: OohCards = {
+    bills: inView.length, open: open.length,
+    po: mn(sum(inView.map((b) => b.poa))), billed: mn(amount(inView)), paid: mn(amount(inView.filter(isPaid))), awaiting: mn(amount(open)),
+    balance: mn(sum(inView.map((b) => b.diff))),
+    awaitingStatuses: [...legend.filter((s) => open.some((b) => b.status === s)), ...others],
+  };
+  const byStatus = legend.map((s) => {
+    const g = inView.filter((b) => b.status === s);
+    return { status: s, amount: mn(amount(g)), count: g.length, label: `${formatMn(mn(amount(g)))} · ${g.length}` };
+  });
+  const vendors = new Map<string, { paid: number; awaiting: number }>();
+  for (const b of inView) {
+    const name = cellText(b.v), v = vendors.get(name) ?? { paid: 0, awaiting: 0 };
+    if (isPaid(b)) v.paid += b.ba; else v.awaiting += b.ba;
+    vendors.set(name, v);
+  }
+  const byVendor = [...vendors].map(([name, v]) => ({ name, paid: mn(v.paid), awaiting: mn(v.awaiting), total: mn(v.paid + v.awaiting) }))
+    .sort((a, b) => b.total - a.total || byName.compare(a.name, b.name));
+  const count = (s: string) => (s === "all" ? inView.length : s === "open" ? open.length : inView.filter((b) => b.status === s).length);
+  const chips: OohChip[] = [
+    { value: "all", label: "All", count: count("all"), active: status === "all" },
+    { value: "open", label: "Not yet paid", count: count("open"), active: status === "open" },
+    ...legend.map((s) => ({ value: s, label: `${s} (${count(s)})`, count: count(s), active: status === s })),
+  ];
+
+  const matched = inView
+    .filter((b) => (status === "all" ? true : status === "open" ? !isPaid(b) : b.status === status))
+    .map((b) => {
+      const rawBrand = cellText(b.b), rawBiz = cellText(b.biz);
+      return { b, rawBrand, brand: rawBrand ? input.brandOf(rawBrand)?.name ?? rawBrand : "", business: input.businessOf(rawBiz)?.name ?? rawBiz };
+    })
+    .filter((x) => matchesSearch(params.q, [x.b.v, x.b.po, x.b.bill, x.rawBrand, x.brand, x.b.loc, x.b.cm].map(cellText)))
+    .sort((x, y) => y.b.sl - x.b.sl);
+  const page = params.all ? matched : matched.slice(0, OOH_ROWS);
+  const rows: OohRow[] = page.map(({ b, brand, business }) => ({
+    sl: b.sl, vendor: cellText(b.v), po: cellText(b.po), bill: cellText(b.bill), poAmount: b.poa, billAmount: b.ba, diff: b.diff,
+    start: shownDate(b.st, b.stR), end: shownDate(b.en, b.enR), check: !!(b.st && b.en && b.en < b.st), business, brand,
+    submit: shownDate(b.sb, null), payReq: shownDate(b.pr, null), billNote: cellText(b.billc), cheque: cellText(b.chq),
+    location: cellText(b.loc), comments: cellText(b.cm), status: b.status, paid: isPaid(b),
+  }));
+  const ms = matched.map((x) => x.b);
+  return {
+    fy,
+    fyLabel: fyLabel(fy),
+    fyOptions: fyOptions(years),
+    q: params.q ?? "",
+    status,
+    all: params.all,
+    cards,
+    byStatus,
+    byVendor,
+    chips,
+    rows,
+    total: { bills: ms.length, poAmount: sum(ms.map((b) => b.poa)), billAmount: amount(ms), diff: sum(ms.map((b) => b.diff)) },
+    shown: page.length,
+    matched: ms.length,
+    empty: ms.length === 0,
+  };
+}
+
+// ---- Page text: the copy the components print, kept here so it is tested once. ----
+
+export const OOH_HEADINGS: readonly string[] = [
+  "SL", "Name of the Media/ Vendor", "Purchase Order", "Bill No", "PO Amount", "Bill Amount", "Bill Difference", "Start Date", "End Date", "Business", "Brand",
+  "Submit Date", "Payment Request Date", "Bill", "Cheque", "Location", "Comments", "Status",
+];
+export const OOH_EMPTY = "No bills for these filters.";
+export const CHECK_TIP = "End date is before start date in the sheet";
+export const oohCaption = (v: OohView): string => `Same columns as the sheet · newest first · ${v.shown} of ${v.matched} bills`;
+/** The paging button: "Show all N bills", "Show first 60", or none when every bill fits. */
+export const oohMoreText = (v: OohView): string | null =>
+  v.matched <= OOH_ROWS ? null : v.all ? `Show first ${OOH_ROWS}` : `Show all ${v.matched} bills`;
+export const oohTotalLabel = (n: number): string => `Total (${plural(n, "bill", "bills")})`;
+
+export function oohCards(v: OohView): CardText[] {
+  const c = v.cards;
+  return [
+    { key: "bills", label: "Bills", text: String(c.bills), note: `${c.open} not yet paid` },
+    { key: "po", label: "PO amount", mn: c.po, note: "for these bills" },
+    { key: "bill", label: "Bill amount", mn: c.billed, note: `Paid ${formatMn(c.paid)}` },
+    { key: "awaiting", label: "Awaiting payment", mn: c.awaiting, note: c.open ? `${plural(c.open, "bill", "bills")} · ${c.awaitingStatuses.join(", ")}` : "none" },
+    { key: "balance", label: "PO balance after these bills", mn: c.balance, note: "Bill Difference column" },
+  ];
+}
