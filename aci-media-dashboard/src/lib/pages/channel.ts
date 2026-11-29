@@ -1,5 +1,6 @@
 import type { ChannelSheet } from "@/lib/ingest/readers/channel";
 import { fyMonthLabels, fyName, type ChannelKey } from "@/lib/manual/rules";
+import { dayLabel } from "@/lib/month";
 import { formatMn } from "@/lib/pages/fy-spend";
 import { r6, sum } from "@/lib/pages/numbers";
 
@@ -120,8 +121,7 @@ export const ZERO = "–"; // the single-character marker for a 0 in a reported 
 export const mnNum = (n: number) => formatMn(n).replace(/ BDT Mn$/, "");
 
 /** The publish day in Dhaka: "11 Nov 2026". */
-export const updatedDay = (d: Date): string =>
-  d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dhaka" });
+export const updatedDay = (d: Date): string => dayLabel(d);
 
 /** "TV spend by channel · FY 2026-27 · BDT · updated 11 Nov 2026". */
 export function channelSubline(key: ChannelKey, fyLabel: string, createdAt: Date): string {
@@ -165,6 +165,12 @@ export const shareText = (s: ChannelView["share"][number]): string => `${s.name}
 export function barScale(values: number[]): number[] {
   const max = Math.max(0, ...values);
   return values.map((x) => (max && x > 0 ? r6((x / max) * 100) : 0));
+}
+
+/** Accent strength (percent, 1 decimal) of a month cell: 8% plus up to 55% by its share of the biggest cell; null for blank, 0 or no max. */
+export function tintPct(v: number | null, maxCell: number): number | null {
+  if (!maxCell || v === null || v <= 0) return null;
+  return Math.round((0.08 + (0.55 * v) / maxCell) * 1000) / 10;
 }
 
 /** The table footnote, only when his sheet has notes. */

@@ -18,6 +18,9 @@ describe("dataUpdatedLine", () => {
     ]);
     expect(line).toBe("Data updated: ATL 21 Oct 2026 · FY spend 27 Oct 2026 · channel cost 11 Nov 2026");
   });
+  it("writes September as Sep", () => {
+    expect(dataUpdatedLine([v("fy", "fy", "2026-09-03T05:00:00Z")])).toBe("Data updated: FY spend 3 Sep 2026");
+  });
   it("ignores kinds it does not know", () => {
     expect(dataUpdatedLine([v("spend", "spend", "2026-10-01T05:00:00Z")])).toBeNull();
   });

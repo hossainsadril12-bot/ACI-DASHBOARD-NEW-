@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { cellText, footnoteText, formatBdt, mnNum, pctText, ZERO, type ChannelView } from "@/lib/pages/channel";
+import { cellText, footnoteText, formatBdt, mnNum, pctText, tintPct, ZERO, type ChannelView } from "@/lib/pages/channel";
 import { cn } from "@/lib/utils";
 
 // The row by month table of 4.1 to 4.3, laid out like his sheet. Only maps the view to markup: every figure comes from channelView.
@@ -14,9 +14,8 @@ const right = "text-right tabular-nums";
 
 /** Accent tint for a month cell: stronger with the value, relative to the biggest cell on screen (as on 3.2). */
 function tint(v: number | null, maxCell: number): CSSProperties | undefined {
-  if (!maxCell || v === null || v <= 0) return undefined;
-  const alpha = 0.08 + (0.55 * v) / maxCell;
-  return { backgroundColor: `color-mix(in oklab, var(--primary) ${(alpha * 100).toFixed(1)}%, transparent)` };
+  const pct = tintPct(v, maxCell);
+  return pct === null ? undefined : { backgroundColor: `color-mix(in oklab, var(--primary) ${pct.toFixed(1)}%, transparent)` };
 }
 
 function Months({ m, maxCell }: { m: (number | null)[]; maxCell?: number }) {
@@ -58,8 +57,8 @@ export function ChannelTable({ view, noun }: { view: ChannelView; noun: string }
                 <TableCell className={cn(nameCol, "bg-white text-gray-900 group-hover:bg-gray-50")}>{r.name}</TableCell>
                 <Months m={r.m} maxCell={view.maxCell} />
                 <TableCell className={cn(right, "font-semibold text-gray-900")}>{r.total === 0 ? ZERO : formatBdt(r.total)}</TableCell>
-                <TableCell className={right}>{pctText(r.pct)}</TableCell>
-                <TableCell className={right}>{mnNum(r.mn)}</TableCell>
+                <TableCell className={right}>{r.total === 0 ? ZERO : pctText(r.pct)}</TableCell>
+                <TableCell className={right}>{r.total === 0 ? ZERO : mnNum(r.mn)}</TableCell>
               </TableRow>
             ))}
             <TableRow data-testid="ch-total-row" className="bg-gray-200 font-semibold hover:bg-gray-200">

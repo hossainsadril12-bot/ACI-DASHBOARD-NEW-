@@ -42,7 +42,7 @@ describe("ChannelBody: cards", () => {
   it("no spend yet: zero, no month, no top row, and no charts", () => {
     const html = body(NONE);
     expect(card(html, "ch-card-fytd")).toBe("FY spend to date 0.00 BDT Mn No spend yet");
-    expect(card(html, "ch-card-last")).toBe("Last month spend –");
+    expect(card(html, "ch-card-last")).toBe("Last month spend 0.00 BDT Mn");
     expect(card(html, "ch-card-count")).toBe("Channels with spend 0 of 2 listed");
     expect(card(html, "ch-card-top").split(" Channel × month")[0]).toBe("Top channel –"); // the table card follows: no charts
     expect(html).not.toContain("ch-chart-monthly");

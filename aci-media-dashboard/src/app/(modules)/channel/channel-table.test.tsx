@@ -45,7 +45,7 @@ describe("ChannelTable", () => {
     const rows = rowsOf(render(), "ch-row").map(cells);
     expect(rows.map((r) => r[1])).toEqual(["Asian TV", "Ghost TV", "Somoy <TV>", "Late"]);
     expect(rows[0]).toEqual(["1", "Asian TV", "100,000", "200,000", "–", "300,000", "", "", "", "", "", "", "", "", "600,000", "16.4%", "0.60"]);
-    expect(rows[1]).toEqual(["2", "Ghost TV", "–", "–", "–", "–", "", "", "", "", "", "", "", "", "–", "0.0%", "0.00"]);
+    expect(rows[1]).toEqual(["2", "Ghost TV", "–", "–", "–", "–", "", "", "", "", "", "", "", "", "–", "–", "–"]);
     expect(rows[2]).toEqual(["3", "Somoy <TV>", "1,000,000", "500,000", "250,000", "1,250,001", "", "", "", "", "", "", "", "", "3,000,001", "82.2%", "3.00"]);
   });
 

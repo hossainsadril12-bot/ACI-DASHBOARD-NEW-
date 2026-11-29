@@ -376,6 +376,7 @@ describe("texts", () => {
   });
   it("shows the time in Dhaka", () => {
     expect(whenDhaka(new Date("2026-11-16T08:05:00Z"))).toBe("16 Nov 2026, 14:05");
+    expect(whenDhaka(new Date("2026-09-03T08:05:00Z"))).toBe("3 Sep 2026, 14:05");
   });
 });
 

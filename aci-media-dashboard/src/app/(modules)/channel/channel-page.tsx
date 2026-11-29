@@ -89,7 +89,7 @@ export function ChannelBody({ sheetKey, view }: { sheetKey: ChannelKey; view: Ch
         <StatCard
           label={view.lastLabel ? `${view.lastLabel} spend` : "Last month spend"}
           testId="ch-card-last"
-          value={cards.last === null ? ZERO : <Amount n={cards.last} />}
+          value={<Amount n={cards.last ?? 0} />}
           note={changeNote(view) ? <Wrap>{changeNote(view)}</Wrap> : undefined}
         />
         <StatCard label={`${page.plural} with spend`} testId="ch-card-count" value={view.withSpend} note={<Wrap>{`of ${view.listed} listed`}</Wrap>} />

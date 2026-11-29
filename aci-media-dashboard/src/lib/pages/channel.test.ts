@@ -5,7 +5,7 @@ import { openWorkbook } from "@/lib/ingest/workbook";
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { xstr } from "@/lib/ingest/cells";
 import { formatMn } from "./fy-spend";
-import { CHANNEL_PAGES, barScale, cellText, changeNote, channelSubline, channelView, columnText, footnoteText, formatBdt, parseRowsParam, pctText, shareText, spanNote, topNote, updatedDay } from "./channel";
+import { CHANNEL_PAGES, barScale, cellText, changeNote, channelSubline, channelView, columnText, footnoteText, formatBdt, parseRowsParam, pctText, tintPct, shareText, spanNote, topNote, updatedDay } from "./channel";
 
 const z = (...v: number[]) => [...v, ...Array(12 - v.length).fill(0)];
 const NULL8 = Array(8).fill(null);
@@ -222,6 +222,7 @@ describe("page text", () => {
   it("the updated date is the publish day in Dhaka", () => {
     expect(updatedDay(new Date("2026-11-11T06:00:00Z"))).toBe("11 Nov 2026");
     expect(updatedDay(new Date("2026-11-10T19:30:00Z"))).toBe("11 Nov 2026"); // 01:30 on the 11th in Dhaka
+    expect(updatedDay(new Date("2026-09-03T06:00:00Z"))).toBe("3 Sep 2026");
   });
   it("the subline names the page, the FY, the unit and the publish day", () => {
     const at = new Date("2026-11-11T06:00:00Z");
@@ -264,6 +265,14 @@ describe("page text", () => {
     expect(barScale([1.1, 0.7, 0.25, 1.6])).toEqual([68.75, 43.75, 15.625, 100]);
     expect(barScale([0, 0])).toEqual([0, 0]);
     expect(barScale([])).toEqual([]);
+  });
+  it("tint strength is 8% plus up to 55% of the biggest cell, to 1 decimal; none for blank, zero or no max", () => {
+    expect(tintPct(100, 100)).toBe(63);
+    expect(tintPct(50, 100)).toBe(35.5);
+    expect(tintPct(1, 3)).toBe(26.3);
+    expect(tintPct(0, 100)).toBeNull();
+    expect(tintPct(null, 100)).toBeNull();
+    expect(tintPct(5, 0)).toBeNull();
   });
   it("the footnote names each row whose sheet Total differs, with its month sum, or is absent", () => {
     expect(footnoteText(all())).toBe(
