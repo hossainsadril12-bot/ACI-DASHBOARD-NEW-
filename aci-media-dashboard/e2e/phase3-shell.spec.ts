@@ -183,6 +183,13 @@ test.describe("viewer", () => {
     await page.getByTestId("ma-role").getByRole("link", { name: "Sign in" }).click();
     await expect(page).toHaveURL(/\/sign-in/);
   });
+  test("sees 1 Home has no data yet, with no upload link", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByText("This page needs the CB Media Spent Report file.")).toBeVisible();
+    await expect(page.getByText("Not uploaded yet. The admin uploads it in Data Entry.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Upload it" })).toHaveCount(0);
+    await expect(page.locator('a[href="/data-entry#card-fy"]')).toHaveCount(0);
+  });
   test("sees the being-built note with no upload link", async ({ page }) => {
     await page.goto("/ooh");
     await expect(page.getByText("This page is being built.").first()).toBeVisible();
