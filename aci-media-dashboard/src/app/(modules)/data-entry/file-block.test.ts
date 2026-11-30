@@ -82,8 +82,16 @@ describe("FileBlock", () => {
     expect(html).toContain("On your list");
     expect(html).toContain("= Salt");
     expect(html).toContain(">New<");
-    expect(html).toContain("bg-emerald-50");
-    expect(html).toContain("bg-orange-50");
+    // Each row and tag carries its light tint and its dark tint on the same element; the tags keep AA text in dark.
+    const classesOf = (tag: string) => [...html.matchAll(new RegExp(`<${tag}[^>]*class="([^"]*)"`, "g"))].map((m) => m[1].split(/\s+/));
+    const badge = (label: string) => html.match(new RegExp(`<span[^>]*class="([^"]*)"[^>]*>${label}</span>`))![1].split(/\s+/);
+    const rowsWith = (light: string) => classesOf("li").filter((c) => c.includes(light));
+    expect(rowsWith("bg-emerald-50").length).toBeGreaterThan(0);
+    for (const c of rowsWith("bg-emerald-50")) expect(c).toContain("dark:bg-emerald-950/40");
+    expect(rowsWith("bg-orange-50").length).toBeGreaterThan(0);
+    for (const c of rowsWith("bg-orange-50")) expect(c).toContain("dark:bg-orange-950/40");
+    expect(badge("On your list")).toEqual(expect.arrayContaining(["bg-emerald-100", "dark:bg-emerald-950/60", "dark:text-emerald-200"]));
+    expect(badge("New")).toEqual(expect.arrayContaining(["bg-orange-100", "dark:bg-orange-950/60", "dark:text-orange-200"]));
     expect(html).toContain(">Add as new</button>"); // one new name: the button names it singly
     expect(html).not.toContain("Add all as new");
   });
@@ -93,6 +101,7 @@ describe("FileBlock", () => {
     }) });
     expect(html).toContain("1 brand already on your list.");
     expect(html).toContain("text-emerald-700");
+    expect(html).toContain("dark:text-emerald-400");
   });
   it("keeps the preview-row test id", () => {
     expect(render()).toContain('data-testid="preview-row"');

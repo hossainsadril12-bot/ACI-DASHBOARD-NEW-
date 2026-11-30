@@ -9,7 +9,7 @@ import { formKey, HiddenFields, SELECT, SHOW } from "../atl/controls";
 // a Search GET form (SearchForm) and keep each other's choices as hidden fields.
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-medium text-gray-600">{label}{children}</label>;
+  return <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-medium text-gray-600 dark:text-muted-foreground">{label}{children}</label>;
 }
 
 export function BillingControls({ path, fy, fyOptions, vendors, vendor, keep = [], fyLabel = "Financial year" }: {
@@ -50,7 +50,7 @@ export function SearchForm({ path, id, q, placeholder, keep }: {
   return (
     <form key={formKey(q, ...keep.map(([k, v]) => `${k}=${v}`))} action={path} role="search" className="flex min-w-0 max-w-full flex-wrap items-end gap-2">
       <HiddenFields pairs={keep} />
-      <div className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-medium text-gray-600">
+      <div className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-medium text-gray-600 dark:text-muted-foreground">
         <label htmlFor={id}>Search</label>
         <input id={id} type="search" name="q" defaultValue={q} maxLength={100} placeholder={placeholder} className={cn(SELECT, "w-72 font-normal")} />
       </div>
@@ -67,7 +67,9 @@ export function LinkGroup({ label, items }: { label: string; items: { key: strin
         <Link key={i.key} href={i.href} prefetch={false} data-testid={i.testId} aria-current={i.active ? "page" : undefined}
           className={cn(
             "inline-flex h-10 items-center rounded-lg border px-3.5 text-sm whitespace-nowrap transition-colors",
-            i.active ? "border-gray-300 bg-gray-100 font-medium text-gray-900" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900",
+            i.active
+              ? "border-gray-300 bg-muted font-medium text-foreground dark:border-input"
+              : "border-border bg-card text-gray-600 hover:bg-gray-50 hover:text-foreground dark:text-muted-foreground dark:hover:bg-muted/50 dark:hover:text-foreground",
           )}>
           {i.label}
         </Link>

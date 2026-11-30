@@ -11,7 +11,7 @@ export function NoDataYet({ fileName, card, admin }: { fileName: string; card: C
       {admin && card ? (
         <Link href={`/data-entry#card-${card}`} className={buttonVariants({ size: "lg" })}>Upload it</Link>
       ) : (
-        !admin && <p className="text-sm text-gray-500">Not uploaded yet. The admin uploads it in Data Entry.</p>
+        !admin && <p className="text-sm text-muted-foreground">Not uploaded yet. The admin uploads it in Data Entry.</p>
       )}
     </EmptyState>
   );

@@ -15,8 +15,8 @@ export function IconAction({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "inline-grid size-9 place-items-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-40",
-        tone === "danger" ? "hover:text-red-600" : "hover:text-gray-900",
+        "inline-grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-40",
+        tone === "danger" ? "hover:text-red-600 dark:hover:text-red-400" : "hover:text-foreground",
       )}
     >
       <Icon className="size-4" aria-hidden />

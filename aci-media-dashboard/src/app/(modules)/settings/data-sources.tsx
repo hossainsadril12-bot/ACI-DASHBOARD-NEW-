@@ -25,17 +25,17 @@ const SQUARE: Record<CardKey, string> = {
 };
 
 const TAG: Record<DataSourceTag, string> = {
-  Uploaded: "bg-gray-100 text-gray-700",
-  "Manual edit": "bg-amber-50 text-amber-800",
-  Empty: "border-gray-300 bg-white text-gray-500",
+  Uploaded: "bg-muted text-gray-700 dark:text-foreground",
+  "Manual edit": "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200",
+  Empty: "border-gray-300 dark:border-input bg-card text-muted-foreground",
 };
 
 /** "Now showing: ..." with only the file name allowed to break anywhere (his names are long runs without spaces). */
 function NowShowing({ row }: { row: DataSourceRow }) {
   const at = row.file === null ? -1 : row.nowShowing.lastIndexOf(`${row.file} · `);
-  if (row.file === null || at < 0) return <p className="text-gray-700">{row.nowShowing}</p>;
+  if (row.file === null || at < 0) return <p className="text-gray-700 dark:text-foreground">{row.nowShowing}</p>;
   return (
-    <p className="text-gray-700">
+    <p className="text-gray-700 dark:text-foreground">
       {row.nowShowing.slice(0, at)}
       <span className="break-all">{row.file}</span>
       {row.nowShowing.slice(at + row.file.length)}
@@ -52,11 +52,11 @@ function Row({ row, admin }: { row: DataSourceRow; admin: boolean }) {
       className="grid grid-cols-[1rem_minmax(0,1fr)] items-start gap-x-3 gap-y-0.5 py-4 first:pt-0 last:pb-0 @md:grid-cols-[1rem_minmax(0,1fr)_auto]"
     >
       <span aria-hidden className={cn("col-start-1 row-start-1 mt-1 size-4 rounded-[4px] @md:mt-0 @md:self-center", SQUARE[row.key])} />
-      <p data-part="name" className="col-start-2 row-start-1 font-semibold text-gray-900 @md:self-center">{row.name}</p>
+      <p data-part="name" className="col-start-2 row-start-1 font-semibold text-foreground @md:self-center">{row.name}</p>
       <div data-part="detail" className="col-start-2 row-start-2 min-w-0 space-y-0.5 @md:col-end-4">
-        <p className="text-gray-500">{row.feeds}</p>
+        <p className="text-muted-foreground">{row.feeds}</p>
         <NowShowing row={row} />
-        {row.loaded && <p className="text-gray-500">{row.loaded}</p>}
+        {row.loaded && <p className="text-muted-foreground">{row.loaded}</p>}
       </div>
       <div data-part="actions" className="col-start-2 row-start-3 mt-1.5 flex flex-wrap items-center gap-2 @md:col-start-3 @md:row-start-1 @md:mt-0 @md:justify-self-end">
         <Badge variant="outline" className={TAG[row.tag]}>{row.tag}</Badge>
@@ -79,7 +79,7 @@ export function DataSourcesBody({ rows, rate, admin }: { rows: DataSourceRow[]; 
           <CardDescription>Update any of these in 6.1 Upload Data or 6.2 Manual Entry</CardDescription>
         </CardHeader>
         <CardContent>
-          <ul className="@container divide-y divide-gray-100">
+          <ul className="@container divide-y divide-gray-100 dark:divide-border">
             {rows.map((r) => <Row key={r.key} row={r} admin={admin} />)}
           </ul>
         </CardContent>
@@ -90,7 +90,7 @@ export function DataSourcesBody({ rows, rate, admin }: { rows: DataSourceRow[]; 
           <CardDescription>Meta, YouTube and TikTok bill in USD; Influencer and Home show it in BDT Mn at this rate</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <p data-testid="ds-rate" className="text-lg font-semibold text-gray-900 tabular-nums">{`BDT ${rateText(rate)} per USD`}</p>
+          <p data-testid="ds-rate" className="text-lg font-semibold text-foreground tabular-nums">{`BDT ${rateText(rate)} per USD`}</p>
           {admin && <RateForm rate={rate} />}
         </CardContent>
       </Card>

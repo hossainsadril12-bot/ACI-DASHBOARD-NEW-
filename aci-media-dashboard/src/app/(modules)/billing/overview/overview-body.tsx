@@ -27,7 +27,7 @@ function BilledChart({ view }: { view: OverviewView }) {
       </CardHeader>
       <CardContent className="space-y-4">
         {view.empty || columns.length === 0 ? (
-          <p className="py-6 text-center text-sm text-gray-500">{TABLE_EMPTY}</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">{TABLE_EMPTY}</p>
         ) : (
           // The columns scroll inside the card only when they cannot fit (a phone), opening on the newest months: the
           // scroller runs right to left, the columns inside left to right. Relative, so the sr-only text is placed
@@ -41,7 +41,7 @@ function BilledChart({ view }: { view: OverviewView }) {
                     <div className="relative h-[200px] w-full max-w-12" aria-hidden>
                       <div className="absolute inset-x-0 bottom-0 flex flex-col-reverse" style={{ height: `${heights[i]}%` }}>
                         {c.total > 0 && (
-                          <span data-testid="bo-column-total" className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs font-semibold whitespace-nowrap text-gray-900 tabular-nums">
+                          <span data-testid="bo-column-total" className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs font-semibold whitespace-nowrap text-foreground tabular-nums">
                             {mnNum(c.total)}
                           </span>
                         )}
@@ -49,7 +49,7 @@ function BilledChart({ view }: { view: OverviewView }) {
                         {c.unbilled > 0 && <div data-part="unbilled" className={cn("w-full shrink-0 last-of-type:rounded-t-[3px]", UNBILLED_BG)} style={{ height: `${share(c.unbilled, parts)}%` }} />}
                       </div>
                     </div>
-                    <span className="text-xs whitespace-nowrap text-gray-500" aria-hidden>{c.label}</span>
+                    <span className="text-xs whitespace-nowrap text-muted-foreground" aria-hidden>{c.label}</span>
                     {/* The drawn column is hidden from screen readers, which read this line instead. */}
                     <span className="sr-only">{chartColumnText(c)}</span>
                   </div>
@@ -58,7 +58,7 @@ function BilledChart({ view }: { view: OverviewView }) {
             </div>
           </div>
         )}
-        <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600">
+        <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600 dark:text-muted-foreground">
           <li className="flex items-center gap-1.5"><span className={cn("size-3 rounded-[3px]", BILLED_BG)} aria-hidden /><span>Billed</span></li>
           <li className="flex items-center gap-1.5"><span className={cn("size-3 rounded-[3px]", UNBILLED_BG)} aria-hidden /><span>Unbilled</span></li>
         </ul>
@@ -80,16 +80,16 @@ function UnbilledChart({ view }: { view: OverviewView }) {
       </CardHeader>
       <CardContent>
         {items.length === 0 ? (
-          <p className="py-6 text-center text-sm text-gray-500">{NO_UNBILLED}</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">{NO_UNBILLED}</p>
         ) : (
           <ul className="space-y-3">
             {items.map((b, i) => (
               <li key={b.name} data-testid="bo-media-bar" title={`Billed ${formatMn(b.billed)}`} className="text-sm">
                 <div className="flex items-center justify-between gap-2" aria-hidden>
-                  <span className="min-w-0 break-words text-gray-700">{b.name}</span>
-                  <span className="shrink-0 font-medium text-gray-900 tabular-nums">{mnNum(b.unbilled)}</span>
+                  <span className="min-w-0 break-words text-gray-700 dark:text-foreground">{b.name}</span>
+                  <span className="shrink-0 font-medium text-foreground tabular-nums">{mnNum(b.unbilled)}</span>
                 </div>
-                <div className="mt-1.5 h-2 rounded-full bg-gray-100" aria-hidden>
+                <div className="mt-1.5 h-2 rounded-full bg-muted" aria-hidden>
                   <div className={cn("h-2 rounded-full", UNBILLED_BG)} style={{ width: `${widths[i]}%` }} />
                 </div>
                 <span className="sr-only">{`${b.name}: ${formatMn(b.unbilled)} unbilled, billed ${formatMn(b.billed)}`}</span>
@@ -111,7 +111,7 @@ function GroupTable({ testId, title, noun, rows }: { testId: string; title: stri
       </CardHeader>
       <CardContent>
         {rows.length === 0 ? (
-          <p className="py-6 text-center text-sm text-gray-500">{TABLE_EMPTY}</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">{TABLE_EMPTY}</p>
         ) : (
           <ScrollTable label={title}>
             <TableHeader>
@@ -126,7 +126,7 @@ function GroupTable({ testId, title, noun, rows }: { testId: string; title: stri
             <TableBody>
               {rows.map((r, i) => (
                 <TableRow key={`${i}-${r.name}`} data-testid="bo-row">
-                  <TableCell className="min-w-28 border-b whitespace-normal text-gray-900">{r.name}</TableCell>
+                  <TableCell className="min-w-28 border-b whitespace-normal text-foreground">{r.name}</TableCell>
                   <TableCell className={cn("border-b", RIGHT)}>{mnNum(r.po)}</TableCell>
                   <TableCell className={cn("border-b", RIGHT)}>{mnNum(r.billed)}</TableCell>
                   <TableCell className={cn("border-b", RIGHT)}>{mnNum(r.unbilled)}</TableCell>
@@ -154,7 +154,7 @@ export function OverviewBody({ view }: { view: OverviewView }) {
         <GroupTable testId="bo-table-media" title="By media" noun="Media" rows={view.byMedia} />
         <GroupTable testId="bo-table-business" title="By business" noun="Business" rows={view.byBusiness} />
       </div>
-      <p className="text-xs text-gray-500">{BILLING_NOTE}</p>
+      <p className="text-xs text-muted-foreground">{BILLING_NOTE}</p>
     </div>
   );
 }

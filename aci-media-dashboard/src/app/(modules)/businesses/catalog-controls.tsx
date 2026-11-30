@@ -61,7 +61,7 @@ function DialogForm({
       <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
       <HiddenFields fields={fields} />
       <div className="grid gap-4">{children}</div>
-      {state.error && <p role="alert" className="text-sm text-red-700">{state.error}</p>}
+      {state.error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{state.error}</p>}
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
         <Button type="submit" disabled={pending}>{submit}</Button>
@@ -78,7 +78,7 @@ export function HideToggle({ action, fields, hidden, name }: { action: Action; f
     <form action={formAction} aria-busy={pending} className="inline-flex flex-col items-end">
       <HiddenFields fields={{ ...fields, hidden: String(!hidden) }} />
       <Button type="submit" size="sm" variant="ghost" disabled={pending} aria-label={`${verb} ${name}`}>{verb}</Button>
-      {state.error && <p role="alert" className="max-w-48 text-right text-xs text-red-700">{state.error}</p>}
+      {state.error && <p role="alert" className="max-w-48 text-right text-xs text-red-700 dark:text-red-400">{state.error}</p>}
     </form>
   );
 }

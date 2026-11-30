@@ -35,8 +35,8 @@ export function ManualEntry({ admin, data }: { admin: boolean; data: ManualEntry
   return (
     <div className="min-w-0 space-y-4">
       {!admin && (
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
-          <Lock className="size-4 shrink-0 text-gray-500" aria-hidden />
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-gray-50 px-4 py-3 text-sm text-gray-700 dark:bg-muted dark:text-foreground">
+          <Lock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           <span>Only the admin can change data. Sign in to edit.</span>
           <Link href="/sign-in" className="font-medium text-primary underline underline-offset-2">Sign in</Link>
         </p>

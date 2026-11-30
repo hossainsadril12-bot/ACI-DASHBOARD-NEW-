@@ -11,14 +11,14 @@ import {
 } from "@/lib/pages/ooh-bills";
 import { cn } from "@/lib/utils";
 import { LinkGroup, SearchForm } from "../billing-controls";
-import { BillingCards, Head, RIGHT, ScrollTable, TOTAL_CELL } from "../billing-parts";
+import { BillingCards, Head, RIGHT, ScrollTable, TOTAL_CELL, TOTAL_ROW } from "../billing-parts";
 
 // The 5.4 body: the Search box, five cards, the status and vendor charts in plain elements, then the statement with its
 // status chips and the footnote. Only maps oohBills to markup; every figure and text comes from the builder, and his
 // text stays React text.
 
 /** A thin outline, so a white or yellow status colour still shows on white. */
-const OUTLINE = "ring-1 ring-inset ring-black/15";
+const OUTLINE = "ring-1 ring-inset ring-black/15 dark:ring-white/25";
 const PAID_BG = "bg-amber-600";
 const AWAITING_BG = "bg-amber-200";
 const bdt = (mn: number) => `${formatBdt(mn * 1e6)} BDT`;
@@ -55,9 +55,9 @@ function StatusChart({ view }: { view: OohView }) {
             <li key={s.status} data-testid="ob-status-bar" title={`${plural(s.count, "bill", "bills")} · ${bdt(s.amount)}`} className="text-sm">
               <div className="flex flex-wrap items-center justify-between gap-x-2" aria-hidden>
                 <StatusTag status={s.status} color={s.color} />
-                <span className="font-medium text-gray-900 tabular-nums">{s.label}</span>
+                <span className="font-medium text-foreground tabular-nums">{s.label}</span>
               </div>
-              <div className="mt-1.5 h-2 rounded-full bg-gray-100" aria-hidden>
+              <div className="mt-1.5 h-2 rounded-full bg-muted" aria-hidden>
                 <div className={cn("h-2 rounded-full", OUTLINE)} style={{ backgroundColor: s.color, width: `${widths[i]}%` }} />
               </div>
               <span className="sr-only">{`${s.status}: ${formatMn(s.amount)}, ${plural(s.count, "bill", "bills")}`}</span>
@@ -82,17 +82,17 @@ function VendorChart({ view }: { view: OohView }) {
       </CardHeader>
       <CardContent>
         {items.length === 0 ? (
-          <p className="py-6 text-center text-sm text-gray-500">{OOH_EMPTY}</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">{OOH_EMPTY}</p>
         ) : (
           // Every vendor up to 15 (the card grows); past that the 12 largest and one Other vendors bar, so no row is cut.
           <ul className="space-y-3">
             {items.map((v, i) => (
               <li key={`${i}-${v.name}`} data-testid="ob-vendor-bar" data-other={v.others ? "" : undefined} title={`Paid ${bdt(v.paid)} · Awaiting payment ${bdt(v.awaiting)}`} className="text-sm">
                 <div className="flex items-center justify-between gap-2" aria-hidden>
-                  <span className="min-w-0 break-words text-gray-700">{v.name}</span>
-                  <span className="shrink-0 font-medium text-gray-900 tabular-nums">{mnNum(v.total)}</span>
+                  <span className="min-w-0 break-words text-gray-700 dark:text-foreground">{v.name}</span>
+                  <span className="shrink-0 font-medium text-foreground tabular-nums">{mnNum(v.total)}</span>
                 </div>
-                <div className="mt-1.5 h-2 rounded-full bg-gray-100" aria-hidden>
+                <div className="mt-1.5 h-2 rounded-full bg-muted" aria-hidden>
                   <div className="flex h-2 overflow-hidden rounded-full" style={{ width: `${widths[i]}%` }}>
                     {v.paid > 0 && <div data-part="paid" className={cn("h-2", PAID_BG)} style={{ width: `${part(v.paid, v.paid + v.awaiting)}%` }} />}
                     {v.awaiting > 0 && <div data-part="awaiting" className={cn("h-2", AWAITING_BG)} style={{ width: `${part(v.awaiting, v.paid + v.awaiting)}%` }} />}
@@ -103,7 +103,7 @@ function VendorChart({ view }: { view: OohView }) {
             ))}
           </ul>
         )}
-        <ul className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600">
+        <ul className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600 dark:text-muted-foreground">
           <li className="flex items-center gap-1.5"><span className={cn("size-3 rounded-[3px]", PAID_BG)} aria-hidden /><span>Paid</span></li>
           <li className="flex items-center gap-1.5"><span className={cn("size-3 rounded-[3px]", AWAITING_BG)} aria-hidden /><span>Awaiting payment</span></li>
         </ul>
@@ -114,15 +114,15 @@ function VendorChart({ view }: { view: OohView }) {
 
 /** A date as "1 Jan 2025", or his original text in grey when it could not be read; a screen reader hears "(as written)". */
 function DateText({ d }: { d: OohDate }) {
-  return d.unread ? <span className="text-gray-500">{d.text}<span className="sr-only"> (as written)</span></span> : <>{d.text}</>;
+  return d.unread ? <span className="text-muted-foreground">{d.text}<span className="sr-only"> (as written)</span></span> : <>{d.text}</>;
 }
 
 function BillRow({ r }: { r: OohRow }) {
   const c = "border-b py-2";
   return (
-    <TableRow data-testid="ob-row" className={cn(!r.paid && "bg-amber-50/60")}>
+    <TableRow data-testid="ob-row" className={cn(!r.paid && "bg-amber-50/60 dark:bg-amber-950/40")}>
       <TableCell className={cn(c, RIGHT)}>{r.sl}</TableCell>
-      <TableCell className={cn(c, "min-w-40 font-semibold whitespace-normal text-gray-900")}>{r.vendor}</TableCell>
+      <TableCell className={cn(c, "min-w-40 font-semibold whitespace-normal text-foreground")}>{r.vendor}</TableCell>
       <TableCell className={c}>{r.po}</TableCell>
       <TableCell className={c}>{r.bill}</TableCell>
       <TableCell className={cn(c, RIGHT)}>{statementCell(r.poAmount)}</TableCell>
@@ -131,7 +131,7 @@ function BillRow({ r }: { r: OohRow }) {
       <TableCell className={c}><DateText d={r.start} /></TableCell>
       <TableCell className={c}>
         <DateText d={r.end} />
-        {r.check && <span title={CHECK_TIP} className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800">check</span>}
+        {r.check && <span title={CHECK_TIP} className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-200">check</span>}
       </TableCell>
       <TableCell className={c}>{r.business}</TableCell>
       <TableCell className={cn(c, "min-w-32 whitespace-normal")}>{r.brand}</TableCell>
@@ -161,7 +161,7 @@ function Statement({ view }: { view: OohView }) {
           key: c.value, label: c.label, active: c.active, href: oohHref({ fy: view.fy, q: view.q, status: c.value, all: view.all }),
         }))} />
         {view.empty ? (
-          <p className="py-6 text-center text-sm text-gray-500">{OOH_EMPTY}</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">{OOH_EMPTY}</p>
         ) : (
           <ScrollTable label={title}>
             <TableHeader>
@@ -171,7 +171,7 @@ function Statement({ view }: { view: OohView }) {
             </TableHeader>
             <TableBody className="text-xs">
               {view.rows.map((r) => <BillRow key={r.sl} r={r} />)}
-              <TableRow data-testid="ob-total-row" className="bg-gray-200 font-semibold text-gray-900 hover:bg-gray-200">
+              <TableRow data-testid="ob-total-row" className={TOTAL_ROW}>
                 <TableCell colSpan={4} className={cn("py-2", TOTAL_CELL)}>{oohTotalLabel(t.bills)}</TableCell>
                 <TableCell className={cn("py-2", TOTAL_CELL, RIGHT)}>{statementCell(t.poAmount)}</TableCell>
                 <TableCell className={cn("py-2", TOTAL_CELL, RIGHT)}>{statementCell(t.billAmount)}</TableCell>
@@ -202,7 +202,7 @@ export function OohBody({ view }: { view: OohView }) {
         <VendorChart view={view} />
       </div>
       <Statement view={view} />
-      <p className="text-xs text-gray-500">{OOH_NOTE}</p>
+      <p className="text-xs text-muted-foreground">{OOH_NOTE}</p>
     </div>
   );
 }

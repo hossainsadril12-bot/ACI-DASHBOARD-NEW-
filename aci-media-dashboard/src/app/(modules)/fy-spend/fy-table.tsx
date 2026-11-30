@@ -9,7 +9,7 @@ const ZERO = "–"; // the single-character empty marker, as in his file and Man
 /** Table cells carry the number only (the unit is in the subline); same rounding rule as formatMn. */
 const num = (n: number) => formatMn(n).replace(/ BDT Mn$/, "");
 
-const sticky = "sticky left-0 z-10 min-w-36 max-w-56 whitespace-normal shadow-[inset_-1px_0_0_var(--color-gray-200)]";
+const sticky = "sticky left-0 z-10 min-w-36 max-w-56 whitespace-normal shadow-[inset_-1px_0_0_var(--color-border)]";
 const right = "text-right tabular-nums";
 
 /** Accent tint for a brand month cell: stronger with the value, relative to the biggest brand cell on screen. */
@@ -20,17 +20,17 @@ function tint(v: number, maxCell: number): CSSProperties | undefined {
 }
 
 function Row({ line, kind, maxCell }: { line: FyLine; kind: "brand" | "total" | "grand"; maxCell: number }) {
-  const shade = kind === "grand" ? "bg-gray-200" : kind === "total" ? "bg-muted" : "bg-white group-hover:bg-gray-50";
+  const shade = kind === "grand" ? "bg-muted-strong" : kind === "total" ? "bg-muted" : "bg-card group-hover:bg-gray-50 dark:group-hover:bg-muted";
   return (
     <TableRow
       data-testid={kind === "grand" ? "fy-grand-total" : undefined}
       className={cn(
-        kind === "brand" && "group hover:bg-gray-50",
+        kind === "brand" && "group hover:bg-gray-50 dark:hover:bg-muted",
         kind === "total" && "bg-muted font-medium hover:bg-muted",
-        kind === "grand" && "bg-gray-200 font-semibold hover:bg-gray-200",
+        kind === "grand" && "bg-muted-strong font-semibold hover:bg-muted-strong",
       )}
     >
-      <TableCell className={cn(sticky, shade, "text-gray-900")}>{line.name}</TableCell>
+      <TableCell className={cn(sticky, shade, "text-foreground")}>{line.name}</TableCell>
       {line.m.map((v, i) => (
         <TableCell key={i} className={right}>
           {v === null ? null : v === 0 ? ZERO : kind === "brand" ? (
@@ -40,7 +40,7 @@ function Row({ line, kind, maxCell }: { line: FyLine; kind: "brand" | "total" | 
           )}
         </TableCell>
       ))}
-      <TableCell className={cn(right, "font-semibold text-gray-900")}>{num(line.fytd)}</TableCell>
+      <TableCell className={cn(right, "font-semibold text-foreground")}>{num(line.fytd)}</TableCell>
       <TableCell className={right}>{line.py === 0 ? ZERO : num(line.py)}</TableCell>
       <TableCell className={right}>{line.pct === null ? ZERO : `${line.pct}%`}</TableCell>
     </TableRow>
@@ -52,7 +52,7 @@ export function FyTable({ view }: { view: FySpendView }) {
     <Table data-testid="fy-table">
       <TableHeader>
         <TableRow className="hover:bg-transparent">
-          <TableHead className={cn(sticky, "bg-gray-50")}>Brand</TableHead>
+          <TableHead className={cn(sticky, "bg-gray-50 dark:bg-muted")}>Brand</TableHead>
           {view.monthLabels.map((m) => <TableHead key={m} className="text-right">{m}</TableHead>)}
           <TableHead className="text-right">FY to date</TableHead>
           <TableHead className="text-right">{`FY ${view.lastFyLabel} full year`}</TableHead>

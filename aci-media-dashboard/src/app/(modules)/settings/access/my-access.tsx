@@ -16,8 +16,8 @@ export function MyAccessBody({ role, pages }: { role: RoleView; pages: readonly 
             <CardTitle>Your role</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <p className="text-2xl font-bold tracking-tight text-gray-900">{role.role}</p>
-            <p className="text-gray-700">{role.text}</p>
+            <p className="text-2xl font-bold tracking-tight text-foreground">{role.role}</p>
+            <p className="text-gray-700 dark:text-foreground">{role.text}</p>
             {role.signIn && (
               <Link href={role.signIn} className={buttonVariants({ size: "lg" })}>Sign in</Link>
             )}
@@ -31,7 +31,7 @@ export function MyAccessBody({ role, pages }: { role: RoleView; pages: readonly 
             <ul className="flex flex-wrap gap-2">
               {pages.map((p) => (
                 <li key={p.href} className="max-w-full">
-                  <Badge data-testid="ma-section" variant="outline" className="h-auto min-h-6 max-w-full font-normal whitespace-normal text-gray-700">
+                  <Badge data-testid="ma-section" variant="outline" className="h-auto min-h-6 max-w-full font-normal whitespace-normal text-gray-700 dark:text-foreground">
                     {`${p.code} ${p.label}`}
                   </Badge>
                 </li>
@@ -40,7 +40,7 @@ export function MyAccessBody({ role, pages }: { role: RoleView; pages: readonly 
           </CardContent>
         </Card>
       </div>
-      <p className="text-sm text-gray-500">Per-person access (who sees which businesses and pages) is built but switched off for the first release.</p>
+      <p className="text-sm text-muted-foreground">Per-person access (who sees which businesses and pages) is built but switched off for the first release.</p>
     </div>
   );
 }

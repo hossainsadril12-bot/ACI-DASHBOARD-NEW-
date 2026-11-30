@@ -8,7 +8,7 @@ import {
 import { labelClass } from "@/lib/pages/billing-sheet-columns";
 import { cn } from "@/lib/utils";
 import { LinkGroup, SearchForm } from "../billing-controls";
-import { RIGHT, ScrollTable, TOTAL_CELL } from "../billing-parts";
+import { RIGHT, ScrollTable, TOTAL_CELL, TOTAL_ROW } from "../billing-parts";
 import { SheetColumnsMenu, SheetColumnsScope } from "./sheet-columns";
 
 // The 5.3 body: the Search box, All lines | Unbilled only, the Columns menu, then the Billing lines card and the
@@ -58,14 +58,14 @@ function Lines({ view }: { view: SheetView }) {
       </CardHeader>
       <CardContent className="space-y-3">
         {view.empty ? (
-          <p className="py-6 text-center text-sm text-gray-500">{TABLE_EMPTY}</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">{TABLE_EMPTY}</p>
         ) : (
           <SheetColumnsScope>
             <ScrollTable label={title}>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   {view.columns.map((c, i) => (
-                    <TableHead key={i} className={cn("sticky top-0 z-20 bg-gray-50", (c.kind === "number" || c.kind === "percent") && "text-right")}>
+                    <TableHead key={i} className={cn("sticky top-0 z-20 bg-gray-50 dark:bg-muted", (c.kind === "number" || c.kind === "percent") && "text-right")}>
                       {c.heading}
                     </TableHead>
                   ))}
@@ -79,7 +79,7 @@ function Lines({ view }: { view: SheetView }) {
                     ))}
                   </tr>
                 ))}
-                <TableRow data-testid="bs-total-row" className="bg-gray-200 font-semibold text-gray-900 hover:bg-gray-200">
+                <TableRow data-testid="bs-total-row" className={TOTAL_ROW}>
                   {view.columns.map((c, i) => (
                     <TableCell key={i} className={cn("py-2", TOTAL_CELL, c.kind === "number" && RIGHT)}>
                       {c.kind === "number"
@@ -109,7 +109,7 @@ export function SheetBody({ view }: { view: SheetView }) {
     <div className="space-y-6">
       <Toolbar view={view} />
       <Lines view={view} />
-      <p className="text-xs text-gray-500">{SHEET_NOTE}</p>
+      <p className="text-xs text-muted-foreground">{SHEET_NOTE}</p>
     </div>
   );
 }

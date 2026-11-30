@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { ThemeToggle } from "./theme-toggle";
 
 /** Calls `onChange` whenever the path or the `tab` param changes. Reads URL data, so it sits in Suspense. */
 function RouteWatcher({ onChange }: { onChange: () => void }) {
@@ -16,7 +17,7 @@ function RouteWatcher({ onChange }: { onChange: () => void }) {
   return null;
 }
 
-/** Phones only: a "Menu" button that opens the sidebar as a left drawer, closed again on navigation. */
+/** Phones only: a "Menu" button that opens the sidebar as a left drawer (with the light and dark mode switch), closed again on navigation. */
 export function MobileMenu({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -37,8 +38,12 @@ export function MobileMenu({ children }: { children: ReactNode }) {
             <X aria-hidden />
           </DialogClose>
           {/* Any link chosen closes the drawer, even one to the page already shown. */}
-          <div className="contents" onClick={(e) => { if ((e.target as Element).closest("a")) close(); }}>
+          <div className="flex min-h-0 flex-1 flex-col" onClick={(e) => { if ((e.target as Element).closest("a")) close(); }}>
             {children}
+          </div>
+          {/* The top bar hides its theme button on phones, so it lives here. */}
+          <div className="border-t border-sidebar-border px-1.5 py-2">
+            <ThemeToggle variant="menu" />
           </div>
         </DialogContent>
       </Dialog>

@@ -211,8 +211,11 @@ describe("VendorBody (5.2)", () => {
     expect(cells(total)).toEqual(["Total", "3,000,000", "2,500,000", "500,000", "100,000", "200,000", ""]);
     expect(total).toMatch(/colSpan="6"|colspan="6"/);
     // The Total row stays in sight at the foot of the scroller, on a solid background, like the sticky header.
-    for (const td of cellTags(total)) expect(td).toMatch(/class="[^"]*\bsticky bottom-0\b[^"]*\bbg-gray-200\b/);
+    for (const td of cellTags(total)) expect(td).toMatch(/class="[^"]*\bsticky bottom-0\b[^"]*\bbg-muted-strong\b/);
+    for (const td of cellTags(total)) expect(td).not.toMatch(/bg-gray-200|slate-700/);
     expect(st).toMatch(/max-h-\[640px\] overflow-auto/);
+    // Relative, so the cells' sr-only text is placed and clipped inside the scroller, not past the page's right edge.
+    expect(st).toMatch(/role="region"[^>]*class="[^"]*\brelative\b[^"]*\boverflow-auto\b/);
     expect(st).toMatch(/<th[^>]*class="[^"]*sticky top-0/);
   });
 

@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 // so the page does not jump from a 4-card dashboard to a list when it streams in.
 
 const BOX = "rounded-xl border border-border bg-card";
-const BAR = "animate-pulse rounded bg-gray-100";
+const BAR = "animate-pulse rounded bg-muted";
 
 function Loading({ label, className, children }: { label: string; className: string; children: ReactNode }) {
   return (
@@ -22,7 +22,7 @@ export function DataSourcesSkeleton() {
     <Loading label="Loading data sources" className="grid gap-6 lg:grid-cols-5">
       <div className={cn(BOX, "min-w-0 space-y-6 p-6 lg:col-span-3")}>
         <div className={cn(BAR, "h-5 w-48")} />
-        <ul className="divide-y divide-gray-100">
+        <ul className="divide-y divide-gray-100 dark:divide-border">
           {Array.from({ length: 7 }, (_, i) => (
             <li key={i} data-skeleton="row" className="flex items-start gap-3 py-4 first:pt-0 last:pb-0">
               <span className={cn(BAR, "mt-0.5 size-4 shrink-0 rounded-[4px]")} />

@@ -61,7 +61,7 @@ function BusinessDropdown({ options, value, onChange }: { options: BusinessFilte
       <DropdownMenuTrigger render={<Button variant="outline" size="lg" aria-label={`Business: ${current}`} className="max-w-full" />}>
         <Building2 aria-hidden />
         <span className="truncate">{current}</span>
-        <ChevronDown aria-hidden className="text-gray-500" />
+        <ChevronDown aria-hidden className="text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">
         <div className="p-1">
@@ -82,7 +82,7 @@ function BusinessDropdown({ options, value, onChange }: { options: BusinessFilte
             <DropdownMenuRadioItem key={o.slug} value={o.slug} closeOnClick className={item}>{o.name}</DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
-        {matches.length === 0 && <p className="px-1.5 py-2 text-sm text-gray-500">No business matches.</p>}
+        {matches.length === 0 && <p className="px-1.5 py-2 text-sm text-muted-foreground">No business matches.</p>}
       </DropdownMenuContent>
     </DropdownMenu>
   );

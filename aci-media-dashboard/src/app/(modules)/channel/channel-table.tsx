@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 // The row by month table of 4.1 to 4.3, laid out like his sheet. Only maps the view to markup: every figure comes from channelView.
 
-const edge = "shadow-[inset_-1px_0_0_var(--color-gray-200)]";
+const edge = "shadow-[inset_-1px_0_0_var(--color-border)]";
 /** The name stays put while the months scroll. SL (3rem wide) sticks only from sm up, so on a phone it scrolls away and two months fit beside the name. */
 const slCol = "sm:sticky sm:left-0 sm:z-10 w-12 min-w-12 max-w-12";
 const nameCol = cn("sticky left-0 sm:left-12 z-10 min-w-28 sm:min-w-36 max-w-56 whitespace-normal", edge);
@@ -42,8 +42,8 @@ export function ChannelTable({ view, noun }: { view: ChannelView; noun: string }
         <Table data-testid="ch-table">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className={cn(slCol, "bg-gray-50")}>SL</TableHead>
-              <TableHead className={cn(nameCol, "bg-gray-50")}>{noun}</TableHead>
+              <TableHead className={cn(slCol, "bg-gray-50 dark:bg-muted")}>SL</TableHead>
+              <TableHead className={cn(nameCol, "bg-gray-50 dark:bg-muted")}>{noun}</TableHead>
               {view.monthLabels.map((m) => <TableHead key={m} className="text-right">{m}</TableHead>)}
               <TableHead className="text-right">Total</TableHead>
               <TableHead className="text-right">%</TableHead>
@@ -52,26 +52,26 @@ export function ChannelTable({ view, noun }: { view: ChannelView; noun: string }
           </TableHeader>
           <TableBody>
             {view.rows.map((r, k) => (
-              <TableRow key={`${k}-${r.sl}`} data-testid="ch-row" className="group hover:bg-gray-50">
-                <TableCell className={cn(slCol, "bg-white text-gray-500 group-hover:bg-gray-50")}>{r.sl}</TableCell>
-                <TableCell className={cn(nameCol, "bg-white text-gray-900 group-hover:bg-gray-50")}>{r.name}</TableCell>
+              <TableRow key={`${k}-${r.sl}`} data-testid="ch-row" className="group hover:bg-gray-50 dark:hover:bg-muted">
+                <TableCell className={cn(slCol, "bg-card text-muted-foreground group-hover:bg-gray-50 dark:group-hover:bg-muted")}>{r.sl}</TableCell>
+                <TableCell className={cn(nameCol, "bg-card text-foreground group-hover:bg-gray-50 dark:group-hover:bg-muted")}>{r.name}</TableCell>
                 <Months m={r.m} maxCell={view.maxCell} />
-                <TableCell className={cn(right, "font-semibold text-gray-900")}>{r.total === 0 ? ZERO : formatBdt(r.total)}</TableCell>
+                <TableCell className={cn(right, "font-semibold text-foreground")}>{r.total === 0 ? ZERO : formatBdt(r.total)}</TableCell>
                 <TableCell className={right}>{r.total === 0 ? ZERO : pctText(r.pct)}</TableCell>
                 <TableCell className={right}>{r.total === 0 ? ZERO : mnNum(r.mn)}</TableCell>
               </TableRow>
             ))}
-            <TableRow data-testid="ch-total-row" className="bg-gray-200 font-semibold hover:bg-gray-200">
-              <TableCell className={cn(slCol, "bg-gray-200")} />
-              <TableCell className={cn(nameCol, "bg-gray-200 text-gray-900")}>Total</TableCell>
+            <TableRow data-testid="ch-total-row" className="bg-muted-strong font-semibold hover:bg-muted-strong">
+              <TableCell className={cn(slCol, "bg-muted-strong")} />
+              <TableCell className={cn(nameCol, "bg-muted-strong text-foreground")}>Total</TableCell>
               <Months m={view.totals.m} />
-              <TableCell className={cn(right, "text-gray-900")}>{view.totals.total === 0 ? ZERO : formatBdt(view.totals.total)}</TableCell>
+              <TableCell className={cn(right, "text-foreground")}>{view.totals.total === 0 ? ZERO : formatBdt(view.totals.total)}</TableCell>
               <TableCell className={right}>{view.totals.total === 0 ? ZERO : "100%"}</TableCell>
               <TableCell className={right}>{view.totals.total === 0 ? ZERO : mnNum(view.totals.mn)}</TableCell>
             </TableRow>
-            <TableRow data-testid="ch-contribution-row" className="bg-muted text-gray-600 hover:bg-muted">
+            <TableRow data-testid="ch-contribution-row" className="bg-muted text-gray-600 hover:bg-muted dark:text-muted-foreground">
               <TableCell className={cn(slCol, "bg-muted")} />
-              <TableCell className={cn(nameCol, "bg-muted font-medium text-gray-900")}>Contribution</TableCell>
+              <TableCell className={cn(nameCol, "bg-muted font-medium text-foreground")}>Contribution</TableCell>
               {view.contribution.map((c, i) => <TableCell key={i} className={right}>{c === null ? "" : `${c}%`}</TableCell>)}
               <TableCell />
               <TableCell />
@@ -79,7 +79,7 @@ export function ChannelTable({ view, noun }: { view: ChannelView; noun: string }
             </TableRow>
           </TableBody>
         </Table>
-        {note && <p className="text-xs text-gray-500">{note}</p>}
+        {note && <p className="text-xs text-muted-foreground">{note}</p>}
       </CardContent>
     </Card>
   );

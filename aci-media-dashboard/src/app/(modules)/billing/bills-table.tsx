@@ -25,7 +25,7 @@ type Option = { id: number; name: string };
 type History = Awaited<ReturnType<typeof billHistoryAction>>;
 type Mode = { kind: "bill"; bill: BillView | null } | { kind: "note"; bill: BillView } | null;
 
-const selectClass = "h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-sm";
+const selectClass = "h-9 w-full rounded-lg border border-gray-300 bg-card px-2 text-sm dark:border-input";
 
 export function BillsTable({
   rows, vendors, brands, month, filtered, autoOpen = false, toolbar, unpaidNote,
@@ -49,8 +49,8 @@ export function BillsTable({
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
-          <CardTitle>Bills <span className="font-normal text-gray-400">{rows.length}</span></CardTitle>
-          {unpaidNote && <p className="text-xs text-gray-500">{unpaidNote}</p>}
+          <CardTitle>Bills <span className="font-normal text-gray-400 dark:text-muted-foreground">{rows.length}</span></CardTitle>
+          {unpaidNote && <p className="text-xs text-muted-foreground">{unpaidNote}</p>}
         </div>
         <Button onClick={() => setMode({ kind: "bill", bill: null })}>Add bill</Button>
       </CardHeader>
@@ -74,27 +74,27 @@ export function BillsTable({
                     <TableRow key={r.id} data-testid={`bill-${r.billNo}`}>
                       <TableCell>
                         <button type="button" className="font-medium text-primary underline-offset-2 hover:underline" onClick={() => setMode({ kind: "bill", bill: r })}>{r.billNo}</button>
-                        {r.note && <p className="max-w-56 truncate text-xs text-gray-500" title={r.note}>{r.note}</p>}
+                        {r.note && <p className="max-w-56 truncate text-xs text-muted-foreground" title={r.note}>{r.note}</p>}
                       </TableCell>
                       <TableCell>
                         <p>{r.vendorName ?? "No vendor"}</p>
-                        <p className="text-xs text-gray-500">{r.brandName ?? "No brand"}</p>
+                        <p className="text-xs text-muted-foreground">{r.brandName ?? "No brand"}</p>
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{formatTaka(r.amount)}</TableCell>
                       <TableCell>
                         <StatusChip status={r.status} />
-                        {r.openReminderId && <span className="ml-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs text-violet-800">Reminder on</span>}
+                        {r.openReminderId && <span className="ml-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs text-violet-800 dark:bg-violet-950/60 dark:text-violet-200">Reminder on</span>}
                       </TableCell>
                       <TableCell>
-                        {paid ? <span className="text-xs text-gray-500">Paid {r.paidAt}</span> : <AgeChip days={r.ageDays} bucket={r.bucket} />}
-                        <p className="mt-1 text-xs text-gray-500">Billed {r.billDate}</p>
+                        {paid ? <span className="text-xs text-muted-foreground">Paid {r.paidAt}</span> : <AgeChip days={r.ageDays} bucket={r.bucket} />}
+                        <p className="mt-1 text-xs text-muted-foreground">Billed {r.billDate}</p>
                       </TableCell>
                       <TableCell className="text-right whitespace-nowrap">
                         {!paid && <Button size="sm" variant="secondary" disabled={pending} onClick={() => act(() => markPaidAction(r.id), `${r.billNo} marked paid`)}>Mark paid</Button>}
                         {/* Wix-style "⋯" menu keeps less frequent actions out of the way (Hick's law). */}
                         <DropdownMenu>
                           <DropdownMenuTrigger aria-label={`More actions for ${r.billNo}`}
-                            className="ml-1 inline-grid size-9 place-items-center rounded-full border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none">
+                            className="ml-1 inline-grid size-9 place-items-center rounded-full border border-border bg-card text-gray-600 hover:bg-gray-50 dark:text-muted-foreground dark:hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none">
                             <MoreHorizontal className="size-4" aria-hidden />
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-48">
@@ -140,7 +140,7 @@ function NoteForm({ bill, onDone }: { bill: BillView; onDone: () => void }) {
     <>
       <DialogHeader><DialogTitle>Note for {bill.billNo}</DialogTitle></DialogHeader>
       <Textarea aria-label="Bill note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="For example: sent to finance on 3 Nov" />
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
       <DialogFooter><Button onClick={save} disabled={pending}>{pending ? "Saving…" : "Save note"}</Button></DialogFooter>
     </>
   );
@@ -217,22 +217,22 @@ function BillForm({ bill, vendors, brands, month, onDone }: { bill: BillView | n
         <label className="flex flex-col gap-1 sm:col-span-3">Note<Textarea aria-label="Bill form note" value={f.note} onChange={set("note")} /></label>
       </div>
       {bill && (
-        <div className="rounded-lg border border-gray-200 p-3 text-sm">
+        <div className="rounded-lg border border-border p-3 text-sm">
           <p className="mb-1 font-medium">History</p>
-          {history === null ? <p className="text-gray-500">Loading…</p> : history.length === 0 ? <p className="text-gray-500">No changes yet.</p> : (
+          {history === null ? <p className="text-muted-foreground">Loading…</p> : history.length === 0 ? <p className="text-muted-foreground">No changes yet.</p> : (
             <ul className="max-h-36 space-y-1 overflow-y-auto" data-testid="bill-history">
               {history.map((h) => (
-                <li key={h.id} className="flex justify-between gap-2 text-gray-600">
+                <li key={h.id} className="flex justify-between gap-2 text-gray-600 dark:text-muted-foreground">
                   <span>{h.reason ?? (h.action === "create" ? "Added" : h.action === "upload" ? "Uploaded" : "Edited")}{h.after?.status ? ` · ${BILL_STATUS_LABELS[h.after.status as keyof typeof BILL_STATUS_LABELS] ?? h.after.status}` : ""}</span>
-                  <span className="text-xs text-gray-400">{new Date(h.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                  <span className="text-xs text-gray-400 dark:text-muted-foreground">{new Date(h.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
                 </li>
               ))}
             </ul>
           )}
-          <p className="mt-2 text-xs text-gray-500">Month {formatMonth(bill.month)} · {bill.source === "manual" ? "Manual edit" : "Uploaded"}</p>
+          <p className="mt-2 text-xs text-muted-foreground">Month {formatMonth(bill.month)} · {bill.source === "manual" ? "Manual edit" : "Uploaded"}</p>
         </div>
       )}
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
       <DialogFooter className="gap-2">
         {bill && <Button variant="ghost" onClick={remove} disabled={pending}>Delete</Button>}
         <Button onClick={save} disabled={pending}>{pending ? "Saving…" : "Save bill"}</Button>

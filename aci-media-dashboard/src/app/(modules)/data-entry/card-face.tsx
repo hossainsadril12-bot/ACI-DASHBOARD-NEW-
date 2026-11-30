@@ -19,11 +19,11 @@ export function CardFace({ state, dragging = false, onDragOver, onDragLeave, onD
     <Card id={`card-${state.id}`} data-testid="upload-card" data-card-id={state.id} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}
       className={cn("min-w-0 scroll-mt-20 transition-colors", dragging && "border-primary bg-accent")}>
       <CardContent className="flex h-full flex-col gap-2">
-        <h2 className="font-semibold text-gray-900 [overflow-wrap:anywhere]">{state.title}</h2>
-        <p className="text-sm text-gray-600">{`${state.card.fileText} Updates ${state.card.updates}.`}</p>
-        <p className="text-sm text-gray-500 [overflow-wrap:anywhere]">
+        <h2 className="font-semibold text-foreground [overflow-wrap:anywhere]">{state.title}</h2>
+        <p className="text-sm text-gray-600 dark:text-muted-foreground">{`${state.card.fileText} Updates ${state.card.updates}.`}</p>
+        <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
           {"In use: "}
-          <span className={state.nowShowing === NOTHING_YET ? undefined : "text-gray-900"}>{state.nowShowing}</span>
+          <span className={state.nowShowing === NOTHING_YET ? undefined : "text-foreground"}>{state.nowShowing}</span>
         </p>
         {children && <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">{children}</div>}
       </CardContent>

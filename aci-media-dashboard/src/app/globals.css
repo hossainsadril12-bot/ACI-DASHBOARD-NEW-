@@ -31,6 +31,7 @@
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
+  --color-muted-strong: var(--muted-strong);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
@@ -61,6 +62,8 @@
   --secondary: oklch(0.967 0.003 264.5);
   --secondary-foreground: oklch(0.278 0.033 256.8);
   --muted: oklch(0.967 0.003 264.5);
+  /* Total and grand total rows: exactly gray-200, so light mode does not change. */
+  --muted-strong: oklch(0.928 0.006 264.531);
   --muted-foreground: oklch(0.551 0.027 264.4);
   --accent: oklch(0.955 0.03 282);
   --accent-foreground: oklch(0.45 0.2 280);
@@ -85,37 +88,42 @@
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  /* Our own navy dark palette, in the same family as light (spec: Dark palette). Text meets WCAG AA on the canvas,
+     cards and muted fills. The sidebar keeps its light-mode navy, so it looks the same in both themes. */
+  --background: oklch(0.17 0.02 260);
+  --foreground: oklch(0.95 0.01 260);
+  --card: oklch(0.21 0.025 260);
+  --card-foreground: oklch(0.95 0.01 260);
+  --popover: oklch(0.21 0.025 260);
+  --popover-foreground: oklch(0.95 0.01 260);
+  /* Violet that reads as text on the cards (5.1:1); a filled button takes navy text (5.5:1), as white would be 3.4:1. */
+  --primary: oklch(0.65 0.2 280);
+  --primary-foreground: oklch(0.17 0.02 260);
+  --secondary: oklch(0.26 0.025 260);
+  --secondary-foreground: oklch(0.95 0.01 260);
+  --muted: oklch(0.26 0.025 260);
+  /* Total and grand total rows: a step above muted (business totals, table heads), so the grand total stands out. */
+  --muted-strong: oklch(0.33 0.03 260);
+  --muted-foreground: oklch(0.72 0.02 260);
+  --accent: oklch(0.3 0.07 280);
+  --accent-foreground: oklch(0.86 0.08 280);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
+  --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --ring: oklch(0.65 0.2 280);
+  --chart-1: oklch(0.65 0.2 280);
+  --chart-2: oklch(0.7 0.14 182);
+  --chart-3: oklch(0.75 0.16 70);
+  --chart-4: oklch(0.62 0.2 20);
+  --chart-5: oklch(0.6 0.15 240);
+  --sidebar: oklch(0.235 0.03 258);
+  --sidebar-foreground: oklch(0.86 0.012 258);
+  --sidebar-primary: oklch(0.6 0.2 280);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.31 0.035 258);
+  --sidebar-accent-foreground: oklch(0.99 0 0);
+  --sidebar-border: oklch(0.31 0.03 258);
+  --sidebar-ring: oklch(0.6 0.2 280);
 }
 
 @layer base {

@@ -92,14 +92,14 @@ describe("ChannelTable", () => {
       expect(tag(name)).toMatch(/\bsm:left-12\b/);
       expect(tag(name)).toMatch(/\bmin-w-28\b/);
       expect(tag(name)).toMatch(/\bsm:min-w-36\b/);
-      expect(tag(name)).toMatch(/\bbg-(white|gray-200|muted)\b/); // opaque
-      expect(tag(name)).toContain("shadow-[inset_-1px_0_0_var(--color-gray-200)]");
+      expect(tag(name)).toMatch(/\bbg-(card|gray-200|muted)\b/); // opaque
+      expect(tag(name)).toContain("shadow-[inset_-1px_0_0_var(--color-border)]");
     }
     const th = html.split("<thead")[1].split(/<th\b/).slice(1, 3);
     expect(th[0].split(">")[0]).toMatch(/\bsm:sticky\b/);
     expect(th[1].split(">")[0]).toMatch(/\bsm:left-12\b/);
     expect(th[1].split(">")[0]).toMatch(/\bbg-gray-50\b/);
-    expect(th[1].split(">")[0]).toContain("shadow-[inset_-1px_0_0_var(--color-gray-200)]");
+    expect(th[1].split(">")[0]).toContain("shadow-[inset_-1px_0_0_var(--color-border)]");
   });
 
   it("shows the dash in Total, % and In Million of the Totals row when nothing was spent", () => {

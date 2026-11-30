@@ -26,7 +26,7 @@ export function SpendChart({ chart }: { chart: CalendarView["chart"] }) {
             <div key={c.label} data-testid="chart-column" className="flex w-16 shrink-0 flex-col items-center gap-2">
               <div className="relative h-[200px] w-10" aria-hidden>
                 <div data-testid="chart-bar" className="absolute inset-x-0 bottom-0 flex flex-col-reverse" style={{ height: `${scale[ci].height}%` }}>
-                  <span data-testid="chart-total" className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs font-semibold whitespace-nowrap text-gray-900 tabular-nums">
+                  <span data-testid="chart-total" className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs font-semibold whitespace-nowrap text-foreground tabular-nums">
                     {num(c.total)}
                   </span>
                   {FY_MEDIA.map((m, n) =>
@@ -42,13 +42,13 @@ export function SpendChart({ chart }: { chart: CalendarView["chart"] }) {
                   )}
                 </div>
               </div>
-              <span className="text-xs whitespace-nowrap text-gray-500" aria-hidden>{c.label}</span>
+              <span className="text-xs whitespace-nowrap text-muted-foreground" aria-hidden>{c.label}</span>
               {/* The drawn column and its label are hidden from screen readers, which read this line instead. */}
               <span className="sr-only">{columnText(c)}</span>
             </div>
           ))}
         </div>
-        <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600">
+        <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600 dark:text-muted-foreground">
           {FY_MEDIA.map((m) => (
             <li key={m} className="flex items-center gap-1.5">
               <span className={cn("size-3 rounded-[3px]", MEDIUM_BG[m], MEDIUM_EDGE[m])} aria-hidden />

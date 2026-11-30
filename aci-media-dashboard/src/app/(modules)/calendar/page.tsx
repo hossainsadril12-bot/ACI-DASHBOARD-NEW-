@@ -130,7 +130,7 @@ function Cards({ view, cards }: { view: CalendarView; cards: NonNullable<Calenda
               <span key={m.medium} data-medium={m.medium} className="whitespace-nowrap">
                 <span className={cn("font-semibold", MEDIUM_TEXT[m.medium])}>{`${m.pct}%`}</span>
                 {` ${m.medium}`}
-                {i < cards.mix.length - 1 && <span className="text-gray-400">{" · "}</span>}
+                {i < cards.mix.length - 1 && <span className="text-gray-400 dark:text-muted-foreground">{" · "}</span>}
               </span>
             ))}
           </span>
@@ -150,7 +150,7 @@ function Amount({ n }: { n: number }) {
   const [figure, ...unit] = formatMn(n).split(" ");
   return (
     <>
-      {figure} <span className="text-sm font-medium text-gray-500">{unit.join(" ")}</span>
+      {figure} <span className="text-sm font-medium text-muted-foreground">{unit.join(" ")}</span>
     </>
   );
 }

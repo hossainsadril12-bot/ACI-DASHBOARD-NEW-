@@ -14,10 +14,11 @@ const ZERO = "–"; // the single-character zero marker of business rows, as on 
 /** Table cells carry the number only (the unit is in the sub line); same rounding rule as formatMn. */
 const num = (n: number) => formatMn(n).replace(/ BDT Mn$/, "");
 
-/** Grey diagonal hatching for months not uploaded yet. */
-export const HATCH = "bg-[image:repeating-linear-gradient(135deg,var(--color-gray-300)_0_2px,transparent_2px_7px)]";
+/** Grey diagonal hatching for months not uploaded yet; a darker grey stripe on the navy dark mode. */
+export const HATCH =
+  "bg-[image:repeating-linear-gradient(135deg,var(--color-gray-300)_0_2px,transparent_2px_7px)] dark:bg-[image:repeating-linear-gradient(135deg,var(--color-gray-600)_0_2px,transparent_2px_7px)]";
 
-const sticky = "sticky left-0 z-10 min-w-36 max-w-56 whitespace-normal shadow-[inset_-1px_0_0_var(--color-gray-200)]";
+const sticky = "sticky left-0 z-10 min-w-36 max-w-56 whitespace-normal shadow-[inset_-1px_0_0_var(--color-border)]";
 const right = "text-right tabular-nums";
 // The current month's column: an outline drawn above the cell's content, so the lanes do not cut it.
 const outline = "relative after:pointer-events-none after:absolute after:inset-0 after:border-x-2 after:border-primary/70";
@@ -48,8 +49,8 @@ function Lane({ lane }: { lane: NonNullable<Cell>["lanes"][number] }) {
 
 function BrandRow({ view, brand }: { view: CalendarView; brand: CalendarView["gantt"]["groups"][number]["brands"][number] }) {
   return (
-    <TableRow data-testid="gantt-brand-row" className="group hover:bg-gray-50">
-      <TableCell className={cn(sticky, "bg-white pl-6 font-semibold text-gray-900 group-hover:bg-gray-50")}>{brand.name}</TableCell>
+    <TableRow data-testid="gantt-brand-row" className="group hover:bg-gray-50 dark:hover:bg-muted">
+      <TableCell className={cn(sticky, "bg-card pl-6 font-semibold text-foreground group-hover:bg-gray-50 dark:group-hover:bg-muted")}>{brand.name}</TableCell>
       {brand.cells.map((cell, i) => {
         const at = monthCell(view, i, "brand");
         return (
@@ -62,36 +63,36 @@ function BrandRow({ view, brand }: { view: CalendarView; brand: CalendarView["ga
             {cell && (
               <>
                 <span className="sr-only">{cellMedia(cell)}</span>
-                <div className={cn(right, "h-5 px-2 pt-1 text-xs text-gray-700")}>{cell.total === 0 ? "" : num(cell.total)}</div>
+                <div className={cn(right, "h-5 px-2 pt-1 text-xs text-gray-700 dark:text-foreground")}>{cell.total === 0 ? "" : num(cell.total)}</div>
                 <div className="flex flex-col gap-0.5 pt-1 pb-2">{cell.lanes.map((l) => <Lane key={l.medium} lane={l} />)}</div>
               </>
             )}
           </TableCell>
         );
       })}
-      <TableCell className={cn(right, "font-semibold text-gray-900")}>{num(brand.fytd)}</TableCell>
+      <TableCell className={cn(right, "font-semibold text-foreground")}>{num(brand.fytd)}</TableCell>
     </TableRow>
   );
 }
 
 /** A business row or the Total row: bold month totals, hatched where not uploaded. */
 function SumRow({ view, name, months, fytd, kind }: { view: CalendarView; name: string; months: (number | null)[]; fytd: number; kind: "business" | "total" }) {
-  const shade = kind === "total" ? "bg-gray-200" : "bg-muted";
+  const shade = kind === "total" ? "bg-muted-strong" : "bg-muted";
   return (
     <TableRow
       data-testid={kind === "total" ? "gantt-total-row" : "gantt-business-row"}
-      className={kind === "total" ? "bg-gray-200 font-semibold hover:bg-gray-200" : "bg-muted font-medium hover:bg-muted"}
+      className={kind === "total" ? "bg-muted-strong font-semibold hover:bg-muted-strong" : "bg-muted font-medium hover:bg-muted"}
     >
-      <TableCell className={cn(sticky, shade, "text-gray-900")}>{name}</TableCell>
+      <TableCell className={cn(sticky, shade, "text-foreground")}>{name}</TableCell>
       {months.map((v, i) => {
         const at = monthCell(view, i, kind);
         return (
-          <TableCell key={i} {...at} className={cn(at.className, right, "font-semibold text-gray-900")}>
+          <TableCell key={i} {...at} className={cn(at.className, right, "font-semibold text-foreground")}>
             {v === null ? null : v === 0 && kind === "business" ? ZERO : num(v)}
           </TableCell>
         );
       })}
-      <TableCell className={cn(right, "font-semibold text-gray-900")}>{fytd === 0 && kind === "business" ? ZERO : num(fytd)}</TableCell>
+      <TableCell className={cn(right, "font-semibold text-foreground")}>{fytd === 0 && kind === "business" ? ZERO : num(fytd)}</TableCell>
     </TableRow>
   );
 }
@@ -127,13 +128,13 @@ function MediumToggle({ medium, params, shown }: { medium: (typeof FY_MEDIA)[num
       {medium}
     </>
   );
-  const look = cn(control, on ? "border-gray-300 bg-white font-medium text-gray-900" : "border-gray-200 bg-gray-50 text-gray-500");
+  const look = cn(control, on ? "border-gray-300 bg-card font-medium text-foreground dark:border-input" : "border-border bg-gray-50 text-muted-foreground dark:bg-muted");
   // The last medium on cannot be switched off: shown as pressed, but disabled.
   if (!next) return <button type="button" disabled aria-pressed="true" data-toggle={medium} className={cn(look, "cursor-not-allowed")}>{body}</button>;
   return (
     <ParamForm target={{ ...params, media: next }} own="media">
       {(field) => (
-        <button type="submit" {...field} aria-pressed={on} data-toggle={medium} className={cn(look, "cursor-pointer hover:bg-gray-50")}>
+        <button type="submit" {...field} aria-pressed={on} data-toggle={medium} className={cn(look, "cursor-pointer hover:bg-gray-50 dark:hover:bg-muted")}>
           {body}
         </button>
       )}
@@ -165,10 +166,10 @@ export function Gantt({ view, params: asked }: { view: CalendarView; params: Cal
                 {...field}
                 role="switch"
                 aria-checked={params.inactive}
-                className={cn(control, "cursor-pointer border-transparent text-gray-700 hover:bg-gray-50")}
+                className={cn(control, "cursor-pointer border-transparent text-gray-700 hover:bg-gray-50 dark:text-foreground dark:hover:bg-muted")}
               >
                 <span
-                  className={cn("grid size-4 place-items-center rounded-[4px] border", params.inactive ? "border-primary bg-primary text-primary-foreground" : "border-gray-300 bg-white")}
+                  className={cn("grid size-4 place-items-center rounded-[4px] border", params.inactive ? "border-primary bg-primary text-primary-foreground" : "border-gray-300 bg-card dark:border-input")}
                   aria-hidden
                 >
                   {params.inactive && <Check className="size-3" strokeWidth={3} />}
@@ -182,7 +183,7 @@ export function Gantt({ view, params: asked }: { view: CalendarView; params: Cal
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className={cn(sticky, "bg-gray-50")}>Brand</TableHead>
+              <TableHead className={cn(sticky, "bg-gray-50 dark:bg-muted")}>Brand</TableHead>
               {view.monthLabels.map((m, i) => {
                 const at = monthCell(view, i, "head");
                 return <TableHead key={m} {...at} className={cn(at.className, "text-right")}>{m}</TableHead>;
@@ -199,7 +200,7 @@ export function Gantt({ view, params: asked }: { view: CalendarView; params: Cal
           </TableBody>
         </Table>
 
-        <ul data-testid="gantt-legend" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600">
+        <ul data-testid="gantt-legend" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600 dark:text-muted-foreground">
           {shown.map((m) => (
             <li key={m} className="flex items-center gap-1.5">
               <span className={cn("h-1.5 w-5 rounded-full", MEDIUM_BG[m], MEDIUM_EDGE[m])} aria-hidden />
@@ -207,7 +208,7 @@ export function Gantt({ view, params: asked }: { view: CalendarView; params: Cal
             </li>
           ))}
           <li className="flex items-center gap-1.5">
-            <span className={cn("size-3.5 rounded-[3px] border border-gray-200", HATCH)} aria-hidden />
+            <span className={cn("size-3.5 rounded-[3px] border border-border", HATCH)} aria-hidden />
             Not yet uploaded
           </li>
         </ul>

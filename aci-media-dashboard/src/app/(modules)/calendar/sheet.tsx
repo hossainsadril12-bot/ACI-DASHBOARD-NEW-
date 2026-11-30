@@ -13,8 +13,9 @@ type SheetModel = CalendarView["sheet"];
 type Line = { v: number[]; t: number };
 
 const right = "text-right tabular-nums";
-// Excel-like bands: green header, amber business totals, green grand total.
-const head = "border-emerald-700 bg-emerald-700 text-white";
+// Excel-like bands: green header, amber business totals, green grand total. The header keeps its green in dark mode
+// too: the dark: pair beats TableHead's own dark:bg-muted.
+const head = "border-emerald-700 bg-emerald-700 text-white dark:bg-emerald-700";
 
 function Numbers({ line, className }: { line: Line; className?: string }) {
   return (
@@ -42,11 +43,11 @@ function Notes({ notes, label }: { notes: NonNullable<SheetModel["notes"]>; labe
       <CardContent className="space-y-4">
         {groups.map((g) => (
           <section key={g.title} className="space-y-2">
-            <h3 className="text-xs font-medium text-gray-500">{g.title}</h3>
+            <h3 className="text-xs font-medium text-muted-foreground">{g.title}</h3>
             <ul className="flex flex-wrap gap-1.5">
               {g.chips.map((c, i) => (
                 <li key={i}>
-                  <Badge variant="outline" className="h-auto min-h-6 max-w-full font-normal whitespace-normal text-gray-700">{c}</Badge>
+                  <Badge variant="outline" className="h-auto min-h-6 max-w-full font-normal whitespace-normal text-gray-700 dark:text-foreground">{c}</Badge>
                 </li>
               ))}
             </ul>
@@ -99,17 +100,17 @@ export function Sheet({ view, params }: { view: CalendarView; params: CalendarPa
               {sheet.groups.flatMap((g, gi) => [
                 ...g.brands.map((b, bi) => (
                   <TableRow key={`${gi}-${bi}`} data-testid="sheet-brand-row">
-                    <TableCell className="font-semibold whitespace-normal text-gray-900">{bi === 0 ? g.name : ""}</TableCell>
-                    <TableCell className="whitespace-normal text-gray-900">{b.name}</TableCell>
-                    <Numbers line={b} className="text-gray-700" />
+                    <TableCell className="font-semibold whitespace-normal text-foreground">{bi === 0 ? g.name : ""}</TableCell>
+                    <TableCell className="whitespace-normal text-foreground">{b.name}</TableCell>
+                    <Numbers line={b} className="text-gray-700 dark:text-foreground" />
                   </TableRow>
                 )),
-                <TableRow key={`${gi}-total`} data-testid="sheet-total-row" className="bg-amber-50 font-semibold text-gray-900 hover:bg-amber-50">
+                <TableRow key={`${gi}-total`} data-testid="sheet-total-row" className="bg-amber-50 font-semibold text-foreground hover:bg-amber-50 dark:bg-amber-950/40 dark:hover:bg-amber-950/40">
                   <TableCell colSpan={2}>Total</TableCell>
                   <Numbers line={g.total} />
                 </TableRow>,
               ])}
-              <TableRow data-testid="sheet-grand-total" className="bg-emerald-100 font-bold text-gray-900 hover:bg-emerald-100">
+              <TableRow data-testid="sheet-grand-total" className="bg-emerald-100 font-bold text-foreground hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-950/60">
                 <TableCell colSpan={2}>Grand Total</TableCell>
                 <Numbers line={sheet.grand} className="font-bold" />
               </TableRow>

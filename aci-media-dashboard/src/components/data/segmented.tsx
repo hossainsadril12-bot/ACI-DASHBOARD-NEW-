@@ -5,11 +5,11 @@ import { cn } from "@/lib/utils";
  * Mixpanel-style segmented control: options joined in one bordered group, the chosen one filled.
  * Few options in a row are faster to pick than a dropdown (Hick's law).
  */
-const group = "inline-flex shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-white text-sm shadow-xs";
+const group = "inline-flex shrink-0 overflow-hidden rounded-lg border border-border bg-card text-sm shadow-xs";
 const item = (active: boolean) =>
   cn(
-    "flex h-9 items-center px-3.5 whitespace-nowrap transition-colors not-first:border-l not-first:border-gray-200",
-    active ? "bg-gray-100 font-medium text-gray-900" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900",
+    "flex h-9 items-center px-3.5 whitespace-nowrap transition-colors not-first:border-l not-first:border-border",
+    active ? "bg-muted font-medium text-foreground" : "text-gray-600 hover:bg-gray-50 hover:text-foreground dark:text-muted-foreground dark:hover:bg-muted/50 dark:hover:text-foreground",
   );
 
 export function SegmentedLinks({ label, items, value }: { label: string; items: { key: string; label: string; href: string }[]; value: string }) {

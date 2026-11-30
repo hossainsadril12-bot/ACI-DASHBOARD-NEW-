@@ -71,10 +71,15 @@ describe("DigitalPage: cards and charts", () => {
     expect(chart).toMatch(/data-platform="Meta"[^>]*class="[^"]*\bbg-sky-600\b/);
     expect(chart).toMatch(/data-platform="YouTube"[^>]*class="[^"]*\bbg-rose-600\b/);
     expect(chart).toMatch(/data-platform="TikTok"[^>]*class="[^"]*\bbg-gray-800\b/);
+    // TikTok's near-black is a light grey on the dark card, so it reads as a filled segment, not an empty box; no edge.
+    expect(chart).toMatch(/data-platform="TikTok"[^>]*class="[^"]*\bdark:bg-gray-300\b/);
+    expect(chart).not.toMatch(/data-platform="TikTok"[^>]*class="[^"]*\bdark:bg-gray-800\b/);
+    expect(chart).not.toMatch(/data-platform="\w+"[^>]*class="[^"]*\bring-/);
     expect(text(chart)).toContain("Jul'26: Meta $30,000, YouTube $7,000, total $37,000");
     expect(chart).toMatch(/<span class="sr-only">Jul&#x27;26: Meta/);
     const legend = chart.match(/<ul[^>]*data-testid="dg-legend"[\s\S]*?<\/ul>/)![0];
     expect(text(legend)).toBe("MetaYouTubeTikTok");
+    expect(legend).toMatch(/<span class="[^"]*\bbg-gray-800 dark:bg-gray-300\b[^"]*"[^>]*><\/span><span>TikTok/);
     // a focusable region, so a keyboard can scroll it on a phone
     expect(chart).toMatch(/tabindex="0" role="region" aria-label="Spend by month and platform"/);
   });

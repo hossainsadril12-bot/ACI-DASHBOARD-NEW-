@@ -154,14 +154,17 @@ describe("OohBody (5.4)", () => {
     expect(r3).toMatch(new RegExp(`<span title="${CHECK_TIP}" class="[^"]*amber[^"]*">check</span>`));
     expect(r2).not.toContain(">check<");
     // Grey that passes contrast, and a screen reader hears that the date is his text as written.
-    expect(r2).toMatch(/<span class="text-gray-500">Aug&#x27;25<span class="sr-only"> \(as written\)<\/span><\/span>/);
+    expect(r2).toMatch(/<span class="text-muted-foreground">Aug&#x27;25<span class="sr-only"> \(as written\)<\/span><\/span>/);
     expect(r3).toMatch(/^<tr[^>]*class="[^"]*bg-amber-50/);
     expect(r2).toMatch(/^<tr[^>]*class="[^"]*bg-amber-50/);
     expect(r1).not.toMatch(/^<tr[^>]*class="[^"]*bg-amber-50/);
+    // Dark mode: the tint and the check tag become dark amber, with light amber text that keeps AA.
+    expect(r3).toMatch(/^<tr[^>]*class="[^"]*dark:bg-amber-950\/40/);
+    expect(r3).toMatch(new RegExp(`<span title="${CHECK_TIP}" class="[^"]*dark:bg-amber-950/60[^"]*dark:text-amber-200[^"]*">check</span>`));
     // All years: his Bill and Cheque cells, and his text for a Submit date he could not read.
     const all = allByTestId(byTestId(render(oohView({ fy: "all" })), "ob-table")!, "ob-row");
     const r4 = all.find((r) => cells(r)[0] === "4")!;
-    expect(r4).toMatch(/<span class="text-gray-500">5th Oct<span class="sr-only"> \(as written\)<\/span><\/span>/);
+    expect(r4).toMatch(/<span class="text-muted-foreground">5th Oct<span class="sr-only"> \(as written\)<\/span><\/span>/);
     expect(text(r4)).toContain("Full payment 100%");
     expect(text(r4)).toContain("1234");
   });
@@ -183,7 +186,9 @@ describe("OohBody (5.4)", () => {
     const total = byTestId(byTestId(render(), "ob-table")!, "ob-total-row")!;
     expect(rows(`<x>${total}</x>`, "ob-total-row")[0]).toEqual(["Total (3 bills)", "1,800,000", "1,300,000", "500,000", ""]);
     expect(total).toMatch(/colSpan="4"|colspan="4"/);
-    for (const td of cellTags(total)) expect(td).toMatch(/class="[^"]*\bsticky bottom-0\b[^"]*\bbg-gray-200\b/);
+    // The one total band of every page, in both themes.
+    for (const td of cellTags(total)) expect(td).toMatch(/class="[^"]*\bsticky bottom-0\b[^"]*\bbg-muted-strong\b/);
+    for (const td of cellTags(total)) expect(td).not.toMatch(/bg-gray-200|slate-700/);
   });
 
   it("no paging button for 60 bills or fewer; above that it switches between all and the first 60", () => {
