@@ -1,7 +1,7 @@
 import { monthLabel, round, xstr } from "../cells";
 import { NeedsBusinessError, ReadError, type ReaderContext, type ReadResult } from "../read-result";
 import type { CellValue, Workbook } from "../workbook";
-import { currentFyStart, fyMonths, fyName } from "../../fy";
+import { currentFyStart, fyMonths, fyReadNote, fyStartInName } from "../../fy";
 import { isBrandName } from "../brands";
 
 /** Line-by-line port of his parseDigital (template.html 583-605). Spend is in USD. */
@@ -33,19 +33,6 @@ const TOTAL = /^(grand )?total$/i;
 /** His line 598-602 fill for an empty Content Type, with " - " where his code wrote an en dash (the dash is his code's, not his sheet's). */
 const TVC = "Master TVC - ";
 
-/**
- * The FY start a file name holds ("FY_26-27", "FY 26-27", "FY2026-27", "FY 2026-2027", "2026-27"), when its two years
- * are one FY and it starts in 2020 to 2099; else null. "FY" must start a word ("_" counts as a break), so "Notify" is not one.
- */
-function fyStartInName(fileName: string): number | null {
-  const m = fileName.match(/(?<![a-z])fy[\s_-]*(\d{4}|\d{2})\s*[-_]\s*(\d{4}|\d{2})(?!\d)/i) ?? fileName.match(/(?<!\d)(\d{4})-(\d{2})(?!\d)/);
-  if (!m) return null;
-  const start = m[1].length === 2 ? 2000 + Number(m[1]) : Number(m[1]);
-  const end = Number(m[2]);
-  const oneFy = m[2].length === 4 ? end === start + 1 : (start + 1) % 100 === end;
-  return oneFy && start >= 2020 && start <= 2099 ? start : null;
-}
-
 /** For a month cell without a year: month name to "YYYY-MM" in the FY the file is about, from its name, else the FY
  *  the upload falls in (Dhaka). */
 function fyMonthMap(ctx: ReaderContext): { monk: Record<string, string>; note: string } {
@@ -53,7 +40,7 @@ function fyMonthMap(ctx: ReaderContext): { monk: Record<string, string>; note: s
   const start = named ?? currentFyStart(ctx.now ?? new Date());
   const months = fyMonths(start);
   const monk = Object.fromEntries(MONTH_KEYS.map((k, i) => [k, months[i]]));
-  return { monk, note: `Months read as FY ${fyName(start)} (${named !== null ? "from the file name" : "from today's date"})` };
+  return { monk, note: fyReadNote(start, named !== null) };
 }
 
 /** A month name, then maybe a year ("Jul'26", " July '26 ", "Sept'26", "Jul’26", "Jul 2026", "July'26\n\n"). */

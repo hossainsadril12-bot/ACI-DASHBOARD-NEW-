@@ -80,7 +80,7 @@ describe("OverviewBody (5.1)", () => {
     expect(text(chart)).toContain("Billed vs unbilled by month · FY 2026-27");
     expect(text(chart)).toContain("BDT Mn · billed and unbilled");
     const cols = allByTestId(chart, "bo-column");
-    expect(cols).toHaveLength(12);
+    expect(cols).toHaveLength(4); // Jul'26 to Oct'26, the last month with lines
     const sep = cols[2];
     expect(sep).toContain("title=\"Sep&#x27;26 · Billed 1.00 · Unbilled 2.00 · Total 3.00 BDT Mn · PO value 3.50 BDT Mn\"");
     expect(text(byTestId(sep, "bo-column-total")!)).toBe("3.00");
@@ -92,10 +92,20 @@ describe("OverviewBody (5.1)", () => {
     // Sep is the tallest column (3.00), Aug 2.00 is two thirds of it.
     expect(sep).toContain("height:100%");
     expect(cols[1]).toMatch(/height:66\.6666\d*%/);
-    // A month with nothing has no total above it, and no bars.
-    expect(byTestId(cols[11], "bo-column-total")).toBeNull();
-    expect(cols[11]).not.toContain("data-part");
+    // A month whose lines add to nothing has no total above it, and no bars.
+    expect(byTestId(cols[3], "bo-column-total")).toBeNull();
+    expect(cols[3]).not.toContain("data-part");
     expect(text(chart)).toMatch(/Billed.*Unbilled/); // the legend
+  });
+
+  it("an earlier month without lines is drawn empty and says No lines in its tooltip and sr text; no month after the last line", () => {
+    const cols = allByTestId(byTestId(render(overviewView({ fy: 2025 })), "bo-chart-fy")!, "bo-column");
+    expect(cols.map((c) => c.match(/title="([^"]+)"/)![1])).toEqual([
+      "Jul&#x27;25 · No lines", "Aug&#x27;25 · No lines", "Sep&#x27;25 · No lines", "Oct&#x27;25 · No lines", "Nov&#x27;25 · No lines",
+      "Dec&#x27;25 · Billed 0.80 · Unbilled 0.00 · Total 0.80 BDT Mn · PO value 0.80 BDT Mn",
+    ]);
+    expect(cols[0]).toContain('<span class="sr-only">Jul&#x27;25 · No lines</span>');
+    expect(cols[0]).not.toContain("data-part");
   });
 
   it("a negative Unbilled month never draws the billed part past its column", () => {

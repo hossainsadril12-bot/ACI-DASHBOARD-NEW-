@@ -21,6 +21,11 @@ describe("PRD_SECTIONS", () => {
     expect(prdPage("/businesses")?.code).toBe("6.4");
   });
 
+  it("names the ATL files without a fixed year", () => {
+    expect(prdPage("/atl")?.files).toBe("the 13 ATL Dash Board files");
+    for (const p of PRD_PAGES) expect(p.files ?? "", p.code).not.toMatch(/20\d\d Dash Board/);
+  });
+
   it("names a file or a note on every unbuilt page", () => {
     for (const p of PRD_PAGES.filter((x) => !x.built)) expect(p.files ?? p.note, p.code).toBeTruthy();
   });

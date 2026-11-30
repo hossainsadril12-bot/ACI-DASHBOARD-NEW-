@@ -42,7 +42,8 @@ const f2 = (n: number): string => n.toLocaleString("en-US", { minimumFractionDig
 // The FY helpers live in a lower module (readers use them too); re-exported so Manual Entry's importers keep working.
 export { currentFyStart, dhakaDate, fyMonthLabels, fyMonths, fyName } from "../fy";
 
-/** The FY a version is about: Manual Entry's own fyStart, else "FY 2026-27" in its label, else its first month, else today's FY. */
+/** The FY a version is about: Manual Entry's own fyStart, else "FY 2026-27" in its label, else its latest month (a file that
+ *  spans two FYs is about the newer one), else today's FY. */
 export function fyStartOf(active: { label: string; summary: Record<string, unknown> } | null, now: Date): number {
   if (!active) return currentFyStart(now);
   const own = active.summary.fyStart;
@@ -50,9 +51,10 @@ export function fyStartOf(active: { label: string; summary: Record<string, unkno
   const inLabel = active.label.match(/FY (\d{4})-\d{2}/);
   if (inLabel) return Number(inLabel[1]);
   const months = active.summary.months;
-  const first = Array.isArray(months) ? months.find((x): x is string => typeof x === "string" && /^\d{4}-\d{2}$/.test(x)) : undefined;
-  if (first) {
-    const [y, m] = first.split("-").map(Number);
+  const valid = Array.isArray(months) ? months.filter((x): x is string => typeof x === "string" && /^\d{4}-\d{2}$/.test(x)) : [];
+  const latest = valid.sort().at(-1);
+  if (latest) {
+    const [y, m] = latest.split("-").map(Number);
     return m >= 7 ? y : y - 1;
   }
   return currentFyStart(now);

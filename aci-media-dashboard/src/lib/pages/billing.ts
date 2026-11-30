@@ -148,7 +148,14 @@ function groupRows(ls: Placed[], key: (l: Placed) => string, name: (l: Placed) =
 
 // ---- 5.1 Billing Overview ------------------------------------------------------------------------------------------
 
-export type ChartColumn = { label: string; po: number; billed: number; unbilled: number; total: number; poNote: string };
+/** `lines`: how many lines the column holds (0: a month without lines, drawn empty). */
+export type ChartColumn = { label: string; lines: number; po: number; billed: number; unbilled: number; total: number; poNote: string };
+
+/** A column's tooltip and screen-reader text. */
+export const chartColumnText = (c: ChartColumn): string =>
+  c.lines === 0
+    ? `${c.label} · No lines`
+    : `${c.label} · Billed ${mnNum(c.billed)} · Unbilled ${mnNum(c.unbilled)} · Total ${formatMn(c.total)} · ${c.poNote}`;
 export type OverviewView = {
   fy: FyChoice;
   fyLabel: string;
@@ -173,12 +180,14 @@ export function billingOverview(input: BillingInput): OverviewView {
   const s = sums(lines);
   const column = (label: string, ls: Placed[]): ChartColumn => {
     const c = sums(ls);
-    return { label, po: mn(c.poAmount), billed: mn(c.billed), unbilled: mn(c.unbilled), total: mn(c.billed + c.unbilled), poNote: `PO value ${formatMn(mn(c.poAmount))}` };
+    return { label, lines: ls.length, po: mn(c.poAmount), billed: mn(c.billed), unbilled: mn(c.unbilled), total: mn(c.billed + c.unbilled), poNote: `PO value ${formatMn(mn(c.poAmount))}` };
   };
-  // A line without a readable month is in the cards and tables but in no chart column.
+  // A line without a readable month is in the cards and tables but in no chart column. One FY: Jul to the last month
+  // with lines (no month after it, so nothing is projected); an earlier month without lines stays, empty.
+  const months = fy === "all" ? [] : fyMonths(fy).map((m, i) => column(fyMonthLabels(fy)[i], lines.filter((l) => l.month === m)));
   const columns = fy === "all"
     ? [...years].reverse().map((y) => column(fyLabel(y), lines.filter((l) => l.month && fyOfMonth(l.month) === y)))
-    : fyMonths(fy).map((m, i) => column(fyMonthLabels(fy)[i], lines.filter((l) => l.month === m)));
+    : months.slice(0, months.findLastIndex((c) => c.lines > 0) + 1);
   const byMedia = groupRows(lines, (l) => l.media, (l) => l.media);
   return {
     fy,

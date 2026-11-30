@@ -32,7 +32,7 @@ function updatesText(key: CardKey): string {
 export const UPLOAD_CARDS: readonly UploadCard[] = [
   {
     key: "atl", type: "atl", title: "ATL (TV) performance", multiple: true,
-    fileText: "2026 Dash Board files, one per TV category.",
+    fileText: "Dash Board files, one per TV category.",
     updates: updatesText("atl"),
   },
   {

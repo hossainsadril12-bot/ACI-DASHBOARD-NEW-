@@ -17,7 +17,14 @@ describe("FY helpers", () => {
     expect(currentFyStart(new Date("2026-06-30T17:00:00Z"))).toBe(2025);
     expect(currentFyStart(NOW)).toBe(2026);
   });
-  it("finds the FY of a version: its own fyStart, then 'FY yyyy-yy' in its label, then its first month, then today", () => {
+  it("a file whose months span two FYs is about the FY of its latest month, in whatever order the months are stored", () => {
+    const cal = (months: unknown[]) => fyStartOf({ label: "Activity Calendar, May'26 to Aug'26", summary: { months } }, NOW);
+    expect(cal(["2026-05", "2026-06", "2026-07", "2026-08"])).toBe(2026);
+    expect(cal(["2026-08", "2026-05"])).toBe(2026);
+    expect(cal(["2026-05", "2026-06"])).toBe(2025);
+    expect(cal(["2026-05", "not a month", 7])).toBe(2025);
+  });
+  it("finds the FY of a version: its own fyStart, then 'FY yyyy-yy' in its label, then its latest month, then today", () => {
     expect(fyStartOf({ label: "Channel Cost", summary: { fyStart: 2024, months: ["2026-07"] } }, NOW)).toBe(2024);
     expect(fyStartOf({ label: "FY spend, FY 2025-26", summary: { months: [] } }, NOW)).toBe(2025);
     expect(fyStartOf({ label: "Channel Cost, Jan'27 to Feb'27", summary: { months: ["2027-01", "2027-02"] } }, NOW)).toBe(2026);

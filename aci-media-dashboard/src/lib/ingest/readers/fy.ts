@@ -1,5 +1,6 @@
 import { pad2, round, xstr } from "../cells";
-import { ReadError, type ReadResult } from "../read-result";
+import { currentFyStart, fyName, fyReadNote, fyStartInName } from "../../fy";
+import { ReadError, type ReaderContext, type ReadResult } from "../read-result";
 import type { Workbook } from "../workbook";
 
 /** Line-by-line port of his parseFY (template.html 607-616). Spend is in BDT Mn.
@@ -12,7 +13,7 @@ export const FY_STANDARD_ORDER = "Business summary table not found; used the sta
 const FYM = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun"];
 const f2 = (n: number): string => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export function readFy(wb: Workbook): ReadResult<FyRow[]> {
+export function readFy(wb: Workbook, ctx?: ReaderContext): ReadResult<FyRow[]> {
   let ws = null;
   for (const s of wb.sheets) if (/final report/i.test(s.name) && s.visible) { ws = wb.sheet(s.name); break; }
   if (!ws) ws = wb.sheet(wb.sheets.findIndex((s) => s.visible));
@@ -48,24 +49,26 @@ export function readFy(wb: Workbook): ReadResult<FyRow[]> {
   const tot = rows.reduce((t, r) => t + r.m.reduce((a, c) => a + c, 0), 0);
   const nm = FYM.filter((_, i) => rows.some((r) => r.m[i])).length;
 
+  // The FY: the sheet name's "2026-27", else the file name's, else today's (Dhaka); the last two say so in a note.
   const fyMatch = ws.name.match(/(\d{4})-(\d{2})/);
-  const startYear = fyMatch ? Number(fyMatch[1]) : null;
+  const named = fyMatch ? null : fyStartInName(ctx?.fileName ?? "", true);
+  const startYear = fyMatch ? Number(fyMatch[1]) : named ?? currentFyStart(ctx?.now ?? new Date());
   const months: string[] = [];
-  if (startYear) {
-    FYM.forEach((_, i) => {
-      if (!rows.some((r) => r.m[i])) return;
-      const calMonth = ((i + 6) % 12) + 1; // Jul=7 ... Dec=12, Jan=1 ... Jun=6
-      months.push(`${i < 6 ? startYear : startYear + 1}-${pad2(calMonth)}`);
-    });
-  }
+  FYM.forEach((_, i) => {
+    if (!rows.some((r) => r.m[i])) return;
+    const calMonth = ((i + 6) % 12) + 1; // Jul=7 ... Dec=12, Jan=1 ... Jun=6
+    months.push(`${i < 6 ? startYear : startYear + 1}-${pad2(calMonth)}`);
+  });
+  const warnings = names.length ? [] : [FY_STANDARD_ORDER];
+  if (!fyMatch) warnings.unshift(fyReadNote(startYear, named !== null));
   return {
     type: "fy",
     datasetKey: "fy",
-    label: fyMatch ? `FY spend, FY ${fyMatch[1]}-${fyMatch[2]}` : "FY spend",
+    label: fyMatch ? `FY spend, FY ${fyMatch[1]}-${fyMatch[2]}` : `FY spend, FY ${fyName(startYear)}`,
     summary: `${new Set(rows.map((r) => r.b)).size} brands · ${groups.length} business groups · FY spend ${f2(tot)} Mn over ${nm} months`,
     months,
     rowCount: rows.length,
     data: rows,
-    warnings: names.length ? [] : [FY_STANDARD_ORDER],
+    warnings,
   };
 }
