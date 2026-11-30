@@ -4,7 +4,7 @@ import { FY_MEDIA } from "@/lib/manual/rules";
 import { normName } from "@/lib/names-normal";
 import { atlView, bdtText, grpText, pctText, wholePct, ZERO, type AtlInput, type AtlSource } from "@/lib/pages/atl";
 import { digitalView, emptyTitle, listNames, shortCount, sourcesInView, type DigitalSource } from "@/lib/pages/digital";
-import { formatMn, fySpendView, mnText, type FyMedium, type FySpendInput, type FySpendView } from "@/lib/pages/fy-spend";
+import { fySpendView, mnText, type FyMedium, type FySpendInput, type FySpendView } from "@/lib/pages/fy-spend";
 import { r6, sum } from "@/lib/pages/numbers";
 import { rateText, usableRate } from "@/lib/usd-rate";
 
@@ -33,7 +33,7 @@ export type HomeMedium = FyMedium | "Other";
 export type MediaValues = Record<FyMedium, number> & { Other?: number };
 /** "Other" is there only when the view has a medium outside the four. */
 export type HomeBrandRow = Record<FyMedium, string> & { Other?: string; brand: string; business: string; fytd: string; py: string; pct: string | null; isNew: boolean };
-export type HomeFigure = { label: string; value: string; sub?: string };
+export type HomeFigure = { label: string; value: string; unit?: "BDT Mn"; sub?: string };
 /** A snapshot card: its figures, or a message in their place. `hasData`: its data is in view (a category or businesses
  *  to name), even when that month has no activity; without FY data, Home shows only the snapshots that have data. */
 export type HomeSnapshot = { title: string; sub: string; figures: HomeFigure[] | null; message: string | null; hasData: boolean };
@@ -191,7 +191,7 @@ function digitalSnapshot(input: HomeInput): HomeSnapshot {
     title: `Digital snapshot · ${listNames(all.businesses)}, ${monthLabel(month)}`,
     sub: `Meta, YouTube, TikTok · spend in BDT Mn (at BDT ${rateText(rate)} per USD)`,
     figures: [
-      { label: "Spend", value: formatMn((c.spend * rate) / 1e6) },
+      { label: "Spend", value: mnText((c.spend * rate) / 1e6), unit: "BDT Mn" },
       { label: "Impressions", value: shortCount(c.imp) },
       { label: "Views", value: shortCount(c.views) },
       { label: "Ads live", value: live.toLocaleString("en-US") },

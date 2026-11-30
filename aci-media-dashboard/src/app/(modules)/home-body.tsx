@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { NoDataYet } from "@/components/data/no-data-yet";
-import { StatCard, StatGrid } from "@/components/data/stat-card";
+import { FigureValue, StatCard, StatGrid, UnitValue } from "@/components/data/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MEDIUM_BG, MEDIUM_EDGE } from "@/lib/channel-colors";
 import { ZERO } from "@/lib/pages/atl";
 import { barScale } from "@/lib/pages/channel";
 import { mnText } from "@/lib/pages/fy-spend";
-import type { HomeCard, HomeMedium, HomeSnapshot, HomeView } from "@/lib/pages/home";
+import type { HomeMedium, HomeSnapshot, HomeView } from "@/lib/pages/home";
 import { cn } from "@/lib/utils";
 import { BarsChart } from "./digital-performance/digital-charts";
 
@@ -22,18 +22,6 @@ const SEGMENT_BG: Record<HomeMedium, string> = { ...MEDIUM_BG, Other: "bg-gray-4
 const SEGMENT_EDGE: Record<HomeMedium, string> = { ...MEDIUM_EDGE, Other: "ring-1 ring-inset ring-gray-500" };
 const RIGHT = "border-b text-right tabular-nums";
 const NO_MONTHS = "No months reported yet";
-
-/** A card value: the figure, then its unit smaller and muted. From sm up they stay on one line, so card heights stay
- *  level; on a phone, two cards to a row, the figure is smaller and "BDT Mn" may go under a big figure ("1,215.00"),
- *  so no value is wider than its card. The text still reads "1,215.00 BDT Mn". */
-function CardValue({ card }: { card: HomeCard }) {
-  return (
-    <span className="text-xl sm:whitespace-nowrap md:text-[28px]">
-      {card.unit ? `${card.value} ` : card.value}
-      {card.unit && <span className="text-sm font-medium whitespace-nowrap text-gray-500 md:text-base">{card.unit}</span>}
-    </span>
-  );
-}
 
 const valueOf = (m: Month, k: HomeMedium) => m.values[k as keyof Month["values"]] ?? 0;
 /** One column read out: each medium with spend, then the total ("Jul'26: TV 1.00, Print 4.00, total 5.00 BDT Mn"). */
@@ -113,7 +101,7 @@ function Snapshot({ testId, snap, href, linkText }: { testId: string; snap: Home
             {snap.figures.map((f) => (
               <div key={f.label} data-testid="home-figure" className="min-w-0">
                 <dt className="text-xs text-gray-500">{f.label}</dt>
-                <dd className="mt-1 text-lg font-semibold text-gray-900 tabular-nums">{f.value}</dd>
+                <dd className="mt-1 text-lg font-semibold text-gray-900 tabular-nums"><FigureValue value={f.value} unit={f.unit} /></dd>
                 {f.sub && <dd className="text-xs text-gray-500">{f.sub}</dd>}
               </div>
             ))}
@@ -192,7 +180,7 @@ export function HomeBody({ view, admin, business }: { view: HomeView; admin: boo
                 label={c.label}
                 testId={`home-card-${c.id}`}
                 tone={c.id === "spend" ? "accent" : "neutral"}
-                value={<CardValue card={c} />}
+                value={<UnitValue value={c.value} unit={c.unit} />}
                 // Wraps instead of cutting off on a phone, where the cards are two to a row.
                 note={<span className="whitespace-normal">{c.sub}</span>}
               />

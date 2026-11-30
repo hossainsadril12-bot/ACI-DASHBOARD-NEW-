@@ -2,10 +2,11 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PRD_PAGES } from "@/components/shell/nav-items";
+import { CHANNEL_COLORS, MEDIUM_BG } from "@/lib/channel-colors";
 import { dataSourceRows } from "@/lib/pages/settings";
 import type { ActiveVersion } from "@/store/datasets";
 import { DataSourcesBody } from "./data-sources";
-import { RateNote } from "./rate-form";
+import { RateNote, rateFieldValue, withTyped } from "./rate-form";
 
 vi.mock("next/link", () => ({
   default: ({ href, prefetch, children, ...p }: { href: string; prefetch?: boolean; children?: ReactNode }) =>
@@ -50,6 +51,20 @@ describe("DataSourcesBody (7.2)", () => {
       expect(row, k).toContain("Empty");
     }
     expect(text(block(html, "ds-row-atl")!)).toMatch(/^ATL \(TV\) Feeds: 1 Home, 2\.1 ATL Media Performance Nothing uploaded yet Empty/);
+  });
+
+  it("marks TV, Digital and OOH in their medium colours, the calendar as 3.1 does, and the rest in hues no channel uses", () => {
+    const html = render(true);
+    const square = (k: string) => block(html, `ds-row-${k}`)!.match(/<span aria-hidden="true" class="[^"]*\b(bg-[a-z]+-\d{3})\b/)![1];
+    expect(square("atl")).toBe(MEDIUM_BG.TV);
+    expect(square("digital")).toBe(MEDIUM_BG.Digital);
+    expect(square("billboard")).toBe(MEDIUM_BG.OOH);
+    // 3.1's sheet heading is emerald-700.
+    expect(square("calendar")).toBe("bg-emerald-700");
+    const hue = (c: string) => c.match(/^bg-([a-z]+)-/)![1];
+    const used = new Set([...Object.values(CHANNEL_COLORS), ...Object.values(MEDIUM_BG)].map((c) => hue(c.split(" ")[0])));
+    for (const k of ["fy", "channel", "billing", "calendar"]) expect(used.has(hue(square(k))), `${k}: ${square(k)}`).toBe(false);
+    expect(new Set(KEYS.map((k) => hue(square(k)))).size, "seven different hues").toBe(KEYS.length);
   });
 
   it("shows the file, the tag and the loaded count from the rows", () => {
@@ -117,6 +132,28 @@ describe("DataSourcesBody (7.2)", () => {
     expect(html).not.toContain("<input");
     expect(html).not.toContain('name="rate"');
     expect(html).not.toContain("Save rate");
+  });
+});
+
+describe("the rate field after a save", () => {
+  const fd = (rate: string) => { const f = new FormData(); f.set("rate", rate); return f; };
+
+  it("keeps what the admin typed with a refusal, and a new key each time so the field shows it", async () => {
+    const step = withTyped(async () => ({ error: "Enter a rate between 50 and 500." }));
+    const first = await step({ error: null, typed: "", n: 0 }, fd("500"));
+    expect(first).toEqual({ error: "Enter a rate between 50 and 500.", typed: "500", n: 1 });
+    expect(rateFieldValue(first, 123)).toBe("500");
+    const second = await step(first, fd("50"));
+    expect(second.n).toBe(2);
+    expect(rateFieldValue(second, 123)).toBe("50");
+  });
+
+  it("shows the stored rate after a save and before any", async () => {
+    const step = withTyped(async () => ({ error: null, ok: true, message: "Saved. Digital spend now uses BDT 110 per USD." }));
+    const saved = await step({ error: null, typed: "", n: 0 }, fd(" 110 "));
+    expect(saved.ok).toBe(true);
+    expect(rateFieldValue(saved, 110)).toBe("110");
+    expect(rateFieldValue({ error: null, typed: "", n: 0 }, 123.5)).toBe("123.5");
   });
 });
 

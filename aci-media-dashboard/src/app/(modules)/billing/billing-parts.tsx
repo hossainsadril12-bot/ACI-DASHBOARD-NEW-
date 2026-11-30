@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { StatCard, type StatTone } from "@/components/data/stat-card";
+import { StatCard, UnitValue, type StatTone } from "@/components/data/stat-card";
 import { TableHead } from "@/components/ui/table";
-import { formatMn } from "@/lib/pages/fy-spend";
+import { mnText } from "@/lib/pages/fy-spend";
 import { pctText, type CardText } from "@/lib/pages/billing";
 import { cn } from "@/lib/utils";
 
@@ -13,16 +13,9 @@ export const RIGHT = "text-right tabular-nums";
 
 const TONES: Record<string, StatTone> = { billed: "accent", unbilled: "warn", bill: "accent", awaiting: "warn" };
 
-/** formatMn's text with the unit set smaller and muted. The figure and unit never break apart, so a big value does
- *  not push "BDT Mn" onto a second line and the card heights stay level; the text still reads "1,814.46 BDT Mn". */
+/** A BDT Mn card value: the shared UnitValue, as Home and 2.4 draw theirs; the text reads "1,814.46 BDT Mn". */
 export function MnValue({ mn }: { mn: number }) {
-  const text = formatMn(mn);
-  const figure = text.replace(/ BDT Mn$/, "");
-  return (
-    <span className="whitespace-nowrap">
-      {figure} <span className="text-sm font-medium text-gray-500 md:text-base">BDT Mn</span>
-    </span>
-  );
+  return <UnitValue value={mnText(mn)} unit="BDT Mn" />;
 }
 
 /** A Total row cell kept in sight at the foot of its ScrollTable, on a solid background, like the sticky header. */

@@ -1,12 +1,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { clientFile, hasClientFiles } from "../src/lib/ingest/test-workbooks";
 import { openWorkbook } from "../src/lib/ingest/workbook";
 import { readDigital } from "../src/lib/ingest/readers/digital";
 import { readFy } from "../src/lib/ingest/readers/fy";
-import { addAtlCategory, addBusinessesAsNew, chooseBusiness, escapeRegExp, fileOf, pickBusiness, publishBtn, ready, settled, uploadToCard } from "./helpers";
+import { addAtlCategory, addBusinessesAsNew, cardValueFits, chooseBusiness, escapeRegExp, fileOf, pickBusiness, publishBtn, ready, settled, uploadToCard } from "./helpers";
 
 // 1 Home, 7.2 Data Sources and USD rate and 7.3 My Access, end to end with his FY file, his first ATL file and his
 // Toiletries Digital file. Expected numbers are his workbook cells or plain sums over the readers' rows, worked out here,
@@ -37,9 +37,14 @@ const drawn = async (page: Page) => {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 };
-const shot = async (page: Page, name: string) => {
+/** A screenshot of the page's real content: `ready` are test ids in the streamed body (the loading skeleton has the same
+ *  h1), and the top bar's corner (Sign out, or Login for a viewer) is in, so the shot never catches a fallback. */
+const shot = async (page: Page, name: string, ready: string[]) => {
   if (!SHOTS) return;
   fs.mkdirSync(SHOTS, { recursive: true });
+  for (const id of ready) await expect(page.getByTestId(id), `${name}: ${id}`).toBeVisible();
+  await expect(page.getByRole("status", { name: /^Loading/ }), `${name}: no loading fallback`).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sign out" }).or(page.getByRole("link", { name: "Login", exact: true })).first()).toBeVisible();
   await drawn(page);
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
 };
@@ -49,6 +54,21 @@ const noSideScroll = async (page: Page, what: string, ready: string) => {
   await expect(page.getByTestId(ready)).toBeVisible();
   await drawn(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth), what).toBeLessThanOrEqual(375);
+};
+
+/** A snapshot figure (home-figure: dt, then the value dd): its number and unit on one line, inside its column. */
+const figureOnOneLine = async (figure: Locator, what: string) => {
+  const r = await figure.evaluate((el) => {
+    const dd = el.querySelector(":scope > dd")!;
+    const range = document.createRange();
+    range.selectNodeContents(dd.firstChild!);
+    const f = range.getBoundingClientRect();
+    const u = dd.querySelector("span")!.getBoundingClientRect();
+    return { fTop: f.top, fBottom: f.bottom, uTop: u.top, uBottom: u.bottom, right: Math.max(f.right, u.right), colRight: el.getBoundingClientRect().right };
+  });
+  expect(r.uTop, `${what}: the unit on the number's line`).toBeGreaterThanOrEqual(r.fTop - 1);
+  expect(r.uBottom, `${what}: the unit on the number's line`).toBeLessThanOrEqual(r.fBottom + 1);
+  expect(r.right, `${what}: inside its column`).toBeLessThanOrEqual(r.colRight + 0.5);
 };
 
 /** His FY file: the Final Report sheet's Grand Total cells and the reader's rows. */
@@ -126,7 +146,13 @@ test("his files on Home: cards match 3.2 and his cells, the ATL snapshot names 2
     const fyTotal = (await grand.nth(13).textContent())!.trim();
     const fyMonth = (await grand.nth(his.reported).textContent())!.trim();
     const fyLast = (await grand.nth(14).textContent())!.trim();
-    const fyTv = (await page.getByTestId("fy-card-TV").textContent())!.match(/([\d,]+\.\d{2}) BDT Mn/)![1];
+    const fyCard = async (m: string) => (await page.getByTestId(`fy-card-${m}`).textContent())!.match(/([\d,]+\.\d{2}) BDT Mn/)![1];
+    const fyTv = await fyCard("TV");
+    // 3.2's Digital, Print and OOH cards as shares of its Grand total, and its last reported month's heading.
+    const fyShares: string[] = [];
+    for (const m of ["Digital", "Print", "OOH"]) fyShares.push(`${m} ${Math.round((parseFigure(await fyCard(m)) / parseFigure(fyTotal)) * 100)}%`);
+    const fyMonthLabel = (await page.getByTestId("fy-table").locator("thead th").nth(his.reported).textContent())!.trim();
+    expect(fyMonthLabel, "3.2's last reported month heading").toMatch(/^\w{3}'\d{2}$/);
 
     // 3. Home: the cards equal 3.2's Grand total and cards, and his cells.
     await page.goto("/");
@@ -135,15 +161,24 @@ test("his files on Home: cards match 3.2 and his cells, the ATL snapshot names 2
     await expect(cardOf("spend")).toContainText(mn(his.fytd));
     await expect(cardOf("spend")).toContainText(`${his.reported} of 12 months of FY 2026-27`);
     await expect(cardOf("month")).toContainText(new RegExp(`^\\w{3}'\\d{2} spend${escapeRegExp(fyMonth)} BDT Mn`));
+    await expect(cardOf("month").locator("p").first(), "the month card names 3.2's last reported month").toHaveText(`${fyMonthLabel} spend`);
     await expect(cardOf("month")).toContainText(mn(his.lastMonth));
     await expect(cardOf("lastfy")).toContainText(`FY 2025-26 full year${fyLast} BDT Mn`);
     await expect(cardOf("lastfy")).toContainText(mn(his.py));
     const tvShare = Math.round((parseFigure(fyTv) / parseFigure(fyTotal)) * 100);
     expect(tvShare, "his cells give the same TV share").toBe(Math.round((his.tv / his.fytd) * 100));
     await expect(cardOf("tv")).toContainText(`TV share of spend${tvShare}%`);
+    await expect(cardOf("tv"), "the TV card's other shares are 3.2's cards over its Grand total").toContainText(fyShares.join(" · "));
     for (const id of ["home-chart-monthly", "home-bars", "home-brands"]) await expect(page.getByTestId(id), id).toBeVisible();
     await expect(page.getByTestId("home-column")).toHaveCount(his.reported);
-    await shot(page, "desktop-home");
+    // At 1280 each card's figure and "BDT Mn" sit on one line inside the card, and the Digital snapshot's Spend too.
+    await expect(page.getByTestId("home-digital").getByTestId("home-figure").first()).toContainText(/^Spend[\d,.]+ BDT Mn$/);
+    await drawn(page);
+    for (const id of ["spend", "month", "lastfy", "tv"]) await cardValueFits(cardOf(id), `home-card-${id} at 1280`, { oneLine: true });
+    await figureOnOneLine(page.getByTestId("home-digital").getByTestId("home-figure").first(), "Digital snapshot Spend at 1280");
+    await shot(page, "desktop-home", ["home-card-spend", "home-digital", "home-brands"]);
+    // His figures are under 1,000 Mn; 5.1's size (1,814.46) is drawn at the same size here (the card is over 10rem).
+    for (const id of ["spend", "lastfy"]) await cardValueFits(cardOf(id), `home-card-${id} at 1280`, { oneLine: true, figure: "1,814.46" });
 
     // 4. The ATL snapshot names 2.1's first category: the first overview row, which is the detail 2.1 opens on.
     await page.goto("/atl");
@@ -161,48 +196,64 @@ test("his files on Home: cards match 3.2 and his cells, the ATL snapshot names 2
     await page.goto("/settings");
     for (const k of ["atl", "digital", "fy"]) await expect(page.getByTestId(`ds-row-${k}`), k).toContainText("1 Home");
     await expect(page.getByTestId("ds-row-fy")).toContainText(`Now showing: ${FY}`);
-    await shot(page, "desktop-7.2");
+    await shot(page, "desktop-7.2", ["ds-row-atl", "ds-row-billboard", "ds-rate", "ds-rate-form"]);
     await page.goto("/settings/access");
     await expect(page.getByTestId("ma-role").getByText("Admin", { exact: true })).toBeVisible();
-    await shot(page, "desktop-7.3");
+    await shot(page, "desktop-7.3", ["ma-role", "ma-sections"]);
 
     // 6. Phone width with his data: no page scrolls sideways and no Home card value is wider than its card.
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");
     await noSideScroll(page, "Home", "home-brands");
-    // StatCard: the label p, then a div holding the value p, then the note p. The value fits inside the card's 16px
-    // padding; `figure` first puts another figure in its place, as the page would draw it.
-    const valueFits = async (id: string, figure?: string) => {
-      const [left, right, cardLeft, cardRight] = await cardOf(id).evaluate((el, f) => {
-        const span = el.querySelector(":scope > div > p > span")!;
-        if (f) span.firstChild!.textContent = `${f} `;
-        const v = span.getBoundingClientRect();
-        const c = el.getBoundingClientRect();
-        return [v.left, v.right, c.left, c.right];
-      }, figure);
-      const what = `home-card-${id}${figure ? ` with ${figure}` : ""}`;
-      expect(right - left, `${what}: the value is drawn`).toBeGreaterThan(0);
-      expect(cardLeft, `${what}: the card is on screen`).toBeGreaterThanOrEqual(0);
-      expect(right, `${what}: the value inside its card`).toBeLessThanOrEqual(cardRight - 16);
-    };
+    // Each value fits inside its card's padding; `figure` first puts another figure in its place.
+    const valueFits = (id: string, figure?: string) =>
+      cardValueFits(cardOf(id), `home-card-${id} at 375${figure ? ` with ${figure}` : ""}`, { oneLine: false, figure });
     for (const id of ["spend", "month", "lastfy", "tv"]) await valueFits(id);
-    await shot(page, "phone-home");
-    // His figures are under 1,000 Mn; a later month's file, or 5.1's size (1,814.46), must still fit.
+    await shot(page, "phone-home", ["home-card-spend", "home-brands"]);
+    // His figures are under 1,000 Mn; a later month's file, or 5.1's size (1,814.46), must still fit (on a phone both
+    // are drawn at the smaller size, so the swapped-in figure shows what the page would draw).
     for (const id of ["spend", "lastfy"]) await valueFits(id, "1,814.46");
     await noSideScroll(page, "Home with a 4-figure value", "home-brands");
-    await shot(page, "phone-home-4-figures");
+    await shot(page, "phone-home-4-figures", ["home-card-spend", "home-brands"]);
     await page.goto("/settings");
     await noSideScroll(page, "7.2", "ds-rate-form");
-    await shot(page, "phone-7.2");
+    await shot(page, "phone-7.2", ["ds-row-atl", "ds-rate-form"]);
     await page.goto("/settings/access");
     await noSideScroll(page, "7.3", "ma-sections");
-    await shot(page, "phone-7.3");
+    await shot(page, "phone-7.3", ["ma-role", "ma-sections"]);
   } finally {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/fy-spend");
     await chooseBusiness(page, "All businesses");
   }
 });
+
+/** The rate read before the rate test changed it; null until then, and again once it is put back. */
+let rateAtStart: string | null = null;
+
+/** Puts the rate back even when the rate test timed out or its page died before its `finally` could: a fresh admin
+ *  context, so nothing of the failed page is reused. Other specs share the store and expect their own rate. */
+test.afterAll(async ({ browser }, testInfo) => {
+  if (rateAtStart === null) return;
+  await restoreRate(browser, testInfo.project.use.baseURL!, testInfo.project.use.storageState as string, rateAtStart);
+  rateAtStart = null;
+});
+
+const restoreRate = async (browser: Browser, baseURL: string, storageState: string, rate: string) => {
+  const context = await browser.newContext({ baseURL, storageState });
+  try {
+    const page = await context.newPage();
+    await page.goto("/settings");
+    await expect(page.getByTestId("ds-rate")).toHaveText(/^BDT [\d.]+ per USD$/);
+    if ((await page.getByTestId("ds-rate").textContent()) !== `BDT ${rate} per USD`) {
+      await saveRate(page, rate, `Saved. Digital spend now uses BDT ${rate} per USD.`);
+    }
+    await page.reload();
+    await expect(page.getByTestId("ds-rate")).toHaveText(`BDT ${rate} per USD`);
+  } finally {
+    await context.close();
+  }
+};
 
 test("the admin sets the USD rate on 7.2: 2.4 Spend follows it; an out-of-range rate is refused; the rate is put back", async ({ page }) => {
   test.skip(!hasClientFiles, "client files not present");
@@ -216,9 +267,13 @@ test("the admin sets the USD rate on 7.2: 2.4 Spend follows it; an out-of-range 
   expect(Number(before)).toBeGreaterThan(50);
   // Positive control: the new rate is a change, so the 2.4 figure must move.
   expect(Number(before)).not.toBe(NEW_RATE);
+  rateAtStart = before;
   try {
-    // 1. Out of range: refused, and the rate shown stays.
-    for (const bad of ["500", "50"]) await saveRate(page, bad, "Enter a rate between 50 and 500.");
+    // 1. Out of range: refused, the field keeps what he typed, and the rate shown stays.
+    for (const bad of ["500", "50"]) {
+      await saveRate(page, bad, "Enter a rate between 50 and 500.");
+      await expect(page.getByTestId("ds-rate-form").getByLabel("BDT per 1 USD")).toHaveValue(bad);
+    }
     await expect(page.getByTestId("ds-rate")).toHaveText(`BDT ${before} per USD`);
 
     // 2. 2.4 for Toiletries at the stored rate.
@@ -235,7 +290,7 @@ test("the admin sets the USD rate on 7.2: 2.4 Spend follows it; an out-of-range 
     await page.goto("/influencer");
     await expect(page.getByText(`(at BDT ${NEW_RATE} per USD)`, { exact: false })).toBeVisible();
     await expect(spend).toHaveText(new RegExp(`^Spend\\s*${escapeRegExp(mn((inf.usd * NEW_RATE) / 1e6))}\\s*${inf.count.toLocaleString("en-US")} influencer posts boosted$`));
-    await shot(page, "desktop-2.4-rate-110");
+    await shot(page, "desktop-2.4-rate-110", ["inf-card-spend", "inf-table"]);
     await page.goto("/");
     await expect(page.getByTestId("home-digital")).toContainText(`(at BDT ${NEW_RATE} per USD)`);
   } finally {
@@ -246,6 +301,7 @@ test("the admin sets the USD rate on 7.2: 2.4 Spend follows it; an out-of-range 
   }
   await page.goto("/settings");
   await expect(page.getByTestId("ds-rate")).toHaveText(`BDT ${before} per USD`);
+  rateAtStart = null;
 });
 
 test.describe("viewer", () => {
@@ -258,7 +314,11 @@ test.describe("viewer", () => {
     await expect(page.getByTestId("ds-rate-form")).toHaveCount(0);
     await expect(page.locator('input[name="rate"]')).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Save rate" })).toHaveCount(0);
-    await shot(page, "viewer-7.2");
+    // Not even in the streamed HTML a signed-out request gets: the server never renders the form for a viewer.
+    const html = await (await page.request.get("/settings")).text();
+    expect(html, "the page itself was served").toContain("7.2 Data Sources");
+    expect(html).not.toContain("BDT per 1 USD");
+    await shot(page, "viewer-7.2", ["ds-row-atl", "ds-rate"]);
     await page.goto("/settings/access");
     await expect(page.getByTestId("ma-role").getByText("Viewer", { exact: true })).toBeVisible();
     await page.goto("/");
@@ -270,6 +330,6 @@ test.describe("viewer", () => {
       await page.goto(url);
       await noSideScroll(page, url, ready);
     }
-    await shot(page, "viewer-phone-7.3");
+    await shot(page, "viewer-phone-7.3", ["ma-role", "ma-sections"]);
   });
 });

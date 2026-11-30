@@ -307,7 +307,7 @@ describe("homeView digital snapshot", () => {
       title: "Digital snapshot · Toiletries and Hygiene, Sep'26",
       sub: "Meta, YouTube, TikTok · spend in BDT Mn (at BDT 110 per USD)",
       figures: [
-        { label: "Spend", value: "0.33 BDT Mn" },
+        { label: "Spend", value: "0.33", unit: "BDT Mn" },
         { label: "Impressions", value: "9.0K" },
         { label: "Views", value: "4.5K" },
         { label: "Ads live", value: "1" },
@@ -321,7 +321,7 @@ describe("homeView digital snapshot", () => {
     expect(v.title).toBe("Digital snapshot · Hygiene, Jul'26");
     // $20,000 at BDT 123 = 2.46 BDT Mn.
     expect(v.figures).toEqual([
-      { label: "Spend", value: "2.46 BDT Mn" },
+      { label: "Spend", value: "2.46", unit: "BDT Mn" },
       { label: "Impressions", value: "2.0K" },
       { label: "Views", value: "500" },
       { label: "Ads live", value: "1" },
@@ -343,7 +343,7 @@ describe("homeView digital snapshot", () => {
     expect(home({ rate: 110.5 }).digital.sub).toBe("Meta, YouTube, TikTok · spend in BDT Mn (at BDT 110.5 per USD)");
     const v = home({ rate: Number.NaN }).digital;
     expect(v.sub).toBe("Meta, YouTube, TikTok · spend in BDT Mn (at BDT 123 per USD)");
-    expect(v.figures![0].value).toBe("0.37 BDT Mn"); // 3,000 × 123 = 369,000
+    expect(v.figures![0]).toMatchObject({ value: "0.37", unit: "BDT Mn" }); // 3,000 × 123 = 369,000
   });
   it("says No digital data yet without files", () => {
     const none = { title: "Digital snapshot", sub: "", figures: null, message: "No digital data yet.", hasData: false };

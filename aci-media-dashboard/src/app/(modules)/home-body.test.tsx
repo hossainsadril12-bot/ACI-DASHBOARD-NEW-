@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { HomeMedium, HomeSnapshot, HomeView } from "@/lib/pages/home";
+import { FigureValue, UnitValue } from "@/components/data/stat-card";
 import { HomeBody } from "./home-body";
 
 vi.mock("next/link", () => ({
@@ -27,7 +28,7 @@ const DIGITAL: HomeSnapshot = {
   title: "Digital snapshot · Toiletries and Hygiene, Sep'26",
   sub: "Meta, YouTube, TikTok · spend in BDT Mn (at BDT 110 per USD)",
   figures: [
-    { label: "Spend", value: "0.33 BDT Mn" },
+    { label: "Spend", value: "0.33", unit: "BDT Mn" },
     { label: "Impressions", value: "9.0K" },
     { label: "Views", value: "4.5K" },
     { label: "Ads live", value: "1" },
@@ -90,14 +91,12 @@ describe("HomeBody cards", () => {
     expect(card("tv")).toBe("TV share of spend58%Digital 10% · Print 26% · OOH 6%");
   });
 
-  it("sets the unit smaller and apart from the figure; on a phone the figure is smaller and the unit may wrap", () => {
+  it("sets the unit apart from the figure with the shared card value, as 2.4 and 5.1 to 5.4 do", () => {
     const lastfy = block(render(), "home-card-lastfy")!;
-    // From sm up the figure and unit stay on one line; below sm "BDT Mn" may go under a big figure, never split itself.
-    expect(lastfy).toMatch(/<span class="text-xl sm:whitespace-nowrap md:text-\[28px\]">1,215.00 <span class="[^"]*\bwhitespace-nowrap\b[^"]*">BDT Mn<\/span><\/span>/);
-    expect(lastfy).toMatch(/<span class="[^"]*\btext-sm\b[^"]*">BDT Mn</);
+    expect(lastfy).toContain(renderToStaticMarkup(<UnitValue value="1,215.00" unit="BDT Mn" />));
     // A share has no unit, at the same size.
     const tv = block(render(), "home-card-tv")!;
-    expect(tv).toMatch(/<span class="text-xl sm:whitespace-nowrap md:text-\[28px\]">58%<\/span>/);
+    expect(tv).toContain(renderToStaticMarkup(<UnitValue value="58%" unit={null} />));
     expect(tv).not.toContain("BDT Mn<");
   });
 });
@@ -176,6 +175,8 @@ describe("HomeBody snapshots", () => {
     expect(text(dg)).toContain("Digital snapshot · Toiletries and Hygiene, Sep'26");
     expect(text(dg)).toContain("Meta, YouTube, TikTok · spend in BDT Mn (at BDT 110 per USD)");
     expect(text(dg)).toContain("Spend0.33 BDT MnImpressions9.0KViews4.5KAds live1");
+    // The figure and its unit apart, so "BDT Mn" never wraps on its own line inside the figure.
+    expect(dg).toContain(renderToStaticMarkup(<FigureValue value="0.33" unit="BDT Mn" />));
     const link = dg.match(/<a [^>]*href="\/digital-performance"[^>]*>[^<]*<\/a>/)?.[0] ?? "";
     expect(text(link)).toBe("Open Digital Media Performance");
     expect(link).toMatch(/\bmin-h-10\b/);

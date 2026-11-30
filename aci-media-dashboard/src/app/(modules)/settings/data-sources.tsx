@@ -12,14 +12,15 @@ import { RateForm } from "./rate-form";
 // The 7.2 body: one row per file type, then the USD rate. Only maps dataSourceRows and the rate to markup.
 // File names from his files are React text.
 
-/** TV, Digital and OOH in their medium colours; the other files in colours no medium uses. */
+/** TV, Digital and OOH in their medium colours; the calendar in 3.1's emerald-700; FY, Channel and Billing in hues
+ *  that no channel (CHANNEL_COLORS) or medium (MEDIUM_BG) uses, so no square reads as a channel. */
 const SQUARE: Record<CardKey, string> = {
   atl: MEDIUM_BG.TV,
   digital: MEDIUM_BG.Digital,
-  fy: "bg-emerald-600",
-  channel: "bg-violet-600",
+  fy: "bg-orange-700",
+  channel: "bg-fuchsia-600",
   billing: "bg-indigo-600",
-  calendar: "bg-fuchsia-600",
+  calendar: "bg-emerald-700",
   billboard: MEDIUM_BG.OOH,
 };
 

@@ -6,7 +6,7 @@ import { clientFile, hasClientFiles } from "../src/lib/ingest/test-workbooks";
 import { openWorkbook } from "../src/lib/ingest/workbook";
 import { readDigital } from "../src/lib/ingest/readers/digital";
 import { formatMn } from "../src/lib/pages/fy-spend";
-import { chooseBusiness, escapeRegExp, fileOf, pickBusiness, publishBtn, ready, settled, uploadToCard } from "./helpers";
+import { cardValueFits, chooseBusiness, escapeRegExp, fileOf, pickBusiness, publishBtn, ready, settled, uploadToCard } from "./helpers";
 
 // 2.2 Digital Media Performance and 2.4 Influencer Campaign Performance, end to end with his 3 Digital files.
 // Expected numbers are plain sums over the reader's rows (his workbook cells), never the page builders.
@@ -134,9 +134,14 @@ test("his 3 Digital files on 2.2 and 2.4: spend, Meta filter and total, show all
   await expect(infRows).toHaveCount(inf.length);
   const sorted = inf.map((o) => o.spend ?? 0).sort((a, b) => b - a).map((s) => infMn(s).replace(/ BDT Mn$/, ""));
   expect(await infRows.locator("td:nth-child(5)").allTextContents()).toEqual(sorted);
+  // Five cards to a row at 1280: Spend's figure and "BDT Mn" on one line inside the card. (The size for a longer figure
+  // is picked when the page is drawn, so a swapped-in figure would not show it; stat-card.test.tsx covers the rule, and
+  // 5.1 checks a real 4-figure value.)
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await cardValueFits(page.getByTestId("inf-card-spend"), "inf-card-spend at 1280", { oneLine: true });
   await shot(page, "desktop-inf");
 
-  // 6. The Business filter on Salt: 2.2 shows only Salt (positive control: all 3 businesses above).
+  // 6.The Business filter on Salt: 2.2 shows only Salt (positive control: all 3 businesses above).
   await page.goto("/digital-performance");
   try {
     await chooseBusiness(page, "Salt");
@@ -158,4 +163,7 @@ test("his 3 Digital files on 2.2 and 2.4: spend, Meta filter and total, show all
     expect(await page.evaluate(() => document.documentElement.scrollWidth), url).toBeLessThanOrEqual(375);
     await shot(page, name);
   }
+  // 2.4 Spend fits its card on a phone, figure and "BDT Mn" on one line.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await cardValueFits(page.getByTestId("inf-card-spend"), "inf-card-spend at 375", { oneLine: true });
 });

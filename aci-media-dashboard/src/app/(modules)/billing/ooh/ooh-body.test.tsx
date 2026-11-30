@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CHECK_TIP, OOH_EMPTY, OOH_HEADINGS, OOH_NOTE, OOH_STATUS_CAPTION, OOH_VENDOR_CAPTION } from "@/lib/pages/ooh-bills";
+import { UnitValue } from "@/components/data/stat-card";
 import { BillingControls } from "../billing-controls";
 import { allByTestId, byTestId, cellTags, cells, headings, rows, text } from "../test-html";
 import { SALT, oohView } from "../test-view";
@@ -51,7 +52,9 @@ describe("OohBody (5.4)", () => {
     expect(card("awaiting")).toBe("Awaiting payment0.70 BDT Mn2 bills · Finance/Audit, Unmarked");
     expect(card("balance")).toBe("PO balance after these bills0.50 BDT MnBill Difference column");
     expect(byTestId(html, "ob-card-awaiting")).toMatch(/bg-amber-500/);
-    for (const id of ["po", "bill", "awaiting", "balance"]) expect(byTestId(html, `ob-card-${id}`), id).toMatch(/\bwhitespace-nowrap\b[^"]*">[0-9,.]+ <span class="[^"]*\btext-gray-500\b[^"]*">BDT Mn<\/span>/);
+    for (const [id, figure] of [["po", "1.80"], ["bill", "1.30"], ["awaiting", "0.70"], ["balance", "0.50"]]) {
+      expect(byTestId(html, `ob-card-${id}`), id).toContain(renderToStaticMarkup(<UnitValue value={figure} unit="BDT Mn" />));
+    }
   });
 
   it("the status chart: one bar per legend status in legend order, its coloured tag, x.xx BDT Mn · n, and sr text", () => {

@@ -1,3 +1,4 @@
+import { PRD_PAGES } from "../../components/shell/nav-items";
 import { FILE_TYPE_LABEL, type FileType } from "./file-types";
 
 // The Upload Data cards (spec 3.2): the one source for the cards, the safety messages and the tests.
@@ -5,6 +6,23 @@ import { FILE_TYPE_LABEL, type FileType } from "./file-types";
 
 export type CardKey = "atl" | "digital" | "fy" | "channel" | "billing" | "calendar" | "billboard";
 export type UploadCard = { key: CardKey; type: FileType; title: string; fileText: string; updates: string; multiple: boolean };
+
+/** The card's short name for each PRD page that reads an upload (the three 4.x pages share one). */
+const PAGE_SHORT: Readonly<Record<string, string>> = {
+  "1": "Home", "2.1": "ATL", "2.2": "Digital", "2.4": "Influencer", "3.1": "Activity Calendar", "3.2": "FY Spend",
+  "4.1": "Channel Spend", "4.2": "Channel Spend", "4.3": "Channel Spend",
+  "5.1": "Billing", "5.2": "Vendor Statement", "5.3": "Data Sheet", "5.4": "OOH Bills",
+};
+
+/**
+ * "<pages>" in "Updates <pages>.", from the registry, so it names exactly the pages 7.2 lists under the file: the
+ * pages whose own card it is, then the pages that also read it (Home), e.g. "ATL and Home".
+ */
+function updatesText(key: CardKey): string {
+  const pages = [...PRD_PAGES.filter((p) => p.card === key), ...PRD_PAGES.filter((p) => p.reads?.includes(key))];
+  const names = [...new Set(pages.map((p) => PAGE_SHORT[p.code] ?? p.label))];
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names.join("");
+}
 
 /**
  * In the order of his app. The OOH master sheet has no card: it is uploaded on the OOH page (Phase 4).
@@ -15,37 +33,37 @@ export const UPLOAD_CARDS: readonly UploadCard[] = [
   {
     key: "atl", type: "atl", title: "ATL (TV) performance", multiple: true,
     fileText: "2026 Dash Board files, one per TV category.",
-    updates: "ATL and Home",
+    updates: updatesText("atl"),
   },
   {
     key: "digital", type: "digital", title: "Digital performance", multiple: false,
     fileText: "Digital file with Meta, YouTube and TikTok sheets.",
-    updates: "Digital, Influencer, Activity Calendar and Home",
+    updates: updatesText("digital"),
   },
   {
     key: "fy", type: "fy", title: "FY media spend", multiple: false,
     fileText: "CB Media Spent Report.",
-    updates: "Home, FY Spend, Activity Calendar and OOH",
+    updates: updatesText("fy"),
   },
   {
     key: "channel", type: "channel", title: "Channel cost", multiple: false,
     fileText: "Channel Cost file.",
-    updates: "Channel Spend",
+    updates: updatesText("channel"),
   },
   {
     key: "billing", type: "billing", title: "Media billing", multiple: false,
     fileText: "Dashboard Media Final file.",
-    updates: "Billing and Vendor Statement",
+    updates: updatesText("billing"),
   },
   {
     key: "calendar", type: "calendar", title: "Monthly activity calendar", multiple: false,
     fileText: "All Activity Calendar file.",
-    updates: "Activity Calendar",
+    updates: updatesText("calendar"),
   },
   {
     key: "billboard", type: "billboard", title: "OOH / billboard bill status", multiple: false,
     fileText: "Billboard Billing Status file.",
-    updates: "OOH Bills",
+    updates: updatesText("billboard"),
   },
 ];
 

@@ -47,6 +47,24 @@ describe("dataSourceRows (7.2)", () => {
     }
   });
 
+  it("names on each 6.1 card exactly the pages 7.2 says the file feeds, no more and no fewer", () => {
+    // The 6.1 card's short name for each page, written out here; the three 4.x pages share one.
+    const SHORT: Record<string, string> = {
+      "1 Home": "Home", "2.1 ATL Media Performance": "ATL", "2.2 Digital Media Performance": "Digital",
+      "2.4 Influencer Campaign Performance": "Influencer", "3.1 Monthly Activity Calendar": "Activity Calendar", "3.2 FY Media Spend": "FY Spend",
+      "4.1 Electronic Media": "Channel Spend", "4.2 Digital Media": "Channel Spend", "4.3 Press & Radio": "Channel Spend",
+      "5.1 Billing Overview": "Billing", "5.2 Vendor Statement": "Vendor Statement", "5.3 Media Billing Data Sheet": "Data Sheet",
+      "5.4 OOH Media Bill Details": "OOH Bills",
+    };
+    const feeds = Object.fromEntries(rows([]).map((r) => [r.key, r.feeds.replace(/^Feeds: /, "").split(", ")]));
+    for (const card of UPLOAD_CARDS) {
+      const named = card.updates.split(/, | and /);
+      const fed = [...new Set(feeds[card.key].map((p) => SHORT[p]))];
+      expect(fed.every(Boolean), card.key).toBe(true);
+      expect([...named].sort(), card.key).toEqual([...fed].sort());
+    }
+  });
+
   it("shows an uploaded file with its day in Dhaka time", () => {
     const r = row([v("fy", "2026-10-20T20:30:00Z", { fileName: "CB Media Spent Report.xlsx" })], "fy");
     expect(r).toMatchObject({ nowShowing: "Now showing: CB Media Spent Report.xlsx · 21 Oct 2026", tag: "Uploaded", loaded: null });

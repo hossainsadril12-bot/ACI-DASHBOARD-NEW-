@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { PlatformChoice } from "@/lib/pages/digital";
 import { SOURCES, T, ad, brandOf, data } from "@/lib/pages/digital-test-data";
 import { influencerView } from "@/lib/pages/influencer";
+import { UnitValue } from "@/components/data/stat-card";
 import { InfluencerPage, PlatformLinks } from "./influencer-page";
 
 vi.mock("next/link", () => ({
@@ -51,6 +52,9 @@ describe("InfluencerPage", () => {
     expect(card("imp")).toBe("Impressions29.0KCPM ৳93,310.34");
     expect(card("eng")).toBe("Engagements300Meta post engagements");
     expect(card("clicks")).toBe("Clicks70CTR 0.24%");
+    // Spend's figure and BDT Mn apart with the shared card value, as Home and 5.1 to 5.4 do; a count as 2.2 prints it.
+    expect(block(html, "inf-card-spend")).toContain(renderToStaticMarkup(<UnitValue value="2.71" unit="BDT Mn" />));
+    expect(block(html, "inf-card-views")).toMatch(/tabular-nums md:text-\[28px\]">10\.0K<\/p>/);
   });
 
   it("draws spend by month and platform in BDT Mn, and spend by brand", () => {

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { isAdmin } from "@/auth/admin";
-import { PageSkeleton } from "@/components/data/page-skeleton";
 import { PRD_PAGES } from "@/components/shell/nav-items";
 import { PageHeader } from "@/components/shell/page-header";
 import { dataSourceRows } from "@/lib/pages/settings";
@@ -11,6 +10,7 @@ import { getStore } from "@/store/client";
 import { listActiveVersions } from "@/store/datasets";
 import { getUsdRate } from "@/store/settings";
 import { DataSourcesBody } from "./data-sources";
+import { DataSourcesSkeleton } from "./skeletons";
 
 // 7.2 Data Sources and USD rate: what feeds each page, and the BDT per USD rate. Everyone sees the rows and the rate;
 // only the admin gets the upload card links and the rate form. The old Settings page is at /old-settings.
@@ -21,7 +21,7 @@ export default function Page() {
   return (
     <>
       <PageHeader title="7.2 Data Sources" subtitle="What feeds each page, and where each dataset comes from now" />
-      <Suspense fallback={<PageSkeleton label="Loading data sources" />}>
+      <Suspense fallback={<DataSourcesSkeleton />}>
         <DataSources />
       </Suspense>
     </>

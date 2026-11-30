@@ -1,6 +1,6 @@
 import type { DigitalAd } from "@/lib/ingest/readers/digital";
 import { monthLabel } from "@/lib/ingest/cells";
-import { formatMn, mnText } from "@/lib/pages/fy-spend";
+import { mnText } from "@/lib/pages/fy-spend";
 import { r6, sum } from "@/lib/pages/numbers";
 import { rateText, usableRate } from "@/lib/usd-rate";
 import {
@@ -96,13 +96,13 @@ export function influencerSubline(businesses: string[], rate: number): string {
 }
 
 /** The five cards, in page order. */
-export function influencerCardText(c: InfluencerView["cards"]): { id: string; label: string; value: string; sub: string }[] {
+export function influencerCardText(c: InfluencerView["cards"]): { id: string; label: string; value: string; unit: "BDT Mn" | null; sub: string }[] {
   return [
-    { id: "spend", label: "Spend", value: formatMn(c.spendMn), sub: `${c.posts.toLocaleString("en-US")} influencer posts boosted` },
-    { id: "views", label: "Video views", value: shortCount(c.views), sub: `CPV ${c.cpv === null ? ZERO : taka(c.cpv)}` },
-    { id: "imp", label: "Impressions", value: shortCount(c.imp), sub: `CPM ${c.cpm === null ? ZERO : taka(c.cpm)}` },
-    { id: "eng", label: "Engagements", value: countOrZero(c.eng), sub: "Meta post engagements" },
-    { id: "clicks", label: "Clicks", value: shortCount(c.clicks), sub: `CTR ${c.ctr === null ? ZERO : pct2(c.ctr)}` },
+    { id: "spend", label: "Spend", value: mnText(c.spendMn), unit: "BDT Mn", sub: `${c.posts.toLocaleString("en-US")} influencer posts boosted` },
+    { id: "views", label: "Video views", value: shortCount(c.views), unit: null, sub: `CPV ${c.cpv === null ? ZERO : taka(c.cpv)}` },
+    { id: "imp", label: "Impressions", value: shortCount(c.imp), unit: null, sub: `CPM ${c.cpm === null ? ZERO : taka(c.cpm)}` },
+    { id: "eng", label: "Engagements", value: countOrZero(c.eng), unit: null, sub: "Meta post engagements" },
+    { id: "clicks", label: "Clicks", value: shortCount(c.clicks), unit: null, sub: `CTR ${c.ctr === null ? ZERO : pct2(c.ctr)}` },
   ];
 }
 

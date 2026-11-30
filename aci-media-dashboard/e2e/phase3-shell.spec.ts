@@ -151,6 +151,8 @@ test("7.2 Data Sources from the empty store: every row reads Nothing uploaded ye
     await form.getByRole("button", { name: "Save rate" }).click();
     await expect(form.getByText("Enter a rate between 50 and 500.")).toBeVisible({ timeout: 1500 });
   }).toPass();
+  // The field keeps what he typed, so he can correct it; the rate shown stays.
+  await expect(form.getByLabel("BDT per 1 USD")).toHaveValue("500");
   await expect(page.getByTestId("ds-rate")).toHaveText("BDT 123 per USD");
   await page.getByTestId("ds-row-fy").getByRole("link", { name: "Open its upload card" }).click();
   await expect(page).toHaveURL(/\/data-entry#card-fy$/);
