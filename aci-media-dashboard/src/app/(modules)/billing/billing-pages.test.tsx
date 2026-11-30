@@ -214,6 +214,8 @@ describe("VendorBody (5.2)", () => {
     for (const td of cellTags(total)) expect(td).toMatch(/class="[^"]*\bsticky bottom-0\b[^"]*\bbg-muted-strong\b/);
     for (const td of cellTags(total)) expect(td).not.toMatch(/bg-gray-200|slate-700/);
     expect(st).toMatch(/max-h-\[640px\] overflow-auto/);
+    // Relative, so the cells' sr-only text is placed and clipped inside the scroller, not past the page's right edge.
+    expect(st).toMatch(/role="region"[^>]*class="[^"]*\brelative\b[^"]*\boverflow-auto\b/);
     expect(st).toMatch(/<th[^>]*class="[^"]*sticky top-0/);
   });
 

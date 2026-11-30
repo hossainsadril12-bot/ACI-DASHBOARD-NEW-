@@ -45,6 +45,14 @@ const noSideScroll = async (page: Page) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 };
 
+/** At desktop width too, the page does not scroll sideways: a wide table scrolls inside its card. */
+const noDesktopSideScroll = async (page: Page, what: string) => {
+  await drawn(page);
+  const [sw, cw] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+  expect(cw, `${what}: the 1280 viewport`).toBeGreaterThan(1200);
+  expect(sw, `${what}: no page sideways scroll at 1280`).toBeLessThanOrEqual(cw);
+};
+
 /** A table's scroller shows every column: no sideways scroll inside it, and its last heading ends inside it. */
 const allColumnsShown = async (page: Page, testId: string) => {
   const region = page.getByTestId(testId).getByRole("region");
@@ -165,6 +173,7 @@ test("his billing and billboard files on 5.1 to 5.4: cards, statement, sheet tot
       await expect(page.getByTestId(t).getByRole("columnheader", { name: "Billed %" })).toBeVisible();
     }
     await valuesFit(page, "bo", ["po", "billed", "unbilled", "asf"], true);
+    await noDesktopSideScroll(page, "5.1");
     await shot(page, "5.1-overview-all-years-1280");
     // From 2xl the two sit side by side, and still show every column.
     await page.setViewportSize({ width: 1536, height: 900 });
@@ -185,6 +194,7 @@ test("his billing and billboard files on 5.1 to 5.4: cards, statement, sheet tot
     await expect(total.nth(3), "Total unbilled").toHaveText(Math.round(bl.topTotal.unbilled) === 0 ? "–" : whole(bl.topTotal.unbilled));
     await drawn(page);
     await valuesFit(page, "vs", ["po", "billed", "unbilled"], true);
+    await noDesktopSideScroll(page, "5.2");
     await shot(page, "5.2-vendor-statement-1280");
 
     // 4. 5.3 All years: the totals row is his column sums, whole BDT.
@@ -211,6 +221,7 @@ test("his billing and billboard files on 5.1 to 5.4: cards, statement, sheet tot
     const [cell, box] = [(await totals.first().boundingBox())!, (await scroller.boundingBox())!];
     expect(cell.y + cell.height, "the totals row ends inside the scroller").toBeLessThanOrEqual(box.y + box.height + 1);
     await page.evaluate(() => window.scrollTo(0, 0));
+    await noDesktopSideScroll(page, "5.3");
     await shot(page, "5.3-sheet-all-years-1280");
     // Show all draws every one of his lines; the page's HTML stays light (each cell is a bare <td>).
     const allHtml = await (await page.request.get("/billing/sheet?fy=all&all=1")).text();
@@ -266,6 +277,7 @@ test("his billing and billboard files on 5.1 to 5.4: cards, statement, sheet tot
     const rgb = `rgb(${[0, 2, 4].map((i) => parseInt(fill.slice(i, i + 2), 16)).join(", ")})`;
     const dot = page.getByTestId("ob-chart-status").getByTestId("ob-status").filter({ hasText: "Payment Done" }).locator("span").first();
     expect(await dot.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(rgb);
+    await noDesktopSideScroll(page, "5.4");
     await shot(page, "5.4-ooh-all-years-1280");
     await ooh.getByRole("link", { name: "Not yet paid", exact: true }).click();
     await expect(page).toHaveURL(/[?&]status=open/);

@@ -44,10 +44,11 @@ export function BillingCards({ prefix, cards }: { prefix: "bo" | "vs" | "ob"; ca
 }
 
 /** A table that scrolls inside its card both ways with its header kept on top; the page never scrolls sideways.
- *  A focusable region, so a keyboard can scroll it. */
+ *  A focusable region, so a keyboard can scroll it. Relative, so the cells' sr-only text (absolute) is placed and
+ *  clipped inside the scroller; without it that text sat past the page's right edge and the page scrolled sideways. */
 export function ScrollTable({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div tabIndex={0} role="region" aria-label={label} className="max-h-[640px] overflow-auto rounded-md">
+    <div tabIndex={0} role="region" aria-label={label} className="relative max-h-[640px] overflow-auto rounded-md">
       <table className="w-full caption-bottom border-separate border-spacing-0 text-sm">{children}</table>
     </div>
   );
