@@ -14,6 +14,7 @@ import { xstr } from "../src/lib/ingest/cells";
 import { suggestOwnBrands } from "../src/lib/ingest/suggestions";
 import { normName } from "../src/lib/names-normal";
 import { NOTHING_YET } from "../src/app/(modules)/data-entry/cards-state";
+import { PRD_SECTIONS } from "../src/components/shell/nav-items";
 import {
   addAtlCategory, addBusinessesAsNew, card, chooseBusiness, escapeRegExp, fileOf, historyRows, openUpload, pickBusiness, publishBtn,
   ready, settled, uploadToCard,
@@ -48,6 +49,11 @@ const ALL = "All businesses";
 const OTHERS = "Others";
 /** The cell the walk edits in Manual Entry: Savlon Soap's TV spend in Jul'26 (his FY file), plus one BDT Mn. */
 const EDIT = { biz: TOILETRIES, brand: "Savlon Soap", med: "TV", month: 0, label: "Jul'26", add: 1 };
+/**
+ * A brand the walk does not edit that sits under Toiletries in his FY file, while an earlier spec (phase2c's calendar)
+ * puts it on the list under another business: an FY save must leave it under Toiletries.
+ */
+const OTHER_BRAND = "Savlon Handwash";
 const NEW_RATE = 110;
 
 const sumOf = (xs: number[]) => xs.reduce((a, x) => a + x, 0);
@@ -150,7 +156,12 @@ function hisFy() {
   const fytdOf = (keep: (r: (typeof rows)[number]) => boolean) => sumOf(rows.filter(keep).map((r) => sumOf(r.m.slice(0, reported).map((x) => x ?? 0))));
   const edited = rows.find((r) => r.biz === EDIT.biz && r.b === EDIT.brand && r.med === EDIT.med);
   expect(edited, "his Savlon Soap TV row").toBeTruthy();
-  return { fytd: cell(15), reported, tv: fytdOf((r) => r.med === "TV"), hygiene: fytdOf((r) => r.biz === HYGIENE), editCell: edited!.m[EDIT.month] ?? 0 };
+  // Positive control for the group check: his file has this brand under Toiletries.
+  expect(rows.some((r) => r.biz === TOILETRIES && r.b === OTHER_BRAND), `his file has ${OTHER_BRAND} under ${TOILETRIES}`).toBe(true);
+  return {
+    fytd: cell(15), reported, tv: fytdOf((r) => r.med === "TV"), hygiene: fytdOf((r) => r.biz === HYGIENE), toiletries: fytdOf((r) => r.biz === TOILETRIES),
+    editCell: edited!.m[EDIT.month] ?? 0,
+  };
 }
 
 /** His Savlon Soap ATL file: our brands (as the dialog suggests them) and the reader's rows by month. */
@@ -280,6 +291,60 @@ const hisFilesInStore = async (page: Page, atlTitle: string) => {
   for (const id of ["atl", "fy", "calendar", "channel", "billing", "billboard"]) await expect(card(page, id), `${id} is in use`).not.toContainText(`In use: ${NOTHING_YET}`);
 };
 
+// ---- The FY edit: 3.2's groups, and putting the file back in Upload History ----
+
+/** An Upload History row's When, Type, What, File and Rows cells: enough to find the same version again. */
+const HISTORY_KEY_CELLS = 5;
+/** Upload History's rows as their cells' text (When, Type, What, File, Rows, Status, actions). */
+const historyTexts = (rows: Locator) =>
+  rows.evaluateAll((trs) => trs.map((tr) => [...tr.querySelectorAll("td")].map((td) => (td.textContent ?? "").trim())));
+
+/**
+ * Restores the FY version that was in use, found by its own cells, never by its place in the list (a save that never
+ * published adds no row, so "one row down" would be an older version). Does nothing when it is still in use.
+ */
+const restoreFyInUse = async (page: Page, was: { index: number; cells: string[] }) => {
+  const rows = await historyRows(page);
+  await expect(rows.first()).toBeVisible();
+  const texts = await historyTexts(rows);
+  const same = (t: string[]) => JSON.stringify(t.slice(0, HISTORY_KEY_CELLS)) === JSON.stringify(was.cells);
+  // Newer versions only push it down, so the first match at or below its old place is the one.
+  const at = texts.findIndex((t, i) => i >= was.index && same(t));
+  expect(at, "the FY version that was in use is still in Upload History").toBeGreaterThanOrEqual(0);
+  if (texts[at][5] === "In use") return;
+  const row = rows.nth(at);
+  const accept = (d: { accept: () => Promise<void> }) => d.accept();
+  page.on("dialog", accept);
+  try {
+    await expect(async () => {
+      if (!(await row.getByText("In use", { exact: true }).count())) await row.getByRole("button", { name: "Restore" }).click();
+      await expect(row).toContainText("In use", { timeout: 3_000 });
+    }).toPass({ timeout: 30_000 });
+  } finally {
+    page.off("dialog", accept);
+  }
+  expect(JSON.stringify((await historyTexts(rows))[at].slice(0, HISTORY_KEY_CELLS)), "the row restored is the one that was in use").toBe(JSON.stringify(was.cells));
+};
+
+/** 3.2's table as its rows' first cells: each business's brand lines, then "<business> total"; "Grand total" last. */
+const fyFirstCells = (page: Page) =>
+  tid(page, "fy-table").locator("tbody tr").evaluateAll((trs) => trs.map((tr) => (tr.querySelector("td")?.textContent ?? "").trim()));
+/** The business whose group on 3.2 holds `brand`'s line, or null when no group does. */
+const fyGroupOf = async (page: Page, brand: string): Promise<string | null> => {
+  const cells = await fyFirstCells(page);
+  let start = 0;
+  for (let i = 0; i < cells.length; i++) {
+    const total = /^(.*) total$/.exec(cells[i]);
+    if (!total || cells[i] === "Grand total") continue;
+    if (cells.slice(start, i).includes(brand)) return total[1];
+    start = i + 1;
+  }
+  return null;
+};
+/** A business's total row on 3.2: its FY to date cell (the name, then 12 months). */
+const fyGroupFytd = (page: Page, business: string) =>
+  tid(page, "fy-table").locator("tbody tr").filter({ has: page.locator("td:first-child", { hasText: new RegExp(`^${escapeRegExp(business)} total$`) }) }).locator("td").nth(13);
+
 // ---- The USD rate: put back even when the walk dies ----
 
 /** Saves a rate on 7.2 and waits for the line under the field. A click before hydration is lost, so it retries. */
@@ -338,8 +403,10 @@ test("the admin walks Phase 3: Home, the Business filter, sections 2 to 5, Manua
   await chooseBusiness(page, ALL);
   const cardOf = (id: string) => tid(page, `home-card-${id}`);
   const grandFytd = () => tid(page, "fy-grand-total").locator("td").nth(13);
-  /** The In use FY row in Upload History, by its place in the list and its When, Type, What and File cells. */
+  /** The In use FY row in Upload History: where it was in the list and its When, Type, What, File and Rows cells. */
   const undo: { fyInUse: { index: number; cells: string[] } | null; fyRestored: boolean } = { fyInUse: null, fyRestored: true };
+  /** True once every step passed: then a cleanup error fails the test; before that it must not hide the step's error. */
+  let walked = false;
 
   try {
     await test.step("1. Home: the cards are shown, Spend to date is 3.2's Grand total, and the ATL snapshot opens 2.1", async () => {
@@ -517,15 +584,19 @@ test("the admin walks Phase 3: Home, the Business filter, sections 2 to 5, Manua
       // The FY version in use now, to restore after the edit.
       const rows = await historyRows(page);
       await expect(rows.first()).toBeVisible();
-      const texts = await rows.evaluateAll((trs) => trs.map((tr) => [...tr.querySelectorAll("td")].map((td) => (td.textContent ?? "").trim())));
+      const texts = await historyTexts(rows);
       const index = texts.findIndex((t) => t[1] === "FY spend" && t[5] === "In use");
       expect(index, "an FY version is in use").toBeGreaterThanOrEqual(0);
       expect(texts[index][3], "his FY file is the one in use").toBe(FY);
-      undo.fyInUse = { index, cells: texts[index].slice(0, 4) };
+      const wasInUse = { index, cells: texts[index].slice(0, HISTORY_KEY_CELLS) };
+      undo.fyInUse = wasInUse;
 
       await page.goto("/fy-spend");
       await contentIn(page, tid(page, "fy-table"), "3.2 before");
       await expect(grandFytd()).toHaveText(mnFigure(fy.fytd));
+      // Positive controls: 3.2 groups his file's rows by their own business.
+      await expect(fyGroupFytd(page, TOILETRIES), "3.2's Toiletries total is the sum of his Toiletries rows").toHaveText(mnFigure(fy.toiletries));
+      expect(await fyGroupOf(page, OTHER_BRAND), `${OTHER_BRAND} is under ${TOILETRIES} before the edit`).toBe(TOILETRIES);
 
       await viaSidebar(page, "Data Entry", "Manual Entry");
       const section = tid(page, "manual-fy");
@@ -556,27 +627,19 @@ test("the admin walks Phase 3: Home, the Business filter, sections 2 to 5, Manua
       await viaSidebar(page, "Media Spend", "FY Media Spend");
       await contentIn(page, tid(page, "fy-table"), "3.2 after the edit");
       await expect(grandFytd(), "3.2's Grand total is his cell plus the change").toHaveText(mnFigure(fy.fytd + EDIT.add));
+      // The save moves no row to another business: only the edited group grows, and the other brands stay where they were.
+      await expect(fyGroupFytd(page, TOILETRIES), "3.2's Toiletries total is his Toiletries rows plus the change").toHaveText(mnFigure(fy.toiletries + EDIT.add));
+      expect(await fyGroupOf(page, OTHER_BRAND), `${OTHER_BRAND} is still under ${TOILETRIES}`).toBe(TOILETRIES);
       await viaSidebar(page, null, "Home");
       await contentIn(page, cardOf("spend"), "Home after the edit");
       await expect(cardOf("spend"), "Home's Spend to date follows").toContainText(`Spend to date${mn(fy.fytd + EDIT.add)}`);
       await shot(page, "07-home-after-edit");
 
-      // Undo: restore the upload that was in use (one row down now, under the Manual edit).
+      // Undo: the Manual edit is in use on top; restore the upload that was in use, found by its cells.
       const after = await historyRows(page);
       await expect(after.first()).toContainText("Manual edit");
       await expect(after.first()).toContainText("In use");
-      const previous = after.nth(index + 1);
-      expect((await previous.locator("td").allTextContents()).slice(0, 4).map((t) => t.trim()), "the row that was in use").toEqual(texts[index].slice(0, 4));
-      const accept = (d: { accept: () => Promise<void> }) => d.accept();
-      page.on("dialog", accept);
-      try {
-        await expect(async () => {
-          await previous.getByRole("button", { name: "Restore" }).click();
-          await expect(previous).toContainText("In use", { timeout: 3_000 });
-        }).toPass({ timeout: 30_000 });
-      } finally {
-        page.off("dialog", accept);
-      }
+      await restoreFyInUse(page, wasInUse);
       undo.fyRestored = true;
       await page.goto("/fy-spend");
       await contentIn(page, tid(page, "fy-table"), "3.2 restored");
@@ -662,25 +725,23 @@ test("the admin walks Phase 3: Home, the Business filter, sections 2 to 5, Manua
       }
       await shot(page, "10-data-updated");
     });
+    walked = true;
   } finally {
-    // The store, the rate, the theme and the filter as they were found (the rate also in afterAll).
-    if (!undo.fyRestored && undo.fyInUse) {
-      const rows = await historyRows(page);
-      const previous = rows.nth(undo.fyInUse.index + 1);
-      page.once("dialog", (d) => d.accept());
-      await previous.getByRole("button", { name: "Restore" }).click().catch(() => undefined);
-      await expect(previous).toContainText("In use").catch(() => undefined);
-    }
+    // The store, the rate, the theme and the filter as they were found (the rate also in afterAll). After a failed
+    // step a cleanup error is only logged, so the step's own error is the one reported; after a clean walk it fails.
+    const cleanup = (what: string, p: Promise<unknown>) =>
+      walked ? p : p.catch((e: unknown) => console.warn(`walk cleanup (${what}) failed after a failed step:`, e instanceof Error ? e.message : e));
+    if (!undo.fyRestored && undo.fyInUse) await cleanup("restore the FY file", restoreFyInUse(page, undo.fyInUse));
     await resetTheme(page);
-    await page.goto("/fy-spend");
-    await chooseBusiness(page, ALL);
+    await cleanup("open 3.2", page.goto("/fy-spend"));
+    await cleanup("All businesses", chooseBusiness(page, ALL));
   }
 });
 
 test.describe("viewer", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("a viewer opens Home, 2.1 and 5.4, sees no upload link and no rate form, and 7.3 says Viewer", async ({ page }) => {
+  test("a viewer opens Home, 2.1 and 5.4, sees no upload link, no sidebar actions, no upload on 6.1 and no rate form, and 7.3 says Viewer", async ({ page }) => {
     test.skip(!hasClientFiles, "client files not present");
     await page.setViewportSize({ width: 1280, height: 900 });
     for (const [label, group, marker] of [["Home", null, "home-card-spend"], ["ATL Media Performance", "Campaign Performance", "atl-overview"], ["OOH Media Bill Details", "Billing & Statement", "ob-table"]] as const) {
@@ -693,6 +754,24 @@ test.describe("viewer", () => {
       await expect(page.getByRole("button", { name: "Quick actions" }), `${label}: no Quick actions`).toHaveCount(0);
       await shot(page, `viewer-${label.toLowerCase().replace(/\W+/g, "-")}`);
     }
+    // The sidebar: no actions. No Quick actions, and its only buttons open and close the registry's page groups.
+    const sidebar = page.locator("aside").filter({ visible: true });
+    await expect(sidebar.getByRole("button", { name: "Quick actions" }), "sidebar: no Quick actions").toHaveCount(0);
+    const groups = PRD_SECTIONS.filter((s) => s.pages.length > 1);
+    const buttons = sidebar.getByRole("button");
+    await expect(buttons, "sidebar: one button per page group, nothing else").toHaveCount(groups.length);
+    const buttonNames = await buttons.evaluateAll((bs) => bs.map((b) => (b.textContent ?? "").trim()));
+    groups.forEach((s, i) => expect(buttonNames[i], `sidebar button ${i + 1}`).toMatch(new RegExp(`${escapeRegExp(s.label)}$`)));
+    // Data Entry: a viewer opens its pages to read (page spec G11), so its links are there; 6.1 has no upload action.
+    const dataEntry = PRD_SECTIONS.find((s) => s.label === "Data Entry")!;
+    await viaSidebar(page, dataEntry.label, dataEntry.pages[0].label);
+    for (const p of dataEntry.pages) await expect(mainNav(page).getByRole("link", { name: p.label, exact: true }), `sidebar: ${p.code} ${p.label}`).toBeVisible();
+    const note = page.getByText("Only the admin can upload. Sign in to upload.", { exact: true });
+    await contentIn(page, note, "viewer 6.1");
+    await expect(page.getByRole("button", { name: "Upload Excel" }), "6.1: no Upload Excel").toHaveCount(0);
+    await expect(page.locator('input[type="file"]'), "6.1: no file input").toHaveCount(0);
+    await expect(buttons, "sidebar on 6.1: still only the group buttons").toHaveCount(groups.length);
+    await shot(page, "viewer-upload-data");
     await viaSidebar(page, "Settings", "Data Sources and USD rate");
     await contentIn(page, tid(page, "ds-rate"), "viewer 7.2");
     await expect(tid(page, "ds-rate")).toHaveText(/^BDT [\d.]+ per USD$/);

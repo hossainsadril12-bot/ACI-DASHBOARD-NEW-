@@ -349,29 +349,46 @@ const topBarFits = async (page: Page, what: string) => {
   expect.soft(r.rowScroll, `${what}: the top bar's row does not overflow`).toBeLessThanOrEqual(r.rowClient);
 };
 
-test("the top bar fits at 768 and 1024 in both themes, and keeps its date chip at 1280 and hides it at 375", async ({ page }) => {
+/** The breadcrumb shows the page's name in full: not cut to an ellipsis or a dot. */
+const crumbShows = async (page: Page, name: string, what: string) => {
+  const crumb = page.getByTestId("topbar-page");
+  await expect(crumb, `${what}: the breadcrumb names the page`).toHaveText(name);
+  await expect(crumb, `${what}: the page name is visible`).toBeVisible();
+  const r = await crumb.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+  expect.soft(r.scroll, `${what}: the page name is not cut short (${r.client}px of ${r.scroll}px shown)`).toBeLessThanOrEqual(r.client);
+};
+
+test("the top bar fits at 768 and 1024 in both themes with the page name in the breadcrumb, keeps its date chip and backup label at 1280 and hides the chip at 375", async ({ page }) => {
   const date = page.getByTestId("topbar-date");
+  const backupLabel = page.getByTestId("topbar-actions").getByText("Download backup", { exact: true });
   try {
     for (const theme of ["light", "dark"] as const) {
       await page.goto("/");
       await storeTheme(page, theme);
       for (const [width, height] of [[768, 1024], [1024, 768]] as const) {
         await page.setViewportSize({ width, height });
-        for (const [url, marker] of [["/", withData("home-card-spend")], ["/billing/vendors", withData("vs-statement")]] as const) {
+        for (const [url, marker, name] of [["/", withData("home-card-spend"), "Home"], ["/billing/vendors", withData("vs-statement"), "Vendor Statement"]] as const) {
           const what = `${url} ${theme} ${width}x${height}`;
           await page.goto(url);
           await pageReady(page, marker(page), what);
           await themed(page, theme, what);
           await noSideScroll(page, what, width);
           await topBarFits(page, what);
+          await crumbShows(page, name, what);
+          // Below xl the backup is an icon button, named for screen readers.
+          await expect(page.getByRole("link", { name: "Download backup" }), `${what}: the backup button`).toBeVisible();
+          await expect(backupLabel, `${what}: no backup label`).toBeHidden();
         }
       }
-      // 1280 keeps the date chip; a phone hides it (the Menu is there instead).
+      // 1280 keeps the date chip and the backup label; a phone hides the chip (the Menu is there instead).
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto("/");
       await pageReady(page, withData("home-card-spend")(page), `1280 ${theme}`);
       await expect(date, `1280 ${theme}: the date chip shows`).toBeVisible();
+      await expect(backupLabel, `1280 ${theme}: the backup label shows`).toBeVisible();
+      await expect(page.getByTestId("topbar-actions").getByText("BDT · with VAT", { exact: true }), `1280 ${theme}: the money rule shows`).toBeVisible();
       await topBarFits(page, `1280 ${theme}`);
+      await crumbShows(page, "Home", `1280 ${theme}`);
       await page.setViewportSize({ width: 375, height: 812 });
       await page.reload();
       await pageReady(page, withData("home-card-spend")(page), `375 ${theme}`);
