@@ -17,6 +17,9 @@ import { ValidationError } from "./errors";
 
 export const INVALID_INPUT = "Some values could not be saved. Check them and try again.";
 const NO_BUSINESS = "That business doesn't exist.";
+const NO_BRAND = "That brand isn't on the list. Add it with + Add brand first.";
+/** A row's (business, brand) pair, as the same names however they are spelled. */
+const pairKey = (biz: string, b: string): string => JSON.stringify([normName(biz), normName(b)]);
 /** Our messages; any other zod issue becomes INVALID_INPUT, so no schema detail reaches the screen. */
 const KNOWN = new Set([VENDOR_REQUIRED, BAD_AMOUNT, BAD_DATE, BAD_STATUS]);
 
@@ -110,13 +113,22 @@ export async function saveFy(store: Store, input: unknown, now: Date = new Date(
     const active = await activeIfCurrentTx<FyRow[]>(tx, "fy", base);
     const catalog = await getCatalog(tx);
     const added = addedBrands(catalog, newBrands);
-    // A new brand's rows sit under the business it was added to.
-    // A brand already on the list keeps the business it has there.
+    // A (business, brand) pair already in the version opened keeps its business as stored: 3.2 groups by it, and his
+    // files can hold a brand under another business than the list's. Only a row new in this save is placed: under the
+    // list's business for a brand on the list, else under the business a new brand was added to; anything else is refused.
+    const opened = new Map((active?.data ?? []).map((r) => [pairKey(r.biz, r.b), r.biz] as const));
     const placed = rows.map((r) => {
+      const stored = opened.get(pairKey(r.biz, r.b));
+      if (stored !== undefined) return { ...r, biz: stored };
       const own = catalog.brandOf(r.b);
-      if (own) return { ...r, biz: catalog.businesses.find((b) => b.slug === own.businessSlug)?.name ?? r.biz };
+      if (own) {
+        const biz = catalog.businesses.find((b) => b.slug === own.businessSlug);
+        if (!biz || biz.hidden) throw new ValidationError(NO_BUSINESS);
+        return { ...r, biz: biz.name };
+      }
       const a = added.get(normName(r.b));
-      return a ? { ...r, biz: a.businessName } : r;
+      if (!a) throw new ValidationError(NO_BRAND);
+      return { ...r, biz: a.businessName };
     });
     const version = fyVersion(placed, fyStartOf(active, now));
     const kept = new Set(version.data.map((r) => normName(r.b)));
