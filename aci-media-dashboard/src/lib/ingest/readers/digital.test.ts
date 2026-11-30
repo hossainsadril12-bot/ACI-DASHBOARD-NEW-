@@ -186,6 +186,14 @@ describe("Digital brand names: his Savlon rule is for names not on his brand lis
     expect(r.data.raw.Meta.map((x) => x.r[0])).toEqual(want);
     expect(digitalBrands(openWorkbook(new Uint8Array(makeXlsx([{ name: "Meta", rows: [head, [], ...cells.map((b) => [b])] }]))))).toEqual(want);
   });
+  it("a Savlon brand on his list keeps its name whatever the suffix style: brackets, a bar, an en or em dash, a bare hyphen", () => {
+    const cells = ["Savlon Handwash (Retarget)", "Savlon Handwash | Bumper", "Savlon Handwash – TV", "Savlon Handwash — Mobile", "Savlon Handwash-Eid", "Savlon Handwash(TV)", "Savlon HW | Eid"];
+    const want = ["Savlon Handwash", "Savlon Handwash", "Savlon Handwash", "Savlon Handwash", "Savlon Handwash", "Savlon Handwash", "Savlon HW"];
+    expect(brands(cells).data.dig.map((o) => o.b)).toEqual(want);
+    expect(digitalBrands(openWorkbook(new Uint8Array(makeXlsx([{ name: "Meta", rows: [head, [], ...cells.map((b) => [b])] }]))))).toEqual(want);
+    // a campaign name before the suffix is not on his list, so his Savlon rule still names it Savlon Soap
+    expect(brands(["Savlon Relaunch – TV", "Savlon Relaunch — TV", "Savlon Relaunch | Bumper"]).data.dig.map((o) => o.b)).toEqual(["Savlon Soap", "Savlon Soap", "Savlon Soap"]);
+  });
   it("his other Savlon names (campaigns, bare Savlon) are still Savlon Soap; Savlon Men stays Savlon Men", () => {
     const r = brands(["Savlon Relaunch - TV", "Savlon", "Savlon-Relaunch", "Savlon Relaunch (Retarget)", "Savlon Men"]);
     expect(r.data.dig.map((o) => o.b)).toEqual(["Savlon Soap", "Savlon Soap", "Savlon Soap", "Savlon Soap", "Savlon Men"]);

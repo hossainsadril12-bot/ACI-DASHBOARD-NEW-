@@ -87,8 +87,9 @@ export function SovChart({ detail }: { detail: Detail }) {
               {plot.labels.map((l) => (
                 <text key={l.label} data-month="" x={l.x} y={plot.bottom + 18} textAnchor="middle" className="fill-gray-500 text-[11px]">{l.label}</text>
               ))}
-              {plot.lines.map((l) => (
-                <g key={l.name}>
+              {/* Keyed by position and name: two spellings in his file can show as one official name. */}
+              {plot.lines.map((l, i) => (
+                <g key={`${i}-${l.name}`}>
                   <polyline data-line={l.name} className={cn("fill-none", LINE[l.tone].stroke)} points={l.points} strokeWidth={l.tone === "focus" ? 2.5 : 1.75} strokeLinejoin="round" strokeLinecap="round" />
                   {l.dots.map((d) => (
                     <circle key={d.title} cx={d.x} cy={d.y} r={3.5} className={cn(LINE[l.tone].fill, "stroke-white")} strokeWidth={1.5}>
@@ -101,8 +102,8 @@ export function SovChart({ detail }: { detail: Detail }) {
           </div>
         </div>
         <ul data-testid="atl-sov-legend" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600">
-          {detail.sovLines.map((l) => (
-            <li key={l.name} className="flex items-center gap-1.5">
+          {detail.sovLines.map((l, i) => (
+            <li key={`${i}-${l.name}`} className="flex items-center gap-1.5">
               <span className={cn("h-1 w-4 rounded-full", LINE[l.tone].swatch)} aria-hidden />
               <span>{l.name}</span>
             </li>
@@ -110,7 +111,7 @@ export function SovChart({ detail }: { detail: Detail }) {
         </ul>
         {/* The drawn lines are hidden from screen readers, which read each line's values here. */}
         <ul className="sr-only">
-          {detail.sovLines.map((l) => <li key={l.name}>{sovLineText(l)}</li>)}
+          {detail.sovLines.map((l, i) => <li key={`${i}-${l.name}`}>{sovLineText(l)}</li>)}
         </ul>
       </CardContent>
     </Card>

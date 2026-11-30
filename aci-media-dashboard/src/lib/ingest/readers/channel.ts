@@ -52,13 +52,11 @@ export function readChannel(wb: Workbook): ReadResult<ChannelData> {
     }
     out[key] = { rows, notes };
     if (!headers.length || key === "elec") {
-      // The real file has the month labels in row 2 (row 1 is blank); synthetic files may use row 1.
-      for (const hr of [1, 2]) {
-        const h: (string | null)[] = [];
-        for (let c = 3; c <= 14; c++) h.push(headerMonth(ws, hr, c));
-        headers[0] = h;
-        if (h.some((x) => x)) break;
-      }
+      // The real file has the month labels in row 2 (row 1 is blank); synthetic files may use row 1. The row with the
+      // most month cells wins (row 2 on a tie), so a stray date in row 1 cannot beat his row 2 labels.
+      const [r1, r2] = [1, 2].map((hr) => Array.from({ length: 12 }, (_, i) => headerMonth(ws, hr, i + 3)));
+      const count = (h: (string | null)[]) => h.filter(Boolean).length;
+      headers[0] = count(r1) > count(r2) ? r1 : r2;
     }
   }
   if (!out.elec.rows.length && !out.dig.rows.length && !out.press.rows.length) throw new ReadError("None of the Electronic, Digital or Press & Radio sheets had rows.");

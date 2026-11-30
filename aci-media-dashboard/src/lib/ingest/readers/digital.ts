@@ -66,11 +66,14 @@ export const xnum = (v: CellValue): number | null => {
   return null;
 };
 
+/** A cell's suffix starts at a hyphen, en or em dash, bar or bracket: "Savlon Handwash (Retarget)", "… | Bumper", "… – TV". */
+const SUFFIX = /\s*[-–—|(]/;
+
 /** His brand name rules (template.html), except that his "every Savlon is Savlon Soap" rule only covers names that are not
- *  on his brand list: "Savlon Handwash" stays as written (before any " - "), and the catalog then names it. */
+ *  on his brand list: "Savlon Handwash" stays as written (before any suffix), and the catalog then names it. */
 export function dNorm(b: string): string {
   const l = b.toLowerCase();
-  const head = b.split(" - ")[0].replace(/\s+/g, " ").trim();
+  const head = b.split(SUFFIX)[0].replace(/\s+/g, " ").trim();
   if (l.includes("savlon") && !l.includes("savlon men")) return isBrandName(head) ? head : "Savlon Soap";
   if (l.includes("skinzen")) return "SkinZen";
   if (l.includes("shinex")) return "Shinex";
