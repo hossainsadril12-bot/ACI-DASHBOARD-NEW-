@@ -21,6 +21,7 @@ const ATL: HomeSnapshot = {
     { label: "CPRP", value: "20,000" },
   ],
   message: null,
+  hasData: true,
 };
 const DIGITAL: HomeSnapshot = {
   title: "Digital snapshot · Toiletries and Hygiene, Sep'26",
@@ -32,9 +33,10 @@ const DIGITAL: HomeSnapshot = {
     { label: "Ads live", value: "1" },
   ],
   message: null,
+  hasData: true,
 };
-const NO_ATL: HomeSnapshot = { title: "ATL snapshot", sub: "", figures: null, message: "No ATL data yet." };
-const NO_DIGITAL: HomeSnapshot = { title: "Digital snapshot", sub: "", figures: null, message: "No digital data yet." };
+const NO_ATL: HomeSnapshot = { title: "ATL snapshot", sub: "", figures: null, message: "No ATL data yet.", hasData: false };
+const NO_DIGITAL: HomeSnapshot = { title: "Digital snapshot", sub: "", figures: null, message: "No digital data yet.", hasData: false };
 
 const FY: NonNullable<HomeView["fy"]> = {
   fyLabel: "2026-27",
@@ -42,10 +44,10 @@ const FY: NonNullable<HomeView["fy"]> = {
   spendToDate: 15.5,
   media: { TV: 9, Digital: 1.5, Print: 4, OOH: 1 },
   cards: [
-    { id: "spend", label: "Spend to date", value: "15.50 BDT Mn", sub: "Jul'26 to Oct'26 · 4 of 12 months of FY 2026-27" },
-    { id: "month", label: "Oct'26 spend", value: "4.00 BDT Mn", sub: "▲ 33% vs Sep'26" },
-    { id: "lastfy", label: "FY 2025-26 full year", value: "1,215.00 BDT Mn", sub: "103% spent so far" },
-    { id: "tv", label: "TV share of spend", value: "58%", sub: "Digital 10% · Print 26% · OOH 6%" },
+    { id: "spend", label: "Spend to date", value: "15.50", unit: "BDT Mn", sub: "Jul'26 to Oct'26 · 4 of 12 months of FY 2026-27" },
+    { id: "month", label: "Oct'26 spend", value: "4.00", unit: "BDT Mn", sub: "▲ 33% vs Sep'26" },
+    { id: "lastfy", label: "FY 2025-26 full year", value: "1,215.00", unit: "BDT Mn", sub: "103% spent so far" },
+    { id: "tv", label: "TV share of spend", value: "58%", unit: null, sub: "Digital 10% · Print 26% · OOH 6%" },
   ],
   shownMedia: ["TV", "Digital", "Print", "OOH"],
   monthly: [
@@ -88,11 +90,15 @@ describe("HomeBody cards", () => {
     expect(card("tv")).toBe("TV share of spend58%Digital 10% · Print 26% · OOH 6%");
   });
 
-  it("keeps the figure and BDT Mn on one line, the unit smaller", () => {
-    const spend = block(render(), "home-card-lastfy")!;
-    expect(spend).toMatch(/<span class="whitespace-nowrap">1,215.00 <span class="[^"]*text-sm[^"]*">BDT Mn<\/span><\/span>/);
-    // A share is plain text.
-    expect(block(render(), "home-card-tv")).not.toContain("whitespace-nowrap");
+  it("sets the unit smaller and apart from the figure; on a phone the figure is smaller and the unit may wrap", () => {
+    const lastfy = block(render(), "home-card-lastfy")!;
+    // From sm up the figure and unit stay on one line; below sm "BDT Mn" may go under a big figure, never split itself.
+    expect(lastfy).toMatch(/<span class="text-xl sm:whitespace-nowrap md:text-\[28px\]">1,215.00 <span class="[^"]*\bwhitespace-nowrap\b[^"]*">BDT Mn<\/span><\/span>/);
+    expect(lastfy).toMatch(/<span class="[^"]*\btext-sm\b[^"]*">BDT Mn</);
+    // A share has no unit, at the same size.
+    const tv = block(render(), "home-card-tv")!;
+    expect(tv).toMatch(/<span class="text-xl sm:whitespace-nowrap md:text-\[28px\]">58%<\/span>/);
+    expect(tv).not.toContain("BDT Mn<");
   });
 });
 
@@ -125,19 +131,31 @@ describe("HomeBody monthly chart", () => {
     expect(srOnly(chart)).toEqual(["Jul'26: TV 1.00, Other 0.50, total 1.50 BDT Mn"]);
   });
 
-  it("says no months are reported instead of drawing columns", () => {
+  it("says no months are reported instead of drawing columns, with no legend", () => {
     const chart = block(render({ ...VIEW, fy: { ...FY, monthly: [] } }), "home-chart-monthly")!;
     expect(chart).not.toContain('data-testid="home-column"');
     expect(text(chart)).toContain("No months reported yet");
+    expect(chart).not.toContain('data-testid="home-legend"');
   });
 });
 
 describe("HomeBody bars", () => {
-  it("prints the builder's title, sub and bars, biggest first", () => {
-    const bars = block(render(), "home-bars")!;
+  it("prints the builder's title, sub and bars, biggest first, beside the chart", () => {
+    const html = render();
+    const bars = block(html, "home-bars")!;
     expect(text(bars)).toContain("Spend by business");
     expect(bars).toContain(">FY to date, BDT Mn<");
     expect(srOnly(bars)).toEqual(["Toiletries: 13.80", "Hygiene: 1.70"]);
+    expect(block(html, "home-chart-monthly")).toMatch(/^<div[^>]*class="[^"]*\blg:col-span-3\b/);
+  });
+
+  it("leaves the bars card out when there are no bars, and the chart takes the full width", () => {
+    const html = render({ ...VIEW, fy: { ...FY, bars: { ...FY.bars, items: [] } } });
+    expect(html).not.toContain('data-testid="home-bars"');
+    expect(html).not.toContain("lg:col-span-2");
+    const chart = block(html, "home-chart-monthly")!;
+    expect(chart).toMatch(/^<div[^>]*class="[^"]*\blg:col-span-5\b/);
+    expect(chart).not.toMatch(/^<div[^>]*class="[^"]*\blg:col-span-3\b/);
   });
 });
 
@@ -164,7 +182,7 @@ describe("HomeBody snapshots", () => {
   });
 
   it("prints the message in place of the figures", () => {
-    const html = render({ ...VIEW, atl: { title: "ATL snapshot · Freedom, Oct'26", sub: "", figures: null, message: "No Freedom activity this month." } });
+    const html = render({ ...VIEW, atl: { title: "ATL snapshot · Freedom, Oct'26", sub: "", figures: null, message: "No Freedom activity this month.", hasData: true } });
     const atl = block(html, "home-atl")!;
     expect(text(atl)).toContain("No Freedom activity this month.");
     expect(atl).not.toContain('data-testid="home-figure"');
@@ -203,6 +221,11 @@ describe("HomeBody brand table", () => {
     const table = block(render({ ...VIEW, fy: { ...FY, brands: [] } }, true, "Food & Beverage"), "home-brands")!;
     expect(text(table)).toContain("No spend for Food & Beverage in FY 2026-27 yet.");
     expect(table).not.toContain("<table");
+  });
+
+  it("says this selection under All businesses when there is no brand", () => {
+    const table = block(render({ ...VIEW, fy: { ...FY, brands: [] } }, true, null), "home-brands")!;
+    expect(text(table)).toContain("No spend for this selection in FY 2026-27 yet.");
   });
 
   it("renders names from the files as text, never as markup", () => {
@@ -244,6 +267,13 @@ describe("HomeBody without FY data", () => {
     const one = render({ ...empty, atl: NO_ATL });
     expect(one).not.toContain('data-testid="home-atl"');
     expect(one).toContain('data-testid="home-digital"');
+  });
+
+  it("reads whether a snapshot has data from its hasData flag, not its title", () => {
+    const html = render({ ...empty, atl: { ...ATL, hasData: false }, digital: { ...NO_DIGITAL, title: "Digital snapshot · X", hasData: false } });
+    expect(html).not.toContain('data-testid="home-atl"');
+    expect(html).not.toContain('data-testid="home-digital"');
+    expect(render({ ...empty, atl: { ...NO_ATL, hasData: true } })).toContain('data-testid="home-atl"');
   });
 
   it("keeps the snapshots with their messages when FY data exists", () => {

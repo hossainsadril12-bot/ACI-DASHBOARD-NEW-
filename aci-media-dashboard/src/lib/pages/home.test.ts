@@ -6,7 +6,7 @@ import { openWorkbook } from "@/lib/ingest/workbook";
 import type { AtlSource } from "./atl";
 import { ad, data, SOURCES as DIGITAL, brandOf as digitalBrandOf } from "./digital-test-data";
 import { formatMn } from "./fy-spend";
-import { homeView, snapshotHasData, type HomeInput } from "./home";
+import { homeView, type HomeInput } from "./home";
 
 // ---- Synthetic data ------------------------------------------------------------------------------------------------
 
@@ -97,11 +97,17 @@ describe("homeView subline", () => {
 describe("homeView cards", () => {
   it("shows spend to date, the latest month, last FY and the TV share, in page order", () => {
     expect(fyOf(ROWS).cards).toEqual([
-      { id: "spend", label: "Spend to date", value: "15.50 BDT Mn", sub: "Jul'26 to Oct'26 · 4 of 12 months of FY 2026-27" },
-      { id: "month", label: "Oct'26 spend", value: "4.00 BDT Mn", sub: "▲ 33% vs Sep'26" },
-      { id: "lastfy", label: "FY 2025-26 full year", value: "15.00 BDT Mn", sub: "103% spent so far" },
-      { id: "tv", label: "TV share of spend", value: "58%", sub: "Digital 10% · Print 26% · OOH 6%" },
+      { id: "spend", label: "Spend to date", value: "15.50", unit: "BDT Mn", sub: "Jul'26 to Oct'26 · 4 of 12 months of FY 2026-27" },
+      { id: "month", label: "Oct'26 spend", value: "4.00", unit: "BDT Mn", sub: "▲ 33% vs Sep'26" },
+      { id: "lastfy", label: "FY 2025-26 full year", value: "15.00", unit: "BDT Mn", sub: "103% spent so far" },
+      { id: "tv", label: "TV share of spend", value: "58%", unit: null, sub: "Digital 10% · Print 26% · OOH 6%" },
     ]);
+  });
+
+  it("gives the figure and its unit apart, so the page never parses the unit out of a string", () => {
+    const [spend, , , tv] = fyOf([{ biz: "Toiletries", b: "Lux", med: "TV", m: z(1234.5), py: 0 }]).cards;
+    expect([spend.value, spend.unit]).toEqual(["1,234.50", "BDT Mn"]);
+    expect([tv.value, tv.unit]).toEqual(["100%", null]);
   });
 
   it("shows a fall with a down arrow and the whole percent", () => {
@@ -109,14 +115,14 @@ describe("homeView cards", () => {
   });
 
   it("says Latest month when only one month is reported, or the month before had no spend", () => {
-    expect(card([{ biz: "Toiletries", b: "Lux", med: "TV", m: z(3), py: 0 }], "month")).toEqual({ id: "month", label: "Jul'26 spend", value: "3.00 BDT Mn", sub: "Latest month" });
+    expect(card([{ biz: "Toiletries", b: "Lux", med: "TV", m: z(3), py: 0 }], "month")).toEqual({ id: "month", label: "Jul'26 spend", value: "3.00", unit: "BDT Mn", sub: "Latest month" });
     expect(card([{ biz: "Toiletries", b: "Lux", med: "TV", m: z(1, 0, 0, 2), py: 0 }], "month").sub).toBe("Latest month");
   });
 
   it("says No months reported yet on the spend and month cards when no month is reported", () => {
     const rows: FyRow[] = [{ biz: "Toiletries", b: "Lux", med: "TV", m: z(), py: 1 }];
-    expect(card(rows, "spend")).toEqual({ id: "spend", label: "Spend to date", value: "0.00 BDT Mn", sub: "No months reported yet" });
-    expect(card(rows, "month")).toEqual({ id: "month", label: "Latest month spend", value: "0.00 BDT Mn", sub: "No months reported yet" });
+    expect(card(rows, "spend")).toEqual({ id: "spend", label: "Spend to date", value: "0.00", unit: "BDT Mn", sub: "No months reported yet" });
+    expect(card(rows, "month")).toEqual({ id: "month", label: "Latest month spend", value: "0.00", unit: "BDT Mn", sub: "No months reported yet" });
   });
 
   it("shows no change as 0%, without an arrow", () => {
@@ -128,21 +134,21 @@ describe("homeView cards", () => {
   });
 
   it("shows a dash for the share of last FY when last FY is 0", () => {
-    expect(card([{ biz: "Toiletries", b: "Lux", med: "TV", m: z(3), py: 0 }], "lastfy")).toEqual({ id: "lastfy", label: "FY 2025-26 full year", value: "0.00 BDT Mn", sub: "–" });
+    expect(card([{ biz: "Toiletries", b: "Lux", med: "TV", m: z(3), py: 0 }], "lastfy")).toEqual({ id: "lastfy", label: "FY 2025-26 full year", value: "0.00", unit: "BDT Mn", sub: "–" });
   });
 
   it("shows a dash for every share when the total is 0", () => {
     // Food & Beverage has no rows: its total is 0.
-    expect(card(ROWS, "tv", { business: OTHERS })).toEqual({ id: "tv", label: "TV share of spend", value: "–", sub: "Digital – · Print – · OOH –" });
+    expect(card(ROWS, "tv", { business: OTHERS })).toEqual({ id: "tv", label: "TV share of spend", value: "–", unit: null, sub: "Digital – · Print – · OOH –" });
   });
 
   it("follows the chosen business, months still counted over the whole file as 3.2 does", () => {
     const f = fyOf(ROWS, { business: HYGIENE });
-    expect(f.cards.map((c) => [c.id, c.value, c.sub])).toEqual([
-      ["spend", "1.70 BDT Mn", "Jul'26 to Oct'26 · 4 of 12 months of FY 2026-27"],
-      ["month", "0.70 BDT Mn", "Latest month"],
-      ["lastfy", "5.00 BDT Mn", "34% spent so far"],
-      ["tv", "41%", "Digital 0% · Print 0% · OOH 59%"],
+    expect(f.cards.map((c) => [c.id, c.value, c.unit, c.sub])).toEqual([
+      ["spend", "1.70", "BDT Mn", "Jul'26 to Oct'26 · 4 of 12 months of FY 2026-27"],
+      ["month", "0.70", "BDT Mn", "Latest month"],
+      ["lastfy", "5.00", "BDT Mn", "34% spent so far"],
+      ["tv", "41%", null, "Digital 0% · Print 0% · OOH 59%"],
     ]);
   });
 
@@ -260,10 +266,11 @@ describe("homeView ATL snapshot", () => {
         { label: "CPRP", value: "20,000" },
       ],
       message: null,
+      hasData: true,
     });
   });
   it("follows the chosen business, and says when our brand is not on air in that month", () => {
-    expect(home({ business: HYGIENE }).atl).toEqual({ title: "ATL snapshot · Freedom, Oct'26", sub: "TG Female 15-35", figures: null, message: "No Freedom activity this month." });
+    expect(home({ business: HYGIENE }).atl).toEqual({ title: "ATL snapshot · Freedom, Oct'26", sub: "TG Female 15-35", figures: null, message: "No Freedom activity this month.", hasData: true });
   });
   it("shows a dash for zero reach and CPRP, as 2.1 does", () => {
     const v = home({ business: TOILETRIES, atl: [{ slug: "septex", data: SEPTEX, fileName: "10._x.xlsx" }] }).atl;
@@ -279,15 +286,15 @@ describe("homeView ATL snapshot", () => {
   it("names the category alone, and says No activity yet, when the category has no month on air", () => {
     const quiet = cat("Freedom", ["Freedom"], { "2026-10": [row("Freedom"), row("Whisper")] });
     expect(home({ business: HYGIENE, atl: [{ slug: "freedom", data: quiet, fileName: "1._Freedom.xlsx" }] }).atl)
-      .toEqual({ title: "ATL snapshot · Freedom", sub: "", figures: null, message: "No Freedom activity yet." });
+      .toEqual({ title: "ATL snapshot · Freedom", sub: "", figures: null, message: "No Freedom activity yet.", hasData: true });
   });
   it("says No ATL data yet without files", () => {
-    const none = { title: "ATL snapshot", sub: "", figures: null, message: "No ATL data yet." };
+    const none = { title: "ATL snapshot", sub: "", figures: null, message: "No ATL data yet.", hasData: false };
     expect(home({ atl: [] }).atl).toEqual(none);
     expect(home({ atl: [], business: OTHERS }).atl).toEqual(none);
   });
   it("names the business when it has no ATL category", () => {
-    expect(home({ business: OTHERS }).atl).toEqual({ title: "ATL snapshot", sub: "", figures: null, message: "No ATL category for Food & Beverage." });
+    expect(home({ business: OTHERS }).atl).toEqual({ title: "ATL snapshot", sub: "", figures: null, message: "No ATL category for Food & Beverage.", hasData: false });
   });
 });
 
@@ -306,6 +313,7 @@ describe("homeView digital snapshot", () => {
         { label: "Ads live", value: "1" },
       ],
       message: null,
+      hasData: true,
     });
   });
   it("follows the chosen business", () => {
@@ -338,26 +346,31 @@ describe("homeView digital snapshot", () => {
     expect(v.figures![0].value).toBe("0.37 BDT Mn"); // 3,000 × 123 = 369,000
   });
   it("says No digital data yet without files", () => {
-    const none = { title: "Digital snapshot", sub: "", figures: null, message: "No digital data yet." };
+    const none = { title: "Digital snapshot", sub: "", figures: null, message: "No digital data yet.", hasData: false };
     expect(home({ digital: [] }).digital).toEqual(none);
     expect(home({ digital: [], business: OTHERS }).digital).toEqual(none);
   });
   it("names the business when it has no Digital file", () => {
-    expect(home({ business: OTHERS }).digital).toEqual({ title: "Digital snapshot", sub: "", figures: null, message: "No digital file for Food & Beverage." });
+    expect(home({ business: OTHERS }).digital).toEqual({ title: "Digital snapshot", sub: "", figures: null, message: "No digital file for Food & Beverage.", hasData: false });
+  });
+  it("says no file is for the businesses shown when files exist but none maps to a business, as 2.2 does", () => {
+    const none = { title: "Digital snapshot", sub: "", figures: null, message: "No digital file for the businesses shown.", hasData: false };
+    expect(home({ digital: [], digitalFiles: 2 }).digital).toEqual(none);
+    expect(home({ digital: [], digitalFiles: 2, business: HYGIENE }).digital).toEqual(none);
   });
 });
 
 // ---- Snapshots without FY data -------------------------------------------------------------------------------------
 
-describe("snapshotHasData", () => {
-  it("is true when the snapshot names a category or businesses, false for a bare no-data card", () => {
+describe("snapshot hasData", () => {
+  it("is true when the snapshot's data is in view, false for a bare no-data card", () => {
     const v = home();
-    expect([snapshotHasData(v.atl), snapshotHasData(v.digital)]).toEqual([true, true]);
-    expect(snapshotHasData(home({ business: HYGIENE }).atl)).toBe(true); // not on air this month: data still exists
+    expect([v.atl.hasData, v.digital.hasData]).toEqual([true, true]);
+    expect(home({ business: HYGIENE }).atl.hasData).toBe(true); // not on air this month: data still exists
     const none = home({ atl: [], digital: [] });
-    expect([snapshotHasData(none.atl), snapshotHasData(none.digital)]).toEqual([false, false]);
+    expect([none.atl.hasData, none.digital.hasData]).toEqual([false, false]);
     const other = home({ business: OTHERS });
-    expect([snapshotHasData(other.atl), snapshotHasData(other.digital)]).toEqual([false, false]);
+    expect([other.atl.hasData, other.digital.hasData]).toEqual([false, false]);
   });
 });
 
@@ -377,7 +390,7 @@ describe.skipIf(!hasClientFiles)("homeView with his real FY file", () => {
     let gt = 0;
     for (let r = 1; r <= sheet.maxRow && !gt; r++) if (/^grand total$/i.test(a(r))) gt = r;
     expect(gt).toBeGreaterThan(0);
-    expect(f.cards[0].value).toBe(formatMn(num(gt, 15)));
+    expect(`${f.cards[0].value} ${f.cards[0].unit}`).toBe(formatMn(num(gt, 15)));
     // 3.2 keeps 6 decimals per month cell, so the unrounded figure is within 0.0001 of his cell.
     expect(f.spendToDate).toBeCloseTo(num(gt, 15), 4);
 

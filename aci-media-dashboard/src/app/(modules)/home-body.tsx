@@ -7,7 +7,7 @@ import { MEDIUM_BG, MEDIUM_EDGE } from "@/lib/channel-colors";
 import { ZERO } from "@/lib/pages/atl";
 import { barScale } from "@/lib/pages/channel";
 import { mnText } from "@/lib/pages/fy-spend";
-import { snapshotHasData, type HomeMedium, type HomeSnapshot, type HomeView } from "@/lib/pages/home";
+import type { HomeCard, HomeMedium, HomeSnapshot, HomeView } from "@/lib/pages/home";
 import { cn } from "@/lib/utils";
 import { BarsChart } from "./digital-performance/digital-charts";
 
@@ -23,13 +23,14 @@ const SEGMENT_EDGE: Record<HomeMedium, string> = { ...MEDIUM_EDGE, Other: "ring-
 const RIGHT = "border-b text-right tabular-nums";
 const NO_MONTHS = "No months reported yet";
 
-/** A card value: "15.50 BDT Mn" keeps the figure and a smaller unit on one line, so card heights stay level. */
-function CardValue({ value }: { value: string }) {
-  const m = value.match(/^(.*) BDT Mn$/);
-  if (!m) return value;
+/** A card value: the figure, then its unit smaller and muted. From sm up they stay on one line, so card heights stay
+ *  level; on a phone, two cards to a row, the figure is smaller and "BDT Mn" may go under a big figure ("1,215.00"),
+ *  so no value is wider than its card. The text still reads "1,215.00 BDT Mn". */
+function CardValue({ card }: { card: HomeCard }) {
   return (
-    <span className="whitespace-nowrap">
-      {m[1]} <span className="text-sm font-medium text-gray-500 md:text-base">BDT Mn</span>
+    <span className="text-xl sm:whitespace-nowrap md:text-[28px]">
+      {card.unit ? `${card.value} ` : card.value}
+      {card.unit && <span className="text-sm font-medium whitespace-nowrap text-gray-500 md:text-base">{card.unit}</span>}
     </span>
   );
 }
@@ -39,12 +40,13 @@ const valueOf = (m: Month, k: HomeMedium) => m.values[k as keyof Month["values"]
 const columnText = (m: Month, media: HomeMedium[]) =>
   `${m.label}: ${[...media.flatMap((k) => (valueOf(m, k) > 0 ? [`${k} ${mnText(valueOf(m, k))}`] : [])), `total ${mnText(m.total)}`].join(", ")} BDT Mn`;
 
-/** Stacked columns, one per reported month, a segment per medium bottom up, the total above and a legend. */
-function MonthlyChart({ fy }: { fy: Fy }) {
+/** Stacked columns, one per reported month, a segment per medium bottom up, the total above and a legend. `wide`: no
+ *  bars card beside it, so the chart takes the whole row. */
+function MonthlyChart({ fy, wide }: { fy: Fy; wide: boolean }) {
   const title = "Monthly spend by media";
   const heights = barScale(fy.monthly.map((m) => m.total));
   return (
-    <Card data-testid="home-chart-monthly" className="min-w-0 lg:col-span-3">
+    <Card data-testid="home-chart-monthly" className={cn("min-w-0", wide ? "lg:col-span-5" : "lg:col-span-3")}>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardDescription>BDT Mn, reported months</CardDescription>
@@ -82,14 +84,16 @@ function MonthlyChart({ fy }: { fy: Fy }) {
             </div>
           </div>
         )}
-        <ul data-testid="home-legend" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600">
-          {fy.shownMedia.map((k) => (
-            <li key={k} className="flex items-center gap-1.5">
-              <span className={cn("size-3 rounded-[3px]", SEGMENT_BG[k], SEGMENT_EDGE[k])} aria-hidden />
-              <span>{k}</span>
-            </li>
-          ))}
-        </ul>
+        {fy.monthly.length > 0 && (
+          <ul data-testid="home-legend" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600">
+            {fy.shownMedia.map((k) => (
+              <li key={k} className="flex items-center gap-1.5">
+                <span className={cn("size-3 rounded-[3px]", SEGMENT_BG[k], SEGMENT_EDGE[k])} aria-hidden />
+                <span>{k}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </CardContent>
     </Card>
   );
@@ -150,8 +154,8 @@ function Brands({ fy, business }: { fy: Fy; business: string | null }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {fy.brands.map((r, k) => (
-                  <TableRow key={k} data-testid="home-brand-row" className="group hover:bg-gray-50">
+                {fy.brands.map((r) => (
+                  <TableRow key={`${r.business}\u0000${r.brand}`} data-testid="home-brand-row" className="group hover:bg-gray-50">
                     <TableCell className={cn(brandCol, "z-10 border-b bg-white font-semibold text-gray-900 group-hover:bg-gray-50")}>{r.brand}</TableCell>
                     <TableCell className="border-b">{r.business}</TableCell>
                     {fy.shownMedia.map((m) => <TableCell key={m} className={RIGHT}>{r[m] ?? ZERO}</TableCell>)}
@@ -174,8 +178,9 @@ function Brands({ fy, business }: { fy: Fy; business: string | null }) {
 export function HomeBody({ view, admin, business }: { view: HomeView; admin: boolean; business: string | null }) {
   const { fy } = view;
   // Without FY data, a snapshot shows only when its own data exists.
-  const atl = fy || snapshotHasData(view.atl);
-  const digital = fy || snapshotHasData(view.digital);
+  const atl = fy || view.atl.hasData;
+  const digital = fy || view.digital.hasData;
+  const bars = fy ? fy.bars.items.length > 0 : false;
   return (
     <div className="space-y-6">
       {fy ? (
@@ -187,17 +192,20 @@ export function HomeBody({ view, admin, business }: { view: HomeView; admin: boo
                 label={c.label}
                 testId={`home-card-${c.id}`}
                 tone={c.id === "spend" ? "accent" : "neutral"}
-                value={<CardValue value={c.value} />}
+                value={<CardValue card={c} />}
                 // Wraps instead of cutting off on a phone, where the cards are two to a row.
                 note={<span className="whitespace-normal">{c.sub}</span>}
               />
             ))}
           </StatGrid>
           <div className="grid gap-6 lg:grid-cols-5">
-            <MonthlyChart fy={fy} />
-            <div className="min-w-0 lg:col-span-2">
-              <BarsChart prefix="home" title={fy.bars.title} sub={fy.bars.sub} items={fy.bars.items} valueText={mnText} />
-            </div>
+            <MonthlyChart fy={fy} wide={!bars} />
+            {/* No bars, no grid cell: an empty one would leave a gap beside the chart. */}
+            {bars && (
+              <div className="min-w-0 lg:col-span-2">
+                <BarsChart prefix="home" title={fy.bars.title} sub={fy.bars.sub} items={fy.bars.items} valueText={mnText} />
+              </div>
+            )}
           </div>
         </>
       ) : (
