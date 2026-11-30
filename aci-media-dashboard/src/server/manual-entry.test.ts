@@ -128,6 +128,54 @@ describe("saveFy", () => {
     expect((await getActiveData<FyRow[]>(store, "fy"))?.data.map((r) => r.biz)).toEqual(["Toiletries"]);
   });
 
+  describe("each row's business", () => {
+    const upload = (rows: FyRow[]) => publishVersion(store, {
+      datasetKey: "fy", kind: "fy", label: "FY spend, FY 2026-27", source: "upload", summary: { months: ["2026-07"] }, data: rows,
+    });
+    const stored = async () => (await getActiveData<FyRow[]>(store, "fy"))?.data.map((r) => `${r.b}/${r.med}->${r.biz}`);
+
+    it("keeps a row from his file under its own business, though the list has the brand under another", async () => {
+      await createBrand(store, "hygiene", "Handwash");
+      const up = await upload([fyRow("Savlon", "TV", 1), fyRow("Handwash", "TV", 2), fyRow("Mystery", "TV", 3, "AI")]);
+      // Only Savlon's Jul TV is edited; the editor sends every row as it holds them, plus a new medium for Handwash.
+      await saveFy(store, {
+        baseVersionId: up.versionId, newBrands: [],
+        rows: [fyRow("Savlon", "TV", 2), fyRow("Handwash", "TV", 2), fyRow("Handwash", "Digital", 1), fyRow("Mystery", "TV", 3, "ai")],
+      }, NOW);
+      expect(await stored()).toEqual(["Savlon/TV->Toiletries", "Handwash/TV->Toiletries", "Handwash/Digital->Toiletries", "Mystery/TV->AI"]);
+    });
+
+    it("puts a row new in this save under the list's business, or the business a new brand was added to", async () => {
+      await createBrand(store, "hygiene", "Handwash");
+      const up = await upload([fyRow("Savlon", "TV", 1)]);
+      await saveFy(store, {
+        baseVersionId: up.versionId, newBrands: [{ name: "Neem", businessSlug: "hygiene" }],
+        rows: [fyRow("Savlon", "TV", 1), fyRow("Handwash", "TV", 2), fyRow("Neem", "TV", 3)],
+      }, NOW);
+      expect(await stored()).toEqual(["Savlon/TV->Toiletries", "Handwash/TV->Hygiene", "Neem/TV->Hygiene"]);
+    });
+
+    it.each([
+      ["a brand not in the data, not on the list and not added", fyRow("Ghost", "TV", 1)],
+      ["a brand from his file sent under another business", fyRow("Mystery", "TV", 1, "Toiletries")],
+    ])("refuses %s with plain text and writes nothing", async (_n, row) => {
+      const up = await upload([fyRow("Mystery", "TV", 3, "AI")]);
+      const err = await saveFy(store, { baseVersionId: up.versionId, newBrands: [], rows: [fyRow("Mystery", "TV", 3, "AI"), row] }, NOW).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ValidationError);
+      expect((err as Error).message).toBe("That brand isn't on the list. Add it with + Add brand first.");
+      expect(await versions()).toBe(1);
+    });
+
+    it("refuses a new row for a brand whose business is hidden", async () => {
+      await createBusiness(store, "Gone Co");
+      await createBrand(store, "gone-co", "Relic");
+      await setBusinessHidden(store, "gone-co", true);
+      await expect(saveFy(store, { baseVersionId: null, newBrands: [{ name: "Relic", businessSlug: "hygiene" }], rows: [fyRow("Relic", "TV", 1)] }, NOW))
+        .rejects.toThrow("That business doesn't exist.");
+      expect(await versions()).toBe(0);
+    });
+  });
+
   it("does not add a new brand whose rows are all 0 (they are dropped)", async () => {
     await saveFy(store, { baseVersionId: null, rows: [fyRow("Neem", "TV", 0), fyRow("Savlon", "TV", 2)], newBrands: [{ name: "Neem", businessSlug: "hygiene" }] }, NOW);
     expect((await getCatalog(store)).brandOf("Neem")).toBeNull();

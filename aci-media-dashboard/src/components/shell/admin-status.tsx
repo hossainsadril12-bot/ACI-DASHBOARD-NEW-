@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LogOut } from "lucide-react";
+import { Download, LogOut } from "lucide-react";
 import { connection } from "next/server";
 import { isAdmin } from "@/auth/admin";
 import { signOutAction } from "@/app/sign-in/actions";
@@ -18,12 +18,15 @@ export async function AdminStatus() {
   }
   return (
     <form action={signOutAction} className="flex shrink-0 items-center gap-2">
+      {/* Below xl an icon button, so the breadcrumb beside the sidebar keeps room for the page name. */}
       <a
         href="/api/backup"
-        className={cn(buttonVariants({ variant: "outline", size: "lg" }), "hidden sm:inline-flex")}
+        aria-label="Download backup"
+        className={cn(buttonVariants({ variant: "outline", size: "lg" }), "hidden sm:inline-flex max-xl:w-10 max-xl:px-0")}
         title="Backup of the Media Mind store. Data still on the old pages is not included yet."
       >
-        Download backup
+        <Download className="xl:hidden" aria-hidden />
+        <span className="hidden xl:inline">Download backup</span>
       </a>
       <button type="submit" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "max-sm:w-10 max-sm:px-0")}>
         <LogOut className="sm:hidden" aria-hidden />
