@@ -186,7 +186,9 @@ describe("OohBody (5.4)", () => {
     const total = byTestId(byTestId(render(), "ob-table")!, "ob-total-row")!;
     expect(rows(`<x>${total}</x>`, "ob-total-row")[0]).toEqual(["Total (3 bills)", "1,800,000", "1,300,000", "500,000", ""]);
     expect(total).toMatch(/colSpan="4"|colspan="4"/);
-    for (const td of cellTags(total)) expect(td).toMatch(/class="[^"]*\bsticky bottom-0\b[^"]*\bbg-gray-200\b/);
+    // The one total band of every page, in both themes.
+    for (const td of cellTags(total)) expect(td).toMatch(/class="[^"]*\bsticky bottom-0\b[^"]*\bbg-muted-strong\b/);
+    for (const td of cellTags(total)) expect(td).not.toMatch(/bg-gray-200|slate-700/);
   });
 
   it("no paging button for 60 bills or fewer; above that it switches between all and the first 60", () => {

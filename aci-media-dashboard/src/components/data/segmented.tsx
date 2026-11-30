@@ -9,7 +9,7 @@ const group = "inline-flex shrink-0 overflow-hidden rounded-lg border border-bor
 const item = (active: boolean) =>
   cn(
     "flex h-9 items-center px-3.5 whitespace-nowrap transition-colors not-first:border-l not-first:border-border",
-    active ? "bg-muted font-medium text-foreground" : "text-gray-600 hover:bg-gray-50 hover:text-foreground dark:text-muted-foreground dark:hover:bg-muted/50",
+    active ? "bg-muted font-medium text-foreground" : "text-gray-600 hover:bg-gray-50 hover:text-foreground dark:text-muted-foreground dark:hover:bg-muted/50 dark:hover:text-foreground",
   );
 
 export function SegmentedLinks({ label, items, value }: { label: string; items: { key: string; label: string; href: string }[]; value: string }) {

@@ -6,10 +6,9 @@ import { cn } from "@/lib/utils";
 // The 2.2 and 2.4 charts, in plain elements (no chart library), like the 3.1 and 4.x charts. Every figure and every
 // text comes from the builders; these only lay them out.
 
-/** Platform colours: Meta sky, YouTube rose, TikTok near-black, the same in both themes (a meaning colour). */
-export const PLATFORM_BG: Record<Platform, string> = { Meta: "bg-sky-600", YouTube: "bg-rose-600", TikTok: "bg-gray-800 dark:bg-gray-800" };
-/** TikTok's near-black is under 3:1 against the dark card, so in dark mode it gets a light inner edge (as Print's amber does on white). */
-export const PLATFORM_EDGE: Record<Platform, string> = { Meta: "", YouTube: "", TikTok: "dark:ring-1 dark:ring-inset dark:ring-gray-400" };
+/** Platform colours: Meta sky, YouTube rose, TikTok near-black. TikTok's near-black is under 3:1 on the dark card and
+ *  read as an empty box with an edge, so in dark mode it is a light grey (TikTok's own black-and-white), filled. */
+export const PLATFORM_BG: Record<Platform, string> = { Meta: "bg-sky-600", YouTube: "bg-rose-600", TikTok: "bg-gray-800 dark:bg-gray-300" };
 
 type Month = { month: string; label: string; values: Record<Platform, number>; total: number };
 
@@ -41,7 +40,7 @@ export function MonthlyChart({ prefix, sub, monthly, totalText, columnText }: {
                     </span>
                     {PLATFORMS.map((p) =>
                       m.values[p] > 0 ? (
-                        <div key={p} data-platform={p} className={cn("w-full shrink-0 last-of-type:rounded-t-[3px]", PLATFORM_BG[p], PLATFORM_EDGE[p])} style={{ height: `${scale[i].parts[p]}%` }} />
+                        <div key={p} data-platform={p} className={cn("w-full shrink-0 last-of-type:rounded-t-[3px]", PLATFORM_BG[p])} style={{ height: `${scale[i].parts[p]}%` }} />
                       ) : null,
                     )}
                   </div>
@@ -56,7 +55,7 @@ export function MonthlyChart({ prefix, sub, monthly, totalText, columnText }: {
         <ul data-testid={`${prefix}-legend`} className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600 dark:text-muted-foreground">
           {PLATFORMS.map((p) => (
             <li key={p} className="flex items-center gap-1.5">
-              <span className={cn("size-3 rounded-[3px]", PLATFORM_BG[p], PLATFORM_EDGE[p])} aria-hidden />
+              <span className={cn("size-3 rounded-[3px]", PLATFORM_BG[p])} aria-hidden />
               <span>{p}</span>
             </li>
           ))}

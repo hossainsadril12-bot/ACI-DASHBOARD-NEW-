@@ -95,7 +95,7 @@ function AllVendors({ view }: { view: VendorView }) {
                 // A click anywhere in the row opens the statement (with script); the name link is the path without
                 // script and the one a keyboard and a screen reader reach. Not prefetched: most are never opened.
                 return (
-                  <ClickableRow key={v.name} href={href} data-testid="vs-vendor-row" className={cn("cursor-pointer hover:bg-gray-50 dark:hover:bg-muted/50", open && "bg-primary/5")}>
+                  <ClickableRow key={v.name} href={href} data-testid="vs-vendor-row" className={cn("cursor-pointer hover:bg-gray-50 dark:hover:bg-muted", open && "bg-primary/5")}>
                     <TableCell className="min-w-40 border-b py-0 whitespace-normal">
                       <Link href={href} prefetch={false} aria-current={open ? "true" : undefined} className={cn("inline-flex min-h-10 items-center py-1 text-foreground underline-offset-2 hover:underline", open && "font-semibold text-primary")}>
                         {v.name}

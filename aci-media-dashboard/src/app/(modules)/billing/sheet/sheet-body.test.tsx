@@ -111,8 +111,8 @@ describe("SheetBody (5.3)", () => {
     const scope = amp(byTestId(render(), "bs-scope")!.match(/^<div[^>]*>/)![0]);
     expect(scope).toContain(SHEET_HIDE_RULES);
     // The totals row stays in sight at the foot of the 640px scroller, on a solid background, like the sticky header.
-    for (const t of total) expect(t).toMatch(/class="[^"]*\bsticky bottom-0\b[^"]*\bbg-gray-200\b/);
-    for (const t of total) expect(t).toMatch(/class="[^"]*\bdark:bg-slate-700\b/);
+    for (const t of total) expect(t).toMatch(/class="[^"]*\bsticky bottom-0\b[^"]*\bbg-muted-strong\b/);
+    for (const t of total) expect(t).not.toMatch(/bg-gray-200|slate-700/);
     // The scope around the table starts with every column shown; the totals label sits in the SL column.
     expect(scope).toMatch(/class="[^"]* bs-label-0"/);
     expect(scope).not.toMatch(/ bs-hide-\d/);

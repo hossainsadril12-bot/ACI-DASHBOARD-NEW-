@@ -8,7 +8,7 @@ const STATUS_CLASS: Record<BillStatus, string> = {
   cheque_in_counter: "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-200",
   finance_audit: "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200",
   bill_error: "bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-200",
-  unpaid: "bg-gray-200 text-gray-700 dark:bg-slate-700 dark:text-foreground",
+  unpaid: "bg-muted-strong text-gray-700 dark:text-foreground",
 };
 
 export function StatusChip({ status }: { status: BillStatus }) {

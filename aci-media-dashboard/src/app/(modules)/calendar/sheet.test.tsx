@@ -67,6 +67,7 @@ describe("Sheet", () => {
     const ths = [...head.matchAll(/<th [^>]*class="([^"]*)"/g)].map((m) => m[1]);
     expect(ths.length).toBeGreaterThan(0);
     for (const c of ths) expect(c).toMatch(/\bdark:bg-emerald-700\b/);
+    for (const c of ths) expect(c.split(/\s+/)).not.toContain("dark:bg-muted");
     const labels = [...head.matchAll(/<th[^>]*>(.*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]*>/g, ""));
     expect(labels).toEqual(["Business", "Brand", "TV", "Digital", "Print", "OOH", "Total"]);
     for (const m of ["bg-teal-600", "bg-rose-600", "bg-amber-500", "bg-sky-600"]) expect(head).toContain(m);

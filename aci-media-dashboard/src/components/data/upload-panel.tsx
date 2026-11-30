@@ -122,7 +122,7 @@ export function UploadPanel({ kind, viewMonth }: { kind: UploadKind; viewMonth?:
           onDrop={(e) => { e.preventDefault(); setDragging(false); choose(e.dataTransfer.files[0]); }}
           className={cn(
             "flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed px-4 py-8 text-center text-sm transition-colors",
-            dragging ? "border-primary bg-accent" : "border-gray-300 bg-gray-50 hover:border-primary/60 hover:bg-accent/50 dark:border-input dark:bg-muted",
+            dragging ? "border-primary bg-accent" : "border-gray-300 bg-gray-50 hover:border-primary/60 hover:bg-accent/50 dark:border-input dark:bg-muted dark:hover:border-primary/60 dark:hover:bg-accent/50",
           )}
         >
           <Upload className="mb-1 size-5 text-gray-400 dark:text-muted-foreground" aria-hidden />

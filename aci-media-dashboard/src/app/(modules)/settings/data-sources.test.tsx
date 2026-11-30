@@ -80,10 +80,11 @@ describe("DataSourcesBody (7.2)", () => {
 
   it("gives each tag a dark pair, so it reads on the dark card", () => {
     const html = render(false, [v("atl:lux", { fileName: "Lux.xlsx" }), v("channel", { source: "manual", fileName: null })]);
-    const tag = (k: string) => block(html, `ds-row-${k}`)!.match(/<span[^>]*data-slot="badge"[^>]*>/)![0];
-    expect(tag("atl")).toMatch(/\bbg-muted\b[^"]*\bdark:text-foreground\b/);
-    expect(tag("channel")).toMatch(/\bdark:bg-amber-950\/40[^"]*\bdark:text-amber-200\b/);
-    expect(tag("fy")).toMatch(/\bdark:border-input\b[^"]*\bbg-card\b/);
+    // The badge's own classes, in any order.
+    const tag = (k: string) => block(html, `ds-row-${k}`)!.match(/<span[^>]*data-slot="badge"[^>]*class="([^"]*)"|<span[^>]*class="([^"]*)"[^>]*data-slot="badge"/)!.slice(1).find(Boolean)!.split(/\s+/);
+    expect(tag("atl")).toEqual(expect.arrayContaining(["bg-muted", "dark:text-foreground"]));
+    expect(tag("channel")).toEqual(expect.arrayContaining(["dark:bg-amber-950/40", "dark:text-amber-200"]));
+    expect(tag("fy")).toEqual(expect.arrayContaining(["dark:border-input", "bg-card"]));
   });
 
   it("lets only the file name break anywhere", () => {

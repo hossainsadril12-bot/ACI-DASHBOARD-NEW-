@@ -76,9 +76,9 @@ export function AdTable({ view }: { view: DigitalView }) {
                       )}
                     </TableRow>
                   ))}
-                  <TableRow data-testid="dg-total-row" className="bg-gray-200 font-semibold hover:bg-gray-200 dark:bg-muted dark:hover:bg-muted">
+                  <TableRow data-testid="dg-total-row" className="bg-muted-strong font-semibold hover:bg-muted-strong">
                     {t.totalCells.map((v, i) => (
-                      <TableCell key={i} className={cn(i === 0 && cn(brandCol, "z-10 bg-gray-200 text-foreground dark:bg-muted"), i >= FIRST_FIGURE && "text-right")}>{v}</TableCell>
+                      <TableCell key={i} className={cn(i === 0 && cn(brandCol, "z-10 bg-muted-strong text-foreground"), i >= FIRST_FIGURE && "text-right")}>{v}</TableCell>
                     ))}
                   </TableRow>
                 </TableBody>

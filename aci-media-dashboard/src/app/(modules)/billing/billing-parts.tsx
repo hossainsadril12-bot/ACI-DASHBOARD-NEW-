@@ -19,10 +19,10 @@ export function MnValue({ mn }: { mn: number }) {
 }
 
 /** A Total row cell kept in sight at the foot of its ScrollTable, on a solid background, like the sticky header. */
-export const TOTAL_CELL = "sticky bottom-0 z-10 bg-gray-200 dark:bg-slate-700";
+export const TOTAL_CELL = "sticky bottom-0 z-10 bg-muted-strong";
 
 /** The Total row itself: the same solid band, bold, with no hover change. */
-export const TOTAL_ROW = "bg-gray-200 font-semibold text-foreground hover:bg-gray-200 dark:bg-slate-700 dark:hover:bg-slate-700";
+export const TOTAL_ROW = "bg-muted-strong font-semibold text-foreground hover:bg-muted-strong";
 
 /** The cards, `${prefix}-card-${key}`: four on 5.1 and 5.2, five on 5.4. */
 export function BillingCards({ prefix, cards }: { prefix: "bo" | "vs" | "ob"; cards: CardText[] }) {

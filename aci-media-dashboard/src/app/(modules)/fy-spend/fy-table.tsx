@@ -20,14 +20,14 @@ function tint(v: number, maxCell: number): CSSProperties | undefined {
 }
 
 function Row({ line, kind, maxCell }: { line: FyLine; kind: "brand" | "total" | "grand"; maxCell: number }) {
-  const shade = kind === "grand" ? "bg-gray-200 dark:bg-muted" : kind === "total" ? "bg-muted" : "bg-card group-hover:bg-gray-50 dark:group-hover:bg-muted";
+  const shade = kind === "grand" ? "bg-muted-strong" : kind === "total" ? "bg-muted" : "bg-card group-hover:bg-gray-50 dark:group-hover:bg-muted";
   return (
     <TableRow
       data-testid={kind === "grand" ? "fy-grand-total" : undefined}
       className={cn(
         kind === "brand" && "group hover:bg-gray-50 dark:hover:bg-muted",
         kind === "total" && "bg-muted font-medium hover:bg-muted",
-        kind === "grand" && "bg-gray-200 font-semibold hover:bg-gray-200 dark:bg-muted dark:hover:bg-muted",
+        kind === "grand" && "bg-muted-strong font-semibold hover:bg-muted-strong",
       )}
     >
       <TableCell className={cn(sticky, shade, "text-foreground")}>{line.name}</TableCell>

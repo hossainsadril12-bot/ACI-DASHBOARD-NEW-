@@ -77,11 +77,11 @@ function BrandRow({ view, brand }: { view: CalendarView; brand: CalendarView["ga
 
 /** A business row or the Total row: bold month totals, hatched where not uploaded. */
 function SumRow({ view, name, months, fytd, kind }: { view: CalendarView; name: string; months: (number | null)[]; fytd: number; kind: "business" | "total" }) {
-  const shade = kind === "total" ? "bg-gray-200 dark:bg-muted" : "bg-muted";
+  const shade = kind === "total" ? "bg-muted-strong" : "bg-muted";
   return (
     <TableRow
       data-testid={kind === "total" ? "gantt-total-row" : "gantt-business-row"}
-      className={kind === "total" ? "bg-gray-200 font-semibold hover:bg-gray-200 dark:bg-muted dark:hover:bg-muted" : "bg-muted font-medium hover:bg-muted"}
+      className={kind === "total" ? "bg-muted-strong font-semibold hover:bg-muted-strong" : "bg-muted font-medium hover:bg-muted"}
     >
       <TableCell className={cn(sticky, shade, "text-foreground")}>{name}</TableCell>
       {months.map((v, i) => {
@@ -134,7 +134,7 @@ function MediumToggle({ medium, params, shown }: { medium: (typeof FY_MEDIA)[num
   return (
     <ParamForm target={{ ...params, media: next }} own="media">
       {(field) => (
-        <button type="submit" {...field} aria-pressed={on} data-toggle={medium} className={cn(look, "cursor-pointer hover:bg-gray-50 dark:hover:bg-muted/60")}>
+        <button type="submit" {...field} aria-pressed={on} data-toggle={medium} className={cn(look, "cursor-pointer hover:bg-gray-50 dark:hover:bg-muted")}>
           {body}
         </button>
       )}
