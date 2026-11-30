@@ -62,7 +62,7 @@ describe("Overview", () => {
   it("not on air: a grey tag in the SOV cell and – in our other columns; leader and category spend still shown", () => {
     const tr = rows(render({ month: "2026-08" })).soap;
     expect(cells(tr)).toEqual(["Savlon Soap", "Toiletries", "–", "–", "Not on air", "–", "–", "Lux100%", "1.00"]);
-    expect(tr).toMatch(/<span[^>]*class="[^"]*\bbg-gray-100\b[^"]*"[^>]*>Not on air<\/span>/);
+    expect(tr).toMatch(/<span[^>]*class="[^"]*\bbg-muted\b[^"]*"[^>]*>Not on air<\/span>/);
   });
 
   it("no data that month: one merged cell naming the month and the latest", () => {

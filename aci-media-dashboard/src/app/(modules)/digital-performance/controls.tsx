@@ -6,7 +6,7 @@ import { formKey, SELECT, SHOW } from "../atl/controls";
 // first 50 rows, so tab and all are not carried.
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-medium text-gray-600">{label}{children}</label>;
+  return <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-medium text-gray-600 dark:text-muted-foreground">{label}{children}</label>;
 }
 
 export function DigitalControls({ view }: { view: DigitalView }) {

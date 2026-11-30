@@ -148,6 +148,19 @@ describe("HomeBody bars", () => {
     expect(block(html, "home-chart-monthly")).toMatch(/^<div[^>]*class="[^"]*\blg:col-span-3\b/);
   });
 
+  it("reads in dark mode: themed column totals, bar names with a dark pair, muted bar tracks", () => {
+    const html = render();
+    const totals = [...block(html, "home-chart-monthly")!.matchAll(/<span data-testid="home-month-total" class="([^"]*)"/g)].map((m) => m[1]);
+    expect(totals.length).toBeGreaterThan(0);
+    for (const c of totals) expect(c).toMatch(/(^|\s)text-foreground(\s|$)/);
+    const bars = block(html, "home-bars")!;
+    const names = [...bars.matchAll(/<span class="([^"]*)">(Toiletries|Hygiene)<\/span>/g)].map((m) => m[1]);
+    expect(names).toHaveLength(2);
+    for (const c of names) expect(c).toMatch(/\bdark:text-foreground\b/);
+    const tracks = [...bars.matchAll(/<div class="mt-1\.5 h-2 rounded-full ([^"]*)"/g)].map((m) => m[1]);
+    expect(tracks).toEqual(["bg-muted", "bg-muted"]);
+  });
+
   it("leaves the bars card out when there are no bars, and the chart takes the full width", () => {
     const html = render({ ...VIEW, fy: { ...FY, bars: { ...FY.bars, items: [] } } });
     expect(html).not.toContain('data-testid="home-bars"');

@@ -30,7 +30,7 @@ export function PlatformLinks({ platform }: { platform: PlatformChoice }) {
 const Wrap = ({ children }: { children: string }) => <span className="whitespace-normal">{children}</span>;
 
 const HEADS = ["Brand", "Platform", "Month", "Content", "Spend (BDT Mn)", "Reach", "Views", "CPV", "CTR"];
-const brandCol = "sticky left-0 min-w-36 max-w-56 whitespace-normal shadow-[inset_-1px_0_0_var(--color-gray-200)]";
+const brandCol = "sticky left-0 min-w-36 max-w-56 whitespace-normal shadow-[inset_-1px_0_0_var(--color-border)]";
 /** From Spend on, every column holds figures. */
 const FIRST_FIGURE = 4;
 
@@ -43,7 +43,7 @@ function Posts({ posts }: { posts: InfluencerView["posts"] }) {
       </CardHeader>
       <CardContent className="space-y-4">
         {!posts.length ? (
-          <p className="py-6 text-center text-sm text-gray-500">{NO_POSTS}</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">{NO_POSTS}</p>
         ) : (
           // The table scrolls inside its card both ways with its header kept on top; the page never scrolls sideways.
           // A focusable region, so a keyboard can scroll it.
@@ -52,7 +52,7 @@ function Posts({ posts }: { posts: InfluencerView["posts"] }) {
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   {HEADS.map((h, i) => (
-                    <TableHead key={h} className={cn("sticky top-0 z-20 bg-gray-50", i === 0 && cn(brandCol, "z-30"), i >= FIRST_FIGURE && "text-right")}>{h}</TableHead>
+                    <TableHead key={h} className={cn("sticky top-0 z-20 bg-gray-50 dark:bg-muted", i === 0 && cn(brandCol, "z-30"), i >= FIRST_FIGURE && "text-right")}>{h}</TableHead>
                   ))}
                 </TableRow>
               </TableHeader>
@@ -61,8 +61,8 @@ function Posts({ posts }: { posts: InfluencerView["posts"] }) {
                   const c = postCells(p);
                   const figures = [c.spend, c.reach, c.views, c.cpv, c.ctr];
                   return (
-                    <TableRow key={k} data-testid="inf-row" className="group hover:bg-gray-50">
-                      <TableCell className={cn(brandCol, "z-10 border-b bg-white font-semibold text-gray-900 group-hover:bg-gray-50")}>{c.brand}</TableCell>
+                    <TableRow key={k} data-testid="inf-row" className="group hover:bg-gray-50 dark:hover:bg-muted">
+                      <TableCell className={cn(brandCol, "z-10 border-b bg-card font-semibold text-foreground group-hover:bg-gray-50 dark:group-hover:bg-muted")}>{c.brand}</TableCell>
                       <TableCell className="border-b">{c.platform}</TableCell>
                       <TableCell className="border-b">{c.month}</TableCell>
                       <TableCell className="max-w-72 border-b whitespace-normal">
@@ -81,7 +81,7 @@ function Posts({ posts }: { posts: InfluencerView["posts"] }) {
             </table>
           </div>
         )}
-        <p className="text-xs text-gray-500">{INFLUENCER_NOTE}</p>
+        <p className="text-xs text-muted-foreground">{INFLUENCER_NOTE}</p>
       </CardContent>
     </Card>
   );

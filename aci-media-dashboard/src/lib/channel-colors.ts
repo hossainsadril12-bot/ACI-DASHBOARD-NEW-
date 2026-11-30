@@ -31,8 +31,13 @@ export function laneEdge(medium: FyMedium, start: boolean, end: boolean): string
   if (medium !== "Print") return "";
   return PRINT_LANE_EDGE[start && end ? "both" : start ? "start" : end ? "end" : "mid"];
 }
-// One step darker than the fill, so a figure on white stays readable.
-export const MEDIUM_TEXT: Record<FyMedium, string> = { TV: "text-teal-700", Digital: "text-rose-700", Print: "text-amber-700", OOH: "text-sky-700" };
+// One step darker than the fill, so a figure on white stays readable; the 400 shade of the same hue on the dark card.
+export const MEDIUM_TEXT: Record<FyMedium, string> = {
+  TV: "text-teal-700 dark:text-teal-400",
+  Digital: "text-rose-700 dark:text-rose-400",
+  Print: "text-amber-700 dark:text-amber-400",
+  OOH: "text-sky-700 dark:text-sky-400",
+};
 
 export function mainChannel(lines: { code: string; plannedAmount: number }[]): string | null {
   if (lines.length === 0) return null;

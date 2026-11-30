@@ -11,7 +11,10 @@ describe("MEDIUM_BG", () => {
     expect(MEDIUM_EDGE.Print).toBe("ring-1 ring-inset ring-amber-600");
     for (const m of FY_MEDIA.filter((x) => x !== "Print")) expect(MEDIUM_EDGE[m], m).toBe("");
   });
-  it("gives each medium a text colour of the same hue", () => {
-    for (const m of FY_MEDIA) expect(MEDIUM_TEXT[m].replace(/^text-(\w+)-\d+$/, "$1"), m).toBe(MEDIUM_BG[m].replace(/^bg-(\w+)-\d+$/, "$1"));
+  it("gives each medium a text colour of the same hue, with a lighter shade of that hue in dark mode", () => {
+    for (const m of FY_MEDIA) {
+      const hue = MEDIUM_BG[m].replace(/^bg-(\w+)-\d+$/, "$1");
+      expect(MEDIUM_TEXT[m], m).toMatch(new RegExp(`^text-${hue}-700 dark:text-${hue}-400$`));
+    }
   });
 });

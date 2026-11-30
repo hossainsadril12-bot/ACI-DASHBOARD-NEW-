@@ -6,17 +6,17 @@ import { acdNum, bdtText, cardNotes, grpText, mnNum, notOnAirText, pctText, whol
 import { cn } from "@/lib/utils";
 import { GrpChart, SovChart, SovRanking } from "./atl-charts";
 import { formKey, HiddenFields, SELECT, SHOW } from "./controls";
-import { TAG } from "./overview";
+import { OURS_TAG, TAG } from "./overview";
 
 // 2.1 section B: one category in detail. Only maps atlView's detail to markup.
 
 type Detail = NonNullable<AtlView["detail"]>;
 
 const right = "text-right tabular-nums";
-const brandCol = "sticky left-0 z-10 min-w-36 max-w-56 whitespace-normal shadow-[inset_-1px_0_0_var(--color-gray-200)]";
+const brandCol = "sticky left-0 z-10 min-w-36 max-w-56 whitespace-normal shadow-[inset_-1px_0_0_var(--color-border)]";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-medium text-gray-600">{label}{children}</label>;
+  return <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-medium text-gray-600 dark:text-muted-foreground">{label}{children}</label>;
 }
 
 /** One GET form for the three choices; `from` tells the builder which category the form was on, so a new category starts at its defaults.
@@ -57,7 +57,7 @@ const Wrap = ({ children }: { children: string }) => <span className="whitespace
 
 /** A figure with its unit set smaller, so it stays on one line in a phone-width card. */
 function Unit({ figure, unit }: { figure: string; unit: string }) {
-  return <>{figure} <span className="text-sm font-medium text-gray-500">{unit}</span></>;
+  return <>{figure} <span className="text-sm font-medium text-muted-foreground">{unit}</span></>;
 }
 
 function Cards({ cards }: { cards: NonNullable<Detail["cards"]> }) {
@@ -77,14 +77,17 @@ function Cards({ cards }: { cards: NonNullable<Detail["cards"]> }) {
 
 function NotOnAir({ detail }: { detail: Detail }) {
   return (
-    <div data-testid="atl-not-on-air" className="rounded-lg border border-gray-200 bg-gray-50 p-4 md:p-5">
-      <p className="font-semibold text-gray-900">{`${detail.focus.label} · Not on air`}</p>
-      <p className="mt-1 text-sm text-gray-600">{notOnAirText(detail)}</p>
+    <div data-testid="atl-not-on-air" className="rounded-lg border border-border bg-gray-50 p-4 md:p-5 dark:bg-muted">
+      <p className="font-semibold text-foreground">{`${detail.focus.label} · Not on air`}</p>
+      <p className="mt-1 text-sm text-gray-600 dark:text-muted-foreground">{notOnAirText(detail)}</p>
     </div>
   );
 }
 
-const TAGS = { ours: { label: "Ours", cls: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20", row: "bg-emerald-50/50" }, aci: { label: "ACI", cls: "bg-blue-50 text-blue-700 ring-1 ring-blue-600/20", row: "bg-blue-50/40" } };
+const TAGS = {
+  ours: { label: "Ours", cls: OURS_TAG, row: "bg-emerald-50/50 dark:bg-emerald-950/40" },
+  aci: { label: "ACI", cls: "bg-blue-50 text-blue-700 ring-1 ring-blue-600/20 dark:bg-blue-950/60 dark:text-blue-300 dark:ring-blue-400/30", row: "bg-blue-50/40 dark:bg-blue-950/40" },
+};
 
 function SetTable({ detail }: { detail: Detail }) {
   const t = detail.setTotal;
@@ -97,31 +100,31 @@ function SetTable({ detail }: { detail: Detail }) {
       {/* The table scrolls inside its card (the Table wrapper is overflow-x-auto); the page never scrolls sideways. */}
       <CardContent>
         {!detail.set.length ? (
-          <p className="py-6 text-center text-sm text-gray-500">No brand was on air this month.</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">No brand was on air this month.</p>
         ) : (
           <Table data-testid="atl-set">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className={cn(brandCol, "bg-gray-50")}>Brand</TableHead>
+                <TableHead className={cn(brandCol, "bg-gray-50 dark:bg-muted")}>Brand</TableHead>
                 {["GRP", "ACD", "Spend (BDT Mn)", "SOV", "SOE", "1+ reach", "Spots", "CPRP"].map((h) => <TableHead key={h} className="text-right">{h}</TableHead>)}
               </TableRow>
             </TableHeader>
             <TableBody>
               {detail.set.map((s, i) => {
                 const tag = s.tag ? TAGS[s.tag] : null;
-                const bg = tag ? tag.row : "bg-white";
+                const bg = tag ? tag.row : "bg-card";
                 return (
-                  <TableRow key={`${i}-${s.name}`} data-testid="atl-set-row" className={cn("group", bg, "hover:bg-gray-50")}>
-                    <TableCell className={cn(brandCol, tag ? "bg-[inherit]" : "bg-white", "group-hover:bg-gray-50")}>
+                  <TableRow key={`${i}-${s.name}`} data-testid="atl-set-row" className={cn("group", bg, "hover:bg-gray-50 dark:hover:bg-muted")}>
+                    <TableCell className={cn(brandCol, tag ? "bg-[inherit]" : "bg-card", "group-hover:bg-gray-50 dark:group-hover:bg-muted")}>
                       <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                        <span className={cn("text-gray-900", tag && "font-semibold")}>{s.name}</span>
+                        <span className={cn("text-foreground", tag && "font-semibold")}>{s.name}</span>
                         {tag && <span className={cn(TAG, tag.cls)}>{tag.label}</span>}
                       </span>
                     </TableCell>
                     <TableCell className={right}>{grpText(s.grp)}</TableCell>
                     <TableCell className={right}>{s.acd > 0 ? acdNum(s.acd) : ZERO}</TableCell>
                     <TableCell className={right}>{mnNum(s.sp)}</TableCell>
-                    <TableCell className={cn(right, "font-medium text-gray-900")}>{pctText(s.sov)}</TableCell>
+                    <TableCell className={cn(right, "font-medium text-foreground")}>{pctText(s.sov)}</TableCell>
                     <TableCell className={right}>{pctText(s.soe)}</TableCell>
                     <TableCell className={right}>{s.reach > 0 ? wholePct(s.reach) : ZERO}</TableCell>
                     <TableCell className={right}>{grpText(s.spots)}</TableCell>
@@ -129,8 +132,8 @@ function SetTable({ detail }: { detail: Detail }) {
                   </TableRow>
                 );
               })}
-              <TableRow data-testid="atl-set-total" className="bg-gray-200 font-semibold hover:bg-gray-200">
-                <TableCell className={cn(brandCol, "bg-gray-200 text-gray-900")}>Total</TableCell>
+              <TableRow data-testid="atl-set-total" className="bg-gray-200 font-semibold hover:bg-gray-200 dark:bg-muted dark:hover:bg-muted">
+                <TableCell className={cn(brandCol, "bg-gray-200 text-foreground dark:bg-muted")}>Total</TableCell>
                 <TableCell className={right}>{grpText(t.grp)}</TableCell>
                 <TableCell />
                 <TableCell className={right}>{mnNum(t.sp)}</TableCell>

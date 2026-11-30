@@ -18,12 +18,12 @@ function MonthlyChart({ chart }: { chart: ChannelView["chart"] }) {
             <div key={c.label} data-testid="ch-month-column" title={columnText(c)} className="flex w-16 shrink-0 flex-col items-center gap-2">
               <div className="relative h-[200px] w-10" aria-hidden>
                 <div data-testid="ch-month-bar" className="absolute inset-x-0 bottom-0 rounded-t-[3px] bg-primary" style={{ height: `${heights[i]}%` }}>
-                  <span data-testid="ch-month-value" className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs font-semibold whitespace-nowrap text-gray-900 tabular-nums">
+                  <span data-testid="ch-month-value" className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs font-semibold whitespace-nowrap text-foreground tabular-nums">
                     {mnNum(c.value)}
                   </span>
                 </div>
               </div>
-              <span className="text-xs whitespace-nowrap text-gray-500" aria-hidden>{c.label}</span>
+              <span className="text-xs whitespace-nowrap text-muted-foreground" aria-hidden>{c.label}</span>
               {/* The drawn column and its label are hidden from screen readers, which read this line instead. */}
               <span className="sr-only">{columnText(c)}</span>
             </div>
@@ -47,10 +47,10 @@ function ShareChart({ share, noun }: { share: ChannelView["share"]; noun: string
           {share.map((s, i) => (
             <li key={`${i}-${s.name}`} data-testid="ch-share-bar" title={`${pctText(s.pct)} of total`} className="text-sm">
               <div className="flex items-center justify-between gap-2" aria-hidden>
-                <span className="min-w-0 break-words text-gray-700">{s.name}</span>
-                <span data-testid="ch-share-value" className="shrink-0 font-medium text-gray-900 tabular-nums">{mnNum(s.value)}</span>
+                <span className="min-w-0 break-words text-gray-700 dark:text-foreground">{s.name}</span>
+                <span data-testid="ch-share-value" className="shrink-0 font-medium text-foreground tabular-nums">{mnNum(s.value)}</span>
               </div>
-              <div className="mt-1.5 h-1.5 rounded-full bg-gray-100" aria-hidden>
+              <div className="mt-1.5 h-1.5 rounded-full bg-muted" aria-hidden>
                 <div className="h-1.5 rounded-full bg-primary" style={{ width: `${widths[i]}%` }} />
               </div>
               <span className="sr-only">{shareText(s)}</span>

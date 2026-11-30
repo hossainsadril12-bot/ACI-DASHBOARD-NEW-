@@ -6,8 +6,10 @@ import { cn } from "@/lib/utils";
 // The 2.2 and 2.4 charts, in plain elements (no chart library), like the 3.1 and 4.x charts. Every figure and every
 // text comes from the builders; these only lay them out.
 
-/** Platform colours: Meta sky, YouTube rose, TikTok near-black. */
-export const PLATFORM_BG: Record<Platform, string> = { Meta: "bg-sky-600", YouTube: "bg-rose-600", TikTok: "bg-gray-800" };
+/** Platform colours: Meta sky, YouTube rose, TikTok near-black, the same in both themes (a meaning colour). */
+export const PLATFORM_BG: Record<Platform, string> = { Meta: "bg-sky-600", YouTube: "bg-rose-600", TikTok: "bg-gray-800 dark:bg-gray-800" };
+/** TikTok's near-black is under 3:1 against the dark card, so in dark mode it gets a light inner edge (as Print's amber does on white). */
+export const PLATFORM_EDGE: Record<Platform, string> = { Meta: "", YouTube: "", TikTok: "dark:ring-1 dark:ring-inset dark:ring-gray-400" };
 
 type Month = { month: string; label: string; values: Record<Platform, number>; total: number };
 
@@ -34,27 +36,27 @@ export function MonthlyChart({ prefix, sub, monthly, totalText, columnText }: {
               <div key={m.month} className="flex min-w-14 flex-1 flex-col items-center gap-2">
                 <div className="relative h-[200px] w-full max-w-12" aria-hidden>
                   <div className="absolute inset-x-0 bottom-0 flex flex-col-reverse" style={{ height: `${scale[i].height}%` }}>
-                    <span data-testid={`${prefix}-month-total`} className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs font-semibold whitespace-nowrap text-gray-900 tabular-nums">
+                    <span data-testid={`${prefix}-month-total`} className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs font-semibold whitespace-nowrap text-foreground tabular-nums">
                       {totalText(m.total)}
                     </span>
                     {PLATFORMS.map((p) =>
                       m.values[p] > 0 ? (
-                        <div key={p} data-platform={p} className={cn("w-full shrink-0 last-of-type:rounded-t-[3px]", PLATFORM_BG[p])} style={{ height: `${scale[i].parts[p]}%` }} />
+                        <div key={p} data-platform={p} className={cn("w-full shrink-0 last-of-type:rounded-t-[3px]", PLATFORM_BG[p], PLATFORM_EDGE[p])} style={{ height: `${scale[i].parts[p]}%` }} />
                       ) : null,
                     )}
                   </div>
                 </div>
-                <span className="text-xs whitespace-nowrap text-gray-500" aria-hidden>{m.label}</span>
+                <span className="text-xs whitespace-nowrap text-muted-foreground" aria-hidden>{m.label}</span>
                 {/* The drawn column and its label are hidden from screen readers, which read this line instead. */}
                 <span className="sr-only">{columnText(m)}</span>
               </div>
             ))}
           </div>
         </div>
-        <ul data-testid={`${prefix}-legend`} className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600">
+        <ul data-testid={`${prefix}-legend`} className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600 dark:text-muted-foreground">
           {PLATFORMS.map((p) => (
             <li key={p} className="flex items-center gap-1.5">
-              <span className={cn("size-3 rounded-[3px]", PLATFORM_BG[p])} aria-hidden />
+              <span className={cn("size-3 rounded-[3px]", PLATFORM_BG[p], PLATFORM_EDGE[p])} aria-hidden />
               <span>{p}</span>
             </li>
           ))}
@@ -83,10 +85,10 @@ export function BarsChart({ prefix, title, sub, items, valueText }: {
             {items.map((b, i) => (
               <li key={`${i}-${b.name}`} data-testid={`${prefix}-bar`} className="text-sm">
                 <div className="flex items-center justify-between gap-2" aria-hidden>
-                  <span className="min-w-0 break-words text-gray-700">{b.name}</span>
-                  <span className="shrink-0 font-medium text-gray-900 tabular-nums">{valueText(b.value)}</span>
+                  <span className="min-w-0 break-words text-gray-700 dark:text-foreground">{b.name}</span>
+                  <span className="shrink-0 font-medium text-foreground tabular-nums">{valueText(b.value)}</span>
                 </div>
-                <div className="mt-1.5 h-2 rounded-full bg-gray-100" aria-hidden>
+                <div className="mt-1.5 h-2 rounded-full bg-muted" aria-hidden>
                   <div className="h-2 rounded-full bg-primary" style={{ width: `${widths[i]}%` }} />
                 </div>
                 <span className="sr-only">{`${b.name}: ${valueText(b.value)}`}</span>

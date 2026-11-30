@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 const ANCHOR = "dg-ads";
 /** Brand stays put while the columns scroll sideways. */
-const brandCol = "sticky left-0 min-w-36 max-w-56 whitespace-normal shadow-[inset_-1px_0_0_var(--color-gray-200)]";
+const brandCol = "sticky left-0 min-w-36 max-w-56 whitespace-normal shadow-[inset_-1px_0_0_var(--color-border)]";
 /** From Reach (Impressions on YouTube) on, every column holds figures. */
 const FIRST_FIGURE = 5;
 
@@ -45,7 +45,7 @@ export function AdTable({ view }: { view: DigitalView }) {
           </div>
         )}
         {t.count === 0 ? (
-          <p className="py-6 text-center text-sm text-gray-500">{tableEmptyText(t.platform)}</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">{tableEmptyText(t.platform)}</p>
         ) : (
           <>
             {/* The table scrolls inside its card both ways with its header kept on top; the page never scrolls
@@ -55,18 +55,18 @@ export function AdTable({ view }: { view: DigitalView }) {
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     {t.columns.map((h, i) => (
-                      <TableHead key={h} className={cn("sticky top-0 z-20 bg-gray-50", i === 0 && cn(brandCol, "z-30"), i >= FIRST_FIGURE && "text-right")}>{h}</TableHead>
+                      <TableHead key={h} className={cn("sticky top-0 z-20 bg-gray-50 dark:bg-muted", i === 0 && cn(brandCol, "z-30"), i >= FIRST_FIGURE && "text-right")}>{h}</TableHead>
                     ))}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {t.rows.map((r, k) => (
-                    <TableRow key={k} data-testid="dg-row" className="group hover:bg-gray-50">
+                    <TableRow key={k} data-testid="dg-row" className="group hover:bg-gray-50 dark:hover:bg-muted">
                       {r.cells.map((c, i) =>
                         i === 0 ? (
-                          <TableCell key={i} className={cn(brandCol, "z-10 border-b bg-white group-hover:bg-gray-50")}>
-                            <span className="font-semibold text-gray-900">{c.text}</span>
-                            {view.showBusiness && <span className="block text-xs text-gray-500">{r.business}</span>}
+                          <TableCell key={i} className={cn(brandCol, "z-10 border-b bg-card group-hover:bg-gray-50 dark:group-hover:bg-muted")}>
+                            <span className="font-semibold text-foreground">{c.text}</span>
+                            {view.showBusiness && <span className="block text-xs text-muted-foreground">{r.business}</span>}
                           </TableCell>
                         ) : (
                           <TableCell key={i} className={cn("border-b", i >= FIRST_FIGURE && "text-right")}>
@@ -76,22 +76,22 @@ export function AdTable({ view }: { view: DigitalView }) {
                       )}
                     </TableRow>
                   ))}
-                  <TableRow data-testid="dg-total-row" className="bg-gray-200 font-semibold hover:bg-gray-200">
+                  <TableRow data-testid="dg-total-row" className="bg-gray-200 font-semibold hover:bg-gray-200 dark:bg-muted dark:hover:bg-muted">
                     {t.totalCells.map((v, i) => (
-                      <TableCell key={i} className={cn(i === 0 && cn(brandCol, "z-10 bg-gray-200 text-gray-900"), i >= FIRST_FIGURE && "text-right")}>{v}</TableCell>
+                      <TableCell key={i} className={cn(i === 0 && cn(brandCol, "z-10 bg-gray-200 text-foreground dark:bg-muted"), i >= FIRST_FIGURE && "text-right")}>{v}</TableCell>
                     ))}
                   </TableRow>
                 </TableBody>
               </table>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-gray-500">{TOTAL_NOTE}</p>
+              <p className="text-xs text-muted-foreground">{TOTAL_NOTE}</p>
               {toggle && (
                 <Link
                   href={`${digitalHref({ ...params, all: !params.all })}#${ANCHOR}`}
                   prefetch={false}
                   data-testid="dg-show-all"
-                  className="inline-flex h-10 items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-900 shadow-xs hover:bg-gray-50"
+                  className="inline-flex h-10 items-center rounded-lg border border-gray-300 bg-card px-4 text-sm font-medium text-foreground shadow-xs hover:bg-gray-50 dark:border-input dark:hover:bg-muted"
                 >
                   {toggle}
                 </Link>

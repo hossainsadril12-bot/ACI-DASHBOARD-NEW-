@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  * (bg-white, or a text/bg/border/divide/ring gray) must have a `dark:` colour of the same kind, with the same
  * variants, in the same class string. Tasks 2 and 3 add their page folders to IN_SCOPE.
  */
-const IN_SCOPE = ["src/components/shell", "src/components/data", "src/components/ui", "src/app/(modules)/billing", "src/app/(modules)/data-entry", "src/app/(modules)/businesses", "src/app/(modules)/settings", "src/app/sign-in"];
+const IN_SCOPE = ["src/components/shell", "src/components/data", "src/components/ui", "src/app/(modules)/billing", "src/app/(modules)/data-entry", "src/app/(modules)/businesses", "src/app/(modules)/settings", "src/app/sign-in", "src/app/(modules)/atl", "src/app/(modules)/digital-performance", "src/app/(modules)/influencer", "src/app/(modules)/calendar", "src/app/(modules)/fy-spend", "src/app/(modules)/channel"];
 
 /** Justified exceptions: the file, the class, and why it stays light in dark mode. */
 const ALLOW: { file: string; token: string; why: string }[] = [

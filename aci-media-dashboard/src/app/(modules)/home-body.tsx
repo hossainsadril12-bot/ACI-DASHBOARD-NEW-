@@ -41,7 +41,7 @@ function MonthlyChart({ fy, wide }: { fy: Fy; wide: boolean }) {
       </CardHeader>
       <CardContent className="space-y-4">
         {!fy.monthly.length ? (
-          <p className="py-6 text-center text-sm text-gray-500">{NO_MONTHS}</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">{NO_MONTHS}</p>
         ) : (
           // The columns scroll inside the card only when they cannot fit (a phone); the page never scrolls sideways.
           // Relative, so the sr-only text is placed inside this box. A focusable region, so a keyboard can scroll it.
@@ -53,7 +53,7 @@ function MonthlyChart({ fy, wide }: { fy: Fy; wide: boolean }) {
                   <div key={m.label} data-testid="home-column" className="flex min-w-14 flex-1 flex-col items-center gap-2">
                     <div className="relative h-[200px] w-full max-w-12" aria-hidden>
                       <div className="absolute inset-x-0 bottom-0 flex flex-col-reverse" style={{ height: `${heights[i]}%` }}>
-                        <span data-testid="home-month-total" className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs font-semibold whitespace-nowrap text-gray-900 tabular-nums">
+                        <span data-testid="home-month-total" className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs font-semibold whitespace-nowrap text-foreground tabular-nums">
                           {mnText(m.total)}
                         </span>
                         {fy.shownMedia.map((k) =>
@@ -63,7 +63,7 @@ function MonthlyChart({ fy, wide }: { fy: Fy; wide: boolean }) {
                         )}
                       </div>
                     </div>
-                    <span className="text-xs whitespace-nowrap text-gray-500" aria-hidden>{m.label}</span>
+                    <span className="text-xs whitespace-nowrap text-muted-foreground" aria-hidden>{m.label}</span>
                     {/* The drawn column and its label are hidden from screen readers, which read this line instead. */}
                     <span className="sr-only">{columnText(m, fy.shownMedia)}</span>
                   </div>
@@ -73,7 +73,7 @@ function MonthlyChart({ fy, wide }: { fy: Fy; wide: boolean }) {
           </div>
         )}
         {fy.monthly.length > 0 && (
-          <ul data-testid="home-legend" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600">
+          <ul data-testid="home-legend" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600 dark:text-muted-foreground">
             {fy.shownMedia.map((k) => (
               <li key={k} className="flex items-center gap-1.5">
                 <span className={cn("size-3 rounded-[3px]", SEGMENT_BG[k], SEGMENT_EDGE[k])} aria-hidden />
@@ -100,14 +100,14 @@ function Snapshot({ testId, snap, href, linkText }: { testId: string; snap: Home
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {snap.figures.map((f) => (
               <div key={f.label} data-testid="home-figure" className="min-w-0">
-                <dt className="text-xs text-gray-500">{f.label}</dt>
-                <dd className="mt-1 text-lg font-semibold text-gray-900 tabular-nums"><FigureValue value={f.value} unit={f.unit} /></dd>
-                {f.sub && <dd className="text-xs text-gray-500">{f.sub}</dd>}
+                <dt className="text-xs text-muted-foreground">{f.label}</dt>
+                <dd className="mt-1 text-lg font-semibold text-foreground tabular-nums"><FigureValue value={f.value} unit={f.unit} /></dd>
+                {f.sub && <dd className="text-xs text-muted-foreground">{f.sub}</dd>}
               </div>
             ))}
           </dl>
         ) : (
-          <p className="py-2 text-sm text-gray-500">{snap.message}</p>
+          <p className="py-2 text-sm text-muted-foreground">{snap.message}</p>
         )}
         <Link href={href} className="inline-flex min-h-10 items-center text-sm font-medium text-primary underline-offset-2 hover:underline">{linkText}</Link>
       </CardContent>
@@ -115,7 +115,7 @@ function Snapshot({ testId, snap, href, linkText }: { testId: string; snap: Home
   );
 }
 
-const brandCol = "sticky left-0 min-w-36 max-w-56 whitespace-normal shadow-[inset_-1px_0_0_var(--color-gray-200)]";
+const brandCol = "sticky left-0 min-w-36 max-w-56 whitespace-normal shadow-[inset_-1px_0_0_var(--color-border)]";
 const TABLE_TITLE = "Brand spend, FY to date";
 
 function Brands({ fy, business }: { fy: Fy; business: string | null }) {
@@ -128,7 +128,7 @@ function Brands({ fy, business }: { fy: Fy; business: string | null }) {
       </CardHeader>
       <CardContent>
         {!fy.brands.length ? (
-          <p className="py-6 text-center text-sm text-gray-500">{`No spend for ${business ?? "this selection"} in FY ${fy.fyLabel} yet.`}</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">{`No spend for ${business ?? "this selection"} in FY ${fy.fyLabel} yet.`}</p>
         ) : (
           // The table scrolls inside its card both ways with its header kept on top; the page never scrolls sideways.
           // A focusable region, so a keyboard can scroll it.
@@ -137,20 +137,20 @@ function Brands({ fy, business }: { fy: Fy; business: string | null }) {
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   {heads.map((h, i) => (
-                    <TableHead key={h} className={cn("sticky top-0 z-20 bg-gray-50", i === 0 && cn(brandCol, "z-30"), i >= 2 && "text-right")}>{h}</TableHead>
+                    <TableHead key={h} className={cn("sticky top-0 z-20 bg-gray-50 dark:bg-muted", i === 0 && cn(brandCol, "z-30"), i >= 2 && "text-right")}>{h}</TableHead>
                   ))}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {fy.brands.map((r) => (
-                  <TableRow key={`${r.business}\u0000${r.brand}`} data-testid="home-brand-row" className="group hover:bg-gray-50">
-                    <TableCell className={cn(brandCol, "z-10 border-b bg-white font-semibold text-gray-900 group-hover:bg-gray-50")}>{r.brand}</TableCell>
+                  <TableRow key={`${r.business}\u0000${r.brand}`} data-testid="home-brand-row" className="group hover:bg-gray-50 dark:hover:bg-muted">
+                    <TableCell className={cn(brandCol, "z-10 border-b bg-card font-semibold text-foreground group-hover:bg-gray-50 dark:group-hover:bg-muted")}>{r.brand}</TableCell>
                     <TableCell className="border-b">{r.business}</TableCell>
                     {fy.shownMedia.map((m) => <TableCell key={m} className={RIGHT}>{r[m] ?? ZERO}</TableCell>)}
-                    <TableCell className={cn(RIGHT, "font-semibold text-gray-900")}>{r.fytd}</TableCell>
+                    <TableCell className={cn(RIGHT, "font-semibold text-foreground")}>{r.fytd}</TableCell>
                     <TableCell className={RIGHT}>{r.py}</TableCell>
                     <TableCell className={RIGHT}>
-                      {r.isNew ? <span className="rounded-sm bg-blue-50 px-1.5 py-0.5 text-xs font-medium text-blue-700">new</span> : r.pct}
+                      {r.isNew ? <span className="rounded-sm bg-blue-50 px-1.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">new</span> : r.pct}
                     </TableCell>
                   </TableRow>
                 ))}

@@ -71,6 +71,9 @@ describe("DigitalPage: cards and charts", () => {
     expect(chart).toMatch(/data-platform="Meta"[^>]*class="[^"]*\bbg-sky-600\b/);
     expect(chart).toMatch(/data-platform="YouTube"[^>]*class="[^"]*\bbg-rose-600\b/);
     expect(chart).toMatch(/data-platform="TikTok"[^>]*class="[^"]*\bbg-gray-800\b/);
+    // TikTok's near-black keeps its colour and gets a light edge on the dark card; the others get no edge.
+    expect(chart).toMatch(/data-platform="TikTok"[^>]*class="[^"]*\bdark:ring-gray-400\b/);
+    expect(chart).not.toMatch(/data-platform="(Meta|YouTube)"[^>]*class="[^"]*\bdark:ring-/);
     expect(text(chart)).toContain("Jul'26: Meta $30,000, YouTube $7,000, total $37,000");
     expect(chart).toMatch(/<span class="sr-only">Jul&#x27;26: Meta/);
     const legend = chart.match(/<ul[^>]*data-testid="dg-legend"[\s\S]*?<\/ul>/)![0];

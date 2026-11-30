@@ -17,7 +17,8 @@ const LINE: Record<Detail["sovLines"][number]["tone"], { stroke: string; fill: s
   c2: { stroke: "stroke-amber-500", fill: "fill-amber-500", swatch: "bg-amber-500" },
   c3: { stroke: "stroke-sky-600", fill: "fill-sky-600", swatch: "bg-sky-600" },
 };
-const BAR: Record<Detail["ranking"][number]["tone"], string> = { focus: "bg-primary", aci: "bg-emerald-600", other: "bg-gray-400" };
+/** Competitors in neutral gray-400 in both themes (a meaning colour; it reads on the dark card too). */
+const BAR: Record<Detail["ranking"][number]["tone"], string> = { focus: "bg-primary", aci: "bg-emerald-600", other: "bg-gray-400 dark:bg-gray-400" };
 
 export function GrpChart({ detail }: { detail: Detail }) {
   const series = detail.grpSeries;
@@ -36,7 +37,7 @@ export function GrpChart({ detail }: { detail: Detail }) {
           against the page. A focusable region, so a keyboard can scroll it. */}
       <CardContent tabIndex={0} role="region" aria-label="GRP by month" className="relative overflow-x-auto [direction:rtl]">
         {empty ? (
-          <p className="py-10 text-center text-sm text-gray-500 [direction:ltr]">{grpEmptyText(detail)}</p>
+          <p className="py-10 text-center text-sm text-muted-foreground [direction:ltr]">{grpEmptyText(detail)}</p>
         ) : (
           <div className="flex w-full min-w-max items-end gap-1 pt-6 [direction:ltr]">
             {series.map((p, i) => (
@@ -44,13 +45,13 @@ export function GrpChart({ detail }: { detail: Detail }) {
                 <div className="relative h-[180px] w-full max-w-8" aria-hidden>
                   <div className="absolute inset-x-0 bottom-0 rounded-t-[3px] bg-primary" style={{ height: `${heights[i]}%` }}>
                     {values && (
-                      <span data-testid="atl-grp-value" className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs font-semibold whitespace-nowrap text-gray-900 tabular-nums">
+                      <span data-testid="atl-grp-value" className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs font-semibold whitespace-nowrap text-foreground tabular-nums">
                         {grpText(p.grp)}
                       </span>
                     )}
                   </div>
                 </div>
-                <span className="text-xs whitespace-nowrap text-gray-500" aria-hidden>{p.label}</span>
+                <span className="text-xs whitespace-nowrap text-muted-foreground" aria-hidden>{p.label}</span>
                 {/* The drawn column and its label are hidden from screen readers, which read this line instead. */}
                 <span className="sr-only">{`${p.label}: GRP ${grpText(p.grp)}`}</span>
               </div>
@@ -80,19 +81,19 @@ export function SovChart({ detail }: { detail: Detail }) {
             <svg viewBox={`0 0 ${plot.width} ${plot.height}`} width={plot.width} height={plot.height} className="block max-w-none overflow-visible" aria-hidden="true">
               {plot.ticks.map((t) => (
                 <g key={t.label}>
-                  <line x1={plot.left} x2={plot.right} y1={t.y} y2={t.y} className="stroke-gray-200" strokeWidth={1} />
-                  <text data-tick="" x={plot.left - 6} y={t.y} dy="0.32em" textAnchor="end" className="fill-gray-500 text-[11px] tabular-nums">{t.label}</text>
+                  <line x1={plot.left} x2={plot.right} y1={t.y} y2={t.y} className="stroke-border" strokeWidth={1} />
+                  <text data-tick="" x={plot.left - 6} y={t.y} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-[11px] tabular-nums">{t.label}</text>
                 </g>
               ))}
               {plot.labels.map((l) => (
-                <text key={l.label} data-month="" x={l.x} y={plot.bottom + 18} textAnchor="middle" className="fill-gray-500 text-[11px]">{l.label}</text>
+                <text key={l.label} data-month="" x={l.x} y={plot.bottom + 18} textAnchor="middle" className="fill-muted-foreground text-[11px]">{l.label}</text>
               ))}
               {/* Keyed by position and name: two spellings in his file can show as one official name. */}
               {plot.lines.map((l, i) => (
                 <g key={`${i}-${l.name}`}>
                   <polyline data-line={l.name} className={cn("fill-none", LINE[l.tone].stroke)} points={l.points} strokeWidth={l.tone === "focus" ? 2.5 : 1.75} strokeLinejoin="round" strokeLinecap="round" />
                   {l.dots.map((d) => (
-                    <circle key={d.title} cx={d.x} cy={d.y} r={3.5} className={cn(LINE[l.tone].fill, "stroke-white")} strokeWidth={1.5}>
+                    <circle key={d.title} cx={d.x} cy={d.y} r={3.5} className={cn(LINE[l.tone].fill, "stroke-card")} strokeWidth={1.5}>
                       <title>{d.title}</title>
                     </circle>
                   ))}
@@ -101,7 +102,7 @@ export function SovChart({ detail }: { detail: Detail }) {
             </svg>
           </div>
         </div>
-        <ul data-testid="atl-sov-legend" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600">
+        <ul data-testid="atl-sov-legend" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600 dark:text-muted-foreground">
           {detail.sovLines.map((l, i) => (
             <li key={`${i}-${l.name}`} className="flex items-center gap-1.5">
               <span className={cn("h-1 w-4 rounded-full", LINE[l.tone].swatch)} aria-hidden />
@@ -134,10 +135,10 @@ export function SovRanking({ detail }: { detail: Detail }) {
             {detail.ranking.map((r, i) => (
               <li data-testid="atl-ranking-bar" title={rankingTitle(r)} key={`${i}-${r.name}`} className="text-sm">
                 <div className="flex items-center justify-between gap-2" aria-hidden>
-                  <span className={cn("min-w-0 break-words", r.tone === "focus" ? "font-semibold text-gray-900" : "text-gray-700")}>{r.name}</span>
-                  <span className="shrink-0 font-medium text-gray-900 tabular-nums">{pctText(r.sov)}</span>
+                  <span className={cn("min-w-0 break-words", r.tone === "focus" ? "font-semibold text-foreground" : "text-gray-700 dark:text-foreground")}>{r.name}</span>
+                  <span className="shrink-0 font-medium text-foreground tabular-nums">{pctText(r.sov)}</span>
                 </div>
-                <div className="mt-1.5 h-2 rounded-full bg-gray-100" aria-hidden>
+                <div className="mt-1.5 h-2 rounded-full bg-muted" aria-hidden>
                   <div className={cn("h-2 rounded-full", BAR[r.tone])} style={{ width: `${widths[i]}%` }} />
                 </div>
                 <span className="sr-only">{`${r.name}: SOV ${pctText(r.sov)}, ${rankingTitle(r)}`}</span>
@@ -145,7 +146,7 @@ export function SovRanking({ detail }: { detail: Detail }) {
             ))}
           </ul>
         </div>
-        <ul data-testid="atl-ranking-legend" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600">
+        <ul data-testid="atl-ranking-legend" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600 dark:text-muted-foreground">
           {[[BAR.focus, detail.focus.label], [BAR.aci, "Other ACI brands"], [BAR.other, "Competitors"]].map(([c, label]) => (
             <li key={label} className="flex items-center gap-1.5">
               <span className={cn("size-3 rounded-[3px]", c)} aria-hidden />
