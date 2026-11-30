@@ -6,7 +6,7 @@ import { clientFile, hasClientFiles } from "../src/lib/ingest/test-workbooks";
 import { openWorkbook } from "../src/lib/ingest/workbook";
 import { readBilling } from "../src/lib/ingest/readers/billing";
 import { readBillboard } from "../src/lib/ingest/readers/billboard";
-import { addBusinessesAsNew, card, chooseBusiness, fileOf, publishBtn, uploadToCard } from "./helpers";
+import { addBusinessesAsNew, card, cardValueFits, chooseBusiness, fileOf, publishBtn, uploadToCard } from "./helpers";
 
 // 5.1 to 5.4 end to end with his Dashboard Media Final and Billboard Billing Status files. Expected numbers are his
 // workbook cells or plain sums over the readers' rows, worked out here, never by the pages' builders.
@@ -54,18 +54,12 @@ const allColumnsShown = async (page: Page, testId: string) => {
   expect(last.x + last.width, `${testId}: the last column ends inside the card`).toBeLessThanOrEqual(box.x + box.width + 0.5);
 };
 
-/** Each card's value and its "BDT Mn" sit on one line, inside the card. */
-const valuesOnOneLine = async (page: Page, prefix: string, keys: string[]) => {
+/** Each card's value and its "BDT Mn" sit inside the card's padding; at 1280 (`oneLine`) on one line. */
+const valuesFit = async (page: Page, prefix: string, keys: string[], oneLine: boolean) => {
   for (const key of keys) {
     const c = page.getByTestId(`${prefix}-card-${key}`);
-    const value = c.locator("p").nth(1);
-    await expect(value).toContainText("BDT Mn");
-    const unit = value.getByText("BDT Mn", { exact: true });
-    await expect(unit, `${prefix}-card-${key}: the unit is shown`).toBeVisible();
-    const [v, u, b] = [(await value.boundingBox())!, (await unit.boundingBox())!, (await c.boundingBox())!];
-    expect(v.height, `${key}: one line`).toBeLessThan(40);
-    expect(u.y + u.height, `${key}: the unit on the number's line`).toBeLessThanOrEqual(v.y + v.height + 1);
-    expect(u.x + u.width, `${key}: the unit inside the card`).toBeLessThanOrEqual(b.x + b.width);
+    await expect(c.getByText("BDT Mn", { exact: true }), `${prefix}-card-${key}: the unit is shown`).toBeVisible();
+    await cardValueFits(c, `${prefix}-card-${key}`, { oneLine });
   }
 };
 
@@ -170,7 +164,7 @@ test("his billing and billboard files on 5.1 to 5.4: cards, statement, sheet tot
       await allColumnsShown(page, t);
       await expect(page.getByTestId(t).getByRole("columnheader", { name: "Billed %" })).toBeVisible();
     }
-    await valuesOnOneLine(page, "bo", ["po", "billed", "unbilled", "asf"]);
+    await valuesFit(page, "bo", ["po", "billed", "unbilled", "asf"], true);
     await shot(page, "5.1-overview-all-years-1280");
     // From 2xl the two sit side by side, and still show every column.
     await page.setViewportSize({ width: 1536, height: 900 });
@@ -190,7 +184,7 @@ test("his billing and billboard files on 5.1 to 5.4: cards, statement, sheet tot
     await expect(total.nth(2), "Total billed").toHaveText(whole(bl.topTotal.billed));
     await expect(total.nth(3), "Total unbilled").toHaveText(Math.round(bl.topTotal.unbilled) === 0 ? "–" : whole(bl.topTotal.unbilled));
     await drawn(page);
-    await valuesOnOneLine(page, "vs", ["po", "billed", "unbilled"]);
+    await valuesFit(page, "vs", ["po", "billed", "unbilled"], true);
     await shot(page, "5.2-vendor-statement-1280");
 
     // 4. 5.3 All years: the totals row is his column sums, whole BDT.
@@ -256,7 +250,7 @@ test("his billing and billboard files on 5.1 to 5.4: cards, statement, sheet tot
     await expect(bills.nth(1), "Bills card value").toHaveText(String(bb.bills));
     await expect(bills.nth(2), "Bills card note").toHaveText(`${bb.open} not yet paid`);
     await drawn(page);
-    await valuesOnOneLine(page, "ob", ["po", "bill", "awaiting", "balance"]);
+    await valuesFit(page, "ob", ["po", "bill", "awaiting", "balance"], true);
     // The vendor chart is never cut: every vendor up to 15 (else the 12 largest and Other vendors), no inner scroller,
     // and the last bar ends inside the card.
     const vendorChart = page.getByTestId("ob-chart-vendor");
@@ -283,7 +277,7 @@ test("his billing and billboard files on 5.1 to 5.4: cards, statement, sheet tot
     await page.goto("/billing/overview?fy=all");
     await expect(cardOf("bo", "po")).toContainText(mn(bl.po));
     await noSideScroll(page);
-    await valuesOnOneLine(page, "bo", ["po", "billed", "unbilled", "asf"]);
+    await valuesFit(page, "bo", ["po", "billed", "unbilled", "asf"], false);
     await shot(page, "5.1-overview-phone-375");
     await page.goto("/billing/vendors");
     await expect(page.getByTestId("vs-statement")).toContainText(`${bl.topVendor} · statement · FY `);
@@ -294,7 +288,7 @@ test("his billing and billboard files on 5.1 to 5.4: cards, statement, sheet tot
     await page.goto("/billing/ooh?fy=all");
     await expect(cardOf("ob", "bills").locator("p").nth(1)).toHaveText(String(bb.bills));
     await noSideScroll(page);
-    await valuesOnOneLine(page, "ob", ["po", "bill", "awaiting", "balance"]);
+    await valuesFit(page, "ob", ["po", "bill", "awaiting", "balance"], false);
     await shot(page, "5.4-ooh-phone-375");
   } finally {
     await page.setViewportSize({ width: 1280, height: 900 });

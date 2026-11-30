@@ -26,7 +26,7 @@ const { SESSION_COOKIE, createSession } = await import("./session");
 const spend = await import("@/app/(modules)/spend/actions");
 const billing = await import("@/app/(modules)/billing/actions");
 const uploads = await import("@/app/(modules)/uploads/actions");
-const settings = await import("@/app/(modules)/settings/actions");
+const settings = await import("@/app/(modules)/old-settings/actions");
 
 beforeEach(async () => {
   h.jar.clear();

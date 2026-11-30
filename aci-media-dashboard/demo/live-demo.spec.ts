@@ -82,7 +82,7 @@ test("ACI Media Dashboard live walkthrough", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(e.message));
 
   await test.step("1. Settings: brand and 3 rivals", async () => {
-    await go(page, "/settings", "Step 1 · Settings: add the brand and its 3 rivals");
+    await go(page, "/old-settings", "Step 1 · Settings: add the brand and its 3 rivals");
     if ((await page.getByTestId(`brand-${BRAND}`).count()) === 0) {
       await page.getByLabel("Brand name").fill(BRAND);
       await page.getByLabel("Business").selectOption({ label: "Hygiene" });

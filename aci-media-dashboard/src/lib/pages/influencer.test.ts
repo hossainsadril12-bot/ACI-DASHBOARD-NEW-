@@ -10,6 +10,9 @@ import type { DigitalSource, Platform, PlatformChoice } from "./digital";
 import { SOURCES, T, ad, brandOf, data } from "./digital-test-data";
 import { INFLUENCER_NOTE, NO_POSTS, influencerCardText, influencerHref, influencerMonthText, influencerSubline, influencerView, isInfluencer, postCells } from "./influencer";
 
+/** A card as it reads: the figure, then its unit when it has one. */
+const shown = (c: { value: string; unit: string | null }) => (c.unit ? `${c.value} ${c.unit}` : c.value);
+
 const view = (platform: PlatformChoice = "all", more: Partial<Parameters<typeof influencerView>[0]> = {}) =>
   influencerView({ sources: SOURCES, brandOf, business: null, platform, rate: 123, ...more });
 
@@ -30,15 +33,15 @@ describe("influencerView: cards", () => {
     expect(c.cpm).toBeCloseTo(((22000 * 123) / 29000) * 1000, 9);
     expect(c.ctr).toBeCloseTo(70 / 29000, 12);
     expect(influencerCardText(c)).toEqual([
-      { id: "spend", label: "Spend", value: "2.71 BDT Mn", sub: "4 influencer posts boosted" },
-      { id: "views", label: "Video views", value: "10.0K", sub: "CPV ৳246.00" },
-      { id: "imp", label: "Impressions", value: "29.0K", sub: "CPM ৳93,310.34" },
-      { id: "eng", label: "Engagements", value: "300", sub: "Meta post engagements" },
-      { id: "clicks", label: "Clicks", value: "70", sub: "CTR 0.24%" },
+      { id: "spend", label: "Spend", value: "2.71", unit: "BDT Mn", sub: "4 influencer posts boosted" },
+      { id: "views", label: "Video views", value: "10.0K", unit: null, sub: "CPV ৳246.00" },
+      { id: "imp", label: "Impressions", value: "29.0K", unit: null, sub: "CPM ৳93,310.34" },
+      { id: "eng", label: "Engagements", value: "300", unit: null, sub: "Meta post engagements" },
+      { id: "clicks", label: "Clicks", value: "70", unit: null, sub: "CTR 0.24%" },
     ]);
   });
   it("converts at the stored rate", () => {
-    expect(influencerCardText(view("all", { rate: 110 }).cards)[0].value).toBe("2.42 BDT Mn");
+    expect(shown(influencerCardText(view("all", { rate: 110 }).cards)[0])).toBe("2.42 BDT Mn");
     expect(influencerSubline(["Toiletries", "Hygiene"], 110)).toBe("Paid boosting of influencer content · Toiletries and Hygiene · Meta, YouTube, TikTok · spend in BDT Mn (at BDT 110 per USD)");
     expect(influencerSubline(["Toiletries", "Hygiene", "Salt"], 123.5)).toBe("Paid boosting of influencer content · Toiletries, Hygiene and Salt · Meta, YouTube, TikTok · spend in BDT Mn (at BDT 123.5 per USD)");
   });
@@ -46,12 +49,12 @@ describe("influencerView: cards", () => {
     for (const bad of [0, -5, Number.NaN, Number.POSITIVE_INFINITY]) {
       const v = view("all", { rate: bad });
       expect(v.rate, String(bad)).toBe(DEFAULT_USD_RATE);
-      expect(influencerCardText(v.cards)[0].value, String(bad)).toBe("2.71 BDT Mn");
+      expect(shown(influencerCardText(v.cards)[0]), String(bad)).toBe("2.71 BDT Mn");
     }
     expect(view("all", { rate: 110 }).rate).toBe(110); // positive control: a good rate is kept
   });
   it("narrows by platform; Engagements is the dash without Meta rows", () => {
-    expect(influencerCardText(view("Meta").cards).map((x) => `${x.value} | ${x.sub}`)).toEqual([
+    expect(influencerCardText(view("Meta").cards).map((x) => `${shown(x)} | ${x.sub}`)).toEqual([
       "1.48 BDT Mn | 2 influencer posts boosted", "2.0K | CPV ৳615.00", "13.0K | CPM ৳113,538.46", "300 | Meta post engagements", "56 | CTR 0.43%",
     ]);
     expect(influencerCardText(view("YouTube").cards)[3].value).toBe("–");
@@ -61,7 +64,7 @@ describe("influencerView: cards", () => {
     const v = view("all", { business: { slug: "hygiene", name: "Hygiene" } });
     expect(v.empty).toBeNull();
     expect(v.posts).toEqual([]);
-    expect(influencerCardText(v.cards).map((x) => `${x.value} | ${x.sub}`)).toEqual([
+    expect(influencerCardText(v.cards).map((x) => `${shown(x)} | ${x.sub}`)).toEqual([
       "0.00 BDT Mn | 0 influencer posts boosted", "0 | CPV –", "0 | CPM –", "– | Meta post engagements", "0 | CTR –",
     ]);
     expect(NO_POSTS).toBe("No influencer posts for these filters.");

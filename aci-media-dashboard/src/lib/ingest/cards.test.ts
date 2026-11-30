@@ -29,12 +29,13 @@ describe("UPLOAD_CARDS", () => {
       "All Activity Calendar file.",
       "Billboard Billing Status file.",
     ]);
+    // Only the pages that read each file: 3.1 reads only the calendar file, and no OOH page reads the FY file.
     expect(UPLOAD_CARDS.map((c) => c.updates)).toEqual([
       "ATL and Home",
-      "Digital, Influencer, Activity Calendar and Home",
-      "Home, FY Spend, Activity Calendar and OOH",
+      "Digital, Influencer and Home",
+      "FY Spend and Home",
       "Channel Spend",
-      "Billing and Vendor Statement",
+      "Billing, Vendor Statement and Data Sheet",
       "Activity Calendar",
       "OOH Bills",
     ]);

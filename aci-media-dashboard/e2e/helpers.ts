@@ -132,3 +132,26 @@ export const addBusinessesAsNew = async (page: Page, row: Locator) => {
   await expect(ready(row)).toBeVisible();
   await settled(page);
 };
+
+/**
+ * A StatCard value (UnitValue, "1,814.46 BDT Mn" or "58%"): it is drawn inside the card's padding, and with `oneLine` the figure
+ * and its unit sit on one line. `figure` first puts another figure in its place, as the page would draw it.
+ */
+export const cardValueFits = async (cardBox: Locator, what: string, opts: { oneLine: boolean; figure?: string }) => {
+  const r = await cardBox.evaluate((el, f) => {
+    const value = el.querySelector(":scope > div > p > span")!;
+    if (f) value.firstChild!.textContent = `${f} `;
+    const s = getComputedStyle(el);
+    const c = el.getBoundingClientRect();
+    const v = value.getBoundingClientRect();
+    return {
+      text: value.textContent ?? "", lines: value.getClientRects().length, left: v.left, right: v.right, width: v.width,
+      inLeft: c.left + parseFloat(s.paddingLeft), inRight: c.right - parseFloat(s.paddingRight),
+    };
+  }, opts.figure);
+  expect(r.text, `${what}: a figure`).toMatch(/^[\d,.]+/);
+  expect(r.width, `${what}: the value is drawn`).toBeGreaterThan(0);
+  expect(r.left, `${what}: the value inside the card's padding`).toBeGreaterThanOrEqual(r.inLeft - 0.5);
+  expect(r.right, `${what}: the value inside the card's padding`).toBeLessThanOrEqual(r.inRight + 0.5);
+  if (opts.oneLine) expect(r.lines, `${what}: figure and unit on one line`).toBe(1);
+};

@@ -25,14 +25,19 @@ describe("PRD_SECTIONS", () => {
     for (const p of PRD_PAGES.filter((x) => !x.built)) expect(p.files ?? p.note, p.code).toBeTruthy();
   });
 
-  it("marks only ATL, Digital and Influencer Performance, the Activity Calendar, FY Media Spend, Channel Wise, Billing & Statement, Data Entry, Businesses & Brands and Settings 7.2 as built", () => {
-    expect(PRD_PAGES.filter((p) => p.built).map((p) => p.code)).toEqual(["2.1", "2.2", "2.4", "3.1", "3.2", "4.1", "4.2", "4.3", "5.1", "5.2", "5.3", "5.4", "6.1", "6.2", "6.3", "6.4", "7.2"]);
+  it("marks only Home, ATL, Digital and Influencer Performance, the Activity Calendar, FY Media Spend, Channel Wise, Billing & Statement, Data Entry, Businesses & Brands and Settings as built", () => {
+    expect(PRD_PAGES.filter((p) => p.built).map((p) => p.code)).toEqual(["1", "2.1", "2.2", "2.4", "3.1", "3.2", "4.1", "4.2", "4.3", "5.1", "5.2", "5.3", "5.4", "6.1", "6.2", "6.3", "6.4", "7.2", "7.3"]);
   });
 
   it("hides the Business filter on Channel Wise, Data Entry and Settings", () => {
     expect(PRD_PAGES.filter((p) => !p.businessFilter).map((p) => p.code)).toEqual([
       "4.1", "4.2", "4.3", "6.1", "6.2", "6.3", "6.4", "7.2", "7.3",
     ]);
+  });
+
+  it("records that Home reads the ATL, Digital and FY spend data", () => {
+    expect(prdPage("/")?.reads).toEqual(["atl", "digital", "fy"]);
+    expect(PRD_PAGES.filter((p) => p.reads).map((p) => p.code)).toEqual(["1"]);
   });
 
   it("does not list the old sample pages", () => {
@@ -59,6 +64,6 @@ describe("activeHref", () => {
     expect(activeHref("/billing/overview", null)).toBe("/billing/overview");
   });
   it("highlights nothing on an old page", () => {
-    for (const p of ["/billing", "/spend", "/old-home", "/digital"]) expect(activeHref(p, null), p).toBeNull();
+    for (const p of ["/billing", "/spend", "/old-home", "/digital", "/old-settings"]) expect(activeHref(p, null), p).toBeNull();
   });
 });

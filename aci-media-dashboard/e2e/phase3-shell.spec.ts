@@ -60,6 +60,20 @@ test("2.1 ATL Media Performance with no data names its file; the admin can open 
   await expect(page.locator("#card-atl")).toBeInViewport();
 });
 
+test("1 Home with no data names the FY file, shows no snapshot, and the admin can open the FY card", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+  await expect(page.getByText("ACI Consumer Brands · all businesses · BDT Mn unless noted")).toBeVisible();
+  await expect(page.getByText("No data yet")).toBeVisible();
+  await expect(page.getByText("This page needs the CB Media Spent Report file.")).toBeVisible();
+  for (const id of ["home-card-spend", "home-card-month", "home-card-lastfy", "home-card-tv", "home-chart-monthly", "home-bars", "home-brands", "home-atl", "home-digital"]) {
+    await expect(page.getByTestId(id), id).toHaveCount(0);
+  }
+  await page.getByRole("link", { name: "Upload it" }).click();
+  await expect(page).toHaveURL(/\/data-entry#card-fy$/);
+  await expect(page.locator("#card-fy")).toBeInViewport();
+});
+
 test("3.1 Monthly Activity Calendar with no data names its file; the admin can open the calendar card", async ({ page }) => {
   await page.goto("/calendar");
   await expect(page.getByRole("heading", { name: "3.1 Monthly Activity Calendar" })).toBeVisible();
@@ -118,8 +132,66 @@ for (const [url, title, file, card, testIds] of [
   });
 }
 
+test("7.2 Data Sources from the empty store: every row reads Nothing uploaded yet; the admin gets the links and the rate form", async ({ page }) => {
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "7.2 Data Sources" })).toBeVisible();
+  const keys = ["atl", "digital", "fy", "channel", "billing", "calendar", "billboard"];
+  for (const k of keys) {
+    const row = page.getByTestId(`ds-row-${k}`);
+    await expect(row.getByText("Nothing uploaded yet"), k).toBeVisible();
+    await expect(row.getByText("Empty", { exact: true }), k).toBeVisible();
+    await expect(row.getByRole("link", { name: "Open its upload card" }), k).toHaveAttribute("href", `/data-entry#card-${k}`);
+  }
+  await expect(page.getByTestId("ds-rate")).toHaveText("BDT 123 per USD");
+  const form = page.getByTestId("ds-rate-form");
+  await expect(form.getByLabel("BDT per 1 USD")).toHaveValue("123");
+  // A refused rate writes nothing, so the store stays empty for the specs after this one.
+  await expect(async () => {
+    await form.getByLabel("BDT per 1 USD").fill("500");
+    await form.getByRole("button", { name: "Save rate" }).click();
+    await expect(form.getByText("Enter a rate between 50 and 500.")).toBeVisible({ timeout: 1500 });
+  }).toPass();
+  // The field keeps what he typed, so he can correct it; the rate shown stays.
+  await expect(form.getByLabel("BDT per 1 USD")).toHaveValue("500");
+  await expect(page.getByTestId("ds-rate")).toHaveText("BDT 123 per USD");
+  await page.getByTestId("ds-row-fy").getByRole("link", { name: "Open its upload card" }).click();
+  await expect(page).toHaveURL(/\/data-entry#card-fy$/);
+  await expect(page.locator("#card-fy")).toBeInViewport();
+});
+
+test("7.3 My Access shows Admin and every PRD page as open", async ({ page }) => {
+  await page.goto("/settings/access");
+  await expect(page.getByRole("heading", { name: "7.3 My Access" })).toBeVisible();
+  await expect(page.getByTestId("ma-role").getByText("Admin", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("ma-role").getByRole("link", { name: "Sign in" })).toHaveCount(0);
+  await expect(page.getByTestId("ma-section")).toHaveText(PRD_PAGES.map((p) => `${p.code} ${p.label}`));
+  await expect(page.getByText("Per-person access (who sees which businesses and pages) is built but switched off for the first release.")).toBeVisible();
+});
+
 test.describe("viewer", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
+  test("sees 7.2 with the rate as text, no rate form and no upload links", async ({ page }) => {
+    await page.goto("/settings");
+    await expect(page.getByTestId("ds-row-atl").getByText("Nothing uploaded yet")).toBeVisible();
+    await expect(page.getByTestId("ds-rate")).toHaveText("BDT 123 per USD");
+    await expect(page.getByTestId("ds-rate-form")).toHaveCount(0);
+    await expect(page.locator('input[name="rate"]')).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Save rate" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Open its upload card" })).toHaveCount(0);
+  });
+  test("sees 7.3 as a Viewer with a Sign in link", async ({ page }) => {
+    await page.goto("/settings/access");
+    await expect(page.getByTestId("ma-role").getByText("Viewer", { exact: true })).toBeVisible();
+    await page.getByTestId("ma-role").getByRole("link", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/sign-in/);
+  });
+  test("sees 1 Home has no data yet, with no upload link", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByText("This page needs the CB Media Spent Report file.")).toBeVisible();
+    await expect(page.getByText("Not uploaded yet. The admin uploads it in Data Entry.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Upload it" })).toHaveCount(0);
+    await expect(page.locator('a[href="/data-entry#card-fy"]')).toHaveCount(0);
+  });
   test("sees the being-built note with no upload link", async ({ page }) => {
     await page.goto("/ooh");
     await expect(page.getByText("This page is being built.").first()).toBeVisible();
@@ -187,8 +259,15 @@ test.describe("phone", () => {
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(width).toBeLessThanOrEqual(375);
   });
-  test("5.3 and 5.4 with no data have no sideways scroll", async ({ page }) => {
-    for (const url of ["/billing/sheet", "/billing/ooh"]) {
+  test("7.2 and 7.3 have no sideways scroll", async ({ page }) => {
+    for (const [url, id] of [["/settings", "ds-rate-form"], ["/settings/access", "ma-sections"]] as const) {
+      await page.goto(url);
+      await expect(page.getByTestId(id)).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), url).toBeLessThanOrEqual(375);
+    }
+  });
+  test("Home, 5.3 and 5.4 with no data have no sideways scroll", async ({ page }) => {
+    for (const url of ["/", "/billing/sheet", "/billing/ooh"]) {
       await page.goto(url);
       await expect(page.getByText("No data yet")).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth), url).toBeLessThanOrEqual(375);

@@ -1,8 +1,8 @@
 import type { DigitalAd } from "@/lib/ingest/readers/digital";
 import { monthLabel } from "@/lib/ingest/cells";
-import { formatMn } from "@/lib/pages/fy-spend";
+import { mnText } from "@/lib/pages/fy-spend";
 import { r6, sum } from "@/lib/pages/numbers";
-import { DEFAULT_USD_RATE } from "@/lib/usd-rate";
+import { rateText, usableRate } from "@/lib/usd-rate";
 import {
   PLATFORMS, ZERO, adTotals, barsOf, fullName, listNames, monthText, pct2, safeLink, shortCount, sourcesInView,
   type BrandOf, type Business, type DigitalSource, type Empty, type Platform, type PlatformChoice,
@@ -46,7 +46,7 @@ export type InfluencerInput = {
 export function influencerView(input: InfluencerInput): InfluencerView {
   const { empty, sources } = sourcesInView(input.sources, input.business, input.files);
   const { platform } = input;
-  const rate = Number.isFinite(input.rate) && input.rate > 0 ? input.rate : DEFAULT_USD_RATE;
+  const rate = usableRate(input.rate);
   const name = fullName(input.brandOf);
   const mn = (usd: number) => (usd * rate) / 1e6;
   const all = sources.flatMap((s) => s.data.dig.filter(isInfluencer).map((o) => ({ o, biz: s.name, brand: name(o.b) })));
@@ -88,24 +88,21 @@ export function influencerView(input: InfluencerInput): InfluencerView {
 
 /** "৳93,310.34". */
 const taka = (n: number) => `৳${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-/** A BDT Mn figure without the unit (the column names it). */
-export const mnNum = (n: number) => formatMn(n).replace(/ BDT Mn$/, "");
 const countOrZero = (n: number) => (n > 0 ? shortCount(n) : ZERO);
 
 /** "Paid boosting of influencer content · Toiletries, Hygiene and Salt · Meta, YouTube, TikTok · spend in BDT Mn (at BDT 123 per USD)". */
 export function influencerSubline(businesses: string[], rate: number): string {
-  const r = rate.toLocaleString("en-US", { maximumFractionDigits: 2 });
-  return `Paid boosting of influencer content · ${listNames(businesses)} · Meta, YouTube, TikTok · spend in BDT Mn (at BDT ${r} per USD)`;
+  return `Paid boosting of influencer content · ${listNames(businesses)} · Meta, YouTube, TikTok · spend in BDT Mn (at BDT ${rateText(rate)} per USD)`;
 }
 
 /** The five cards, in page order. */
-export function influencerCardText(c: InfluencerView["cards"]): { id: string; label: string; value: string; sub: string }[] {
+export function influencerCardText(c: InfluencerView["cards"]): { id: string; label: string; value: string; unit: "BDT Mn" | null; sub: string }[] {
   return [
-    { id: "spend", label: "Spend", value: formatMn(c.spendMn), sub: `${c.posts.toLocaleString("en-US")} influencer posts boosted` },
-    { id: "views", label: "Video views", value: shortCount(c.views), sub: `CPV ${c.cpv === null ? ZERO : taka(c.cpv)}` },
-    { id: "imp", label: "Impressions", value: shortCount(c.imp), sub: `CPM ${c.cpm === null ? ZERO : taka(c.cpm)}` },
-    { id: "eng", label: "Engagements", value: countOrZero(c.eng), sub: "Meta post engagements" },
-    { id: "clicks", label: "Clicks", value: shortCount(c.clicks), sub: `CTR ${c.ctr === null ? ZERO : pct2(c.ctr)}` },
+    { id: "spend", label: "Spend", value: mnText(c.spendMn), unit: "BDT Mn", sub: `${c.posts.toLocaleString("en-US")} influencer posts boosted` },
+    { id: "views", label: "Video views", value: shortCount(c.views), unit: null, sub: `CPV ${c.cpv === null ? ZERO : taka(c.cpv)}` },
+    { id: "imp", label: "Impressions", value: shortCount(c.imp), unit: null, sub: `CPM ${c.cpm === null ? ZERO : taka(c.cpm)}` },
+    { id: "eng", label: "Engagements", value: countOrZero(c.eng), unit: null, sub: "Meta post engagements" },
+    { id: "clicks", label: "Clicks", value: shortCount(c.clicks), unit: null, sub: `CTR ${c.ctr === null ? ZERO : pct2(c.ctr)}` },
   ];
 }
 
@@ -116,7 +113,7 @@ export function postCells(p: InfluencerPost) {
     platform: p.platform,
     month: p.month ? monthLabel(p.month) : "",
     content: p.content,
-    spend: mnNum(p.spendMn),
+    spend: mnText(p.spendMn),
     reach: countOrZero(p.reach),
     views: countOrZero(p.views),
     cpv: p.cpv === null ? ZERO : taka(p.cpv),
@@ -125,7 +122,7 @@ export function postCells(p: InfluencerPost) {
 }
 
 /** One chart column read out in BDT Mn: "Jul'26: Meta 1.23, YouTube 0.86, total 2.09 BDT Mn". */
-export const influencerMonthText = (m: InfluencerView["monthly"][number]) => monthText(m, mnNum, " BDT Mn");
+export const influencerMonthText = (m: InfluencerView["monthly"][number]) => monthText(m, mnText, " BDT Mn");
 
 /** The /influencer address for a Platform choice. */
 export const influencerHref = (p: PlatformChoice) => (p === "all" ? "/influencer" : `/influencer?platform=${p}`);

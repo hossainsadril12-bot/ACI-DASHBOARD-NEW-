@@ -24,8 +24,9 @@ describe("BeingBuiltBody", () => {
     expect(html).not.toContain("/data-entry#card-billing");
   });
   it("shows the note when the page reads no file", () => {
-    const html = renderToStaticMarkup(<BeingBuiltBody page={prdPage("/settings/access")!} admin />);
-    expect(html).toContain("Per-person access is switched off for now.");
+    // Every page with a note is built now, so the note is set on a copy of an unbuilt page.
+    const html = renderToStaticMarkup(<BeingBuiltBody page={{ ...prdPage("/ooh")!, files: null, note: "Shows the OOH sites later." }} admin />);
+    expect(html).toContain("Shows the OOH sites later.");
     expect(html).not.toContain("It will read");
   });
 });

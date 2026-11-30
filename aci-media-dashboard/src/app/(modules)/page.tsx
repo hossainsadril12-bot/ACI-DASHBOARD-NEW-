@@ -1,7 +1,79 @@
-import { BeingBuilt, beingBuiltMetadata } from "@/components/shell/being-built";
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { isAdmin } from "@/auth/admin";
+import { PageSkeleton } from "@/components/data/page-skeleton";
+import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { PageHeader } from "@/components/shell/page-header";
+import type { AtlCategory } from "@/lib/ingest/readers/atl";
+import type { DigitalData } from "@/lib/ingest/readers/digital";
+import type { FyRow } from "@/lib/ingest/readers/fy";
+import { fyStartOf } from "@/lib/manual/rules";
+import type { AtlSource } from "@/lib/pages/atl";
+import { digitalSources } from "@/lib/pages/digital";
+import { homeView } from "@/lib/pages/home";
+import { getCatalog } from "@/store/catalog";
+import { getStore } from "@/store/client";
+import { getActiveData, listActiveVersions } from "@/store/datasets";
+import { getUsdRate } from "@/store/settings";
+import { HomeBody } from "./home-body";
 
-export const metadata = beingBuiltMetadata("/");
+// 1 Home: the FY spend at a glance (from 3.2), the first ATL category (from 2.1) and the latest Digital month (from 2.2),
+// all under the Business filter. Read-only; viewers and the admin see the same page. Every figure comes from homeView.
 
+export const metadata: Metadata = { title: "Home" };
+
+const TITLE = "Home";
+
+// The subline names the business and the FY's reported months, so the whole header streams with the body.
 export default function Page() {
-  return <BeingBuilt href="/" />;
+  return (
+    <Suspense fallback={<><PageHeader title={TITLE} /><PageSkeleton label="Loading home" /></>}>
+      <Home />
+    </Suspense>
+  );
+}
+
+function Header({ subtitle }: { subtitle: string }) {
+  return (
+    <PageHeader title={TITLE} subtitle={subtitle}>
+      <Suspense fallback={null}>
+        <BusinessFilter />
+      </Suspense>
+    </PageHeader>
+  );
+}
+
+async function Home() {
+  await connection();
+  const store = await getStore();
+  const [fy, versions, catalog, choice, admin, rate] = await Promise.all([
+    getActiveData<FyRow[]>(store, "fy"), listActiveVersions(store), getCatalog(store), getBusinessChoice(), isAdmin(), getUsdRate(store),
+  ]);
+
+  // ATL and Digital load as 2.1 and 2.4 load them.
+  const atlVersions = versions.filter((v) => v.datasetKey.startsWith("atl:"));
+  const atlLoaded = await Promise.all(atlVersions.map(async (v) => ({ v, active: await getActiveData<AtlCategory>(store, v.datasetKey) })));
+  const atl: AtlSource[] = atlLoaded.flatMap(({ v, active }) => (active ? [{ slug: v.datasetKey.slice("atl:".length), data: active.data, fileName: v.fileName }] : []));
+
+  const digitalKeys = versions.map((v) => v.datasetKey).filter((k) => k.startsWith("digital:"));
+  const digitalLoaded = await Promise.all(digitalKeys.map(async (key) => ({ key, active: await getActiveData<DigitalData>(store, key) })));
+  const files = digitalLoaded.flatMap(({ key, active }) => (active ? [{ key, data: active.data }] : []));
+
+  const view = homeView({
+    fy: fy ? { rows: fy.data, fyStart: fyStartOf(fy, new Date()) } : null,
+    atl,
+    digital: digitalSources(files, catalog.businesses),
+    digitalFiles: files.length,
+    catalog,
+    business: choice,
+    rate,
+  });
+
+  return (
+    <>
+      <Header subtitle={view.subline} />
+      <HomeBody view={view} admin={admin} business={choice?.name ?? null} />
+    </>
+  );
 }

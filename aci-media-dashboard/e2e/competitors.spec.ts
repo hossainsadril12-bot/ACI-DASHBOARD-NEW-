@@ -15,7 +15,7 @@ test("compare a brand with its rivals, log an ad, save a YouTube snapshot and a 
   const stamp = Date.now();
   const brand = `E2E Comp Brand ${stamp}`;
 
-  await page.goto("/settings");
+  await page.goto("/old-settings");
   await page.getByLabel("Brand name").fill(brand);
   await page.getByRole("button", { name: "Add brand" }).click();
   const row = page.getByTestId(`brand-${brand}`);

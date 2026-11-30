@@ -20,6 +20,16 @@ describe("PRD pages not built yet", () => {
   }
 });
 
+describe("PRD pages built", () => {
+  for (const p of PRD_PAGES.filter((x) => x.built && !x.href.includes("?"))) {
+    it(`${p.href} has its own page, not the being-built placeholder`, () => {
+      const file = routeFile(p.href);
+      expect(fs.existsSync(file), file).toBe(true);
+      expect(fs.readFileSync(file, "utf8")).not.toContain("BeingBuilt");
+    });
+  }
+});
+
 describe("sidebar names", () => {
   it("names 7.2 as the spec does", () => expect(prdPage("/settings")?.label).toBe("Data Sources and USD rate"));
 });

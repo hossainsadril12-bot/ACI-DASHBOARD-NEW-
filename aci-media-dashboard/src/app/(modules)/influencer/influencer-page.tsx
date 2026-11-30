@@ -1,10 +1,11 @@
 import { SegmentedLinks } from "@/components/data/segmented";
-import { StatCard } from "@/components/data/stat-card";
+import { StatCard, UnitValue } from "@/components/data/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PLATFORMS, type PlatformChoice } from "@/lib/pages/digital";
+import { mnText } from "@/lib/pages/fy-spend";
 import {
-  INFLUENCER_NOTE, NO_POSTS, influencerCardText, influencerHref, influencerMonthText, mnNum, postCells, type InfluencerView,
+  INFLUENCER_NOTE, NO_POSTS, influencerCardText, influencerHref, influencerMonthText, postCells, type InfluencerView,
 } from "@/lib/pages/influencer";
 import { cn } from "@/lib/utils";
 import { BarsChart, MonthlyChart } from "../digital-performance/digital-charts";
@@ -91,11 +92,11 @@ export function InfluencerPage({ view }: { view: InfluencerView }) {
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-3 xl:grid-cols-5">
         {influencerCardText(view.cards).map((c) => (
-          <StatCard key={c.id} label={c.label} testId={`inf-card-${c.id}`} tone={c.id === "spend" ? "accent" : "neutral"} value={c.value} note={<Wrap>{c.sub}</Wrap>} />
+          <StatCard key={c.id} label={c.label} testId={`inf-card-${c.id}`} tone={c.id === "spend" ? "accent" : "neutral"} value={c.unit ? <UnitValue value={c.value} unit={c.unit} /> : c.value} note={<Wrap>{c.sub}</Wrap>} />
         ))}
       </div>
-      <MonthlyChart prefix="inf" sub="BDT Mn" monthly={view.monthly} totalText={mnNum} columnText={influencerMonthText} />
-      <BarsChart prefix="inf" title="Spend by brand" sub="BDT Mn" items={view.brands} valueText={mnNum} />
+      <MonthlyChart prefix="inf" sub="BDT Mn" monthly={view.monthly} totalText={mnText} columnText={influencerMonthText} />
+      <BarsChart prefix="inf" title="Spend by brand" sub="BDT Mn" items={view.brands} valueText={mnText} />
       <Posts posts={view.posts} />
     </div>
   );

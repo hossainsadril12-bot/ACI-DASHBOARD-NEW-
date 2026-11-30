@@ -64,9 +64,9 @@ export function MonthlyChart({ prefix, sub, monthly, totalText, columnText }: {
   );
 }
 
-/** Horizontal bars, biggest first (the builder's order). */
+/** Horizontal bars, biggest first (the builder's order). Home's bars use it too. */
 export function BarsChart({ prefix, title, sub, items, valueText }: {
-  prefix: "dg" | "inf"; title: string; sub: string; items: { name: string; value: number }[]; valueText: (n: number) => string;
+  prefix: "dg" | "inf" | "home"; title: string; sub: string; items: { name: string; value: number }[]; valueText: (n: number) => string;
 }) {
   if (!items.length) return null;
   const widths = barScale(items.map((b) => b.value));

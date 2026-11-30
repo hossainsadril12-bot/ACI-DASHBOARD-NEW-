@@ -46,11 +46,57 @@ export function StatCard({
       {note && <p className="mt-2 truncate text-xs text-gray-500 tabular-nums">{note}</p>}
     </>
   );
-  const base = cn("block rounded-lg border border-gray-200 bg-white p-4 md:p-5", active && "border-primary ring-1 ring-primary");
+  // A size container, so UnitValue sizes by this card's width rather than the screen's.
+  const base = cn("@container block rounded-lg border border-gray-200 bg-white p-4 md:p-5", active && "border-primary ring-1 ring-primary");
   return href ? (
     <Link href={href} data-testid={testId} className={cn(base, "transition-[border-color,box-shadow] hover:border-primary/50 hover:shadow-md")}>{body}</Link>
   ) : (
     <div data-testid={testId} className={base}>{body}</div>
+  );
+}
+
+/**
+ * The card width (content box) from which a figure of `chars` characters is drawn at 28px with its unit at 16px on one
+ * line: about 12.5px a character, plus 60px for " BDT Mn" (measured at 1280: "1,814.46 BDT Mn" is 154px). Below it the
+ * figure is 20px and the unit 14px. Full class strings, so Tailwind finds them.
+ */
+const FULL_SIZE = [
+  { chars: 4, figure: "@min-[8rem]:text-[28px]", unit: "@min-[8rem]:text-base" },
+  { chars: 6, figure: "@min-[9rem]:text-[28px]", unit: "@min-[9rem]:text-base" },
+  { chars: 8, figure: "@min-[10rem]:text-[28px]", unit: "@min-[10rem]:text-base" },
+  { chars: Infinity, figure: "@min-[12rem]:text-[28px]", unit: "@min-[12rem]:text-base" },
+] as const;
+
+/**
+ * A card value: the figure, then its unit smaller and muted ("1,814.46 BDT Mn"). Home, 2.4 and 5.1 to 5.4 all use it,
+ * so their cards behave the same. Sized by the card (StatCard is a size container), not the screen, because a 5-card
+ * row at 1280 is about as narrow as a 2-card row on a phone. The figure is full size when it fits with its unit on one
+ * line (FULL_SIZE), else smaller; from 8rem (a phone's card) a figure of up to 8 characters and its unit stay on one
+ * line at the smaller size, so card heights stay level. In a narrower card the unit may go under the figure, never
+ * split itself. A figure with no unit ("58%") is full size from 10rem, with Home's other cards (smaller on a phone).
+ */
+export function UnitValue({ value, unit }: { value: string; unit: string | null }) {
+  const size = FULL_SIZE.find((s) => value.length <= s.chars)!;
+  const figure = unit ? size.figure : "@min-[10rem]:text-[28px]";
+  const nowrap = value.length <= 8 ? "@min-[8rem]:whitespace-nowrap" : "@min-[10rem]:whitespace-nowrap";
+  return (
+    <span className={`text-xl ${nowrap} ${figure}`}>
+      {unit ? `${value} ` : value}
+      {unit && <span className={`text-sm font-medium whitespace-nowrap text-gray-500 ${size.unit}`}>{unit}</span>}
+    </span>
+  );
+}
+
+/** A smaller figure with its unit apart (the Home snapshots): the unit muted and never split; in a narrow column it
+ *  goes under the figure as a whole. */
+export function FigureValue({ value, unit }: { value: string; unit?: string }) {
+  return unit ? (
+    <>
+      {`${value} `}
+      <span className="text-xs font-medium whitespace-nowrap text-gray-500">{unit}</span>
+    </>
+  ) : (
+    value
   );
 }
 

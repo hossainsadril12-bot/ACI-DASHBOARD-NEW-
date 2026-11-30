@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BILLING_NOTE, NO_UNBILLED, TABLE_EMPTY, VENDOR_EMPTY } from "@/lib/pages/billing";
+import { UnitValue } from "@/components/data/stat-card";
 import { BillingControls } from "./billing-controls";
 import { OverviewBody } from "./overview/overview-body";
 import { VendorBody } from "./vendors/vendor-body";
@@ -58,15 +59,13 @@ describe("OverviewBody (5.1)", () => {
     expect(byTestId(html, "bo-card-unbilled")).toMatch(/bg-amber-500/);
   });
 
-  it("keeps each card's number and unit on one line: the number never breaks, BDT Mn smaller and muted after it", () => {
+  it("sets each card's number and BDT Mn apart with the shared card value, as Home and 2.4 do", () => {
     const html = render();
     for (const id of ["po", "billed", "unbilled", "asf"]) {
       const card = byTestId(html, `bo-card-${id}`)!;
-      expect(card, id).toMatch(/<span class="[^"]*\bwhitespace-nowrap\b[^"]*">[\d,.]+ <span class="[^"]*\btext-gray-500\b[^"]*">BDT Mn<\/span><\/span>/);
-      expect(card.match(/>BDT Mn</)![0], id).toBeTruthy();
+      const figure = text(card).match(/([\d,.]+) BDT Mn/)![1];
+      expect(card, id).toContain(renderToStaticMarkup(<UnitValue value={figure} unit="BDT Mn" />));
     }
-    const unit = byTestId(html, "bo-card-po")!.match(/<span class="([^"]*)">BDT Mn<\/span>/)![1].split(" ");
-    expect(unit).toEqual(expect.arrayContaining(["md:text-base", "text-sm", "font-medium"]));
   });
 
   it("stacks By media and By business full width, side by side only from 2xl, so Billed % is never cut at 1280", () => {
@@ -185,7 +184,9 @@ describe("VendorBody (5.2)", () => {
     expect(card("billed")).toBe("Billed1.00 BDT Mn29% of PO value");
     expect(card("unbilled")).toBe("Unbilled balance2.00 BDT Mn1 line open");
     expect(card("share")).toBe("Share of all POs54%rank 1 of 3 vendors");
-    for (const id of ["po", "billed", "unbilled"]) expect(byTestId(html, `vs-card-${id}`), id).toMatch(/\bwhitespace-nowrap\b[^"]*">[\d,.]+ <span class="[^"]*\btext-gray-500\b[^"]*">BDT Mn<\/span>/);
+    for (const [id, figure] of [["po", "3.50"], ["billed", "1.00"], ["unbilled", "2.00"]]) {
+      expect(byTestId(html, `vs-card-${id}`), id).toContain(renderToStaticMarkup(<UnitValue value={figure} unit="BDT Mn" />));
+    }
   });
 
   it("prints the statement: title, caption, his 12 columns in whole BDT, the dash for zero, and a Total row", () => {

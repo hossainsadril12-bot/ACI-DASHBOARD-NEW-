@@ -6,7 +6,7 @@ import { todayDhaka } from "../src/lib/month";
 test("load sample data, upload a sample file, then remove it", async ({ page }) => {
   test.setTimeout(240_000);
   const month = todayDhaka().slice(0, 7);
-  await page.goto("/settings");
+  await page.goto("/old-settings");
   const card = page.getByTestId("sample-data");
   if (await card.getByRole("button", { name: "Remove sample data" }).count()) {
     await card.getByRole("button", { name: "Remove sample data" }).click();
@@ -34,7 +34,7 @@ test("load sample data, upload a sample file, then remove it", async ({ page }) 
   await page.goto(`/plan?month=${month}`);
   await expect(page.getByTestId("budget-CareSoft Napkin (Sample)")).toContainText("Over budget");
 
-  await page.goto("/settings");
+  await page.goto("/old-settings");
   await card.getByRole("button", { name: "Remove sample data" }).click();
   await card.getByRole("button", { name: "Click again to remove" }).click();
   await expect(page.getByText(/Removed 4 sample brands/)).toBeVisible({ timeout: 120_000 });
