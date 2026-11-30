@@ -54,9 +54,10 @@ export function TopBar({ adminSlot, menuSlot }: { adminSlot?: ReactNode; menuSlo
           </nav>
         </div>
         <div data-testid="topbar-actions" className="flex shrink-0 items-center gap-2">
-          {/* Date, theme and money hide below md so the Login / Sign out buttons fit on phones; the phone Menu has the theme. */}
+          {/* Theme and money hide below md so the Login / Sign out buttons fit on phones; the phone Menu has the theme.
+              The date hides below lg too: beside the sidebar on a tablet, the bar has room for the buttons only. */}
           {today && (
-            <span className="hidden items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs text-gray-600 md:flex dark:text-muted-foreground">
+            <span data-testid="topbar-date" className="hidden items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs text-gray-600 lg:flex dark:text-muted-foreground">
               <CalendarDays className="size-3.5" aria-hidden />
               {weekdayDayLabel(new Date(`${today}T12:00:00+06:00`))}
             </span>

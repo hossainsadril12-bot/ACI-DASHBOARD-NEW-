@@ -339,6 +339,52 @@ test("every in-scope page in light at 1280 and 375: no sideways scroll", async (
   }
 });
 
+/** The top bar's row and its right-hand actions sit inside the viewport: nothing in the bar is pushed off the right edge. */
+const topBarFits = async (page: Page, what: string) => {
+  const r = await page.getByTestId("topbar-actions").evaluate((el) => {
+    const row = el.parentElement!;
+    return { actionsRight: el.getBoundingClientRect().right, rowScroll: row.scrollWidth, rowClient: row.clientWidth, vw: document.documentElement.clientWidth };
+  });
+  expect.soft(r.actionsRight, `${what}: the top bar's actions end inside the viewport`).toBeLessThanOrEqual(r.vw + 0.5);
+  expect.soft(r.rowScroll, `${what}: the top bar's row does not overflow`).toBeLessThanOrEqual(r.rowClient);
+};
+
+test("the top bar fits at 768 and 1024 in both themes, and keeps its date chip at 1280 and hides it at 375", async ({ page }) => {
+  const date = page.getByTestId("topbar-date");
+  try {
+    for (const theme of ["light", "dark"] as const) {
+      await page.goto("/");
+      await storeTheme(page, theme);
+      for (const [width, height] of [[768, 1024], [1024, 768]] as const) {
+        await page.setViewportSize({ width, height });
+        for (const [url, marker] of [["/", withData("home-card-spend")], ["/billing/vendors", withData("vs-statement")]] as const) {
+          const what = `${url} ${theme} ${width}x${height}`;
+          await page.goto(url);
+          await pageReady(page, marker(page), what);
+          await themed(page, theme, what);
+          await noSideScroll(page, what, width);
+          await topBarFits(page, what);
+        }
+      }
+      // 1280 keeps the date chip; a phone hides it (the Menu is there instead).
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto("/");
+      await pageReady(page, withData("home-card-spend")(page), `1280 ${theme}`);
+      await expect(date, `1280 ${theme}: the date chip shows`).toBeVisible();
+      await topBarFits(page, `1280 ${theme}`);
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.reload();
+      await pageReady(page, withData("home-card-spend")(page), `375 ${theme}`);
+      await expect(date, `375 ${theme}: no date chip`).toBeHidden();
+      await noSideScroll(page, `375 ${theme}`, 375);
+      await topBarFits(page, `375 ${theme}`);
+    }
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await resetTheme(page);
+  }
+});
+
 test.describe("signed out", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
