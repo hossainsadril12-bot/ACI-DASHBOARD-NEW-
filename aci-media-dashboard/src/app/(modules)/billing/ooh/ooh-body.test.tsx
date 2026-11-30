@@ -154,14 +154,17 @@ describe("OohBody (5.4)", () => {
     expect(r3).toMatch(new RegExp(`<span title="${CHECK_TIP}" class="[^"]*amber[^"]*">check</span>`));
     expect(r2).not.toContain(">check<");
     // Grey that passes contrast, and a screen reader hears that the date is his text as written.
-    expect(r2).toMatch(/<span class="text-gray-500">Aug&#x27;25<span class="sr-only"> \(as written\)<\/span><\/span>/);
+    expect(r2).toMatch(/<span class="text-muted-foreground">Aug&#x27;25<span class="sr-only"> \(as written\)<\/span><\/span>/);
     expect(r3).toMatch(/^<tr[^>]*class="[^"]*bg-amber-50/);
     expect(r2).toMatch(/^<tr[^>]*class="[^"]*bg-amber-50/);
     expect(r1).not.toMatch(/^<tr[^>]*class="[^"]*bg-amber-50/);
+    // Dark mode: the tint and the check tag become dark amber, with light amber text that keeps AA.
+    expect(r3).toMatch(/^<tr[^>]*class="[^"]*dark:bg-amber-950\/40/);
+    expect(r3).toMatch(new RegExp(`<span title="${CHECK_TIP}" class="[^"]*dark:bg-amber-950/60[^"]*dark:text-amber-200[^"]*">check</span>`));
     // All years: his Bill and Cheque cells, and his text for a Submit date he could not read.
     const all = allByTestId(byTestId(render(oohView({ fy: "all" })), "ob-table")!, "ob-row");
     const r4 = all.find((r) => cells(r)[0] === "4")!;
-    expect(r4).toMatch(/<span class="text-gray-500">5th Oct<span class="sr-only"> \(as written\)<\/span><\/span>/);
+    expect(r4).toMatch(/<span class="text-muted-foreground">5th Oct<span class="sr-only"> \(as written\)<\/span><\/span>/);
     expect(text(r4)).toContain("Full payment 100%");
     expect(text(r4)).toContain("1234");
   });

@@ -19,7 +19,10 @@ export function MnValue({ mn }: { mn: number }) {
 }
 
 /** A Total row cell kept in sight at the foot of its ScrollTable, on a solid background, like the sticky header. */
-export const TOTAL_CELL = "sticky bottom-0 z-10 bg-gray-200";
+export const TOTAL_CELL = "sticky bottom-0 z-10 bg-gray-200 dark:bg-slate-700";
+
+/** The Total row itself: the same solid band, bold, with no hover change. */
+export const TOTAL_ROW = "bg-gray-200 font-semibold text-foreground hover:bg-gray-200 dark:bg-slate-700 dark:hover:bg-slate-700";
 
 /** The cards, `${prefix}-card-${key}`: four on 5.1 and 5.2, five on 5.4. */
 export function BillingCards({ prefix, cards }: { prefix: "bo" | "vs" | "ob"; cards: CardText[] }) {
@@ -52,7 +55,7 @@ export function ScrollTable({ label, children }: { label: string; children: Reac
 
 /** A sticky column heading. */
 export function Head({ children, right }: { children: ReactNode; right?: boolean }) {
-  return <TableHead className={cn("sticky top-0 z-20 bg-gray-50", right && "text-right")}>{children}</TableHead>;
+  return <TableHead className={cn("sticky top-0 z-20 bg-gray-50 dark:bg-muted", right && "text-right")}>{children}</TableHead>;
 }
 
 /** Billed %: a small bar and a whole percent, or the dash when there is no base. */
@@ -60,7 +63,7 @@ export function PctCell({ pct }: { pct: number | null }) {
   return (
     <span className="inline-flex items-center justify-end gap-2">
       {pct !== null && (
-        <span className="h-1.5 w-12 rounded-full bg-gray-100" aria-hidden>
+        <span className="h-1.5 w-12 rounded-full bg-muted" aria-hidden>
           <span className={cn("block h-1.5 rounded-full", BILLED_BG)} style={{ width: `${Math.max(0, Math.min(pct, 100))}%` }} />
         </span>
       )}

@@ -7,7 +7,7 @@ import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogT
 import { Input } from "@/components/ui/input";
 import { NEW_BRAND, brandChoices, brandToAdd, type BrandToAdd, type FyDraft, type ManualBusiness } from "./manual-drafts";
 
-const SELECT = "h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-sm disabled:opacity-50";
+const SELECT = "h-9 w-full rounded-lg border border-gray-300 bg-card px-2 text-sm disabled:opacity-50 dark:border-input";
 
 /** "+ Add brand" (design 3.2): a business from the list, then one of its brands or a new name (added to the list on save). */
 export function AddBrandDialog({ open, onOpenChange, draft, businesses, onAdd }: {
@@ -36,7 +36,7 @@ function AddBrandForm({ draft, businesses, onAdd }: { draft: FyDraft; businesses
     <>
       <DialogHeader><DialogTitle>Add brand</DialogTitle></DialogHeader>
       {businesses.length === 0 ? (
-        <p className="text-sm text-gray-600">No businesses yet. Add one on <Link href="/businesses" className="text-primary underline underline-offset-2">Businesses & Brands</Link> first.</p>
+        <p className="text-sm text-gray-600 dark:text-muted-foreground">No businesses yet. Add one on <Link href="/businesses" className="text-primary underline underline-offset-2">Businesses & Brands</Link> first.</p>
       ) : (
         <div className="grid gap-4">
           <label className="flex flex-col gap-1.5 font-medium">Business
@@ -62,7 +62,7 @@ function AddBrandForm({ draft, businesses, onAdd }: { draft: FyDraft; businesses
           )}
         </div>
       )}
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
         <Button type="button" onClick={add} disabled={businesses.length === 0}>Add</Button>

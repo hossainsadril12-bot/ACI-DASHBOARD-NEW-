@@ -16,7 +16,7 @@ import {
 import { QuarterButtons } from "./quarter-buttons";
 import { SaveBar } from "./save-bar";
 
-const SELECT = "h-9 max-w-full min-w-0 rounded-lg border border-gray-300 bg-white px-2 text-sm";
+const SELECT = "h-9 max-w-full min-w-0 rounded-lg border border-gray-300 bg-card px-2 text-sm dark:border-input";
 
 /**
  * FY media spend (design 3.2). Edits to several brands stay in one draft until Save & publish or Discard changes.
@@ -68,7 +68,7 @@ export function FyEditor({ versionId, fyStart, rows, businesses, brandNames, rea
         {selected && <QuarterButtons value={quarter} onChange={onQuarter} />}
         <div>
           <CardTitle>{selected ? `FY media spend · ${brandLabel(brandNames, selected.b)}` : "FY media spend"}</CardTitle>
-          {selected && <p className="text-sm text-gray-500">{`BDT Mn · ${selected.biz} · FY ${fyName(fyStart)} months Jul to Jun, plus the last FY total`}</p>}
+          {selected && <p className="text-sm text-muted-foreground">{`BDT Mn · ${selected.biz} · FY ${fyName(fyStart)} months Jul to Jun, plus the last FY total`}</p>}
         </div>
       </CardHeader>
       <CardContent className="min-w-0">
@@ -100,7 +100,7 @@ export function FyEditor({ versionId, fyStart, rows, businesses, brandNames, rea
             </TableBody>
           </Table>
         ) : (
-          <p className="text-sm text-gray-500">{readOnly ? "No FY data yet." : "No brands yet. Add a brand to start."}</p>
+          <p className="text-sm text-muted-foreground">{readOnly ? "No FY data yet." : "No brands yet. Add a brand to start."}</p>
         )}
       </CardContent>
       {!readOnly && (

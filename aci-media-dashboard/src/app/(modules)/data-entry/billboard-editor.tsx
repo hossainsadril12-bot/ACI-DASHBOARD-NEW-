@@ -16,7 +16,7 @@ import {
   submitMonthOptions, toggleBillColumn, writeBillColumns, type BillColumn, type BillRange, type ManualBusiness,
 } from "./manual-drafts";
 
-const SELECT = "h-9 max-w-full min-w-0 rounded-lg border border-gray-300 bg-white px-2 text-sm";
+const SELECT = "h-9 max-w-full min-w-0 rounded-lg border border-gray-300 bg-card px-2 text-sm dark:border-input";
 
 /** The cells the Columns menu can hide (view controls design 1.3). */
 const CELLS: Record<BillColumn, { right: boolean; cell: (r: BillboardRow, brandNames: Record<string, string>) => ReactNode }> = {
@@ -80,12 +80,12 @@ export function BillboardEditor({ versionId, data, businesses, brandNames, readO
       <CardHeader className="gap-3">
         <div>
           <CardTitle>OOH / billboard bills</CardTitle>
-          <p className="text-sm text-gray-500">{billsCaption(data.rows.length)}</p>
+          <p className="text-sm text-muted-foreground">{billsCaption(data.rows.length)}</p>
         </div>
         <div data-testid="bills-toolbar" className="flex min-w-0 flex-wrap items-center gap-2">
           <Input aria-label="Search bills" placeholder="Vendor, PO, bill no, brand or location" value={query} className="w-full sm:w-72"
             onChange={(e) => onQuery(e.target.value)} />
-          <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-gray-600">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-gray-600 dark:text-muted-foreground">
             <label htmlFor={fromId}>Submitted from</label>
             <select id={fromId} className={SELECT} value={range.from} onChange={(e) => onRange({ ...range, from: e.target.value })}>
               <option value={ANY_MONTH}>Any</option>
@@ -112,7 +112,7 @@ export function BillboardEditor({ versionId, data, businesses, brandNames, readO
         </div>
       </CardHeader>
       <CardContent className="min-w-0 space-y-3">
-        {billFilterActive(query, range) && <p className="text-sm text-gray-500">{billsCount(matching, data.rows.length)}</p>}
+        {billFilterActive(query, range) && <p className="text-sm text-muted-foreground">{billsCount(matching, data.rows.length)}</p>}
         <Table data-testid="manual-bills-table">
           <TableHeader>
             <TableRow>
@@ -141,7 +141,7 @@ export function BillboardEditor({ versionId, data, businesses, brandNames, readO
             ))}
             {matching === 0 && data.rows.length > 0 && (
               <TableRow>
-                <TableCell colSpan={span} className="py-6 text-center text-gray-500">No bills match.</TableCell>
+                <TableCell colSpan={span} className="py-6 text-center text-muted-foreground">No bills match.</TableCell>
               </TableRow>
             )}
           </TableBody>

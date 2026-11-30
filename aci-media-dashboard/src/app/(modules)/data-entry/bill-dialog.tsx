@@ -11,7 +11,7 @@ import { dhakaDate } from "@/lib/manual/rules";
 import { changeBillboardAction } from "./actions";
 import { billForm, billInput, newBillForm, withCurrent, type BillForm, type ManualBusiness } from "./manual-drafts";
 
-const SELECT = "h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-sm";
+const SELECT = "h-9 w-full rounded-lg border border-gray-300 bg-card px-2 text-sm dark:border-input";
 
 /** Add bill / Edit bill · SL n (design 3.3). Each save publishes the whole bill list; errors show in red here. */
 export function BillDialogForm({ versionId, legend, businesses, row, onDone }: {
@@ -87,7 +87,7 @@ export function BillDialogForm({ versionId, legend, businesses, row, onDone }: {
           <Textarea aria-label="Comments" value={f.cm} onChange={set("cm")} maxLength={2000} disabled={pending} />
         </label>
       </div>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
       <DialogFooter className="gap-2">
         {row && <Button type="button" variant="destructive" className="sm:mr-auto" onClick={remove} disabled={pending}>Delete bill</Button>}
         <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>

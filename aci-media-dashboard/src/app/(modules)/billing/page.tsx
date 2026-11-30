@@ -23,7 +23,7 @@ export const metadata: Metadata = { title: "Billing" };
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
-const selectClass = "h-9 rounded-full border border-gray-200 bg-white px-3 text-sm shadow-xs";
+const selectClass = "h-9 rounded-full border border-border bg-card px-3 text-sm shadow-xs";
 
 export default function BillingPage({ searchParams }: { searchParams: Search }) {
   return (
@@ -69,17 +69,17 @@ async function BillingContent({ searchParams }: { searchParams: Search }) {
       </div>
 
       {allRed.length > 0 && (
-        <Card className="border-red-200">
+        <Card className="border-red-200 dark:border-red-900">
           <CardHeader>
             <CardTitle>Check these bills</CardTitle>
-            <p className="text-xs text-gray-500">Unpaid for {t.billRedDays} days or more. Follow up with the vendor or finance.</p>
+            <p className="text-xs text-muted-foreground">Unpaid for {t.billRedDays} days or more. Follow up with the vendor or finance.</p>
           </CardHeader>
           <CardContent>
-            <ul className="divide-y divide-gray-100 text-sm" data-testid="check-these-bills">
+            <ul className="divide-y divide-gray-100 text-sm dark:divide-border" data-testid="check-these-bills">
               {allRed.slice(0, 8).map((b) => (
                 <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                   <span><span className="font-medium">{b.billNo}</span> · {b.vendorName ?? "No vendor"}{b.brandName ? ` · ${b.brandName}` : ""}</span>
-                  <span className="tabular-nums">{formatTaka(b.amount)} BDT · <span className="text-red-700">{b.ageDays} days</span></span>
+                  <span className="tabular-nums">{formatTaka(b.amount)} BDT · <span className="text-red-700 dark:text-red-400">{b.ageDays} days</span></span>
                 </li>
               ))}
             </ul>
@@ -92,10 +92,10 @@ async function BillingContent({ searchParams }: { searchParams: Search }) {
       <BillsTable autoOpen={sp.new === "bill"} rows={rows}
         toolbar={
 <form method="get" aria-label="Bill filters" className="flex flex-wrap items-center gap-2">
-              <label className="flex h-9 w-full items-center gap-2 rounded-full border border-gray-200 bg-white px-3 text-gray-400 shadow-xs focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 sm:w-72">
+              <label className="flex h-9 w-full items-center gap-2 rounded-full border border-border bg-card px-3 text-gray-400 shadow-xs dark:text-muted-foreground focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 sm:w-72">
                 <Search className="size-4" aria-hidden />
                 <input name="q" defaultValue={filter.search ?? ""} placeholder="Search bill no, PO, vendor, note" aria-label="Search bills"
-                  className="h-8 min-w-0 flex-1 bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400" />
+                  className="h-8 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-gray-400 dark:placeholder:text-muted-foreground" />
               </label>
               <select name="status" aria-label="Status" defaultValue={filter.status ?? ""} className={selectClass}>
                 <option value="">Any status</option>
@@ -113,7 +113,7 @@ async function BillingContent({ searchParams }: { searchParams: Search }) {
                 <option value="paid">Paid</option>
               </select>
               <Button type="submit" variant="outline">Apply</Button>
-              {filtered && <Link href="/billing" className="text-sm text-gray-600 underline">Clear</Link>}
+              {filtered && <Link href="/billing" className="text-sm text-gray-600 underline dark:text-muted-foreground">Clear</Link>}
               <a href={`/api/export/bills?${exportQuery}`} download className={cn(buttonVariants({ variant: "secondary" }), "ml-auto")}><Download aria-hidden />Export to Excel</a>
             </form>
         }

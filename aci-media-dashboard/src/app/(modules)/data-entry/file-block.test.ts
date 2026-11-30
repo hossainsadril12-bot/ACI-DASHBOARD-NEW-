@@ -84,6 +84,11 @@ describe("FileBlock", () => {
     expect(html).toContain(">New<");
     expect(html).toContain("bg-emerald-50");
     expect(html).toContain("bg-orange-50");
+    // Dark mode: the green and orange rows become dark tints, and their tags keep AA text.
+    expect(html).toContain("dark:bg-emerald-950/40");
+    expect(html).toContain("dark:bg-orange-950/40");
+    expect(html).toContain("dark:text-emerald-200");
+    expect(html).toContain("dark:text-orange-200");
     expect(html).toContain(">Add as new</button>"); // one new name: the button names it singly
     expect(html).not.toContain("Add all as new");
   });
@@ -93,6 +98,7 @@ describe("FileBlock", () => {
     }) });
     expect(html).toContain("1 brand already on your list.");
     expect(html).toContain("text-emerald-700");
+    expect(html).toContain("dark:text-emerald-400");
   });
   it("keeps the preview-row test id", () => {
     expect(render()).toContain('data-testid="preview-row"');

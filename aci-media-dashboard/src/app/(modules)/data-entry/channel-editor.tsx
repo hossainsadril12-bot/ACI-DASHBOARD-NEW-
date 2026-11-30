@@ -61,7 +61,7 @@ export function ChannelEditor({ versionId, fyStart, data, readOnly, sheet, onShe
         </div>
         <div>
           <CardTitle>{`Channel cost · ${tab.label}`}</CardTitle>
-          <p className="text-sm text-gray-500">BDT · type amounts, add or remove rows, then Save & publish</p>
+          <p className="text-sm text-muted-foreground">BDT · type amounts, add or remove rows, then Save & publish</p>
         </div>
       </CardHeader>
       <CardContent className="min-w-0 space-y-3">
@@ -77,7 +77,7 @@ export function ChannelEditor({ versionId, fyStart, data, readOnly, sheet, onShe
           <TableBody>
             {rows.map((r, i) => (
               <TableRow key={r.key}>
-                <TableCell className="w-px whitespace-nowrap text-right text-gray-500 tabular-nums">{i + 1}</TableCell>
+                <TableCell className="w-px whitespace-nowrap text-right text-muted-foreground tabular-nums">{i + 1}</TableCell>
                 <TableCell className="w-56">
                   <Input aria-label={`${tab.column} ${i + 1}`} value={r.n} maxLength={120} disabled={readOnly} className="w-full"
                     onChange={(e) => setDraft((d) => setChannelName(d, tab.key, r.key, e.target.value))} />

@@ -23,12 +23,12 @@ export const metadata: Metadata = { title: "Businesses & Brands" };
 
 type Params = Promise<{ slug: string }>;
 
-const selectClass = "h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm font-normal";
+const selectClass = "h-9 rounded-lg border border-gray-300 bg-card px-2 text-sm font-normal dark:border-input";
 
 export default function BusinessPage({ params }: { params: Params }) {
   return (
     <>
-      <Link href="/businesses" className="mb-3 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-900">
+      <Link href="/businesses" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ChevronLeft className="size-4" aria-hidden />
         Businesses & Brands
       </Link>
@@ -61,7 +61,7 @@ async function BusinessContent({ params }: { params: Params }) {
         {/* A hidden business takes no new brands (the store refuses them), so offer Show instead of Add brand. */}
         {admin && biz.hidden && (
           <div className="flex items-center gap-2">
-            <p className="text-sm text-gray-500">This business is hidden. Show it to add brands.</p>
+            <p className="text-sm text-muted-foreground">This business is hidden. Show it to add brands.</p>
             <HideToggle action={setBusinessHiddenAction} fields={{ slug }} hidden name={biz.name} />
           </div>
         )}
@@ -90,10 +90,10 @@ async function BusinessContent({ params }: { params: Params }) {
                   </TableHeader>
                   <TableBody>
                     {brands.map((b) => (
-                      <TableRow key={b.id} className={b.hidden ? "text-gray-500" : undefined}>
+                      <TableRow key={b.id} className={b.hidden ? "text-muted-foreground" : undefined}>
                         <TableCell className="min-w-40">
                           <div className="flex items-center gap-2">
-                            <span className="font-medium text-gray-900">{b.name}</span>
+                            <span className="font-medium text-foreground">{b.name}</span>
                             {b.hidden && <HiddenTag />}
                           </div>
                         </TableCell>
@@ -141,10 +141,10 @@ async function BusinessContent({ params }: { params: Params }) {
                   </TableHeader>
                   <TableBody>
                     {atl.map((a) => (
-                      <TableRow key={a.slug} className={a.hidden ? "text-gray-500" : undefined}>
+                      <TableRow key={a.slug} className={a.hidden ? "text-muted-foreground" : undefined}>
                         <TableCell className="min-w-40">
                           <div className="flex items-center gap-2">
-                            <span className="font-medium text-gray-900">{a.name}</span>
+                            <span className="font-medium text-foreground">{a.name}</span>
                             {a.hidden && <HiddenTag />}
                           </div>
                         </TableCell>
@@ -169,7 +169,7 @@ async function BusinessContent({ params }: { params: Params }) {
                                 <label className="flex flex-col gap-1.5 font-medium">
                                   Our brands
                                   <Textarea name="ownBrands" defaultValue={a.ownBrands.join("\n")} rows={4} required className="font-normal" />
-                                  <span className="text-xs font-normal text-gray-500">One name per line.</span>
+                                  <span className="text-xs font-normal text-muted-foreground">One name per line.</span>
                                 </label>
                               </FormDialog>
                               <HideToggle action={setAtlHiddenAction} fields={{ slug: a.slug }} hidden={a.hidden} name={a.name} />

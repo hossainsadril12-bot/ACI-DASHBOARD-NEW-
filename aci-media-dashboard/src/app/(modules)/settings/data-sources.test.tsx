@@ -78,6 +78,14 @@ describe("DataSourcesBody (7.2)", () => {
     expect(channel).not.toContain("Nothing uploaded yet");
   });
 
+  it("gives each tag a dark pair, so it reads on the dark card", () => {
+    const html = render(false, [v("atl:lux", { fileName: "Lux.xlsx" }), v("channel", { source: "manual", fileName: null })]);
+    const tag = (k: string) => block(html, `ds-row-${k}`)!.match(/<span[^>]*data-slot="badge"[^>]*>/)![0];
+    expect(tag("atl")).toMatch(/\bbg-muted\b[^"]*\bdark:text-foreground\b/);
+    expect(tag("channel")).toMatch(/\bdark:bg-amber-950\/40[^"]*\bdark:text-amber-200\b/);
+    expect(tag("fy")).toMatch(/\bdark:border-input\b[^"]*\bbg-card\b/);
+  });
+
   it("lets only the file name break anywhere", () => {
     const html = render(false, [v("fy", { fileName: "CB_media_Spent_Report_2026-27_V4.xlsx" })]);
     const row = block(html, "ds-row-fy")!;

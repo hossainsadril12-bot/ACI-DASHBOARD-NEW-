@@ -7,7 +7,7 @@ import {
 } from "@/lib/pages/billing";
 import { cn } from "@/lib/utils";
 import { ClickableRow } from "../../atl/row-link";
-import { BillingCards, Head, PctCell, RIGHT, ScrollTable, TOTAL_CELL } from "../billing-parts";
+import { BillingCards, Head, PctCell, RIGHT, ScrollTable, TOTAL_CELL, TOTAL_ROW } from "../billing-parts";
 
 // The 5.2 body: four cards and the statement for one vendor, then every vendor. Only maps vendorStatement to markup;
 // every figure and text comes from the builder. His names and numbers are React text.
@@ -46,10 +46,10 @@ function Statement({ view }: { view: VendorView }) {
                 <TableCell className={cn("border-b", RIGHT)}>{statementCell(l.unbilled, true)}</TableCell>
                 <TableCell className={cn("border-b", RIGHT)}>{statementCell(l.asf, true)}</TableCell>
                 <TableCell className={cn("border-b", RIGHT)}>{statementCell(l.vat, true)}</TableCell>
-                <TableCell className={cn("border-b font-medium text-gray-900", RIGHT)}>{statementCell(l.running)}</TableCell>
+                <TableCell className={cn("border-b font-medium text-foreground", RIGHT)}>{statementCell(l.running)}</TableCell>
               </TableRow>
             ))}
-            <TableRow data-testid="vs-total-row" className="bg-gray-200 font-semibold text-gray-900 hover:bg-gray-200">
+            <TableRow data-testid="vs-total-row" className={TOTAL_ROW}>
               <TableCell colSpan={6} className={TOTAL_CELL}>Total</TableCell>
               <TableCell className={cn(TOTAL_CELL, RIGHT)}>{statementCell(t.poAmount)}</TableCell>
               <TableCell className={cn(TOTAL_CELL, RIGHT)}>{statementCell(t.billed)}</TableCell>
@@ -75,7 +75,7 @@ function AllVendors({ view }: { view: VendorView }) {
       </CardHeader>
       <CardContent>
         {view.vendors.length === 0 ? (
-          <p className="py-6 text-center text-sm text-gray-500">{TABLE_EMPTY}</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">{TABLE_EMPTY}</p>
         ) : (
           <ScrollTable label={title}>
             <TableHeader>
@@ -95,9 +95,9 @@ function AllVendors({ view }: { view: VendorView }) {
                 // A click anywhere in the row opens the statement (with script); the name link is the path without
                 // script and the one a keyboard and a screen reader reach. Not prefetched: most are never opened.
                 return (
-                  <ClickableRow key={v.name} href={href} data-testid="vs-vendor-row" className={cn("cursor-pointer hover:bg-gray-50", open && "bg-primary/5")}>
+                  <ClickableRow key={v.name} href={href} data-testid="vs-vendor-row" className={cn("cursor-pointer hover:bg-gray-50 dark:hover:bg-muted/50", open && "bg-primary/5")}>
                     <TableCell className="min-w-40 border-b py-0 whitespace-normal">
-                      <Link href={href} prefetch={false} aria-current={open ? "true" : undefined} className={cn("inline-flex min-h-10 items-center py-1 text-gray-900 underline-offset-2 hover:underline", open && "font-semibold text-primary")}>
+                      <Link href={href} prefetch={false} aria-current={open ? "true" : undefined} className={cn("inline-flex min-h-10 items-center py-1 text-foreground underline-offset-2 hover:underline", open && "font-semibold text-primary")}>
                         {v.name}
                       </Link>
                     </TableCell>

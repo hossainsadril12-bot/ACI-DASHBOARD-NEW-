@@ -29,7 +29,7 @@ const saveKeepingTyped = withTyped(saveUsdRateAction);
 /** The message under the field: the refusal or the saved line. Always in the markup, so screen readers hear it change. */
 export function RateNote({ state }: { state: RateState }) {
   return (
-    <p id={NOTE_ID} aria-live="polite" className={cn("w-full text-sm", state.error ? "text-red-700" : "text-emerald-700")}>
+    <p id={NOTE_ID} aria-live="polite" className={cn("w-full text-sm", state.error ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400")}>
       {state.error ?? (state.ok ? state.message : null)}
     </p>
   );

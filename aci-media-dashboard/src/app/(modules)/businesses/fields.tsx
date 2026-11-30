@@ -2,7 +2,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 
 export function HiddenTag() {
-  return <Badge className="bg-gray-100 text-gray-700">Hidden</Badge>;
+  return <Badge className="bg-muted text-gray-700 dark:text-foreground">Hidden</Badge>;
 }
 
 /** The one text field of an add or rename dialog. The store trims, checks length and refuses duplicates. */

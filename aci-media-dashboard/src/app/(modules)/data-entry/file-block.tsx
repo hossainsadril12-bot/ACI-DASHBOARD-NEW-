@@ -9,13 +9,13 @@ import type { FilePreview } from "@/server/ingest";
 import { BusinessSelect, NewBrands, NewBusinesses, NewCategory, Panel } from "./file-controls";
 import { brandWarning, greyReason, knownBrandLine, rowStatus, underFileBusiness, type BusinessOption, type BusinessPick, type RowDraft, type RowStatus } from "./logic";
 
-const AMBER = "bg-amber-100 text-amber-900";
+const AMBER = "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200";
 const CHIP: Record<RowStatus, { label: string; className: string }> = {
-  ready: { label: "Ready", className: "bg-emerald-100 text-emerald-800" },
+  ready: { label: "Ready", className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200" },
   "needs-business": { label: "Needs a business", className: AMBER },
   "new-business": { label: "New business", className: AMBER },
   "new-category": { label: "New category", className: AMBER },
-  blocked: { label: "Can't publish", className: "bg-red-100 text-red-800" },
+  blocked: { label: "Can't publish", className: "bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-200" },
 };
 
 /** A file while the server reads it. */
@@ -23,11 +23,11 @@ export function SkeletonBlock({ name }: { name: string }) {
   return (
     <li className="min-w-0 space-y-2 px-4 py-9">
       <div className="flex items-center gap-3">
-        <FileSpreadsheet className="size-4 shrink-0 text-gray-300" aria-hidden />
-        <p className="min-w-0 flex-1 truncate text-sm text-gray-500">Reading {name}…</p>
-        <div className="h-5 w-16 animate-pulse rounded-full bg-gray-100" />
+        <FileSpreadsheet className="size-4 shrink-0 text-gray-300 dark:text-muted-foreground" aria-hidden />
+        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">Reading {name}…</p>
+        <div className="h-5 w-16 animate-pulse rounded-full bg-muted" />
       </div>
-      <div className="h-9 animate-pulse rounded-lg bg-gray-100 md:ml-7" />
+      <div className="h-9 animate-pulse rounded-lg bg-muted md:ml-7" />
     </li>
   );
 }
@@ -65,8 +65,8 @@ export function FileBlock({ name, cardType, fixedBusiness, preview: p, draft, bu
     // 36px above and below a file block, and 56px between its sections: name, What was read, Please check, the questions.
     <li data-testid="preview-row" className="min-w-0 space-y-14 px-4 py-9">
       <div className="flex items-center gap-3">
-        <FileSpreadsheet className="size-4 shrink-0 text-gray-400" aria-hidden />
-        <p className="min-w-0 flex-1 truncate text-sm font-medium text-gray-900" title={name}>{name}</p>
+        <FileSpreadsheet className="size-4 shrink-0 text-gray-400 dark:text-muted-foreground" aria-hidden />
+        <p className="min-w-0 flex-1 truncate text-sm font-medium text-foreground" title={name}>{name}</p>
         {status && <Badge className={CHIP[status].className}>{CHIP[status].label}</Badge>}
         {onRemove && <Button variant="ghost" size="xs" disabled={disabled} aria-label={`Remove ${name}`} onClick={onRemove}>Remove</Button>}
       </div>
@@ -81,26 +81,26 @@ export function FileBlock({ name, cardType, fixedBusiness, preview: p, draft, bu
           )}
           {p?.label && (
             <div className="min-w-0 text-sm">
-              <p className="text-xs font-medium text-gray-500">What was read</p>
-              <p className="break-words text-gray-900">{p.label}</p>
-              {p.summary && <p className="text-xs text-gray-500">{p.summary}</p>}
+              <p className="text-xs font-medium text-muted-foreground">What was read</p>
+              <p className="break-words text-foreground">{p.label}</p>
+              {p.summary && <p className="text-xs text-muted-foreground">{p.summary}</p>}
             </div>
           )}
         </div>
       )}
       {p && (p.errors.length > 0 || p.warnings.length > 0 || grey) && (
         <div className="min-w-0 space-y-1 text-sm break-words md:pl-7">
-          {p.errors.length > 0 && <ul className="list-disc space-y-0.5 pl-5 text-red-700">{p.errors.map((m, k) => <li key={k}>{m}</li>)}</ul>}
+          {p.errors.length > 0 && <ul className="list-disc space-y-0.5 pl-5 text-red-700 dark:text-red-400">{p.errors.map((m, k) => <li key={k}>{m}</li>)}</ul>}
           {p.warnings.length > 0 && (
             <div className="space-y-0.5">
-              <p className="text-xs font-medium text-gray-500">Please check</p>
-              <ul className="list-disc space-y-0.5 pl-5 text-amber-800">
+              <p className="text-xs font-medium text-muted-foreground">Please check</p>
+              <ul className="list-disc space-y-0.5 pl-5 text-amber-800 dark:text-amber-300">
                 {p.warnings.map((m, k) => <li key={k}>{m}{m === brandLine && !reviewing && reviewButton}</li>)}
               </ul>
-              {knownLine && brandLine && p.warnings.includes(brandLine) && <p className="text-emerald-700">{knownLine}</p>}
+              {knownLine && brandLine && p.warnings.includes(brandLine) && <p className="text-emerald-700 dark:text-emerald-400">{knownLine}</p>}
             </div>
           )}
-          {grey && <p className="text-gray-500">{grey}</p>}
+          {grey && <p className="text-muted-foreground">{grey}</p>}
         </div>
       )}
       {brandLine && !reviewing && !p?.warnings.includes(brandLine) && <div className="md:pl-7">{reviewButton}</div>}
@@ -120,7 +120,7 @@ export function FileBlock({ name, cardType, fixedBusiness, preview: p, draft, bu
       {categoryAdded && draft.atl && (
         <Panel>
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <p className="min-w-0 flex-1 text-gray-700">
+            <p className="min-w-0 flex-1 text-gray-700 dark:text-foreground">
               New category {draft.atl.title}, under {p.business?.name ?? draft.atl.business.newName}. Our brands: {draft.atl.ownBrands.join(", ")}.
             </p>
             <Button variant="outline" size="sm" disabled={disabled}

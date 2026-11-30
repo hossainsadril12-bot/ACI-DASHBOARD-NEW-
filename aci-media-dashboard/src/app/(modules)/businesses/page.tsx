@@ -60,10 +60,10 @@ async function BusinessesContent() {
                 </TableHeader>
                 <TableBody>
                   {businesses.map((b) => (
-                    <TableRow key={b.slug} className={b.hidden ? "text-gray-500" : undefined}>
+                    <TableRow key={b.slug} className={b.hidden ? "text-muted-foreground" : undefined}>
                       <TableCell className="min-w-48">
                         <div className="flex items-center gap-2">
-                          <Link href={`/businesses/${b.slug}`} className="font-medium text-gray-900 hover:underline">{b.name}</Link>
+                          <Link href={`/businesses/${b.slug}`} className="font-medium text-foreground hover:underline">{b.name}</Link>
                           {b.hidden && <HiddenTag />}
                         </div>
                       </TableCell>
