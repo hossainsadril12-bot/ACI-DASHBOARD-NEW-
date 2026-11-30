@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ATL_CATEGORIES, atlBrands, readAtl, readAtlTitle, type AtlCategory, type AtlRow } from "@/lib/ingest/readers/atl";
+import { businessOfBrand, fullB } from "@/lib/ingest/brands";
 import { xstr } from "@/lib/ingest/cells";
 import type { ReaderContext } from "@/lib/ingest/read-result";
 import { suggestAtlCategory, suggestOwnBrands } from "@/lib/ingest/suggestions";
@@ -447,6 +448,36 @@ describe("atlView: competitive set and ranking", () => {
   });
 });
 
+describe("atlView: brands shown by their official name", () => {
+  // The catalog knows these file spellings by another (official) name; Dove is not on the list and keeps its own.
+  const OFFICIAL: Record<string, string> = { "savlon soap": "Savlon Beauty Soap", septex: "Septex Antiseptic", lux: "Lux Official" };
+  const catalog = { ...CATALOG, brandOf: (n: string) => (OFFICIAL[normName(n)] ? { name: OFFICIAL[normName(n)] } : null) };
+  const named = (p: Partial<AtlParams> = {}) => atlView({ sources: SOURCES, catalog, business: null, params: P(p) });
+  const soapRow = (month: string) => named({ month }).overview.rows.find((r) => r.slug === "soap")!;
+
+  it("the overview leader, ours or another brand", () => {
+    expect(soapRow("2026-09").leader).toEqual({ name: "Savlon Beauty Soap", sov: 0.6, ours: true });
+    expect(soapRow("2026-10").leader).toEqual({ name: "Lux Official", sov: 0.5, ours: false });
+  });
+  it("the focus, its select, the SOV lines, the set and the ranking; the address key stays the file's name", () => {
+    const d = named({ cat: "soap", focus: "Septex" }).detail!;
+    expect(d.focus).toEqual({ key: "Septex", label: "Septex Antiseptic", ours: false });
+    expect(d.focusOptions).toEqual([
+      { key: "", label: "Savlon Soap (ours)" },
+      { key: "Lux", label: "Lux Official" },
+      { key: "Septex", label: "Septex Antiseptic" },
+      { key: "Savlon Soap", label: "Savlon Beauty Soap" },
+    ]);
+    expect(d.sovLines.map((l) => l.name)).toEqual(["Septex Antiseptic", "Lux Official"]);
+    expect(d.set.map((s) => [s.name, s.tag])).toEqual([["Lux Official", "aci"], ["Septex Antiseptic", "aci"], ["Savlon Beauty Soap", "ours"]]);
+    expect(d.ranking.map((r) => [r.name, r.tone])).toEqual([["Lux Official", "aci"], ["Septex Antiseptic", "focus"], ["Savlon Beauty Soap", "aci"]]);
+  });
+  it("a name the catalog does not know is shown as written", () => {
+    const d = named({ cat: "spice" }).detail!;
+    expect(d.set.map((s) => s.name)).toEqual(["Radhuni", "Pure Masala", "Pure Halim"]);
+  });
+});
+
 // ---- Display helpers -----------------------------------------------------------------------------------------------
 
 describe("atl display text", () => {
@@ -655,6 +686,36 @@ describe.skipIf(!hasClientFiles)("atlView with his 13 real TV files", () => {
       }
     }
     expect([...differs].sort()).toEqual(SOV_CELL_DIFFERS);
+  });
+
+  describe("with his brand list, his file spellings show the official names", () => {
+    // The catalog as the admin builds it from the upload's suggestions: each brand under his official name, matching the
+    // file's spelling too (his BALIAS).
+    const official = { ...catalog, brandOf: (n: string) => (businessOfBrand(n) ? { name: fullB(n) } : null) };
+    const ov = (params: Partial<AtlParams>) => atlView({ sources, catalog: official, business: null, params: P(params) });
+    const diaper = read.find((x) => x.slug === "diaper")!;
+
+    it("diaper Jul'26: his top row is Savlon Twinkle Baby Diaper, the overview leader reads Twinkle Baby Diaper", () => {
+      const his = hisMonth(diaper.wb, "2026-07");
+      const top = his.reduce((a, b) => (b.ngrp > a.ngrp ? b : a));
+      expect(top.b).toBe("Savlon Twinkle Baby Diaper");
+      expect(ov({ month: "2026-07" }).overview.rows.find((r) => r.slug === "diaper")!.leader).toMatchObject({ name: "Twinkle Baby Diaper", ours: true });
+    });
+    it("diaper Oct'26 detail: the set, the ranking and the Focus select", () => {
+      const his = hisMonth(diaper.wb, "2026-10").map((r) => r.b);
+      expect(his).toContain("Savlon Twinkle Baby Diaper");
+      const d = ov({ cat: "diaper", cmonth: "2026-10" }).detail!;
+      for (const names of [d.set.map((s) => s.name), d.ranking.map((r) => r.name)]) {
+        expect(names).toContain("Twinkle Baby Diaper");
+        expect(names).not.toContain("Savlon Twinkle Baby Diaper");
+      }
+      expect(d.focusOptions).toContainEqual({ key: "Savlon Twinkle Baby Diaper", label: "Twinkle Baby Diaper" });
+    });
+    it("septex detail with Septex Antiseptic Bar in focus: Septex, keyed by his spelling", () => {
+      const d = ov({ cat: "septex", focus: "Septex Antiseptic Bar" }).detail!;
+      expect(d.focus).toMatchObject({ key: "Septex Antiseptic Bar", label: "Septex" });
+      expect(d.sovLines[0].name).toBe("Septex");
+    });
   });
 
   /** His rows on air that month, ours among them, and the NGRP-based SOV computed from his cells. */

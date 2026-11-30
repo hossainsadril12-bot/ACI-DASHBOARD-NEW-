@@ -150,6 +150,8 @@ export function atlView(input: AtlInput): AtlView {
 
   const isOwn = (c: Cat) => (r: AtlRow) => c.own.has(normName(r.b));
   const isAci = (c: Cat, b: string) => !c.own.has(normName(b)) && catalog.brandOf(b) !== null;
+  /** A brand as shown: its official catalog name, else as written in the file. The file's name stays the key. */
+  const nameOf = (b: string) => catalog.brandOf(b)?.name ?? b;
   const detailCat = cats.find((c) => c.slug === params.cat) ?? cats[0];
 
   // ---- Overview ----
@@ -166,8 +168,8 @@ export function atlView(input: AtlInput): AtlView {
     // Our variants compete as one line, so the leader agrees with rank #1; otherwise the top other brand leads.
     const other = leaderOf(rs.filter((r) => !isOwn(c)(r)));
     const leader = own && rank === 1
-      ? { name: mine.length === 1 ? mine[0].b : own.name, sov: own.sov, ours: true }
-      : { name: other!.b, sov: other!.sov, ours: false };
+      ? { name: mine.length === 1 ? nameOf(mine[0].b) : own.name, sov: own.sov, ours: true }
+      : { name: nameOf(other!.b), sov: other!.sov, ours: false };
     return {
       ...base,
       state: own ? ("on-air" as const) : ("not-on-air" as const),
@@ -189,7 +191,7 @@ export function atlView(input: AtlInput): AtlView {
   const brands = c.data.brands.filter((b) => seen.has(normName(b)));
   const focusBrand = askedFocus ? brands.find((b) => normName(b) === normName(askedFocus)) ?? null : null;
   const isFocus = focusBrand ? (r: AtlRow) => normName(r.b) === normName(focusBrand) : isOwn(c);
-  const focusName = focusBrand ?? c.name;
+  const focusName = focusBrand ? nameOf(focusBrand) : c.name;
   const focusLine = (m: string) => { const f = rowsOf(c, m).filter(isFocus); return f.length ? combine(focusName, f) : null; };
 
   const rs = rowsOf(c, cmonth);
@@ -226,7 +228,7 @@ export function atlView(input: AtlInput): AtlView {
   }
 
   const tag = (b: string) => (c.own.has(normName(b)) ? ("ours" as const) : isAci(c, b) ? ("aci" as const) : null);
-  const set = [...rs].sort((a, b) => b.grp - a.grp).map((r) => ({ name: r.b, tag: tag(r.b), grp: r.grp, acd: r.acd, sp: r.sp, sov: r.sov, soe: r.soe, reach: r.reach, spots: r.spots, cprp: cprpOf(r) }));
+  const set = [...rs].sort((a, b) => b.grp - a.grp).map((r) => ({ name: nameOf(r.b), tag: tag(r.b), grp: r.grp, acd: r.acd, sp: r.sp, sov: r.sov, soe: r.soe, reach: r.reach, spots: r.spots, cprp: cprpOf(r) }));
   const tone = (r: AtlRow) => (isFocus(r) ? ("focus" as const) : isOwn(c)(r) || isAci(c, r.b) ? ("aci" as const) : ("other" as const));
 
   return {
@@ -237,18 +239,18 @@ export function atlView(input: AtlInput): AtlView {
       slug: c.slug, title: c.name, sub, categories,
       month: cmonth, monthLabel: label(cmonth), months: [...c.months].reverse().map(opt),
       focus: { key: focusBrand ?? "", label: focusName, ours: !focusBrand || c.own.has(normName(focusBrand)) },
-      focusOptions: [{ key: "", label: `${c.name} (ours)` }, ...brands.map((b) => ({ key: b, label: b }))],
+      focusOptions: [{ key: "", label: `${c.name} (ours)` }, ...brands.map((b) => ({ key: b, label: nameOf(b) }))],
       cards,
       notOnAir: cards ? null : { competitors: rs.filter((r) => !isFocus(r)).length, categorySp },
       grpSeries: span.map((m) => ({ label: monthLabel(m), grp: focusLine(m)?.grp ?? 0 })),
       grpCut: c.months.length > SERIES_MONTHS,
       sovLines: [
         { name: focusName, tone: "focus" as const, points: span.map((m) => ({ label: monthLabel(m), sov: sovOf(m, isFocus) })) },
-        ...competitors.map((x, i) => ({ name: x.b, tone: TONES[i], points: span.map((m) => ({ label: monthLabel(m), sov: sovOf(m, (r) => normName(r.b) === normName(x.b)) })) })),
+        ...competitors.map((x, i) => ({ name: nameOf(x.b), tone: TONES[i], points: span.map((m) => ({ label: monthLabel(m), sov: sovOf(m, (r) => normName(r.b) === normName(x.b)) })) })),
       ],
       set,
       setTotal: { grp: r6(sum(rs.map((r) => r.grp))), sp: categorySp, spots: r6(sum(rs.map((r) => r.spots))) },
-      ranking: [...rs].sort((a, b) => b.sov - a.sov).map((r) => ({ name: r.b, sov: r.sov, grp: r.grp, sp: r.sp, tone: tone(r) })),
+      ranking: [...rs].sort((a, b) => b.sov - a.sov).map((r) => ({ name: nameOf(r.b), sov: r.sov, grp: r.grp, sp: r.sp, tone: tone(r) })),
     },
   };
 }

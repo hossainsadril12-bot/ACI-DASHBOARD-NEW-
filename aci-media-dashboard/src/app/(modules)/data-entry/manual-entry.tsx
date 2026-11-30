@@ -49,11 +49,11 @@ export function ManualEntry({ admin, data }: { admin: boolean; data: ManualEntry
           quarter={quarter} onQuarter={setQuarter} />
       </section>
       <section data-testid="manual-fy" hidden={view !== "fy"} className="min-w-0">
-        <FyEditor key={`fy-${data.fy.versionId ?? "none"}`} {...data.fy} businesses={data.businesses} readOnly={!admin} brand={fyBrand} onBrand={setFyBrand}
+        <FyEditor key={`fy-${data.fy.versionId ?? "none"}`} {...data.fy} businesses={data.businesses} brandNames={data.brandNames} readOnly={!admin} brand={fyBrand} onBrand={setFyBrand}
           quarter={quarter} onQuarter={setQuarter} />
       </section>
       <section data-testid="manual-bills" hidden={view !== "bills"} className="min-w-0">
-        <BillboardEditor key={`bills-${data.billboard.versionId ?? "none"}`} {...data.billboard} businesses={data.businesses} readOnly={!admin}
+        <BillboardEditor key={`bills-${data.billboard.versionId ?? "none"}`} {...data.billboard} businesses={data.businesses} brandNames={data.brandNames} readOnly={!admin}
           query={billQuery} onQuery={setBillQuery} range={billRange} onRange={setBillRange} />
       </section>
     </div>

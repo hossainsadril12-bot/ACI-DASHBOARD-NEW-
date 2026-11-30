@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { fullB } from "./brands";
+import { ATL_CATEGORIES } from "./readers/atl";
 import { suggestAtlCategory, suggestBusiness, suggestBusinessForBrand, suggestFullName, suggestOwnBrands } from "./suggestions";
 
 describe("suggestFullName", () => {
@@ -37,13 +39,23 @@ describe("suggestAtlCategory", () => {
   });
 
   it("keeps his Septex rule: a Septex antiseptic title is Septex, not Antiseptic Liquid", () => {
-    expect(suggestAtlCategory("Septex Antiseptic Bar")?.name).toBe("Septex Antiseptic Bar");
-    expect(suggestAtlCategory("Savlon Antiseptic Liquid")?.name).toBe("Savlon Antiseptic Liquid");
+    expect(suggestAtlCategory("Septex Antiseptic Bar")?.name).toBe("Septex");
+    expect(suggestAtlCategory("Savlon Antiseptic Liquid")?.name).toBe("Savlon Liquid Antiseptic");
+  });
+
+  it("suggests the official name from his brand list wherever his list has one", () => {
+    expect(suggestAtlCategory("ACI Savlon Hand Wash")?.name).toBe("Savlon Handwash");
+    for (const c of ATL_CATEGORIES) expect(c[1], c[0]).toBe(fullB(c[1]));
+    // His three titles that name the old spellings, and the one category his list has no brand for.
+    expect(ATL_CATEGORIES.map((c) => c[1])).toEqual([
+      "Savlon Soap", "Septex", "Savlon Handwash", "Savlon Liquid Antiseptic", "Baby Soft", "Savlon Baby Wipes", "Twinkle Baby Wipes",
+      "Freedom Sanitary Napkin", "Twinkle Baby Diaper", "ACI Pure Salt", "Mustard Oil", "ACI Pure Fortified Rice", "Basic Spices",
+    ]);
   });
 
   it("never suggests Others as a business: Mustard Oil, Rice and Spices give business null", () => {
-    expect(suggestAtlCategory("ACI Pure Spice")).toEqual({ name: "ACI Pure Spices", business: null });
-    expect(suggestAtlCategory("ACI Pure Mustard Oil")).toEqual({ name: "ACI Pure Mustard Oil", business: null });
+    expect(suggestAtlCategory("ACI Pure Spice")).toEqual({ name: "Basic Spices", business: null });
+    expect(suggestAtlCategory("ACI Pure Mustard Oil")).toEqual({ name: "Mustard Oil", business: null });
     expect(suggestAtlCategory("ACI Pure Fortified Rice")).toEqual({ name: "ACI Pure Fortified Rice", business: null });
   });
 

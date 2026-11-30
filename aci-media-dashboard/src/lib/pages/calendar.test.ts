@@ -5,6 +5,7 @@ import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { normName } from "@/lib/names-normal";
 import { FY_MEDIA } from "@/lib/manual/rules";
 import { xstr } from "@/lib/ingest/cells";
+import { businessOfBrand, fullB } from "@/lib/ingest/brands";
 import { calendarHref, calendarQuery, calendarView, carriedParams, cellMedia, chartScale, cellTitle, changeNote, columnText, formatSheet, monthsNote, parseCalendarParams, parseNotes, toggleMedium, type CalendarInput, type CalendarParams } from "./calendar";
 
 const row = (biz: string, b: string, ...v: number[]): CalendarRow => ({ biz, b, v, t: v.reduce((a, x) => a + x, 0) });
@@ -363,6 +364,10 @@ describe("calendarView: Sheet view", () => {
     expect(fytd.notes).toBeNull();
     expect(fytd.notesLabel).toBeNull();
   });
+  it("names the TV count chips by their official brand name; a name not on the list stays as written", () => {
+    const withNotes: CalendarData = { months: DATA.months.map((m) => (m.m === "2026-10" ? { ...m, notes: { tvCount: "Savlon HW: 05 ; Leona: 09" } } : m)) };
+    expect(calendarView(base(withNotes)).sheet.notes!.tvByBrand).toEqual([{ brand: "Savlon Handwash", count: 5 }, { brand: "Leona", count: 9 }]);
+  });
 });
 
 describe("calendarHref", () => {
@@ -574,5 +579,10 @@ describe.skipIf(!hasClientFiles)("calendarView with his real Activity Calendar f
     expect(s.notes!.channels).toHaveLength(26);
     expect(s.notes!.channels[0]).toBe("Asian TV");
     expect(s.notes!.channels[25]).toBe("Somoy TV");
+  });
+  it("with his brand list, the Oct'26 chip for his \"Twinkle Baby Dipaer\" reads Twinkle Baby Diaper", () => {
+    const official = (n: string) => (businessOfBrand(n) ? { name: fullB(n) } : null);
+    const s = calendarView({ ...identity(), brandOf: official, params: { ...PARAMS, sheet: "2026-10" } }).sheet;
+    expect(s.notes!.tvByBrand.map((x) => x.brand)).toEqual(["Leona", "Savlon All Brand", "Septex", "ACI Neem Original", "Twinkle Baby Diaper"]);
   });
 });

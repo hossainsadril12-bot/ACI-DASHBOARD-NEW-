@@ -2,6 +2,7 @@ import { monthLabel, round, xstr } from "../cells";
 import { NeedsBusinessError, ReadError, type ReaderContext, type ReadResult } from "../read-result";
 import type { CellValue, Workbook } from "../workbook";
 import { currentFyStart, fyMonths, fyName } from "../../fy";
+import { isBrandName } from "../brands";
 
 /** Line-by-line port of his parseDigital (template.html 583-605). Spend is in USD. */
 
@@ -78,9 +79,12 @@ export const xnum = (v: CellValue): number | null => {
   return null;
 };
 
+/** His brand name rules (template.html), except that his "every Savlon is Savlon Soap" rule only covers names that are not
+ *  on his brand list: "Savlon Handwash" stays as written (before any " - "), and the catalog then names it. */
 export function dNorm(b: string): string {
   const l = b.toLowerCase();
-  if (l.includes("savlon") && !l.includes("savlon men")) return "Savlon Soap";
+  const head = b.split(" - ")[0].replace(/\s+/g, " ").trim();
+  if (l.includes("savlon") && !l.includes("savlon men")) return isBrandName(head) ? head : "Savlon Soap";
   if (l.includes("skinzen")) return "SkinZen";
   if (l.includes("shinex")) return "Shinex";
   if (l.includes("neem")) return "Neem";

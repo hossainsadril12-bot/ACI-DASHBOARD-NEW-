@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { createBrand, createBusiness, setBrandHidden, setBusinessHidden } from "@/store/catalog";
+import { applyCatalogChanges, createBrand, createBusiness, setBrandHidden, setBusinessHidden } from "@/store/catalog";
 import type { Store } from "@/store/client";
 import { publishVersion } from "@/store/datasets";
 import { createTestStore as openTestStore } from "@/store/test-store";
@@ -19,6 +19,7 @@ describe("loadManualEntry", () => {
       fy: { versionId: null, fyStart: 2026, rows: [] },
       billboard: { versionId: null, data: { legend: ["Payment Done", "Cheque in Hand", "Finance/Audit", "Bill Error/DOC Problem", "Cheque in Counter"], rows: [] } },
       businesses: [],
+      brandNames: {},
     });
   });
 
@@ -41,6 +42,16 @@ describe("loadManualEntry", () => {
       fy: { versionId: fy.versionId, fyStart: 2025, rows: [] },
       billboard: { versionId: bb.versionId, data: { legend: ["Paid"], rows: [] } },
       businesses: [{ slug: "hygiene", name: "Hygiene", brands: [] }, { slug: "toiletries", name: "Toiletries", brands: ["Savlon"] }],
+      brandNames: { savlon: "Savlon", "old brand": "Old Brand" },
     });
+  });
+
+  it("gives every spelling the brand list matches, hidden brands too, with the official name to show", async () => {
+    const store = await createTestStore();
+    await createBusiness(store, "Toiletries");
+    await store.transaction((tx) => applyCatalogChanges(tx, [{ op: "addBrand", name: "Savlon Handwash", businessSlug: "toiletries", alsoMatches: ["Savlon HW"] }]));
+    const old = await createBrand(store, "toiletries", "Old Brand");
+    await setBrandHidden(store, old.id, true);
+    expect((await loadManualEntry(store, NOW)).brandNames).toEqual({ "savlon handwash": "Savlon Handwash", "savlon hw": "Savlon Handwash", "old brand": "Old Brand" });
   });
 });

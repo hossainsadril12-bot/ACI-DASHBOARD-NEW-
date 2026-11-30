@@ -17,6 +17,14 @@ export type ManualEntryData = {
   fy: { versionId: number | null; fyStart: number; rows: FyRow[] };
   billboard: { versionId: number | null; data: BillboardData };
   businesses: ManualBusiness[];
+  /** Every spelling the brand list matches (normName) to the official name it shows, hidden brands included. */
+  brandNames: Record<string, string>;
+};
+
+/** A stored brand as the editors show it: its official name when the list knows the spelling, else as stored. */
+export const brandLabel = (names: Record<string, string>, b: string): string => {
+  const k = normName(b);
+  return Object.hasOwn(names, k) ? names[k] : b;
 };
 
 export type AmountRead = { ok: true; value: number | null } | { ok: false };

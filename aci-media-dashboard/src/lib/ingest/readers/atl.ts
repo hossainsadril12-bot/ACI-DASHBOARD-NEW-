@@ -6,21 +6,22 @@ import type { Sheet, Workbook } from "../workbook";
 export type AtlRow = { b: string; grp: number; acd: number; ngrp: number; sp: number; sov: number; soe: number; reach: number; spots: number; cprp: number };
 export type AtlCategory = { name: string; biz: string; title: string; category: string; tg: string; pop: number; own: string[]; brands: string[]; months: Record<string, AtlRow[]> };
 
-/** [key, dashboard name, business, title pattern, own-brand pattern]: his ATLCATS. Only suggestions read it; the reader takes its category from the caller. */
+/** [key, dashboard name, business, title pattern, own-brand pattern]: his ATLCATS, each name the official one from his brand list
+ *  (brands.ts) where it has one. Only suggestions read it; the reader takes its category from the caller. */
 export const ATL_CATEGORIES: [string, string, string, RegExp, RegExp][] = [
   ["soap", "Savlon Soap", "Toiletries", /savlon soap/i, /^savlon soap/i],
-  ["septex", "Septex Antiseptic Bar", "Toiletries", /septex/i, /septex/i],
-  ["handwash", "Savlon Hand Wash", "Toiletries", /hand ?wash/i, /^savlon/i],
-  ["antiseptic", "Savlon Antiseptic Liquid", "Toiletries", /antiseptic/i, /^savlon/i],
+  ["septex", "Septex", "Toiletries", /septex/i, /septex/i],
+  ["handwash", "Savlon Handwash", "Toiletries", /hand ?wash/i, /^savlon/i],
+  ["antiseptic", "Savlon Liquid Antiseptic", "Toiletries", /antiseptic/i, /^savlon/i],
   ["babysoft", "Baby Soft", "Toiletries", /baby ?soft/i, /^baby soft/i],
   ["sbwipes", "Savlon Baby Wipes", "Toiletries", /savlon baby wipes/i, /^savlon/i],
   ["twipes", "Twinkle Baby Wipes", "Hygiene", /twinkle baby wipes/i, /^twinkle/i],
   ["freedom", "Freedom Sanitary Napkin", "Hygiene", /freedom/i, /^freedom/i],
   ["diaper", "Twinkle Baby Diaper", "Hygiene", /diaper/i, /twinkle/i],
   ["salt", "ACI Pure Salt", "Salt", /salt/i, /^aci pure salt/i],
-  ["mustard", "ACI Pure Mustard Oil", "Others", /mustard/i, /^aci pure mustard/i],
+  ["mustard", "Mustard Oil", "Others", /mustard/i, /^aci pure mustard/i],
   ["rice", "ACI Pure Fortified Rice", "Others", /rice/i, /^aci pure/i],
-  ["spice", "ACI Pure Spices", "Others", /spice|masala/i, /^aci pure/i],
+  ["spice", "Basic Spices", "Others", /spice|masala/i, /^aci pure/i],
 ];
 const MON3 = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const MAX_MONTH_GRP = 3000;

@@ -12,19 +12,19 @@ import type { BillboardData, BillboardRow } from "@/lib/ingest/readers/billboard
 import { formatTaka } from "@/lib/money";
 import { BillDialogForm } from "./bill-dialog";
 import {
-  ANY_MONTH, BILL_COLUMNS, DEFAULT_BILL_COLUMNS, billFilterActive, billsCaption, billsCount, billsToShow, parseBillColumns, readStoredColumns,
+  ANY_MONTH, BILL_COLUMNS, DEFAULT_BILL_COLUMNS, billFilterActive, brandLabel, billsCaption, billsCount, billsToShow, parseBillColumns, readStoredColumns,
   submitMonthOptions, toggleBillColumn, writeBillColumns, type BillColumn, type BillRange, type ManualBusiness,
 } from "./manual-drafts";
 
 const SELECT = "h-9 max-w-full min-w-0 rounded-lg border border-gray-300 bg-white px-2 text-sm";
 
 /** The cells the Columns menu can hide (view controls design 1.3). */
-const CELLS: Record<BillColumn, { right: boolean; cell: (r: BillboardRow) => ReactNode }> = {
+const CELLS: Record<BillColumn, { right: boolean; cell: (r: BillboardRow, brandNames: Record<string, string>) => ReactNode }> = {
   po: { right: false, cell: (r) => r.po },
   bill: { right: false, cell: (r) => r.bill },
   poa: { right: true, cell: (r) => formatTaka(r.poa) },
   ba: { right: true, cell: (r) => formatTaka(r.ba) },
-  b: { right: false, cell: (r) => r.b },
+  b: { right: false, cell: (r, brandNames) => brandLabel(brandNames, r.b) },
   loc: { right: false, cell: (r) => r.loc },
 };
 
@@ -62,8 +62,8 @@ function setColumns(columns: BillColumn[]): void {
 }
 
 /** OOH / billboard bills (design 3.3). Keyed by version id: after a save it remounts with the stored list. */
-export function BillboardEditor({ versionId, data, businesses, readOnly, query, onQuery, range, onRange }: {
-  versionId: number | null; data: BillboardData; businesses: ManualBusiness[]; readOnly: boolean; query: string; onQuery: (q: string) => void;
+export function BillboardEditor({ versionId, data, businesses, brandNames, readOnly, query, onQuery, range, onRange }: {
+  versionId: number | null; data: BillboardData; businesses: ManualBusiness[]; brandNames: Record<string, string>; readOnly: boolean; query: string; onQuery: (q: string) => void;
   range: BillRange; onRange: (r: BillRange) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
@@ -129,7 +129,7 @@ export function BillboardEditor({ versionId, data, businesses, readOnly, query, 
                 <TableCell className="text-right tabular-nums">{r.sl}</TableCell>
                 <TableCell className="font-medium">{r.v}</TableCell>
                 {visible.map((c) => (
-                  <TableCell key={c.key} className={CELLS[c.key].right ? "text-right tabular-nums" : undefined}>{CELLS[c.key].cell(r)}</TableCell>
+                  <TableCell key={c.key} className={CELLS[c.key].right ? "text-right tabular-nums" : undefined}>{CELLS[c.key].cell(r, brandNames)}</TableCell>
                 ))}
                 <TableCell>{r.status}</TableCell>
                 {!readOnly && (

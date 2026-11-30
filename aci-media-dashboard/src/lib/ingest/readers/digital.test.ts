@@ -173,6 +173,79 @@ describe("Digital platform split and filled-in content", () => {
   });
 });
 
+describe("Digital brand names: his Savlon rule is for names not on his brand list", () => {
+  const head = ["Brand", "Month", "Content Type", "Content Link", "Bid Type", "Reach", "Impressions", "Spent (USD)"];
+  const brands = (cells: string[]) => readDigital(openWorkbook(new Uint8Array(makeXlsx([
+    { name: "Meta", rows: [head, [], ...cells.map((b) => [b, "Jul'26", "Video", null, "CPV", 1, 10, 1])] }, { name: "YouTube", rows: [head] }, { name: "TikTok", rows: [head] },
+  ]))), { fileName: "d.xlsx", business: { slug: "toiletries", name: "Toiletries" }, now: NOW });
+  it("a Savlon brand on his list (or one of his short names) keeps the file's text, before any \" - \"", () => {
+    const cells = ["Savlon Handwash", "Savlon Hand Wash", "Savlon Liquid Antiseptic", "Savlon  Baby Wipes", "Savlon HW - Eid", "Savlon Soap"];
+    const r = brands(cells);
+    const want = ["Savlon Handwash", "Savlon Hand Wash", "Savlon Liquid Antiseptic", "Savlon Baby Wipes", "Savlon HW", "Savlon Soap"];
+    expect(r.data.dig.map((o) => o.b)).toEqual(want);
+    expect(r.data.raw.Meta.map((x) => x.r[0])).toEqual(want);
+    expect(digitalBrands(openWorkbook(new Uint8Array(makeXlsx([{ name: "Meta", rows: [head, [], ...cells.map((b) => [b])] }]))))).toEqual(want);
+  });
+  it("his other Savlon names (campaigns, bare Savlon) are still Savlon Soap; Savlon Men stays Savlon Men", () => {
+    const r = brands(["Savlon Relaunch - TV", "Savlon", "Savlon-Relaunch", "Savlon Relaunch (Retarget)", "Savlon Men"]);
+    expect(r.data.dig.map((o) => o.b)).toEqual(["Savlon Soap", "Savlon Soap", "Savlon Soap", "Savlon Soap", "Savlon Men"]);
+  });
+});
+
+describe.skipIf(!hasClientFiles)("Digital: his 3 real files, spend by brand", () => {
+  // Every brand cell text in his three files and the brand it is stored under, written out by hand from his sheets.
+  const BRAND_OF_CELL: Record<string, string> = {
+    "SkinZen": "SkinZen", "Skinzen": "SkinZen", "Shower Gel(SKinzen)": "SkinZen", "Savlon Men": "Savlon Men", "Baby Soft": "Baby Soft", "Leona": "Leona",
+    "Wonder": "Wonder", "Wonder Kitchen": "Wonder", "Septex": "Septex", "ACI Septex": "Septex", "Spetex": "Septex", "Shinex": "Shinex", "ACI Shinex": "Shinex",
+    "Neem": "Neem", "ACI Neem": "Neem", "ACI Neem Original": "Neem",
+    "Savlon": "Savlon Soap", "Savlon Relaunch": "Savlon Soap", "Savlon Relaunch - All Placement": "Savlon Soap", "Savlon Relaunch - TV": "Savlon Soap",
+    "Savlon Relaunch - Mobile": "Savlon Soap", "Savlon Relaunch | Bumper": "Savlon Soap", "Savlon Relaunch (Mobile & Tablet)": "Savlon Soap",
+    "Savlon Relaunch (Retarget)": "Savlon Soap", "Savlon Relaunch (TV Placement)": "Savlon Soap", "Savlon-Relaunch": "Savlon Soap",
+    "Freedom Sanitary Napkin": "Freedom Sanitary Napkin", "Twinkle Baby Diaper": "Twinkle Baby Diaper", "ACI Pure Salt": "ACI Pure Salt",
+  };
+  const BRANDS: Record<string, string[]> = {
+    Toiletries: ["Baby Soft", "Leona", "Neem", "Savlon Men", "Savlon Soap", "Septex", "Shinex", "SkinZen", "Wonder"],
+    Hygiene: ["Freedom Sanitary Napkin", "Twinkle Baby Diaper"],
+    Salt: ["ACI Pure Salt"],
+  };
+  /** His spend cells (Spent (USD) or Cost), by the brand cell above them, skipping Total rows, as his sheets lay them out. */
+  function hisSpend(file: string) {
+    const wb = open(clientFile(file));
+    const by: Record<string, number> = {};
+    for (const p of ["Meta", "YouTube", "TikTok"]) {
+      const ws = wb.sheet(p);
+      if (!ws) continue;
+      let sc = 0;
+      for (let c = 1; c <= ws.maxCol; c++) if (/^(spent \(usd\)|cost)$/i.test(String(ws.v(1, c) ?? "").trim())) { sc = c; break; }
+      let brand = "";
+      for (let r = 2; r <= ws.maxRow; r++) {
+        const a = String(ws.v(r, 1) ?? "").trim();
+        if (/^(grand )?total$/i.test(a)) continue;
+        if (a) brand = a;
+        const v = ws.v(r, sc);
+        if (typeof v === "number" && brand) by[brand] = (by[brand] ?? 0) + v;
+      }
+    }
+    return by;
+  }
+  it.each(FILES)("%s: brands, and spend per brand equal to his cells", (file, biz) => {
+    const his = hisSpend(file);
+    const want: Record<string, number> = {};
+    for (const [cell, sp] of Object.entries(his)) {
+      expect(BRAND_OF_CELL, `brand cell "${cell}"`).toHaveProperty([cell]);
+      want[BRAND_OF_CELL[cell]] = (want[BRAND_OF_CELL[cell]] ?? 0) + sp;
+    }
+    const r = readDigital(open(clientFile(file)), { fileName: file, business: { slug: biz.toLowerCase(), name: biz }, now: NOW });
+    const got: Record<string, number> = {};
+    for (const o of r.data.dig) got[o.b] = (got[o.b] ?? 0) + (o.spend ?? 0);
+    expect(Object.keys(got).sort()).toEqual(BRANDS[biz]);
+    expect(Object.keys(want).sort()).toEqual(BRANDS[biz]);
+    for (const b of BRANDS[biz]) expect(got[b], b).toBeCloseTo(want[b], 6);
+    const total = (o: Record<string, number>) => Object.values(o).reduce((a, x) => a + x, 0);
+    expect(total(got)).toBeCloseTo(total(his), 6);
+  });
+});
+
 describe("Digital read errors", () => {
   const sheet = (name: string, rows: unknown[][]) => ({ name, rows });
   const head = ["Brand", "Month", "Content Type", "Content Link", "Bid Type", "Reach", "Impressions", "Spent (USD)"];
