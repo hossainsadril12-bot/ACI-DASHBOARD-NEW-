@@ -2,6 +2,7 @@ import { DEFAULT_BILL_STATUSES, type BillboardData } from "@/lib/ingest/readers/
 import type { ChannelData } from "@/lib/ingest/readers/channel";
 import type { FyRow } from "@/lib/ingest/readers/fy";
 import { fyStartOf } from "@/lib/manual/rules";
+import { normName } from "@/lib/names-normal";
 import { getCatalog } from "@/store/catalog";
 import type { Store } from "@/store/client";
 import { getActiveData } from "@/store/datasets";
@@ -27,5 +28,6 @@ export async function loadManualEntry(store: Store, now: Date = new Date()): Pro
     businesses: catalog.businesses
       .filter((b) => !b.hidden)
       .map((b) => ({ slug: b.slug, name: b.name, brands: catalog.brands.filter((x) => x.businessSlug === b.slug && !x.hidden).map((x) => x.name) })),
+    brandNames: Object.fromEntries(catalog.brands.flatMap((b) => b.names.map((n) => [normName(n), b.name] as const))),
   };
 }

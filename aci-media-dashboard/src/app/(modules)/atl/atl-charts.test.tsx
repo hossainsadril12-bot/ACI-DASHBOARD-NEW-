@@ -1,12 +1,22 @@
 import { describe, expect, it } from "vitest";
+import { isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { GrpChart, SovChart, SovRanking } from "./atl-charts";
-import { longView, testView } from "./test-view";
+import { longView, testView, twoSpellingsView } from "./test-view";
 
 // The three detail charts only render atlView's series; these check the markup contract.
 
 const detail = (p: Parameters<typeof testView>[0] = {}) => testView(p).detail!;
 const unq = (s: string) => s.replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
+/** Every React key repeated among the siblings of one list, anywhere in an element tree (as React would warn). */
+function repeatedKeys(node: ReactNode, out: string[] = []): string[] {
+  if (Array.isArray(node)) {
+    const keys = node.filter(isValidElement).map((e) => e.key).filter((k): k is string => k != null);
+    keys.forEach((k, i) => { if (keys.indexOf(k) !== i) out.push(k); });
+    for (const n of node) repeatedKeys(n as ReactNode, out);
+  } else if (isValidElement(node)) repeatedKeys((node.props as { children?: ReactNode }).children, out);
+  return out;
+}
 
 describe("GrpChart", () => {
   it("one column per month for the focus, values above when 12 or fewer, sr-only text", () => {
@@ -109,6 +119,15 @@ describe("SovChart", () => {
     expect(box[1]).toMatch(/\[direction:rtl\]/);
     // the content is left to right and at least the box's width, so a short plot sits at the left
     expect(html.match(/<div class="([^"]*)"><svg/)![1].split(" ")).toEqual(expect.arrayContaining(["[direction:ltr]", "min-w-full", "w-max"]));
+  });
+
+  it("two spellings of one brand shown under one official name draw two lines with no repeated React key", () => {
+    const d = twoSpellingsView().detail!;
+    expect(d.sovLines.map((l) => l.name)).toEqual(["Two", "Lux", "Lux"]);
+    expect(repeatedKeys(SovChart({ detail: d }))).toEqual([]);
+    expect(repeatedKeys(SovRanking({ detail: d }))).toEqual([]);
+    const html = renderToStaticMarkup(<SovChart detail={d} />);
+    expect(html.match(/<polyline/g)).toHaveLength(3);
   });
 
   it("no months: nothing", () => {

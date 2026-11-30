@@ -4,7 +4,7 @@ import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
 import { formatBdt } from "@/lib/pages/channel";
 import {
-  BL, BILLING_NOTE, NO_UNBILLED, TABLE_EMPTY, VENDOR_EMPTY, billingFys, billingHref, billingOverview, fyLabel, fyOptions, overviewCards, overviewChartTitle,
+  BL, BILLING_NOTE, NO_UNBILLED, TABLE_EMPTY, VENDOR_EMPTY, billingFys, chartColumnText, billingHref, billingOverview, fyLabel, fyOptions, overviewCards, overviewChartTitle,
   parseBillingParams, statementCell, vendorCards, vendorStatement, type BillingParams,
 } from "./billing";
 
@@ -190,16 +190,23 @@ describe("billingOverview: Business filter", () => {
 });
 
 describe("billingOverview: charts", () => {
-  it("one FY: 12 months Jul to Jun, PO value with its billed and unbilled parts", () => {
+  it("one FY: Jul to the last month with lines, PO value with its billed and unbilled parts; no month after it", () => {
     const v = overview();
     expect(v.chart.title).toBe("Billed vs unbilled by month · FY 2026-27");
-    expect(v.chart.columns.map((c) => c.label)).toEqual(["Jul'26", "Aug'26", "Sep'26", "Oct'26", "Nov'26", "Dec'26", "Jan'27", "Feb'27", "Mar'27", "Apr'27", "May'27", "Jun'27"]);
-    expect(v.chart.columns.slice(0, 3)).toEqual([
-      { label: "Jul'26", po: mnOf(2_000_000), billed: mnOf(2_000_000), unbilled: 0, total: mnOf(2_000_000), poNote: "PO value 2.00 BDT Mn" },
-      { label: "Aug'26", po: mnOf(1_500_000), billed: mnOf(1_100_000), unbilled: mnOf(400_000), total: mnOf(1_500_000), poNote: "PO value 1.50 BDT Mn" },
-      { label: "Sep'26", po: mnOf(3_000_000), billed: mnOf(1_000_000), unbilled: mnOf(1_900_000), total: mnOf(2_900_000), poNote: "PO value 3.00 BDT Mn" },
+    expect(v.chart.columns).toEqual([
+      { label: "Jul'26", lines: 1, po: mnOf(2_000_000), billed: mnOf(2_000_000), unbilled: 0, total: mnOf(2_000_000), poNote: "PO value 2.00 BDT Mn" },
+      { label: "Aug'26", lines: 2, po: mnOf(1_500_000), billed: mnOf(1_100_000), unbilled: mnOf(400_000), total: mnOf(1_500_000), poNote: "PO value 1.50 BDT Mn" },
+      { label: "Sep'26", lines: 1, po: mnOf(3_000_000), billed: mnOf(1_000_000), unbilled: mnOf(1_900_000), total: mnOf(2_900_000), poNote: "PO value 3.00 BDT Mn" },
     ]);
-    expect(v.chart.columns[3]).toEqual({ label: "Oct'26", po: 0, billed: 0, unbilled: 0, total: 0, poNote: "PO value 0.00 BDT Mn" });
+  });
+  it("one FY: an earlier month without lines stays, and its tooltip and screen-reader text say No lines", () => {
+    const v = overview({ fy: 2025 });
+    expect(v.chart.columns.map((c) => [c.label, c.lines])).toEqual([["Jul'25", 0], ["Aug'25", 0], ["Sep'25", 0], ["Oct'25", 0], ["Nov'25", 0], ["Dec'25", 1]]);
+    expect(chartColumnText(v.chart.columns[0])).toBe("Jul'25 · No lines");
+    expect(chartColumnText(v.chart.columns[5])).toBe("Dec'25 · Billed 0.80 · Unbilled 0.00 · Total 0.80 BDT Mn · PO value 0.80 BDT Mn");
+    const gap = overview({}, { bl: BLINES.filter((l) => l[BL.MONTH] !== "2026-08") }).chart.columns;
+    expect(gap.map((c) => [c.label, c.lines])).toEqual([["Jul'26", 1], ["Aug'26", 0], ["Sep'26", 1]]);
+    expect(chartColumnText(gap[1])).toBe("Aug'26 · No lines");
   });
   it("stacks his Billed and Unbilled cells: the label above is their sum, not the PO value, which goes in the note", () => {
     // Sep'26: his Unbilled cell (1,900,000) is not PO minus Bill (2,000,000), so the column is 2.9, the PO value 3.0.
@@ -212,8 +219,8 @@ describe("billingOverview: charts", () => {
     const v = overview({ fy: "all" });
     expect(v.chart.title).toBe("Billed vs unbilled by financial year");
     expect(v.chart.columns).toEqual([
-      { label: "FY 2025-26", po: mnOf(800_000), billed: mnOf(800_000), unbilled: 0, total: mnOf(800_000), poNote: "PO value 0.80 BDT Mn" },
-      { label: "FY 2026-27", po: mnOf(6_500_000), billed: mnOf(4_100_000), unbilled: mnOf(2_300_000), total: mnOf(6_400_000), poNote: "PO value 6.50 BDT Mn" },
+      { label: "FY 2025-26", lines: 1, po: mnOf(800_000), billed: mnOf(800_000), unbilled: 0, total: mnOf(800_000), poNote: "PO value 0.80 BDT Mn" },
+      { label: "FY 2026-27", lines: 4, po: mnOf(6_500_000), billed: mnOf(4_100_000), unbilled: mnOf(2_300_000), total: mnOf(6_400_000), poNote: "PO value 6.50 BDT Mn" },
     ]);
     expect(v.cards.unbilled).toBe(mnOf(2_400_000)); // Gamma's 100,000 is in the card
   });

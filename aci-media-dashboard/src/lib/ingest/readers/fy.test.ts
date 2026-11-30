@@ -28,6 +28,34 @@ describe.skipIf(!hasClientFiles)("FY spend: the real file", () => {
     expect(r.label).toBe("FY spend, FY 2026-27");
   });
 });
+describe("FY spend: the FY of a sheet whose name holds none", () => {
+  const rows = [["t"], ["Brand", "Media", "July'26"], ["Savlon Soap", "TV", 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, null, 5], ["Total"], ["Grand Total"]];
+  const book = (sheet: string) => open(makeXlsx([{ name: sheet, rows }]));
+  const NOW = new Date("2026-11-30T06:00:00Z"); // FY 2026-27 in Dhaka
+  it("uses the sheet name's FY when it has one, without a note, whatever the file name says", () => {
+    const r = readFy(book("2025-26 Final Report"), { fileName: "Spend FY 26-27.xlsx", now: NOW });
+    expect([r.label, r.months]).toEqual(["FY spend, FY 2025-26", ["2025-07", "2026-02"]]);
+    expect(r.warnings.filter((w) => w.startsWith("Months read"))).toEqual([]);
+  });
+  it.each([
+    ["Spend_Report_2027-28_V4.xlsx", 2027], ["spend 27-28.xlsx", 2027], ["Media FY28-29.xlsx", 2028], ["FY 2025-2026 spend.xlsx", 2025],
+  ])("else the file name's FY: %s", (fileName, fy) => {
+    const r = readFy(book("Final Report"), { fileName, now: NOW });
+    const name = `${fy}-${String((fy + 1) % 100).padStart(2, "0")}`;
+    expect(r.label).toBe(`FY spend, FY ${name}`);
+    expect(r.months).toEqual([`${fy}-07`, `${fy + 1}-02`]);
+    expect(r.warnings).toContain(`Months read as FY ${name} (from the file name)`);
+  });
+  it("else today's FY, and says so", () => {
+    for (const fileName of ["spend.xlsx", "Report 10-11.xlsx", "Report 26-28.xlsx"]) {
+      const r = readFy(book("Final Report"), { fileName, now: NOW });
+      expect(r.label, fileName).toBe("FY spend, FY 2026-27");
+      expect(r.months, fileName).toEqual(["2026-07", "2027-02"]);
+      expect(r.warnings, fileName).toContain("Months read as FY 2026-27 (from today's date)");
+    }
+  });
+});
+
 describe("FY spend read errors", () => {
   it("needs the header row", () => {
     expect(() => readFy(open(makeXlsx([{ name: "2026-27 Final Report", rows: [["title"], ["nothing"]] }])))).toThrow(/header row/);

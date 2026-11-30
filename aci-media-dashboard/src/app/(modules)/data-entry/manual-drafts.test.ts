@@ -3,7 +3,7 @@ import type { BillboardRow } from "@/lib/ingest/readers/billboard";
 import { BAD_AMOUNT, VENDOR_REQUIRED } from "@/lib/manual/rules";
 import {
   ANY_MONTH, ANY_RANGE, BILL_COLUMNS, BILL_COLUMNS_KEY, CHANNEL_TABS, DEFAULT_BILL_COLUMNS, NEW_BRAND, QUARTER_TABS, addChannelRow, addFyBrand,
-  amountText, billFilterActive, billForm, billInput, billMatches, billsCaption, billsCount, billsToShow, brandChoices, brandToAdd, channelDraft,
+  amountText, billFilterActive, brandLabel, billForm, billInput, billMatches, billsCaption, billsCount, billsToShow, brandChoices, brandToAdd, channelDraft,
   channelInput, defaultQuarter, fyBrandGroups, fyDraft, fyInput, fyTable, inBillRange, isDirty, newBillForm, parseBillColumns, quarterMonths,
   readAmount, readStoredColumns, removeChannelRow, setChannelAmount, setChannelName, setFyAmount, submitMonthOptions, toggleBillColumn,
   withCurrent, writeBillColumns,
@@ -273,5 +273,18 @@ describe("view controls", () => {
     expect(writeBillColumns(blocked, ["b"])).toBe(false);
     expect(readStoredColumns(null)).toBeNull();
     expect(writeBillColumns(null, ["b"])).toBe(false);
+  });
+});
+
+describe("brand names shown in the editors", () => {
+  const names = { "savlon hw": "Savlon Handwash", "savlon handwash": "Savlon Handwash" };
+  it("shows the official name for a stored spelling the list knows, whatever its case or spacing", () => {
+    expect(brandLabel(names, "Savlon HW")).toBe("Savlon Handwash");
+    expect(brandLabel(names, "  savlon   hw ")).toBe("Savlon Handwash");
+  });
+  it("shows a name the list does not know as stored", () => {
+    expect(brandLabel(names, "Lux")).toBe("Lux");
+    expect(brandLabel(names, "constructor")).toBe("constructor");
+    expect(brandLabel({}, "Savlon HW")).toBe("Savlon HW");
   });
 });

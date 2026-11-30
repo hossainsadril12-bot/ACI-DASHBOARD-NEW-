@@ -15,6 +15,11 @@ function hisContext(wb: Workbook): ReaderContext {
   return { fileName: "x.xlsx", atlCategory: { slug: c[0], name: c[1], business: c[2], ownBrands: suggestOwnBrands(title, atlBrands(wb)) } };
 }
 
+const OFFICIAL_CATEGORY: Record<string, string> = {
+  "Septex Antiseptic Bar": "Septex", "Savlon Hand Wash": "Savlon Handwash", "Savlon Antiseptic Liquid": "Savlon Liquid Antiseptic",
+  "ACI Pure Mustard Oil": "Mustard Oil", "ACI Pure Spices": "Basic Spices",
+};
+
 describe.skipIf(!hasClientFiles)("ATL: all 13 real files match his built-in data", () => {
   const key = hasClientFiles ? answerKey<{ cats: Record<string, AtlCategory & { src?: unknown }> }>("atl.json") : { cats: {} };
   const files = hasClientFiles ? clientFiles().filter((f) => f.rel.startsWith("atl/")) : [];
@@ -28,6 +33,8 @@ describe.skipIf(!hasClientFiles)("ATL: all 13 real files match his built-in data
     const catKey = r.datasetKey.replace(/^atl:/, "");
     const want = { ...key.cats[catKey] };
     delete want.src;
+    // His ATLCATS names, renamed on purpose to the official names on his own brand list (p3-19).
+    want.name = OFFICIAL_CATEGORY[want.name] ?? want.name;
     expect(r.data).toEqual(want);
     expect(r.type).toBe("atl");
     expect(r.label).toMatch(new RegExp(`^ATL, ${want.name}, \\w{3}'\\d{2} to \\w{3}'\\d{2}$`));

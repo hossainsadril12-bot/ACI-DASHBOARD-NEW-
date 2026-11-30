@@ -250,6 +250,11 @@ export function calendarView(input: CalendarInput): CalendarView {
 
   // Sheet: one uploaded month or FY to date, every brand listed, the Business filter only (never the media toggles).
   const latest = upIdx.length ? monthKeys[upIdx[upIdx.length - 1]] : null;
+  /** The month's notes, the TV count chips named by their official brand name (else as written). */
+  const notesOf = (m: string) => {
+    const n = parseNotes(byKey.get(m)!.notes);
+    return { ...n, tvByBrand: n.tvByBrand.map((x) => ({ brand: brandOf(x.brand)?.name ?? x.brand, count: x.count })) };
+  };
   const choice = params.sheet === "fytd" ? "fytd" : params.sheet && byKey.has(params.sheet) && monthKeys.includes(params.sheet) ? params.sheet : latest ?? "fytd";
   const range = upIdx.length ? ` (${upIdx.length > 1 ? `${monthLabels[upIdx[0]]} to ` : ""}${monthLabels[upIdx[upIdx.length - 1]]})` : "";
   const ci = choice === "fytd" ? -1 : monthKeys.indexOf(choice);
@@ -275,7 +280,7 @@ export function calendarView(input: CalendarInput): CalendarView {
       title: choice === "fytd" ? `FY ${fyName(fyStart)} to date${range}` : formatMonth(choice),
       groups: sheetGroups,
       grand: addUp(sheetGroups.map((g) => g.total.v)),
-      notes: ci >= 0 ? parseNotes(byKey.get(choice)!.notes) : null,
+      notes: ci >= 0 ? notesOf(choice) : null,
       notesLabel: ci >= 0 ? monthLabels[ci] : null,
     },
     chart,

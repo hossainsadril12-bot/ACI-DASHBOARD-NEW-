@@ -25,6 +25,9 @@ export const BALIAS: Readonly<Record<string, string>> = {
 /** His fullB: the official name for a brand, or the tidied name when it has no alias. */
 export const fullB = (s: string): string => { const t = s.replace(/\s+/g, " ").trim(); const k = t.toLowerCase(); return Object.hasOwn(BALIAS, k) ? BALIAS[k] : t; };
 
+/** True when a name is on his brand list or is one of his short names for one (his BALIAS), whatever its case or spacing. */
+export const isBrandName = (s: string): boolean => Object.hasOwn(BALIAS, s.replace(/\s+/g, " ").trim().toLowerCase());
+
 const BUSINESS_OF = new Map(Object.entries(BRANDLIST).flatMap(([biz, bs]) => bs.map((b) => [b.toLowerCase(), biz] as const)));
 
 /** His BRANDLIST business for a brand name (via his BALIAS / fullB), or null when unknown. */

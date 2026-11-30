@@ -3,7 +3,7 @@ import { TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/tab
 import { barScale } from "@/lib/pages/channel";
 import { formatMn } from "@/lib/pages/fy-spend";
 import {
-  BILLING_NOTE, NO_UNBILLED, TABLE_EMPTY, mnNum, overviewCards, type ChartColumn, type GroupRow, type OverviewView,
+  BILLING_NOTE, NO_UNBILLED, TABLE_EMPTY, chartColumnText, mnNum, overviewCards, type GroupRow, type OverviewView,
 } from "@/lib/pages/billing";
 import { cn } from "@/lib/utils";
 import { BILLED_BG, BillingCards, Head, PctCell, RIGHT, ScrollTable, UNBILLED_BG } from "../billing-parts";
@@ -14,8 +14,6 @@ import { BILLED_BG, BillingCards, Head, PctCell, RIGHT, ScrollTable, UNBILLED_BG
 /** A part's share of its column, 0 to 100%. `whole` adds the parts floored at 0, so a negative Unbilled (his sheet
  *  has some) never pushes the billed part past its column. */
 const share = (part: number, whole: number) => (whole > 0 ? Math.min(100, (Math.max(0, part) / whole) * 100) : 0);
-const columnText = (c: ChartColumn) =>
-  `${c.label} · Billed ${mnNum(c.billed)} · Unbilled ${mnNum(c.unbilled)} · Total ${formatMn(c.total)} · ${c.poNote}`;
 
 /** Stacked columns: his Billed below, his Unbilled on top, their sum above; the PO value in the tooltip. */
 function BilledChart({ view }: { view: OverviewView }) {
@@ -39,7 +37,7 @@ function BilledChart({ view }: { view: OverviewView }) {
               {columns.map((c, i) => {
                 const parts = Math.max(0, c.billed) + Math.max(0, c.unbilled);
                 return (
-                  <div key={c.label} data-testid="bo-column" title={columnText(c)} className="flex min-w-12 flex-1 flex-col items-center gap-2">
+                  <div key={c.label} data-testid="bo-column" title={chartColumnText(c)} className="flex min-w-12 flex-1 flex-col items-center gap-2">
                     <div className="relative h-[200px] w-full max-w-12" aria-hidden>
                       <div className="absolute inset-x-0 bottom-0 flex flex-col-reverse" style={{ height: `${heights[i]}%` }}>
                         {c.total > 0 && (
@@ -53,7 +51,7 @@ function BilledChart({ view }: { view: OverviewView }) {
                     </div>
                     <span className="text-xs whitespace-nowrap text-gray-500" aria-hidden>{c.label}</span>
                     {/* The drawn column is hidden from screen readers, which read this line instead. */}
-                    <span className="sr-only">{columnText(c)}</span>
+                    <span className="sr-only">{chartColumnText(c)}</span>
                   </div>
                 );
               })}

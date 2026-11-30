@@ -1,6 +1,6 @@
 import { monthLabel, pad2, round, xstr } from "../cells";
 import { ReadError, type ReadResult } from "../read-result";
-import type { Workbook } from "../workbook";
+import type { Sheet, Workbook } from "../workbook";
 
 /** Line-by-line port of his parseChannel (template.html 618-623). Spend is in whole BDT. */
 
@@ -23,6 +23,16 @@ export function channelSummary(data: ChannelData): string {
 export const channelLabel = (months: string[]): string =>
   months.length ? `Channel Cost, ${monthLabel(months[0])} to ${monthLabel(months[months.length - 1])}` : "Channel Cost";
 
+/** A header cell as "YYYY-MM": a real Excel date (as the ATL reader reads one), or text like "July'26"; else null. */
+function headerMonth(ws: Sheet, r: number, c: number): string | null {
+  const cell = ws.cell(r, c);
+  if (cell.date) return `${cell.date.getUTCFullYear()}-${pad2(cell.date.getUTCMonth() + 1)}`;
+  const mm = xstr(cell.v).match(MON_LABEL);
+  const mon = mm ? MON_NUM[mm[1].toLowerCase()] : undefined;
+  if (!mm || !mon) return null;
+  return `${mm[2].length === 2 ? 2000 + Number(mm[2]) : Number(mm[2])}-${pad2(mon)}`;
+}
+
 export function readChannel(wb: Workbook): ReadResult<ChannelData> {
   const out = {} as ChannelData;
   const warn: string[] = [];
@@ -42,26 +52,20 @@ export function readChannel(wb: Workbook): ReadResult<ChannelData> {
     }
     out[key] = { rows, notes };
     if (!headers.length || key === "elec") {
-      // The real file has the month labels in row 2 (row 1 is blank); synthetic files may use row 1.
-      for (const hr of [1, 2]) {
-        const h: (string | null)[] = [];
-        for (let c = 3; c <= 14; c++) h.push(xstr(ws.v(hr, c)) || null);
-        headers[0] = h;
-        if (h.some((x) => x && MON_LABEL.test(x))) break;
-      }
+      // The real file has the month labels in row 2 (row 1 is blank); synthetic files may use row 1. The row with the
+      // most month cells wins (row 2 on a tie), so a stray date in row 1 cannot beat his row 2 labels.
+      const [r1, r2] = [1, 2].map((hr) => Array.from({ length: 12 }, (_, i) => headerMonth(ws, hr, i + 3)));
+      const count = (h: (string | null)[]) => h.filter(Boolean).length;
+      headers[0] = count(r1) > count(r2) ? r1 : r2;
     }
   }
   if (!out.elec.rows.length && !out.dig.rows.length && !out.press.rows.length) throw new ReadError("None of the Electronic, Digital or Press & Radio sheets had rows.");
 
-  // Months: parse the header labels (columns 3-14), keep those with any non-zero value in any sheet.
+  // Months: the header months (columns 3-14), kept when any sheet has a non-zero value in that column.
   const allRows = [...out.elec.rows, ...out.dig.rows, ...out.press.rows];
   const months: string[] = [];
-  (headers[0] ?? []).forEach((label, i) => {
-    const mm = label?.match(MON_LABEL);
-    const mon = mm ? MON_NUM[mm[1].toLowerCase()] : undefined;
-    if (!mm || !mon || !allRows.some((r) => r.m[i])) return;
-    const y = mm[2].length === 2 ? 2000 + Number(mm[2]) : Number(mm[2]);
-    months.push(`${y}-${pad2(mon)}`);
+  (headers[0] ?? []).forEach((m, i) => {
+    if (m && allRows.some((r) => r.m[i])) months.push(m);
   });
   months.sort();
   const rowCount = allRows.length;

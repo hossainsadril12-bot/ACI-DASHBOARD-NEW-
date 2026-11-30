@@ -54,3 +54,15 @@ export function longView(n: number, grp = 10) {
     catalog: { ...CATALOG, atl: [entry("long", "Long", "toiletries", ["Us"])] }, business: null, params: P(),
   });
 }
+
+/** A category where two spellings in his file ("Lux", "LUX Soap") are one official brand, both on air. */
+export function twoSpellingsView() {
+  const months = {
+    "2026-09": [row("Us", { grp: 10, ngrp: 10, sov: 0.5, sp: 3 }), row("Lux", { grp: 5, ngrp: 5, sov: 0.25, sp: 2 }), row("LUX Soap", { grp: 5, ngrp: 5, sov: 0.25, sp: 1 })],
+  };
+  const brandOf = (name: string) => (/^lux\b/i.test(name.trim()) ? { name: "Lux" } : CATALOG.brandOf(name));
+  return atlView({
+    sources: [{ slug: "two", data: cat("Two", ["Us"], ["Us", "Lux", "LUX Soap"], months), fileName: null }],
+    catalog: { ...CATALOG, atl: [entry("two", "Two", "toiletries", ["Us"])], brandOf }, business: null, params: P(),
+  });
+}

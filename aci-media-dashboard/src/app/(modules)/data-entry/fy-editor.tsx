@@ -11,7 +11,7 @@ import { fyMonthLabels, fyName } from "@/lib/manual/rules";
 import { saveFyAction } from "./actions";
 import { AddBrandDialog } from "./add-brand-dialog";
 import {
-  addFyBrand, fyBrandGroups, fyBrandKey, fyDraft, fyInput, fyTable, isDirty, quarterMonths, setFyAmount, type ManualBusiness, type Quarter,
+  addFyBrand, brandLabel, fyBrandGroups, fyBrandKey, fyDraft, fyInput, fyTable, isDirty, quarterMonths, setFyAmount, type ManualBusiness, type Quarter,
 } from "./manual-drafts";
 import { QuarterButtons } from "./quarter-buttons";
 import { SaveBar } from "./save-bar";
@@ -22,8 +22,8 @@ const SELECT = "h-9 max-w-full min-w-0 rounded-lg border border-gray-300 bg-whit
  * FY media spend (design 3.2). Edits to several brands stay in one draft until Save & publish or Discard changes.
  * The quarter only picks which month columns show: Last FY always shows, and the save always sends all 12 months.
  */
-export function FyEditor({ versionId, fyStart, rows, businesses, readOnly, brand, onBrand, quarter, onQuarter }: {
-  versionId: number | null; fyStart: number; rows: FyRow[]; businesses: ManualBusiness[]; readOnly: boolean;
+export function FyEditor({ versionId, fyStart, rows, businesses, brandNames, readOnly, brand, onBrand, quarter, onQuarter }: {
+  versionId: number | null; fyStart: number; rows: FyRow[]; businesses: ManualBusiness[]; brandNames: Record<string, string>; readOnly: boolean;
   brand: string | null; onBrand: (key: string) => void; quarter: Quarter; onQuarter: (q: Quarter) => void;
 }) {
   const [initial] = useState(() => fyDraft(rows));
@@ -58,7 +58,7 @@ export function FyEditor({ versionId, fyStart, rows, businesses, readOnly, brand
             <select aria-label="FY brand" className={SELECT} value={selected ? fyBrandKey(selected) : ""} onChange={(e) => onBrand(e.target.value)}>
               {groups.map((g) => (
                 <optgroup key={g.biz} label={g.biz}>
-                  {g.brands.map((x) => <option key={fyBrandKey(x)} value={fyBrandKey(x)}>{x.b}</option>)}
+                  {g.brands.map((x) => <option key={fyBrandKey(x)} value={fyBrandKey(x)}>{brandLabel(brandNames, x.b)}</option>)}
                 </optgroup>
               ))}
             </select>
@@ -67,7 +67,7 @@ export function FyEditor({ versionId, fyStart, rows, businesses, readOnly, brand
         </div>
         {selected && <QuarterButtons value={quarter} onChange={onQuarter} />}
         <div>
-          <CardTitle>{selected ? `FY media spend · ${selected.b}` : "FY media spend"}</CardTitle>
+          <CardTitle>{selected ? `FY media spend · ${brandLabel(brandNames, selected.b)}` : "FY media spend"}</CardTitle>
           {selected && <p className="text-sm text-gray-500">{`BDT Mn · ${selected.biz} · FY ${fyName(fyStart)} months Jul to Jun, plus the last FY total`}</p>}
         </div>
       </CardHeader>

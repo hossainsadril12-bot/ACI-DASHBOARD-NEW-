@@ -31,6 +31,27 @@ describe("Channel Cost read errors", () => {
     expect(r.warnings).toEqual(expect.arrayContaining(['No "Digital" sheet', 'No "Press & Radio" sheet']));
     expect(r.data.elec.notes).toEqual([["ATN Bangla", 300, 999]]);
   });
+  it("reads header months stored as real Excel dates, in row 1 or row 2", () => {
+    const d = (y: number, m: number) => new Date(Date.UTC(y, m - 1, 1));
+    const dates = [d(2026, 7), d(2026, 8), d(2026, 9), d(2026, 10), d(2026, 11), d(2026, 12), d(2027, 1), d(2027, 2), d(2027, 3), d(2027, 4), d(2027, 5), d(2027, 6), "Total"];
+    const row = [1, "ATN Bangla", 100, 0, 0, 0, 0, 0, 0, 200, 0, 0, 0, 0, 300];
+    for (const rows of [[["SL", "Channel Name", ...dates], [], row], [[], [null, null, ...dates], row]]) {
+      const r = readChannel(open(makeXlsx([{ name: "Electronic", rows }])));
+      expect(r.months).toEqual(["2026-07", "2027-02"]);
+      expect(r.label).toBe("Channel Cost, Jul'26 to Feb'27");
+    }
+  });
+  it("takes the header row with the most month cells, so a stray date in row 1 cannot beat the labels in row 2", () => {
+    const labels = ["July'26", "Aug'26", "Sep'26", "Oct'26", "Nov'26", "Dec'26", "Jan'27", "Feb'27", "Mar'27", "Apr'27", "May'27", "Jun'27", "Total"];
+    const stray = [null, null, new Date(Date.UTC(2025, 0, 15))];
+    const row = [1, "ATN Bangla", 100, 0, 0, 0, 0, 0, 0, 200, 0, 0, 0, 0, 300];
+    const r = readChannel(open(makeXlsx([{ name: "Electronic", rows: [stray, [null, null, ...labels], row] }])));
+    expect(r.months).toEqual(["2026-07", "2027-02"]);
+    expect(r.label).toBe("Channel Cost, Jul'26 to Feb'27");
+    // a full row 1 still wins over a row 2 with fewer month cells
+    const r1 = readChannel(open(makeXlsx([{ name: "Electronic", rows: [["SL", "Channel Name", ...labels], [null, null, "Jan'25"], row] }])));
+    expect(r1.months).toEqual(["2026-07", "2027-02"]);
+  });
   it("builds its label and summary with the shared builders", () => {
     const months = ["July'26", "Aug'26", "Sep'26", "Oct'26", "Nov'26", "Dec'26", "Jan'27", "Feb'27", "Mar'27", "Apr'27", "May'27", "Jun'27", "Total"];
     const b = makeXlsx([{ name: "Electronic", rows: [["SL", "Channel Name", ...months], [], [1, "ATN Bangla", 1500000, 200, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1500200]] }]);

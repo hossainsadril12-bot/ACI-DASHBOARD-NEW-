@@ -21,7 +21,7 @@ describe("UPLOAD_CARDS", () => {
   });
   it("says which file each card expects and which pages it updates", () => {
     expect(UPLOAD_CARDS.map((c) => c.fileText)).toEqual([
-      "2026 Dash Board files, one per TV category.",
+      "Dash Board files, one per TV category.",
       "Digital file with Meta, YouTube and TikTok sheets.",
       "CB Media Spent Report.",
       "Channel Cost file.",
