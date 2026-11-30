@@ -35,19 +35,19 @@ export function StatCard({
 }: { label: string; value: ReactNode; note?: ReactNode; href?: string; tone?: StatTone; active?: boolean; testId?: string; trend?: number[] }) {
   const body = (
     <>
-      <p className="flex items-center gap-2 text-sm text-gray-600">
+      <p className="flex items-center gap-2 text-sm text-gray-600 dark:text-muted-foreground">
         <span className={cn("size-2 rounded-[2px]", TONE[tone].dot)} aria-hidden />
         {label}
       </p>
       <div className="mt-2 flex items-end justify-between gap-2">
-        <p className="text-2xl leading-none font-semibold tracking-tight text-gray-900 tabular-nums md:text-[28px]">{value}</p>
+        <p className="text-2xl leading-none font-semibold tracking-tight text-foreground tabular-nums md:text-[28px]">{value}</p>
         {trend && <Sparkline values={trend} className={TONE[tone].line} />}
       </div>
-      {note && <p className="mt-2 truncate text-xs text-gray-500 tabular-nums">{note}</p>}
+      {note && <p className="mt-2 truncate text-xs text-muted-foreground tabular-nums">{note}</p>}
     </>
   );
   // A size container, so UnitValue sizes by this card's width rather than the screen's.
-  const base = cn("@container block rounded-lg border border-gray-200 bg-white p-4 md:p-5", active && "border-primary ring-1 ring-primary");
+  const base = cn("@container block rounded-lg border border-border bg-card p-4 md:p-5", active && "border-primary ring-1 ring-primary");
   return href ? (
     <Link href={href} data-testid={testId} className={cn(base, "transition-[border-color,box-shadow] hover:border-primary/50 hover:shadow-md")}>{body}</Link>
   ) : (
@@ -82,7 +82,7 @@ export function UnitValue({ value, unit }: { value: string; unit: string | null 
   return (
     <span className={`text-xl ${nowrap} ${figure}`}>
       {unit ? `${value} ` : value}
-      {unit && <span className={`text-sm font-medium whitespace-nowrap text-gray-500 ${size.unit}`}>{unit}</span>}
+      {unit && <span className={`text-sm font-medium whitespace-nowrap text-muted-foreground ${size.unit}`}>{unit}</span>}
     </span>
   );
 }
@@ -93,7 +93,7 @@ export function FigureValue({ value, unit }: { value: string; unit?: string }) {
   return unit ? (
     <>
       {`${value} `}
-      <span className="text-xs font-medium whitespace-nowrap text-gray-500">{unit}</span>
+      <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">{unit}</span>
     </>
   ) : (
     value

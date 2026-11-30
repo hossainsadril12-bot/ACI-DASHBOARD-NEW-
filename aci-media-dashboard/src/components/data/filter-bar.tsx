@@ -3,8 +3,8 @@
 import { CalendarDays, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-const field = "flex h-9 items-center gap-2 rounded-full border border-gray-200 bg-white pr-1 pl-3 text-sm text-gray-500 shadow-xs focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20";
-const control = "h-8 border-0 bg-transparent pr-2 text-sm text-gray-900 outline-none";
+const field = "flex h-9 items-center gap-2 rounded-full border border-border bg-card pr-1 pl-3 text-sm text-muted-foreground shadow-xs focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20";
+const control = "h-8 border-0 bg-transparent pr-2 text-sm text-foreground outline-none";
 
 /**
  * Wix-style filter pills: month and brand. A change applies at once (no forgotten Apply click),

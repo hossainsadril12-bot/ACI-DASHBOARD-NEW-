@@ -9,7 +9,7 @@ describe("UnitValue", () => {
     const html = renderToStaticMarkup(<UnitValue value="1,814.46" unit="BDT Mn" />);
     expect(text(html)).toBe("1,814.46 BDT Mn");
     const unit = html.match(/<span class="([^"]*)">BDT Mn<\/span>/)![1].split(" ");
-    expect(unit).toEqual(expect.arrayContaining(["text-sm", "font-medium", "text-gray-500", "whitespace-nowrap"]));
+    expect(unit).toEqual(expect.arrayContaining(["text-sm", "font-medium", "text-muted-foreground", "whitespace-nowrap"]));
   });
 
   it("sizes by the card's width, not the screen's: smaller figure in a narrow card, one line once the card is wide enough", () => {
