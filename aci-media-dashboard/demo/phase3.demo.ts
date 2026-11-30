@@ -143,7 +143,8 @@ const failText = (e: unknown) => {
   const lines = msg.split("\n").map((l) => l.trim()).filter(Boolean);
   const exp = lines.find((l) => /^Expected( string| pattern| value)?:/.test(l))?.replace(/^Expected[^:]*:\s*/, "");
   const got = lines.find((l) => /^Received( string| value)?:/.test(l))?.replace(/^Received[^:]*:\s*/, "");
-  const what = lines[0].length > 160 ? `${lines[0].slice(0, 160)}…` : lines[0];
+  const first = lines[0] ?? "failed";
+  const what = first.length > 160 ? `${first.slice(0, 160)}…` : first;
   return exp ? `${what} · Expected ${exp} here, saw ${got ?? "nothing"}` : what;
 };
 
@@ -478,7 +479,7 @@ test("Phase 3 live demo: from an empty store, every Phase 3 page, as the admin a
       await print().click();
       await expect(page).toHaveURL(/[?&]media=/);
       await expect(print()).toHaveAttribute("aria-pressed", "false");
-      await caption(page, "Print switched off: the Print lanes leave the Gantt");
+      await caption(page, "Print switched off: its toggle shows off, and the page link keeps the choice");
       await print().click();
       await expect(print()).toHaveAttribute("aria-pressed", "true");
       await caption(page, "Print switched back on");
@@ -537,7 +538,7 @@ test("Phase 3 live demo: from an empty store, every Phase 3 page, as the admin a
       await expect(page).toHaveURL(new RegExp(`[?&]cat=${slug}(&|#|$)`));
       const detail = tid(page, "atl-detail");
       await expect(detail.getByText(`${atl.soapTitle} · TV competitive monitoring`, { exact: true })).toBeVisible();
-      await caption(page, `A click on ${atl.soapTitle} opens its detail: GRP, share of voice and the competitive set`);
+      await caption(page, `A click on ${atl.soapTitle} opens its TV competitive monitoring detail`);
       await detail.getByLabel("Detail month").selectOption(atl.prev);
       await detail.getByRole("button", { name: "Show detail", exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`[?&]cmonth=${atl.prev}(&|#|$)`));
@@ -840,7 +841,7 @@ test("Phase 3 live demo: from an empty store, every Phase 3 page, as the admin a
       await expect(drawer).toBeHidden();
       await contentIn(page, tid(page, "vs-statement"), "phone 5.2");
       await noSideScroll(page, "phone 5.2");
-      await caption(page, "5.2 on a phone: the table scrolls inside its card, the page does not scroll sideways");
+      await caption(page, "5.2 on a phone: the page does not scroll sideways");
       await page.setViewportSize({ width: 1440, height: 900 });
       await contentIn(page, tid(page, "vs-statement"), "5.2 at 1440");
       await caption(page, "Back to 1440 px");
