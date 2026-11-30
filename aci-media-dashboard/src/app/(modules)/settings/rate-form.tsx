@@ -9,17 +9,16 @@ import { saveUsdRateAction, type RateState } from "./actions";
 
 const NOTE_ID = "usd-rate-note";
 
-/** The action's state plus what was typed and a count of saves, kept on the client only. */
-export type RateFormState = RateState & { typed: string; n: number };
+/** The action's state plus what was typed, kept on the client only. */
+export type RateFormState = RateState & { typed: string };
 
 /** Wraps the save so the field can show what the admin typed after a refusal. React resets a form after its action
- *  runs, which would put the stored rate back in the field; the count gives the field a new key per save, so it is
- *  drawn again with the right default. The action itself is unchanged. */
+ *  runs, to each field's default as drawn after the save; the default is what he typed when it was refused, so the
+ *  reset keeps it. The field is the same element throughout, so it keeps the keyboard focus. The action is unchanged. */
 export const withTyped = (save: (prev: RateState, fd: FormData) => Promise<RateState>) =>
   async (prev: RateFormState, fd: FormData): Promise<RateFormState> => ({
     ...(await save(prev, fd)),
     typed: String(fd.get("rate") ?? ""),
-    n: prev.n + 1,
   });
 
 /** The field after a save: what he typed when it was refused, else the stored rate (the page passes the new one). */
@@ -38,13 +37,12 @@ export function RateNote({ state }: { state: RateState }) {
 
 /** 7.2, admin only: BDT per 1 USD. The page renders this only for the admin, so a viewer gets no form at all. */
 export function RateForm({ rate }: { rate: number }) {
-  const [state, formAction, pending] = useActionState<RateFormState, FormData>(saveKeepingTyped, { error: null, typed: "", n: 0 });
+  const [state, formAction, pending] = useActionState<RateFormState, FormData>(saveKeepingTyped, { error: null, typed: "" });
   return (
     <form action={formAction} data-testid="ds-rate-form" className="flex flex-wrap items-end gap-3" aria-busy={pending}>
       <div className="grid gap-1.5">
         <Label htmlFor="usd-rate">BDT per 1 USD</Label>
         <Input
-          key={state.n}
           id="usd-rate"
           name="rate"
           type="number"

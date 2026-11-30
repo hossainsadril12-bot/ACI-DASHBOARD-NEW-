@@ -83,11 +83,13 @@ Our UI design; his template is content only.
 - Each row has:
   - a colour square;
   - the bold name;
-  - "Feeds: <pages>" (from the registry);
+  - "Feeds: <pages>" (from the registry): the file's own pages first, then Home, in the order the 6.1 card's "Updates" names them;
   - "Now showing: <file> · <date>", "Manual edit · <date>", or "Nothing uploaded yet";
+  - with more than one active file (ATL categories, Digital businesses): "Now showing: N files, latest <file> · <date>";
   - a tag "Uploaded", "Manual edit" or "Empty".
 - ATL and Digital list how many categories or businesses are loaded.
-- The admin also gets a link to the card.
+- The admin also gets a link to the card, "Open its upload card"; screen readers hear the row name too ("Open its upload card for FY spend").
+- The lines under the name use the row's free width; the tag and link sit at the right of the name and keep their size (below the lines on a narrow row). Only the file name may break anywhere.
 
 **Card "Currency for digital spend".**
 - Caption "Meta, YouTube and TikTok bill in USD; Influencer and Home show it in BDT Mn at this rate".

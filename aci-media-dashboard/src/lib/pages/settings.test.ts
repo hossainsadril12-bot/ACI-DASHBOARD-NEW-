@@ -30,9 +30,9 @@ describe("dataSourceRows (7.2)", () => {
     const out = rows([]);
     const feeds = Object.fromEntries(out.map((r) => [r.key, r.feeds]));
     expect(feeds).toEqual({
-      atl: "Feeds: 1 Home, 2.1 ATL Media Performance",
-      digital: "Feeds: 1 Home, 2.2 Digital Media Performance, 2.4 Influencer Campaign Performance",
-      fy: "Feeds: 1 Home, 3.2 FY Media Spend",
+      atl: "Feeds: 2.1 ATL Media Performance, 1 Home",
+      digital: "Feeds: 2.2 Digital Media Performance, 2.4 Influencer Campaign Performance, 1 Home",
+      fy: "Feeds: 3.2 FY Media Spend, 1 Home",
       channel: "Feeds: 4.1 Electronic Media, 4.2 Digital Media, 4.3 Press & Radio",
       billing: "Feeds: 5.1 Billing Overview, 5.2 Vendor Statement, 5.3 Media Billing Data Sheet",
       calendar: "Feeds: 3.1 Monthly Activity Calendar",
@@ -65,14 +65,33 @@ describe("dataSourceRows (7.2)", () => {
     }
   });
 
+  it("lists the file's own pages first, then Home, in the order the 6.1 card names them", () => {
+    const SHORT: Record<string, string> = {
+      "1 Home": "Home", "2.1 ATL Media Performance": "ATL", "2.2 Digital Media Performance": "Digital",
+      "2.4 Influencer Campaign Performance": "Influencer", "3.2 FY Media Spend": "FY Spend",
+    };
+    const feeds = Object.fromEntries(rows([]).map((r) => [r.key, r.feeds.replace(/^Feeds: /, "").split(", ")]));
+    const withHome = UPLOAD_CARDS.filter((c) => c.updates.split(/, | and /).includes("Home"));
+    expect(withHome.map((c) => c.key)).toEqual(["atl", "digital", "fy"]);
+    for (const card of withHome) {
+      expect(feeds[card.key].at(-1), card.key).toBe("1 Home");
+      expect([...new Set(feeds[card.key].map((p) => SHORT[p]))], card.key).toEqual(card.updates.split(/, | and /));
+    }
+  });
+
   it("shows an uploaded file with its day in Dhaka time", () => {
     const r = row([v("fy", "2026-10-20T20:30:00Z", { fileName: "CB Media Spent Report.xlsx" })], "fy");
-    expect(r).toMatchObject({ nowShowing: "Now showing: CB Media Spent Report.xlsx · 21 Oct 2026", tag: "Uploaded", loaded: null });
+    expect(r).toMatchObject({ nowShowing: "Now showing: CB Media Spent Report.xlsx · 21 Oct 2026", file: "CB Media Spent Report.xlsx", tag: "Uploaded", loaded: null });
   });
 
   it("falls back to the label when the version has no file name", () => {
-    expect(row([v("billing", "2026-09-03T05:00:00Z", { fileName: null, label: "Dashboard Media Final" })], "billing").nowShowing)
-      .toBe("Now showing: Dashboard Media Final · 3 Sep 2026");
+    expect(row([v("billing", "2026-09-03T05:00:00Z", { fileName: null, label: "Dashboard Media Final" })], "billing"))
+      .toMatchObject({ nowShowing: "Now showing: Dashboard Media Final · 3 Sep 2026", file: "Dashboard Media Final" });
+  });
+
+  it("names no file for an empty row or a manual edit", () => {
+    expect(row([], "fy").file).toBeNull();
+    expect(row([v("channel", "2026-11-11T05:00:00Z", { source: "manual", fileName: null })], "channel").file).toBeNull();
   });
 
   it("shows a Manual Entry version as a manual edit", () => {
@@ -86,8 +105,10 @@ describe("dataSourceRows (7.2)", () => {
       v("atl:savlon-soap", "2026-10-20T05:00:00Z", { fileName: "Savlon Soap.xlsx" }),
       v("atl:neem", "2026-10-05T05:00:00Z", { fileName: "Neem.xlsx" }),
     ], "atl");
-    expect(r).toMatchObject({ nowShowing: "Now showing: Savlon Soap.xlsx · 20 Oct 2026", tag: "Uploaded", loaded: "3 categories loaded" });
-    expect(row([v("atl:lux", "2026-10-01T05:00:00Z")], "atl").loaded).toBe("1 category loaded");
+    expect(r).toMatchObject({ nowShowing: "Now showing: 3 files, latest Savlon Soap.xlsx · 20 Oct 2026", file: "Savlon Soap.xlsx", tag: "Uploaded", loaded: "3 categories loaded" });
+    // One file is named as it is.
+    expect(row([v("atl:lux", "2026-10-01T05:00:00Z", { fileName: "Lux.xlsx" })], "atl"))
+      .toMatchObject({ nowShowing: "Now showing: Lux.xlsx · 1 Oct 2026", loaded: "1 category loaded" });
   });
 
   it("counts the visible businesses with Digital data and shows the latest Digital file", () => {
@@ -96,8 +117,10 @@ describe("dataSourceRows (7.2)", () => {
       v("digital:hygiene", "2026-10-09T05:00:00Z", { fileName: "Hygiene Digital.xlsx" }),
       v("digital:salt", "2026-10-30T05:00:00Z", { fileName: "Salt Digital.xlsx" }),
     ], "digital");
-    expect(r).toMatchObject({ nowShowing: "Now showing: Hygiene Digital.xlsx · 9 Oct 2026", tag: "Uploaded", loaded: "2 businesses loaded" });
-    expect(row([v("digital:hygiene", "2026-10-09T05:00:00Z")], "digital").loaded).toBe("1 business loaded");
+    // Salt is hidden, so its later file is not counted or named.
+    expect(r).toMatchObject({ nowShowing: "Now showing: 2 files, latest Hygiene Digital.xlsx · 9 Oct 2026", tag: "Uploaded", loaded: "2 businesses loaded" });
+    expect(row([v("digital:hygiene", "2026-10-09T05:00:00Z", { fileName: "Hygiene Digital.xlsx" })], "digital"))
+      .toMatchObject({ nowShowing: "Now showing: Hygiene Digital.xlsx · 9 Oct 2026", loaded: "1 business loaded" });
   });
 
   it("treats Digital data of a hidden business only as nothing shown", () => {

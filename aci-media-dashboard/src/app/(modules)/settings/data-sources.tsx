@@ -30,20 +30,40 @@ const TAG: Record<DataSourceTag, string> = {
   Empty: "border-gray-300 bg-white text-gray-500",
 };
 
+/** "Now showing: ..." with only the file name allowed to break anywhere (his names are long runs without spaces). */
+function NowShowing({ row }: { row: DataSourceRow }) {
+  const at = row.file === null ? -1 : row.nowShowing.lastIndexOf(`${row.file} · `);
+  if (row.file === null || at < 0) return <p className="text-gray-700">{row.nowShowing}</p>;
+  return (
+    <p className="text-gray-700">
+      {row.nowShowing.slice(0, at)}
+      <span className="break-all">{row.file}</span>
+      {row.nowShowing.slice(at + row.file.length)}
+    </p>
+  );
+}
+
+/** A grid row: the name, then the lines under it across the free width. On a row of 28rem or more (the list is the
+ *  container) the tag and link sit at the right of the name and keep their size; on a narrower row they go below. */
 function Row({ row, admin }: { row: DataSourceRow; admin: boolean }) {
   return (
-    <li data-testid={`ds-row-${row.key}`} className="flex flex-wrap items-start gap-x-3 gap-y-2 py-4 first:pt-0 last:pb-0">
-      <span aria-hidden className={cn("mt-0.5 size-4 shrink-0 rounded-[4px]", SQUARE[row.key])} />
-      <div className="min-w-0 flex-1 basis-48 space-y-0.5">
-        <p className="font-semibold text-gray-900">{row.name}</p>
+    <li
+      data-testid={`ds-row-${row.key}`}
+      className="grid grid-cols-[1rem_minmax(0,1fr)] items-start gap-x-3 gap-y-0.5 py-4 first:pt-0 last:pb-0 @md:grid-cols-[1rem_minmax(0,1fr)_auto]"
+    >
+      <span aria-hidden className={cn("col-start-1 row-start-1 mt-1 size-4 rounded-[4px] @md:mt-0 @md:self-center", SQUARE[row.key])} />
+      <p data-part="name" className="col-start-2 row-start-1 font-semibold text-gray-900 @md:self-center">{row.name}</p>
+      <div data-part="detail" className="col-start-2 row-start-2 min-w-0 space-y-0.5 @md:col-end-4">
         <p className="text-gray-500">{row.feeds}</p>
-        <p className="break-words text-gray-700">{row.nowShowing}</p>
+        <NowShowing row={row} />
         {row.loaded && <p className="text-gray-500">{row.loaded}</p>}
       </div>
-      <div className="flex items-center gap-2">
+      <div data-part="actions" className="col-start-2 row-start-3 mt-1.5 flex flex-wrap items-center gap-2 @md:col-start-3 @md:row-start-1 @md:mt-0 @md:justify-self-end">
         <Badge variant="outline" className={TAG[row.tag]}>{row.tag}</Badge>
         {admin && (
-          <Link href={row.href} className={buttonVariants({ variant: "outline", size: "lg" })}>Open its upload card</Link>
+          <Link href={row.href} className={buttonVariants({ variant: "outline", size: "lg" })}>
+            Open its upload card<span className="sr-only">{` for ${row.name}`}</span>
+          </Link>
         )}
       </div>
     </li>
@@ -59,7 +79,7 @@ export function DataSourcesBody({ rows, rate, admin }: { rows: DataSourceRow[]; 
           <CardDescription>Update any of these in 6.1 Upload Data or 6.2 Manual Entry</CardDescription>
         </CardHeader>
         <CardContent>
-          <ul className="divide-y divide-gray-100">
+          <ul className="@container divide-y divide-gray-100">
             {rows.map((r) => <Row key={r.key} row={r} admin={admin} />)}
           </ul>
         </CardContent>

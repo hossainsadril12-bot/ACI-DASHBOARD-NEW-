@@ -50,7 +50,7 @@ describe("DataSourcesBody (7.2)", () => {
       expect(row, k).toContain("Nothing uploaded yet");
       expect(row, k).toContain("Empty");
     }
-    expect(text(block(html, "ds-row-atl")!)).toMatch(/^ATL \(TV\) Feeds: 1 Home, 2\.1 ATL Media Performance Nothing uploaded yet Empty/);
+    expect(text(block(html, "ds-row-atl")!)).toMatch(/^ATL \(TV\) Feeds: 2\.1 ATL Media Performance, 1 Home Nothing uploaded yet Empty/);
   });
 
   it("marks TV, Digital and OOH in their medium colours, the calendar as 3.1 does, and the rest in hues no channel uses", () => {
@@ -78,6 +78,24 @@ describe("DataSourcesBody (7.2)", () => {
     expect(channel).not.toContain("Nothing uploaded yet");
   });
 
+  it("lets only the file name break anywhere", () => {
+    const html = render(false, [v("fy", { fileName: "CB_media_Spent_Report_2026-27_V4.xlsx" })]);
+    const row = block(html, "ds-row-fy")!;
+    expect(row).toContain('<span class="break-all">CB_media_Spent_Report_2026-27_V4.xlsx</span>');
+    expect(row.match(/break-all/g)).toHaveLength(1);
+    expect(text(row)).toContain("Now showing: CB_media_Spent_Report_2026-27_V4.xlsx · 20 Oct 2026");
+  });
+
+  it("names several active files by count and the latest one", () => {
+    const html = render(false, [
+      v("atl:lux", { fileName: "Lux.xlsx", createdAt: new Date("2026-10-01T05:00:00Z") }),
+      v("atl:neem", { fileName: "Neem.xlsx" }),
+    ]);
+    const row = block(html, "ds-row-atl")!;
+    expect(text(row)).toContain("Now showing: 2 files, latest Neem.xlsx · 20 Oct 2026");
+    expect(row).toContain('<span class="break-all">Neem.xlsx</span>');
+  });
+
   it("renders a file name from his files as text", () => {
     const html = render(true, [v("fy", { fileName: "<img src=x onerror=alert(1)>.xlsx" })]);
     expect(html).not.toContain("<img");
@@ -91,6 +109,15 @@ describe("DataSourcesBody (7.2)", () => {
       expect(link, k).toHaveLength(1);
       expect(link[0], k).toContain(`href="/data-entry#card-${k}"`);
       expect(link[0], k).toMatch(/\bh-10\b/);
+    }
+  });
+
+  it("names the row in each upload card link for screen readers, out of sight", () => {
+    const html = render(true);
+    for (const r of rows()) {
+      const link = block(html, `ds-row-${r.key}`)!.match(/<a [^>]*>.*?<\/a>/)![0];
+      expect(text(link), r.key).toBe(`Open its upload card for ${r.name}`);
+      expect(link, r.key).toContain(`<span class="sr-only"> for ${r.name}</span>`);
     }
   });
 
@@ -138,22 +165,21 @@ describe("DataSourcesBody (7.2)", () => {
 describe("the rate field after a save", () => {
   const fd = (rate: string) => { const f = new FormData(); f.set("rate", rate); return f; };
 
-  it("keeps what the admin typed with a refusal, and a new key each time so the field shows it", async () => {
+  it("keeps what the admin typed with each refusal, so the reset puts it back in the field", async () => {
     const step = withTyped(async () => ({ error: "Enter a rate between 50 and 500." }));
-    const first = await step({ error: null, typed: "", n: 0 }, fd("500"));
-    expect(first).toEqual({ error: "Enter a rate between 50 and 500.", typed: "500", n: 1 });
+    const first = await step({ error: null, typed: "" }, fd("500"));
+    expect(first).toEqual({ error: "Enter a rate between 50 and 500.", typed: "500" });
     expect(rateFieldValue(first, 123)).toBe("500");
     const second = await step(first, fd("50"));
-    expect(second.n).toBe(2);
     expect(rateFieldValue(second, 123)).toBe("50");
   });
 
   it("shows the stored rate after a save and before any", async () => {
     const step = withTyped(async () => ({ error: null, ok: true, message: "Saved. Digital spend now uses BDT 110 per USD." }));
-    const saved = await step({ error: null, typed: "", n: 0 }, fd(" 110 "));
+    const saved = await step({ error: null, typed: "" }, fd(" 110 "));
     expect(saved.ok).toBe(true);
     expect(rateFieldValue(saved, 110)).toBe("110");
-    expect(rateFieldValue({ error: null, typed: "", n: 0 }, 123.5)).toBe("123.5");
+    expect(rateFieldValue({ error: null, typed: "" }, 123.5)).toBe("123.5");
   });
 });
 

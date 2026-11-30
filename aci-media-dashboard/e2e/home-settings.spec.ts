@@ -94,14 +94,45 @@ function hisInfluencerUsd() {
   return { count: inf.length, usd: sumOf(inf.map((o) => o.spend ?? 0)) };
 }
 
-/** Saves a rate on 7.2 and waits for the line under the field. A click before hydration is lost, so it retries. */
-const saveRate = async (page: Page, rate: string, expected: string) => {
+/** Home's Digital snapshot for Toiletries from the reader's rows: the latest month's USD spend, and that month as
+ *  "Oct'26", written out here. */
+function hisLatestDigitalMonth() {
+  const wb = openWorkbook(new Uint8Array(clientFile(DIGITAL)));
+  const dig = readDigital(wb, { fileName: DIGITAL, business: { slug: "toiletries", name: TOILETRIES }, now: new Date() }).data.dig;
+  const month = dig.map((o) => o.m).filter((m): m is string => !!m).sort().at(-1)!;
+  const [y, mo] = month.split("-");
+  const label = `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][Number(mo) - 1]}'${y.slice(2)}`;
+  return { label, usd: sumOf(dig.filter((o) => o.m === month).map((o) => o.spend ?? 0)) };
+}
+
+/** Saves a rate on 7.2 and waits for the line under the field. A click (or Enter) before hydration is lost, so it retries. */
+const saveRate = async (page: Page, rate: string, expected: string, how: "click" | "enter" = "click") => {
   const form = page.getByTestId("ds-rate-form");
   await expect(async () => {
     await form.getByLabel("BDT per 1 USD").fill(rate);
-    await form.getByRole("button", { name: "Save rate" }).click();
+    if (how === "enter") await form.getByLabel("BDT per 1 USD").press("Enter");
+    else await form.getByRole("button", { name: "Save rate" }).click();
     await expect(form.getByText(expected)).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
+};
+
+/** A 7.2 row's text takes the row's free width: the lines under the name run from the name's left edge to the row's
+ *  right edge, and the tag and link sit inside the row (at the right on a wide row). */
+const rowUsesWidth = async (page: Page, key: string, what: string, pinnedRight: boolean) => {
+  // Visible: the streamed body is out of Next's hidden holder, where every box measures 0.
+  await expect(page.getByTestId(`ds-row-${key}`)).toBeVisible();
+  const r = await page.getByTestId(`ds-row-${key}`).evaluate((li) => {
+    const box = (el: Element | null) => el!.getBoundingClientRect();
+    const row = box(li), name = box(li.querySelector('[data-part="name"]')), detail = box(li.querySelector('[data-part="detail"]'));
+    const actions = box(li.querySelector('[data-part="actions"]'));
+    return { rowRight: row.right, nameLeft: name.left, detailLeft: detail.left, detailRight: detail.right, actionsRight: actions.right, actionsLeft: actions.left, rowLeft: row.left };
+  });
+  expect(r.rowRight - r.rowLeft, `${what}: the row is drawn`).toBeGreaterThan(250);
+  expect(r.detailLeft, `${what}: the lines start under the name`).toBeCloseTo(r.nameLeft, 0);
+  expect(r.detailRight, `${what}: the lines run to the row's right edge`).toBeGreaterThanOrEqual(r.rowRight - 1);
+  expect(r.actionsRight, `${what}: tag and link inside the row`).toBeLessThanOrEqual(r.rowRight + 0.5);
+  expect(r.actionsLeft, `${what}: tag and link inside the row`).toBeGreaterThanOrEqual(r.rowLeft - 0.5);
+  if (pinnedRight) expect(r.actionsRight, `${what}: tag and link at the right`).toBeGreaterThanOrEqual(r.rowRight - 1);
 };
 
 test("his files on Home: cards match 3.2 and his cells, the ATL snapshot names 2.1's first category, phone width", async ({ page }) => {
@@ -196,7 +227,15 @@ test("his files on Home: cards match 3.2 and his cells, the ATL snapshot names 2
     await page.goto("/settings");
     for (const k of ["atl", "digital", "fy"]) await expect(page.getByTestId(`ds-row-${k}`), k).toContainText("1 Home");
     await expect(page.getByTestId("ds-row-fy")).toContainText(`Now showing: ${FY}`);
-    await shot(page, "desktop-7.2", ["ds-row-atl", "ds-row-billboard", "ds-rate", "ds-rate-form"]);
+    // Several ATL files are active (the 6.4 spec's Lux Soap and his file): the row counts them and names the latest,
+    // his file, uploaded last.
+    const atlLoaded = (await page.getByTestId("ds-row-atl").getByText(/^\d+ categor(?:y|ies) loaded$/).textContent())!;
+    const atlCount = Number(atlLoaded.match(/^\d+/)![0]);
+    expect(atlCount, "more than one ATL file is active").toBeGreaterThan(1);
+    await expect(page.getByTestId("ds-row-atl")).toContainText(`Now showing: ${atlCount} files, latest ${path.basename(ATL)} · `);
+    await drawn(page);
+    for (const k of ["atl", "digital", "fy", "billing", "billboard"]) await rowUsesWidth(page, k, `7.2 ${k} at 1280`, true);
+    await shot(page, "desktop-7.2",["ds-row-atl", "ds-row-billboard", "ds-rate", "ds-rate-form"]);
     await page.goto("/settings/access");
     await expect(page.getByTestId("ma-role").getByText("Admin", { exact: true })).toBeVisible();
     await shot(page, "desktop-7.3", ["ma-role", "ma-sections"]);
@@ -217,6 +256,7 @@ test("his files on Home: cards match 3.2 and his cells, the ATL snapshot names 2
     await shot(page, "phone-home-4-figures", ["home-card-spend", "home-brands"]);
     await page.goto("/settings");
     await noSideScroll(page, "7.2", "ds-rate-form");
+    for (const k of ["atl", "digital", "fy", "billing", "billboard"]) await rowUsesWidth(page, k, `7.2 ${k} at 375`, false);
     await shot(page, "phone-7.2", ["ds-row-atl", "ds-rate-form"]);
     await page.goto("/settings/access");
     await noSideScroll(page, "7.3", "ma-sections");
@@ -261,6 +301,8 @@ test("the admin sets the USD rate on 7.2: 2.4 Spend follows it; an out-of-range 
   const inf = hisInfluencerUsd();
   expect(inf.count, "his Toiletries file has influencer posts").toBeGreaterThan(0);
   expect(inf.usd).toBeGreaterThan(0);
+  const latest = hisLatestDigitalMonth();
+  expect(latest.usd, "his latest Digital month has spend").toBeGreaterThan(0);
 
   await page.goto("/settings");
   const before = await page.getByTestId("ds-rate-form").getByLabel("BDT per 1 USD").inputValue();
@@ -269,12 +311,17 @@ test("the admin sets the USD rate on 7.2: 2.4 Spend follows it; an out-of-range 
   expect(Number(before)).not.toBe(NEW_RATE);
   rateAtStart = before;
   try {
-    // 1. Out of range: refused, the field keeps what he typed, and the rate shown stays.
-    for (const bad of ["500", "50"]) {
-      await saveRate(page, bad, "Enter a rate between 50 and 500.");
-      await expect(page.getByTestId("ds-rate-form").getByLabel("BDT per 1 USD")).toHaveValue(bad);
+    // 1. Out of range: refused, the field keeps what he typed and keeps the keyboard focus, and the rate shown stays.
+    // Each value on a fresh load, so the refusal on screen is that value's own. "50" is sent with Enter.
+    const field = page.getByTestId("ds-rate-form").getByLabel("BDT per 1 USD");
+    for (const [bad, how] of [["500", "click"], ["50", "enter"]] as const) {
+      await page.goto("/settings");
+      await expect(page.locator("#usd-rate-note"), `${bad}: no message before the save`).toHaveText("");
+      await saveRate(page, bad, "Enter a rate between 50 and 500.", how);
+      await expect(field).toHaveValue(bad);
+      if (how === "enter") await expect(field, "the field keeps the focus after a refusal").toBeFocused();
+      await expect(page.getByTestId("ds-rate")).toHaveText(`BDT ${before} per USD`);
     }
-    await expect(page.getByTestId("ds-rate")).toHaveText(`BDT ${before} per USD`);
 
     // 2. 2.4 for Toiletries at the stored rate.
     await page.goto("/influencer");
@@ -292,7 +339,12 @@ test("the admin sets the USD rate on 7.2: 2.4 Spend follows it; an out-of-range 
     await expect(spend).toHaveText(new RegExp(`^Spend\\s*${escapeRegExp(mn((inf.usd * NEW_RATE) / 1e6))}\\s*${inf.count.toLocaleString("en-US")} influencer posts boosted$`));
     await shot(page, "desktop-2.4-rate-110", ["inf-card-spend", "inf-table"]);
     await page.goto("/");
-    await expect(page.getByTestId("home-digital")).toContainText(`(at BDT ${NEW_RATE} per USD)`);
+    await chooseBusiness(page, TOILETRIES);
+    const digital = page.getByTestId("home-digital");
+    await expect(digital.locator('[data-slot="card-title"]')).toHaveText(`Digital snapshot · ${TOILETRIES}, ${latest.label}`);
+    await expect(digital).toContainText(`(at BDT ${NEW_RATE} per USD)`);
+    // Home's Spend: his latest month's USD sum × 110 ÷ 1e6, from the reader's rows.
+    await expect(digital.getByTestId("home-figure").first()).toHaveText(new RegExp(`^Spend${escapeRegExp(mnFigure((latest.usd * NEW_RATE) / 1e6))}\\s*BDT Mn$`));
   } finally {
     await page.goto("/settings");
     await saveRate(page, before, `Saved. Digital spend now uses BDT ${before} per USD.`);

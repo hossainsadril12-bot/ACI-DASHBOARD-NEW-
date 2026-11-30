@@ -13,6 +13,8 @@ export type DataSourceRow = {
   name: string;
   feeds: string;
   nowShowing: string;
+  /** The file (or label) named in nowShowing, so the page can let only it break anywhere; null when none is named. */
+  file: string | null;
   tag: DataSourceTag;
   /** ATL and Digital only: "3 categories loaded", "2 businesses loaded"; null when nothing is loaded. */
   loaded: string | null;
@@ -48,16 +50,21 @@ function versionsFor(key: CardKey, active: ActiveVersion[], businesses: CatalogB
 
 export function dataSourceRows(active: ActiveVersion[], registry: readonly PrdPage[], catalog: { businesses: CatalogBusiness[] }): DataSourceRow[] {
   return ROWS.map(({ key, name }) => {
-    const pages = registry.filter((p) => p.card === key || p.reads?.includes(key)).map((p) => `${p.code} ${p.label}`);
+    // The file's own pages, then the pages that also read it (Home), in the order the 6.1 card's "Updates" names them.
+    const pages = [...registry.filter((p) => p.card === key), ...registry.filter((p) => p.reads?.includes(key))].map((p) => `${p.code} ${p.label}`);
     const list = versionsFor(key, active, catalog.businesses);
     const base = { key, name, feeds: `Feeds: ${pages.join(", ")}`, href: `/data-entry#card-${key}` };
-    if (list.length === 0) return { ...base, nowShowing: NOTHING_UPLOADED, tag: "Empty", loaded: null };
+    if (list.length === 0) return { ...base, nowShowing: NOTHING_UPLOADED, file: null, tag: "Empty", loaded: null };
     const last = latest(list);
     const day = dayLabel(last.createdAt);
     const manual = last.source === "manual";
+    const file = manual ? null : last.fileName ?? last.label;
+    // Several active files (ATL categories, Digital businesses): the count and the latest, not one file as if it were all.
+    const shown = list.length > 1 ? `${list.length} files, latest ${file}` : file;
     return {
       ...base,
-      nowShowing: manual ? `Manual edit · ${day}` : `Now showing: ${last.fileName ?? last.label} · ${day}`,
+      nowShowing: manual ? `Manual edit · ${day}` : `Now showing: ${shown} · ${day}`,
+      file,
       tag: manual ? "Manual edit" : "Uploaded",
       loaded: key === "atl" ? count(list.length, "category", "categories") : key === "digital" ? count(list.length, "business", "businesses") : null,
     };
