@@ -1,22 +1,26 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { holdMs, loadClips, makeClips, retrying, CLIP_PAD_MS, type ClipTools } from "./clips";
 
 describe("clips", () => {
+  const made: string[] = [];
+  const tempDir = () => { const d = mkdtempSync(path.join(os.tmpdir(), "clips-")); made.push(d); return d; };
+  afterEach(() => { for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true }); });
+
   it("holds a caption for its clip plus the pad, else the pace", () => {
     expect(holdMs({ id: "a", file: "a.mp3", seconds: 3.25 }, 3000)).toBe(3250 + CLIP_PAD_MS);
     expect(holdMs(undefined, 3000)).toBe(3000);
   });
   it("loads clips.json and is empty when it is missing", () => {
-    const dir = mkdtempSync(path.join(os.tmpdir(), "clips-"));
+    const dir = tempDir();
     expect(loadClips(dir).size).toBe(0);
     writeFileSync(path.join(dir, "clips.json"), JSON.stringify([{ id: "a", file: "a.mp3", seconds: 2, sha1: "x" }]));
     expect(loadClips(dir).get("a")?.seconds).toBe(2);
   });
   it("gives each clip's file as a full path inside the clips folder", () => {
-    const dir = mkdtempSync(path.join(os.tmpdir(), "clips-"));
+    const dir = tempDir();
     writeFileSync(path.join(dir, "clips.json"), JSON.stringify([{ id: "a", file: "a.mp3", seconds: 2, sha1: "x" }]));
     expect(loadClips(dir).get("a")?.file).toBe(path.join(dir, "a.mp3"));
   });
@@ -53,7 +57,7 @@ describe("makeClips", () => {
 
   it("speaks every line the first time, writing its text, its mp3 and clips.json in script order", () => withDir((dir) => {
     const { spoken, tools } = fakeTools();
-    const lines = [{ id: "b", bn: "দুই" }, { id: "a", bn: "এক" }];
+    const lines = [{ id: "b", text: "দুই" }, { id: "a", text: "এক" }];
     makeClips(lines, dir, tools);
     expect(spoken).toEqual(["b", "a"]);
     expect(readFileSync(path.join(dir, "a.txt"), "utf8")).toBe("এক");
@@ -66,19 +70,19 @@ describe("makeClips", () => {
 
   it("reuses a clip whose text has not changed and remakes only the changed one", () => withDir((dir) => {
     const first = fakeTools();
-    makeClips([{ id: "a", bn: "এক" }, { id: "b", bn: "দুই" }], dir, first.tools);
+    makeClips([{ id: "a", text: "এক" }, { id: "b", text: "দুই" }], dir, first.tools);
     const second = fakeTools();
-    const result = makeClips([{ id: "a", bn: "এক" }, { id: "b", bn: "দুই, নতুন" }], dir, second.tools);
+    const result = makeClips([{ id: "a", text: "এক" }, { id: "b", text: "দুই, নতুন" }], dir, second.tools);
     expect(second.spoken).toEqual(["b"]);
     expect(result).toEqual({ made: ["b"], reused: ["a"] });
     expect(loadClips(dir).get("b")?.seconds).toBe("audio of দুই, নতুন".length / 10);
   }));
 
   it("remakes a clip whose mp3 is gone, and drops lines no longer in the script", () => withDir((dir) => {
-    makeClips([{ id: "a", bn: "এক" }, { id: "b", bn: "দুই" }], dir, fakeTools().tools);
+    makeClips([{ id: "a", text: "এক" }, { id: "b", text: "দুই" }], dir, fakeTools().tools);
     rmSync(path.join(dir, "a.mp3"));
     const again = fakeTools();
-    makeClips([{ id: "a", bn: "এক" }], dir, again.tools);
+    makeClips([{ id: "a", text: "এক" }], dir, again.tools);
     expect(again.spoken).toEqual(["a"]);
     expect([...loadClips(dir).keys()]).toEqual(["a"]);
   }));

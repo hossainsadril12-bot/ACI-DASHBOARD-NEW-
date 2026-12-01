@@ -19,13 +19,15 @@ import {
   settled, uploadToCard, XLSX_TYPE,
 } from "../e2e/helpers";
 import { runDir } from "./demo3-paths";
+import { chapterLabel as chapterLabelIn, hasFigure, parseLang, textOf } from "./script/lang";
 import { line } from "./script/phase3-script";
 import { holdMs, loadClips, type ClipInfo } from "./video/clips";
 import { Timeline } from "./video/timeline";
 
 // Phase 3 live demo (npm run demo:phase3): the whole Phase 3 walk from an EMPTY store, slowly, in the client video's
 // ten chapters (docs/spine/specs/2026-11-30-client-video-design.md). Each chapter opens with a full-screen title card;
-// every caption is a line of the Bangla script (demo/script/phase3-script.ts), shown by its id. Same checks as
+// every caption is a line of the script (demo/script/phase3-script.ts), shown by its id in DEMO_LANG (bn, the default,
+// or en: the delivered video). Same checks as
 // e2e/phase3-walk.spec.ts, in the order a new admin meets them: empty pages, sign in, each of his files uploaded on its
 // card, every page, working with it, then a viewer; chapter 9 shows the places in his files worth a second look.
 // Expected numbers are his workbook cells or plain sums over the readers' rows, worked out here, never by the pages'
@@ -35,6 +37,8 @@ import { Timeline } from "./video/timeline";
 /** Seconds each caption stays before the next action (DEMO_PACE, default 3). */
 const PACE = Math.max(0, Number(process.env.DEMO_PACE ?? 3) || 0) * 1000;
 const CHAPTERS = 10;
+/** The captions' language (DEMO_LANG: bn, the default, or en). The voice clips in DEMO_CLIPS_DIR must be in it too. */
+const LANG = parseLang(process.env.DEMO_LANG, "bn");
 /** The voice clips (demo/video/make-clips.ts) in DEMO_CLIPS_DIR: each caption then stays for its clip. Unset: PACE. */
 const CLIPS_DIR = process.env.DEMO_CLIPS_DIR;
 const CLIPS = CLIPS_DIR ? loadClips(CLIPS_DIR) : new Map<string, ClipInfo>();
@@ -152,7 +156,7 @@ function captionKeeper() {
 }
 
 let chapterNo = 0;
-const chapterLabel = (n: number) => `অধ্যায় ${n} / ${CHAPTERS}`;
+const chapterLabel = (n: number) => chapterLabelIn(n, LANG, CHAPTERS);
 
 /** Writes the caption into the tab and takes any chapter card down (retried: a navigation can replace the document mid-call). */
 const paintCaption = async (page: Page, text: string, bad: boolean) => {
@@ -185,20 +189,18 @@ const holdUntil = async (page: Page, until: number) => {
 };
 
 /**
- * Shows script line `id` in the caption pill, under "অধ্যায় N / 10", and leaves it up for its clip (or DEMO_PACE). Each of
- * `figures` (worked out from his files) must be in the line, in Bangla and in English, so a caption never speaks a
- * number the run did not check.
+ * Shows script line `id` in the caption pill, after its chapter label ("Chapter N / 10"), and leaves it up for its clip
+ * (or DEMO_PACE). Each of `figures` (worked out from his files) must stand in the line's DEMO_LANG text as a whole token
+ * ("26" does not count inside "Oct'26"), so a caption never speaks a number the run did not check.
  */
 async function say(page: Page, id: string, ...figures: string[]) {
   const l = line(id);
+  const text = textOf(l, LANG);
   expect(l.kind, `${id} is a caption line`).toBe("line");
   expect(l.chapter, `${id} comes in chapter order`).toBeGreaterThanOrEqual(chapterNo);
-  for (const f of figures) {
-    expect(l.bn, `${id} (Bangla) says ${f}, as his file has it`).toContain(f);
-    expect(l.en, `${id} (English) says ${f}, as his file has it`).toContain(f);
-  }
+  for (const f of figures) expect(hasFigure(text, f), `${id} (${LANG}) says ${f}, as his file has it`).toBe(true);
   chapterNo = l.chapter;
-  const t = `${chapterLabel(l.chapter)} · ${l.bn}`;
+  const t = `${chapterLabel(l.chapter)} · ${text}`;
   console.log(`▶ [${id}] ${t}`);
   await paintCaption(page, t, false);
   await expect(page.locator("#demo-card"), "the chapter card is down").toHaveCount(0);
@@ -218,14 +220,15 @@ async function card(page: Page, id: string) {
   expect(l.kind, `${id} is a chapter card`).toBe("card");
   expect(l.chapter, `${id} opens the next chapter`).toBe(chapterNo + 1);
   chapterNo = l.chapter;
-  console.log(`■ [${id}] ${chapterLabel(l.chapter)} · ${l.bn}`);
-  const value = JSON.stringify({ no: chapterLabel(l.chapter), title: l.bn });
+  const title = textOf(l, LANG);
+  console.log(`■ [${id}] ${chapterLabel(l.chapter)} · ${title}`);
+  const value = JSON.stringify({ no: chapterLabel(l.chapter), title });
   await expect(async () => {
     await page.evaluate((v) => sessionStorage.setItem("demo-card", v), value);
   }).toPass({ timeout: 15_000 });
   const overlay = page.locator("#demo-card");
   await expect(overlay.locator("#demo-card-no")).toHaveText(chapterLabel(l.chapter));
-  await expect(overlay.locator("#demo-card-title")).toHaveText(l.bn);
+  await expect(overlay.locator("#demo-card-title")).toHaveText(title);
   const until = shown(id);
   const box = (await overlay.boundingBox())!;
   const vp = page.viewportSize()!;

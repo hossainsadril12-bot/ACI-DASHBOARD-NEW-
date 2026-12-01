@@ -4,7 +4,7 @@ import path from "node:path";
 
 /** One spoken line: its script id, its mp3 (a full path once loaded) and how long it lasts. */
 export type ClipInfo = { id: string; file: string; seconds: number };
-/** A clips.json record: `file` is the mp3's name inside the clips folder, `sha1` that of the Bangla text it speaks. */
+/** A clips.json record: `file` is the mp3's name inside the clips folder, `sha1` that of the text it speaks. */
 type ClipRecord = ClipInfo & { sha1: string };
 
 /** Silence kept after each clip before the next action. */
@@ -49,7 +49,7 @@ const sha1 = (text: string) => createHash("sha1").update(text, "utf8").digest("h
  * the same text whose mp3 is still there. clips.json is rewritten after each clip (so a stopped run keeps what it made)
  * and lists only the lines given, in their order.
  */
-export function makeClips(lines: readonly { id: string; bn: string }[], dir: string, tools: ClipTools): { made: string[]; reused: string[] } {
+export function makeClips(lines: readonly { id: string; text: string }[], dir: string, tools: ClipTools): { made: string[]; reused: string[] } {
   fs.mkdirSync(dir, { recursive: true });
   const before = new Map(readRecords(dir).map((r) => [r.id, r]));
   const records: ClipRecord[] = [];
@@ -57,11 +57,11 @@ export function makeClips(lines: readonly { id: string; bn: string }[], dir: str
   const reused: string[] = [];
   const save = (rest: readonly { id: string }[]) =>
     fs.writeFileSync(jsonOf(dir), JSON.stringify([...records, ...rest.flatMap((l) => before.get(l.id) ?? [])], null, 2));
-  for (const [i, { id, bn }] of lines.entries()) {
+  for (const [i, { id, text }] of lines.entries()) {
     const txt = path.join(dir, `${id}.txt`);
     const mp3 = path.join(dir, `${id}.mp3`);
-    fs.writeFileSync(txt, bn, "utf8");
-    const hash = sha1(bn);
+    fs.writeFileSync(txt, text, "utf8");
+    const hash = sha1(text);
     const old = before.get(id);
     if (old && old.sha1 === hash && fs.existsSync(mp3)) {
       records.push(old);

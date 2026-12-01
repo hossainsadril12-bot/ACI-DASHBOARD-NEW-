@@ -8,6 +8,6 @@ export type ScriptLine = {
   kind: "card" | "line";
   /** Bangla caption and voice text. Names on screen and figures stay in English, as the page shows them. */
   bn: string;
-  /** English meaning, for Sadril's review only (never shown in the video). */
+  /** English caption and voice text (the delivered video, DEMO_LANG=en), written to be spoken. Figures as on screen. */
   en: string;
 };

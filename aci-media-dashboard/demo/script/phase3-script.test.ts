@@ -16,10 +16,27 @@ describe("phase 3 script", () => {
       expect(`${l.bn} ${l.en}`.toLowerCase()).not.toMatch(/password|e2e-only/);
     }
   });
+  it("every English line is caption and voice text: non-empty, no Bangla characters", () => {
+    for (const l of SCRIPT) {
+      expect(l.en.trim(), l.id).not.toBe("");
+      expect(/[ঀ-৿]/.test(l.en), `${l.id} has no Bangla`).toBe(false);
+    }
+  });
+  it("the English says the same numbers as the Bangla", () => {
+    const numbers = (s: string) => (s.match(/\d+(?:[.,]\d+)*/g) ?? []).sort();
+    for (const l of SCRIPT) expect(numbers(l.en), l.id).toEqual(numbers(l.bn));
+  });
   it("the demo uses every line and no unknown id", () => {
     const demo = readFileSync(path.resolve(__dirname, "../phase3.demo.ts"), "utf8");
     const used = [...demo.matchAll(/\b(?:say|card)\(page, "([a-z0-9-]+)"/g)].map((m) => m[1]);
     expect(new Set(used)).toEqual(new Set(SCRIPT.map((l) => l.id)));
+  });
+  it("the demo shows DEMO_LANG text and checks figures as whole tokens", () => {
+    const demo = readFileSync(path.resolve(__dirname, "../phase3.demo.ts"), "utf8");
+    expect(demo).toContain('parseLang(process.env.DEMO_LANG, "bn")');
+    expect(demo).toMatch(/expect\(hasFigure\(text, f\)/);
+    expect(demo).not.toMatch(/\.toContain\(f\)/);
+    expect(demo).not.toMatch(/\bl\.(bn|en)\b/);
   });
   it("chapter 9 has one line per client data check px-03 to px-09", () => {
     const ch9 = SCRIPT.filter((l) => l.chapter === 9 && l.kind === "line").map((l) => l.id);

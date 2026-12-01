@@ -4,7 +4,7 @@ import path from "node:path";
 import { loadClips, type ClipInfo } from "./clips";
 import type { TimelineEntry } from "./timeline";
 
-// Lays the Bangla voice clips on the recorded demo video and encodes the client MP4.
+// Lays the voice clips on the recorded demo video and encodes the client MP4.
 // CLI: npx tsx demo/video/mux.ts <video.webm> <timeline.json> <clipsDir> <out.mp4>
 // FFmpeg is spawned from Node (execFile): Git Bash may refuse to run ffmpeg.exe. Its bin folder is FFMPEG_DIR.
 
@@ -25,7 +25,7 @@ export function place(timeline: TimelineEntry[], clips: Map<string, ClipInfo>): 
 /** FFmpeg's arguments: the video, then each clip delayed to its start and mixed at full level into one AAC track. */
 export function ffmpegArgs(input: { video: string; clips: Placed[]; out: string }): string[] {
   const { video, clips, out } = input;
-  const args = ["-y", "-i", video, ...clips.flatMap((c) => ["-i", c.file])];
+  const args = ["-n", "-i", video, ...clips.flatMap((c) => ["-i", c.file])];
   if (clips.length > 0) {
     const delays = clips.map((c, i) => `[${i + 1}:a]adelay=${c.startMs}|${c.startMs}[a${i + 1}]`);
     const labels = clips.map((_, i) => `[a${i + 1}]`).join("");
@@ -58,10 +58,22 @@ function run(exe: string, args: string[]): Promise<string> {
   });
 }
 
-/** Encodes `out` from the video and the placed clips. */
-export async function mux(video: string, timelineFile: string, clipsDir: string, out: string): Promise<number> {
+/**
+ * Stops before encoding when the run has nothing to voice: an empty timeline (the demo showed no caption), or a voiced
+ * run whose clips match no caption. Either would otherwise be a blank or silent MP4 that looks like a finished video.
+ */
+export function checkPlacement(timeline: readonly TimelineEntry[], clips: readonly Placed[], silent: boolean): void {
+  if (timeline.length === 0) throw new Error("timeline.json is empty: the demo showed no caption, so no MP4 was made.");
+  if (!silent && clips.length === 0) {
+    throw new Error("No voice clip was placed: none of the clips matches a caption in timeline.json, so no MP4 was made. Check the clips folder and its language.");
+  }
+}
+
+/** Encodes `out` from the video and the placed clips; refuses (writing nothing) a run with nothing to voice. */
+export async function mux(video: string, timelineFile: string, clipsDir: string, out: string, opts: { silent: boolean }): Promise<number> {
   const timeline = JSON.parse(fs.readFileSync(timelineFile, "utf8")) as TimelineEntry[];
   const clips = place(timeline, loadClips(clipsDir));
+  checkPlacement(timeline, clips, opts.silent);
   await run("ffmpeg", ffmpegArgs({ video, clips, out }));
   return clips.length;
 }
@@ -82,7 +94,7 @@ if (process.argv[1] && /mux\.ts$/.test(process.argv[1])) {
     console.error(`${out} already exists; it is never overwritten.`);
     process.exit(1);
   }
-  mux(video, timelineFile, clipsDir, out)
+  mux(video, timelineFile, clipsDir, out, { silent: false })
     .then(async (n) => console.log(`${out}: ${n} clips, ${(await seconds(out)).toFixed(1)} s`))
     .catch((e: Error) => {
       console.error(e.message);
