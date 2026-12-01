@@ -359,3 +359,27 @@ describe("mux", () => {
 1. Final review, then merge `phase3-demo` into main and push to `personal`.
 2. Hand Sadril the MP4 path.
 3. Update the ledger.
+
+### Task 5 (amendment, 1 Dec): English video
+
+**Files:**
+- Modify: `demo/script/phase3-script.ts`. Polish every `en` line for speech. The English meanings stay accurate.
+- Modify: `demo/script/render-review.ts`. Add an English script page.
+- Modify: `demo/phase3.demo.ts`:
+  - add `DEMO_LANG` (`bn` | `en`, default `bn` for the demo, `en` for `video:phase3`);
+  - show the chosen text;
+  - set the chapter label to "Chapter N / 10" for en;
+  - check figures against the chosen text as whole tokens (review item I1).
+- Modify: `demo/video/make-clips.ts`. Add `--lang en` with voice `en-US-AndrewNeural` and clips dir `clips-en`. The sha1 is taken over the spoken text.
+- Modify: `demo/video/record.ts`. With `--lang en`, write the output to `phase3-client-en-<date>.mp4`. The default is now `en`.
+
+**Tests:**
+- Every `en` line is non-empty and has no Bangla characters.
+- The chapter label is in English for en.
+- The whole-token figure guard: "26" must not match inside "Oct'26".
+- make-clips picks the en voice and the en folder.
+
+**Steps:**
+1. TDD.
+2. Write the English review page to `D:/ACI Dashboard Research/demo-videos/phase3-script-review-en.html`.
+3. Commit as `feat(demo): English captions and voice (Andrew) for the client video`.

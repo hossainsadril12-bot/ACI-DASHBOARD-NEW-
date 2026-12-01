@@ -78,3 +78,13 @@ The ACI client gets one MP4 that explains what Phase 3 delivers. It is recorded 
   - its length is about 8 to 10 minutes;
   - the audio is present;
   - 5 sampled moments are in sync, by looking at frames at caption start times.
+
+## Amendment, 1 Dec 2026: English version (approved by Sadril)
+
+Sadril asked for the video in English only. These decisions replace the language and voice decisions above for the video we deliver.
+
+- **Language.** The voice and captions are in English. There is no Bangla in this video. The script module keeps `bn` as an option. `DEMO_LANG=en` (the default for `video:phase3`) shows the `en` text.
+- **English text.** Start from each line's English meaning on the review page and polish it so it sounds natural when spoken: short sentences, figures exactly as on screen. The chapter label reads "Chapter N / 10".
+- **Voice.** Microsoft neural voice `en-US-AndrewNeural`. Clips go to `D:/ACI Dashboard Research/demo-videos/clips-en`, and only narration text is sent.
+- **Checks.** The figure checks run on the `en` text for the English video. Every figure an English line says must appear there as a whole token.
+- **Review.** Sadril checks an English script page before recording. The MP4 is named `phase3-client-en-<date>.mp4`.
