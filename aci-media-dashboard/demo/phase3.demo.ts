@@ -18,7 +18,10 @@ import {
   addAtlCategory, addBusinessesAsNew, card as uploadCard, chooseBusiness, escapeRegExp, fileOf, historyRows, pickBusiness, publishBtn, ready,
   settled, uploadToCard, XLSX_TYPE,
 } from "../e2e/helpers";
+import { runDir } from "./demo3-paths";
 import { line } from "./script/phase3-script";
+import { holdMs, loadClips, type ClipInfo } from "./video/clips";
+import { Timeline } from "./video/timeline";
 
 // Phase 3 live demo (npm run demo:phase3): the whole Phase 3 walk from an EMPTY store, slowly, in the client video's
 // ten chapters (docs/spine/specs/2026-11-30-client-video-design.md). Each chapter opens with a full-screen title card;
@@ -32,6 +35,11 @@ import { line } from "./script/phase3-script";
 /** Seconds each caption stays before the next action (DEMO_PACE, default 3). */
 const PACE = Math.max(0, Number(process.env.DEMO_PACE ?? 3) || 0) * 1000;
 const CHAPTERS = 10;
+/** The voice clips (demo/video/make-clips.ts) in DEMO_CLIPS_DIR: each caption then stays for its clip. Unset: PACE. */
+const CLIPS_DIR = process.env.DEMO_CLIPS_DIR;
+const CLIPS = CLIPS_DIR ? loadClips(CLIPS_DIR) : new Map<string, ClipInfo>();
+/** When each caption and card came on screen, written to the run folder's timeline.json for the voice track. */
+let timeline: Timeline | undefined;
 
 const FY = "CB_media_Spent_Report_2026-27_V4_-_Oct_26_Updated_27.10.26.xlsx";
 const CALENDAR = "All_Activity_Calender_FY_26-27.xlsx";
@@ -161,7 +169,23 @@ const paintCaption = async (page: Page, text: string, bad: boolean) => {
 };
 
 /**
- * Shows script line `id` in the caption pill, under "অধ্যায় N / 10", and leaves it up for DEMO_PACE seconds. Each of
+ * Notes in the timeline that line `id` is on screen now, and returns when it may go: after its voice clip plus the pad
+ * (DEMO_CLIPS_DIR), or after DEMO_PACE without clips. With clips, every line must have one.
+ */
+const shown = (id: string) => {
+  const clip = CLIPS.get(id);
+  if (CLIPS_DIR) expect(clip, `${id} has a voice clip in DEMO_CLIPS_DIR`).toBeDefined();
+  const now = Date.now();
+  timeline?.mark(id, now);
+  return now + holdMs(clip, PACE);
+};
+const holdUntil = async (page: Page, until: number) => {
+  const ms = until - Date.now();
+  if (ms > 0) await page.waitForTimeout(ms);
+};
+
+/**
+ * Shows script line `id` in the caption pill, under "অধ্যায় N / 10", and leaves it up for its clip (or DEMO_PACE). Each of
  * `figures` (worked out from his files) must be in the line, in Bangla and in English, so a caption never speaks a
  * number the run did not check.
  */
@@ -181,13 +205,14 @@ async function say(page: Page, id: string, ...figures: string[]) {
   // The pill is on screen with this text, in the bottom half, so it never covers the top bar.
   const pill = page.locator("#demo-caption");
   await expect(pill).toHaveText(t);
+  const until = shown(id);
   await expect(pill).toBeInViewport();
   const box = (await pill.boundingBox())!;
   expect(box.y, "the caption sits below the top bar").toBeGreaterThan(page.viewportSize()!.height / 2);
-  if (PACE) await page.waitForTimeout(PACE);
+  await holdUntil(page, until);
 }
 
-/** Shows script card `id` over the whole viewport: the chapter number and its title. It stays until the next `say`. */
+/** Shows script card `id` over the whole viewport: the chapter number and its title, held for its clip (or DEMO_PACE). It stays until the next `say`. */
 async function card(page: Page, id: string) {
   const l = line(id);
   expect(l.kind, `${id} is a chapter card`).toBe("card");
@@ -201,10 +226,11 @@ async function card(page: Page, id: string) {
   const overlay = page.locator("#demo-card");
   await expect(overlay.locator("#demo-card-no")).toHaveText(chapterLabel(l.chapter));
   await expect(overlay.locator("#demo-card-title")).toHaveText(l.bn);
+  const until = shown(id);
   const box = (await overlay.boundingBox())!;
   const vp = page.viewportSize()!;
   expect([box.x, box.y, box.width, box.height], "the card covers the whole viewport").toEqual([0, 0, vp.width, vp.height]);
-  if (PACE) await page.waitForTimeout(PACE);
+  await holdUntil(page, until);
 }
 
 /** A chapter of the walk, as a report step. Its body opens with its card. */
@@ -467,7 +493,12 @@ function hisSites() {
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
+// The caption start times go next to the run's video, for the voice track (demo/video).
+test.afterAll(() => timeline?.write(path.join(runDir(), "timeline.json")));
+
 test("Phase 3 live demo: from an empty store, every Phase 3 page, as the admin and then a viewer", async ({ page }) => {
+  // The recording starts with the page, which the fixture has just made.
+  timeline = new Timeline(Date.now());
   test.skip(!hasClientFiles, "client files not present");
   const fy = hisFy();
   const atl = hisAtl();
