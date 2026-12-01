@@ -89,6 +89,8 @@ describe("demo3 teardown", () => {
     } finally {
       if (before === undefined) delete process.env.DEMO3_DATA_DIR;
       else process.env.DEMO3_DATA_DIR = before;
+      // A failing run must not leave its folder behind.
+      (await import("node:fs")).rmSync(dir, { recursive: true, force: true });
     }
   });
   it("names a leftover store folder in one line when the exit retry also fails", async () => {
