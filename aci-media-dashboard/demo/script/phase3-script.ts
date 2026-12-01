@@ -31,14 +31,14 @@ export const SCRIPT: readonly ScriptLine[] = [
   say(2, "my-access-admin", "7.3 My Access দেখাচ্ছে: Admin।", "7.3 My Access says: Admin."),
 
   // 3. His files, one by one
-  card(3, "files-card", "আপনার ফাইল, একটি একটি করে", "Your files, one by one"),
+  card(3, "files-card", "আপনার ফাইলগুলো, একে একে", "Your files, one by one"),
   say(3, "fy-upload", "প্রথমে CB Media Spent Report, মানে FY spend ফাইল।", "First the CB Media Spent Report, that is, the FY spend file."),
   say(3, "fy-check-new", "Publish-এর আগে চেক হয়: নতুন business আর নতুন brand পাওয়া গেছে।", "Before publishing there is a check: it found new businesses and new brands."),
   say(3, "fy-add-all", "'Add all as new' চাপি, আপনার business-গুলো তালিকায় উঠবে।", "We press 'Add all as new', and your businesses go onto the list."),
   say(3, "fy-tick-all", "'Review and add'-এ 'Tick all' দিয়ে সব brand-ও তালিকায় তুলি।", "In 'Review and add', 'Tick all' puts every brand on the list too."),
   say(3, "fy-ready", "ফাইল Ready। এবার Publish।", "The file is Ready. Now Publish."),
   say(3, "fy-published", "Publish হয়ে গেছে। FY spend card-এ আপনার ফাইল এখন In use।", "Published. The FY spend card shows your file as In use."),
-  say(3, "fy-3-2-total", "3.2 FY Media Spend-এ Grand total 129.96, আপনার ফাইলের ঘরের সাথে হুবহু এক।", "3.2 FY Media Spend: Grand total 129.96, exactly the cell in your file."),
+  say(3, "fy-3-2-total", "3.2 FY Media Spend-এ Grand total 129.96, আপনার ফাইলের cell-এর সাথে হুবহু এক।", "3.2 FY Media Spend: Grand total 129.96, exactly the cell in your file."),
   say(3, "fy-home", "Home-এ Spend to date 129.96 BDT Mn, আর Oct'26-এ 39.33।", "Home: Spend to date 129.96 BDT Mn, and Oct'26 is 39.33."),
   say(3, "fy-home-chart", "চার্টে শুধু Jul থেকে Oct, যে মাসগুলোর হিসাব আপনার ফাইলে আছে।", "The chart shows only Jul to Oct, the months your file reports."),
   say(3, "cal-upload", "এবার All Activity Calendar ফাইল। চেক শেষে Ready, তাই Publish।", "Next, the All Activity Calendar file. After the check it is Ready, so Publish."),
@@ -98,8 +98,8 @@ export const SCRIPT: readonly ScriptLine[] = [
   say(7, "biz-3-2", "3.2-ও Hygiene মনে রাখে।", "3.2 remembers Hygiene too."),
   say(7, "biz-2-2", "2.2-ও মনে রাখে: Hygiene-এর Digital spend $66,057।", "2.2 remembers it too: Hygiene's Digital spend is $66,057."),
   say(7, "biz-all", "আবার All businesses।", "Back to All businesses."),
-  say(7, "manual-intro", "6.2 Manual Entry: FY-এর একটি ঘর বদলাব, পরে 6.3-এ ফিরিয়ে আনব।", "6.2 Manual Entry: we change one FY cell, then undo it in 6.3."),
-  say(7, "manual-cell", "Savlon Soap, TV Jul'26: আপনার ঘরে 0.2484। এতে 1 যোগ করি।", "Savlon Soap, TV Jul'26: your cell is 0.2484. We add 1."),
+  say(7, "manual-intro", "6.2 Manual Entry: FY-এর একটি cell বদলাব, পরে 6.3-এ ফিরিয়ে আনব।", "6.2 Manual Entry: we change one FY cell, then undo it in 6.3."),
+  say(7, "manual-cell", "Savlon Soap, TV Jul'26: আপনার ফাইলের cell-এ 0.2484। এতে 1 যোগ করি।", "Savlon Soap, TV Jul'26: your cell is 0.2484. We add 1."),
   say(7, "manual-saved", "'Save & publish': বদলটা সাথে সাথে চালু।", "'Save & publish': the change is live at once."),
   say(7, "manual-3-2", "3.2-এর Grand total 1.00 বেড়ে হলো 130.96।", "3.2's Grand total rose by 1.00 to 130.96."),
   say(7, "manual-home", "Home-এর Spend to date-ও 1.00 বেড়ে 130.96।", "Home's Spend to date rose by 1.00 too, to 130.96."),
@@ -145,8 +145,8 @@ export const SCRIPT: readonly ScriptLine[] = [
   say(9, "px-08-channels", "Calendar-এর Oct'26 sheet-এ 26টি TV channel-এর নাম, কিন্তু নিচে লেখা Total TV Channel: 25।", "The calendar's Oct'26 sheet names 26 TV channels, but the line below says Total TV Channel: 25."),
   say(9, "px-08-page", "3.1 নামের তালিকাটাই দেখায়: TV channels on air (26)। অনুগ্রহ করে একবার দেখে নেবেন।", "3.1 shows the list of names: TV channels on air (26). Please have a look."),
   say(9, "px-09-billed", "5.1, All years: PO value 1,814.46 আর Billed 1,667.53, তাহলে বাকি থাকে 146.93।", "5.1, All years: PO value 1,814.46 and Billed 1,667.53, which leaves 146.93."),
-  say(9, "px-09-unbilled", "কিন্তু আপনার Unbilled Amount ঘরগুলোর যোগ 147.35, প্রায় 0.42 BDT Mn বেশি।", "But your Unbilled Amount cells add up to 147.35, about 0.42 BDT Mn more."),
-  say(9, "px-09-follow", "ড্যাশবোর্ড আপনার Unbilled ঘরগুলোই নেয়। অনুগ্রহ করে একবার দেখে নেবেন।", "The dashboard takes your Unbilled cells as they are. Please have a look."),
+  say(9, "px-09-unbilled", "কিন্তু আপনার Unbilled Amount cell-গুলোর যোগ 147.35, প্রায় 0.42 BDT Mn বেশি।", "But your Unbilled Amount cells add up to 147.35, about 0.42 BDT Mn more."),
+  say(9, "px-09-follow", "ড্যাশবোর্ড আপনার Unbilled cell-গুলোই নেয়। অনুগ্রহ করে একবার দেখে নেবেন।", "The dashboard takes your Unbilled cells as they are. Please have a look."),
 
   // 10. Closing
   card(10, "close-card", "এরপর কী: Phase 4, OOH map", "What comes next: Phase 4, the OOH map"),
