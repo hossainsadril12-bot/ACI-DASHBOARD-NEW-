@@ -18,7 +18,8 @@ export function removeTempStore(dir: string | undefined) {
       try {
         remove();
       } catch {
-        // Best effort: a leftover temp folder must not fail the run.
+        // Best effort: a leftover temp folder must not fail the run, but it is named so it can be deleted by hand.
+        console.error(`Phase 3 demo: could not delete the temp store ${target}; delete it by hand.`);
       }
     });
   }

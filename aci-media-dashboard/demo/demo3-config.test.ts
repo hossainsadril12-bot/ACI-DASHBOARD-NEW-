@@ -1,6 +1,12 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { parseEnv } from "node:util";
+
+// The Playwright config checks need .env.local with NEON_DEV_ENDPOINT (the config refuses to load without it).
+const envFile = path.resolve(__dirname, "../.env.local");
+const hasDevEndpoint = existsSync(envFile) && Boolean(parseEnv(readFileSync(envFile, "utf8")).NEON_DEV_ENDPOINT);
 
 describe("demo3 config", () => {
   it("is not picked up by the old demo config", async () => {
@@ -17,13 +23,23 @@ describe("demo3 config", () => {
     expect(match.test("demo3-config.test.ts")).toBe(false);
   });
   it("writes every run into its own subfolder", async () => {
+    delete process.env.DEMO_OUT_DIR;
     process.env.DEMO3_RUN_STAMP = "123";
     const { runDir } = await import("./demo3-paths");
     expect(runDir()).toBe(path.join(os.tmpdir(), "phase3-demo-runs", "run-123"));
   });
+  it("takes a run stamp only when it is digits", async () => {
+    delete process.env.DEMO_OUT_DIR;
+    process.env.DEMO3_RUN_STAMP = "../../kept";
+    const { runDir } = await import("./demo3-paths");
+    const dir = runDir();
+    expect(path.dirname(dir)).toBe(path.join(os.tmpdir(), "phase3-demo-runs"));
+    expect(path.basename(dir)).toMatch(/^run-\d+$/);
+    expect(process.env.DEMO3_RUN_STAMP).toMatch(/^\d+$/);
+  });
 });
 
-describe("playwright.demo3.config", () => {
+describe.skipIf(!hasDevEndpoint)("playwright.demo3.config", () => {
   const load = async () => (await import("../playwright.demo3.config")).default;
 
   it("runs only the Phase 3 demo, under its own name", async () => {
@@ -59,6 +75,38 @@ describe("playwright.demo3.config", () => {
 });
 
 describe("demo3 teardown", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("the global teardown removes the store named by DEMO3_DATA_DIR", async () => {
+    const { mkdtempSync } = await import("node:fs");
+    const teardown = (await import("./demo3-teardown")).default;
+    const dir = mkdtempSync(path.join(os.tmpdir(), "media-mind-e2e-demo3-wiring-"));
+    const before = process.env.DEMO3_DATA_DIR;
+    process.env.DEMO3_DATA_DIR = dir;
+    try {
+      await teardown();
+      expect(existsSync(dir)).toBe(false);
+    } finally {
+      if (before === undefined) delete process.env.DEMO3_DATA_DIR;
+      else process.env.DEMO3_DATA_DIR = before;
+    }
+  });
+  it("names a leftover store folder in one line when the exit retry also fails", async () => {
+    const fs = (await import("node:fs")).default;
+    const { removeTempStore } = await import("./demo3-teardown");
+    const dir = path.join(os.tmpdir(), "media-mind-e2e-demo3-locked");
+    vi.spyOn(fs, "rmSync").mockImplementation(() => { throw new Error("EBUSY"); });
+    let onExit: (() => void) | undefined;
+    vi.spyOn(process, "once").mockImplementation(((event: string, fn: () => void) => { if (event === "exit") onExit = fn; return process; }) as typeof process.once);
+    const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    removeTempStore(dir);
+    expect(onExit, "a retry is set for exit").toBeTypeOf("function");
+    expect(err).not.toHaveBeenCalled();
+    onExit!();
+    expect(err).toHaveBeenCalledTimes(1);
+    expect(String(err.mock.calls[0][0])).toContain(dir);
+    expect(String(err.mock.calls[0][0])).not.toContain("\n");
+  });
   it("removes the run's temp store folder", async () => {
     const { mkdtempSync, existsSync } = await import("node:fs");
     const { removeTempStore } = await import("./demo3-teardown");

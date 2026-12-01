@@ -768,11 +768,13 @@ test("Phase 3 live demo: from an empty store, every Phase 3 page, as the admin a
       const print = () => tid(page, "calendar-gantt").locator('[data-toggle="Print"]');
       await expect(print()).toHaveAttribute("aria-pressed", "true");
       await print().click();
-      await expect(page).toHaveURL(/[?&]media=/);
+      // The page link keeps the choice: every medium but Print.
+      await expect(page, "3.1's link keeps Print off").toHaveURL((url) => url.searchParams.get("media") === "TV,Digital,OOH");
       await expect(print()).toHaveAttribute("aria-pressed", "false");
       await say(page, "cal-print-off");
       await print().click();
       await expect(print()).toHaveAttribute("aria-pressed", "true");
+      await expect(page, "3.1's link drops the choice once every medium is on").toHaveURL((url) => !url.searchParams.has("media"));
       await say(page, "cal-print-on");
       await page.getByRole("navigation", { name: "Calendar view" }).getByRole("link", { name: "Sheet view" }).click();
       await expect(page).toHaveURL(/[?&]view=sheet\b/);
