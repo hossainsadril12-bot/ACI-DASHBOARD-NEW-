@@ -11,6 +11,8 @@ const dataDir = path.join(os.tmpdir(), `media-mind-e2e-${process.pid}`);
 
 export default defineConfig({
   testDir: "./demo",
+  // Only the .spec.ts walkthroughs: demo/ also holds the Phase 3 demo (phase3.demo.ts) and Vitest files (*.test.ts).
+  testMatch: /\.spec\.ts$/,
   globalSetup: "./e2e/global-setup.ts",
   timeout: 15 * 60_000,
   expect: { timeout: 15_000 },
