@@ -17,23 +17,28 @@ export const BAD_COST = "Cost must be 0 or more.";
 export const OUTSIDE_MAP = "That point is outside Bangladesh. Click inside the map.";
 export const TOO_MANY_PHOTOS = "Up to 4 photos per site.";
 export const NO_SUCH_SITE = "That site isn't on the list any more. Reload and try again.";
+export const DUPLICATE_PHOTO = "That photo is already on this site.";
+export const SL_MESSAGE = "SL must be a whole number from 0 to 100000.";
+export const COST_TOO_LARGE = "Cost is too large.";
+export const BAD_DATE = "Dates must be real dates (yyyy-mm-dd).";
+export const tooLong = (field: string, max: number): string => `${field} is too long (${max} characters at most).`;
 export const MAX_PHOTOS = 4;
 
 export type SiteFields = Omit<OohSite, "id" | "photos">;
 
-const text = (max: number) => z.string().trim().max(max);
-const day = z.union([z.literal(""), z.iso.date()]);
+const text = (field: string, max: number) => z.string().trim().max(max, { error: tooLong(field, max) });
+const day = z.string({ error: BAD_DATE }).refine((v) => v === "" || isIsoDate(v), { error: BAD_DATE });
 const coord = (min: number, max: number) =>
   z.number({ error: COORD_MESSAGE }).min(min, { error: COORD_MESSAGE }).max(max, { error: COORD_MESSAGE }).nullable();
 
 export const SiteFieldsSchema: z.ZodType<SiteFields> = z
   .object({
-    sl: z.number().int().min(0).max(100000).nullable(),
-    location: z.string().trim().min(1, { error: LOCATION_REQUIRED }).max(200),
-    city: text(120), brand: text(500), size: text(120),
+    sl: z.number({ error: SL_MESSAGE }).int({ error: SL_MESSAGE }).min(0, { error: SL_MESSAGE }).max(100000, { error: SL_MESSAGE }).nullable(),
+    location: z.string({ error: LOCATION_REQUIRED }).trim().min(1, { error: LOCATION_REQUIRED }).max(200, { error: tooLong("Location", 200) }),
+    city: text("City", 120), brand: text("Brand", 500), size: text("Size", 120),
     start: day, end: day,
-    cost: z.number().min(0, { error: BAD_COST }).max(1e12).nullable(),
-    vendor: text(200),
+    cost: z.number({ error: BAD_COST }).min(0, { error: BAD_COST }).max(1e12, { error: COST_TOO_LARGE }).nullable(),
+    vendor: text("Vendor", 200),
     lat: coord(20, 27), lng: coord(88, 93),
   })
   .superRefine((f, ctx) => {
@@ -71,7 +76,7 @@ export function mergeMaster(existing: OohSite[], rows: OohSiteRow[], newId: () =
     const j = matchOf[i];
     if (j === undefined) { added.push({ ...s, id: newId() }); return; }
     const old = existing[j];
-    sites[j] = { ...s, id: old.id, city: s.city || old.city, photos: old.photos };
+    sites[j] = { ...s, id: old.id, sl: s.sl ?? old.sl, city: s.city || old.city, photos: old.photos };
   });
   return { sites: [...sites, ...added], updated: taken.size, added: added.length, kept: existing.length - taken.size };
 }
@@ -82,12 +87,66 @@ export type PasteResult = { rows: SiteFields[]; skipped: { line: number; text: s
 
 const OUTSIDE_BD = "latitude/longitude outside Bangladesh";
 
+/** null for an empty cell, NaN for a cell that isn't a number once commas and spaces are removed. */
 function pasteNumber(cell: string): number | null {
-  const t = cell.replace(/,/g, "").trim();
+  const t = cell.replace(/[,\s]/g, "");
   if (!t) return null;
-  const n = Number(t);
-  return Number.isFinite(n) ? n : null;
+  return /^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(t) ? Number(t) : Number.NaN;
 }
+const isNumber = (n: number | null): n is number => n !== null && !Number.isNaN(n);
+
+type PasteRecord = { line: number; raw: string; cells: string[] };
+
+/** Index of the quote that closes a quoted cell whose text starts at `from` ("" is a quote inside it), or -1. */
+function closingQuote(text: string, from: number): number {
+  for (let j = from; j < text.length; j++) {
+    if (text[j] !== '"') continue;
+    if (text[j + 1] === '"') { j++; continue; }
+    return j;
+  }
+  return -1;
+}
+
+const lineBreaks = (s: string): number => (s.match(/\r\n|\r|\n/g) ?? []).length;
+
+/** Splits clipboard text the way Excel and Google Sheets write it: tabs between cells, line breaks between rows. A cell that
+ *  starts with a double quote is quoted: it may hold tabs and line breaks, and "" inside it is one quote. A quote that never
+ *  closes is plain text. `line` is the 1-based text line the row starts on. */
+function pasteRecords(text: string): PasteRecord[] {
+  const out: PasteRecord[] = [];
+  let i = 0;
+  let line = 1;
+  while (i < text.length) {
+    const start = i;
+    const startLine = line;
+    const cells: string[] = [];
+    for (;;) {
+      let cell = "";
+      if (text[i] === '"') {
+        const close = closingQuote(text, i + 1);
+        if (close >= 0) {
+          const body = text.slice(i + 1, close);
+          cell = body.replace(/""/g, '"');
+          line += lineBreaks(body);
+          i = close + 1;
+        }
+      }
+      while (i < text.length && text[i] !== "\t" && text[i] !== "\n" && text[i] !== "\r") cell += text[i++];
+      cells.push(cell.trim());
+      if (text[i] !== "\t") break;
+      i++;
+    }
+    const end = i;
+    if (text[i] === "\r") i++;
+    if (text[i] === "\n") i++;
+    if (i > end) line++;
+    out.push({ line: startLine, raw: text.slice(start, end), cells });
+  }
+  return out;
+}
+
+/** The master-sheet reader's brand rule (readOohSites), so a pasted site and an uploaded one store the same text. */
+const pasteBrand = (cell: string): string => cell.split("/").map((s) => s.trim()).filter(Boolean).join(" / ");
 
 function pasteDate(cell: string): string {
   const t = cell.trim();
@@ -103,28 +162,34 @@ export function parsePaste(text: string): PasteResult {
   const rows: SiteFields[] = [];
   const skipped: PasteResult["skipped"] = [];
   let first = true;
-  text.split(/\r?\n/).forEach((raw, i) => {
-    if (!raw.trim()) return;
-    const c = raw.split("\t").map((x) => x.trim());
-    const cell = (k: number): string => c[k] ?? "";
+  for (const { line, raw, cells } of pasteRecords(text)) {
+    if (cells.every((x) => !x)) continue;
+    const cell = (k: number): string => cells[k] ?? "";
     const isFirst = first;
     first = false;
-    if (isFirst && /location/i.test(cell(1)) && pasteNumber(cell(8)) === null) return;
+    const heading = /location/i.test(cell(1)) && !isNumber(pasteNumber(cell(8))) && !isNumber(pasteNumber(cell(0)));
+    if (isFirst && heading) continue;
 
-    const skip = (reason: string): void => { skipped.push({ line: i + 1, text: raw, reason }); };
-    if (!cell(1)) return skip("no location");
-    const lat = pasteNumber(cell(8));
-    const lng = pasteNumber(cell(9));
-    if ((lat === null) !== (lng === null)) return skip(OUTSIDE_BD);
-    if (lat !== null && lng !== null && (lat < 20 || lat > 27 || lng < 88 || lng > 93)) return skip(OUTSIDE_BD);
+    const skip = (reason: string): void => { skipped.push({ line, text: raw, reason }); };
+    if (!cell(1)) { skip("no location"); continue; }
+    const sl = pasteNumber(cell(0));
+    if (sl !== null && Number.isNaN(sl)) { skip("SL isn't a number"); continue; }
+    const cost = pasteNumber(cell(6));
+    if (cost !== null && Number.isNaN(cost)) { skip("amount isn't a number"); continue; }
+    // A latitude or longitude that isn't a number counts as not given.
+    const pin = (k: number): number | null => { const n = pasteNumber(cell(k)); return isNumber(n) ? n : null; };
+    const lat = pin(8);
+    const lng = pin(9);
+    if ((lat === null) !== (lng === null)) { skip(OUTSIDE_BD); continue; }
+    if (lat !== null && lng !== null && (lat < 20 || lat > 27 || lng < 88 || lng > 93)) { skip(OUTSIDE_BD); continue; }
 
     const r = SiteFieldsSchema.safeParse({
-      sl: pasteNumber(cell(0)), location: cell(1), city: "", brand: cell(2), size: cell(3),
-      start: pasteDate(cell(4)), end: pasteDate(cell(5)), cost: pasteNumber(cell(6)), vendor: cell(7), lat, lng,
+      sl, location: cell(1), city: "", brand: pasteBrand(cell(2)), size: cell(3),
+      start: pasteDate(cell(4)), end: pasteDate(cell(5)), cost, vendor: cell(7), lat, lng,
     });
     if (r.success) rows.push(r.data);
     else skip(r.error.issues[0].message);
-  });
+  }
   return { rows, skipped };
 }
 
@@ -141,12 +206,14 @@ function replaceAt(sites: OohSite[], i: number, s: OohSite): OohSite[] {
 }
 
 export function addSites(sites: OohSite[], fields: SiteFields[], newId: () => string): OohSite[] {
-  return [...sites, ...fields.map((f) => ({ id: newId(), ...f, photos: [] }))];
+  // The server-made id and an empty photo list win over any id/photos key the fields carry.
+  return [...sites, ...fields.map((f) => ({ ...f, id: newId(), photos: [] }))];
 }
 
 export function editSite(sites: OohSite[], id: string, fields: SiteFields): OohSite[] {
   const i = indexOf(sites, id);
-  return replaceAt(sites, i, { id, ...fields, photos: sites[i].photos });
+  // The site's id and stored photos win over any id/photos key the fields carry.
+  return replaceAt(sites, i, { ...fields, id, photos: sites[i].photos });
 }
 
 export function deleteSite(sites: OohSite[], id: string): { sites: OohSite[]; removed: OohSite } {
@@ -164,6 +231,7 @@ export function setPin(sites: OohSite[], id: string, lat: number, lng: number): 
 
 export function addPhoto(sites: OohSite[], id: string, photoId: string): OohSite[] {
   const i = indexOf(sites, id);
+  if (sites[i].photos.includes(photoId)) throw new ValidationError(DUPLICATE_PHOTO);
   if (sites[i].photos.length >= MAX_PHOTOS) throw new ValidationError(TOO_MANY_PHOTOS);
   return replaceAt(sites, i, { ...sites[i], photos: [...sites[i].photos, photoId] });
 }

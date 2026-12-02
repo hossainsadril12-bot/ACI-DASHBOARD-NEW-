@@ -6,7 +6,7 @@ import { normName } from "@/lib/names-normal";
 import { ValidationError } from "../../server/errors";
 import { OOH_SITES_KEY, type OohSite } from "./site";
 import {
-  BAD_COST, COORD_MESSAGE, END_BEFORE_START, LOCATION_REQUIRED, MAX_PHOTOS, NO_SUCH_SITE, OUTSIDE_MAP, SiteFieldsSchema,
+  BAD_COST, COORD_MESSAGE, DUPLICATE_PHOTO, END_BEFORE_START, LOCATION_REQUIRED, MAX_PHOTOS, NO_SUCH_SITE, OUTSIDE_MAP, SiteFieldsSchema,
   TOO_MANY_PHOTOS, addPhoto, addSites, deleteSite, editSite, mergeMaster, parsePaste, removePhoto, setPin, sitesVersion,
   unknownBrands, type SiteFields,
 } from "./edits";
@@ -50,28 +50,30 @@ describe("SiteFieldsSchema", () => {
   it("needs a location of 1 to 200 characters", () => {
     expect(messageOf(fields({ location: "   " }))).toBe(LOCATION_REQUIRED);
     expect(messageOf(fields({ location: "x".repeat(200) }))).toBeUndefined();
-    expect(messageOf(fields({ location: "x".repeat(201) }))).toBeDefined();
+    expect(messageOf(fields({ location: "x".repeat(201) }))).toBe("Location is too long (200 characters at most).");
   });
 
   it("caps city and size at 120, vendor at 200, brand at 500", () => {
     expect(messageOf(fields({ city: "x".repeat(120), size: "x".repeat(120), vendor: "x".repeat(200), brand: "x".repeat(500) }))).toBeUndefined();
-    expect(messageOf(fields({ city: "x".repeat(121) }))).toBeDefined();
-    expect(messageOf(fields({ size: "x".repeat(121) }))).toBeDefined();
-    expect(messageOf(fields({ vendor: "x".repeat(201) }))).toBeDefined();
-    expect(messageOf(fields({ brand: "x".repeat(501) }))).toBeDefined();
+    expect(messageOf(fields({ city: "x".repeat(121) }))).toBe("City is too long (120 characters at most).");
+    expect(messageOf(fields({ size: "x".repeat(121) }))).toBe("Size is too long (120 characters at most).");
+    expect(messageOf(fields({ vendor: "x".repeat(201) }))).toBe("Vendor is too long (200 characters at most).");
+    expect(messageOf(fields({ brand: "x".repeat(501) }))).toBe("Brand is too long (500 characters at most).");
   });
 
   it("takes sl as a whole number 0 to 100000", () => {
     expect(messageOf(fields({ sl: 0 }))).toBeUndefined();
     expect(messageOf(fields({ sl: 100000 }))).toBeUndefined();
-    expect(messageOf(fields({ sl: 100001 }))).toBeDefined();
-    expect(messageOf(fields({ sl: -1 }))).toBeDefined();
-    expect(messageOf(fields({ sl: 1.5 }))).toBeDefined();
+    const slMessage = "SL must be a whole number from 0 to 100000.";
+    expect(messageOf(fields({ sl: 100001 }))).toBe(slMessage);
+    expect(messageOf(fields({ sl: -1 }))).toBe(slMessage);
+    expect(messageOf(fields({ sl: 1.5 }))).toBe(slMessage);
+    expect(messageOf(fields({ sl: Number.NaN }))).toBe(slMessage);
   });
 
   it("takes dates as \"\" or a real ISO date", () => {
-    expect(messageOf(fields({ start: "2026-02-30" }))).toBeDefined();
-    expect(messageOf(fields({ end: "3/11/2026" }))).toBeDefined();
+    expect(messageOf(fields({ start: "2026-02-30" }))).toBe("Dates must be real dates (yyyy-mm-dd).");
+    expect(messageOf(fields({ end: "3/11/2026" }))).toBe("Dates must be real dates (yyyy-mm-dd).");
   });
 
   it("refuses an end before the start", () => {
@@ -84,7 +86,7 @@ describe("SiteFieldsSchema", () => {
     expect(messageOf(fields({ cost: -1 }))).toBe(BAD_COST);
     expect(messageOf(fields({ cost: 0 }))).toBeUndefined();
     expect(messageOf(fields({ cost: 1e12 }))).toBeUndefined();
-    expect(messageOf(fields({ cost: 1e12 + 1 }))).toBeDefined();
+    expect(messageOf(fields({ cost: 1e12 + 1 }))).toBe("Cost is too large.");
   });
 
   it("gives the coordinate message for every lat/lng problem", () => {
@@ -118,6 +120,20 @@ describe("mergeMaster", () => {
     const r = mergeMaster(existing, [row({ sl: 99, location: "  NILKHET   moar " })], counter());
     expect(r).toMatchObject({ updated: 1, added: 0, kept: 0 });
     expect(r.sites[0].id).toBe("a");
+  });
+
+  it("a row whose SL matches no site but whose location does gives that site the new SL", () => {
+    const existing = [site("a", { sl: 3, location: "Nilkhet Moar" })];
+    const r = mergeMaster(existing, [row({ sl: 99, location: "nilkhet moar" })], counter());
+    expect(r).toMatchObject({ updated: 1, added: 0, kept: 0 });
+    expect(r.sites[0]).toMatchObject({ id: "a", sl: 99 });
+  });
+
+  it("a row with no SL that matches by location keeps the site's SL", () => {
+    const existing = [site("a", { sl: 7, location: "Nilkhet Moar" })];
+    const r = mergeMaster(existing, [row({ sl: "", location: "Nilkhet Moar", cost: 5 })], counter());
+    expect(r).toMatchObject({ updated: 1, added: 0, kept: 0 });
+    expect(r.sites[0]).toMatchObject({ id: "a", sl: 7, cost: 5 });
   });
 
   it("prefers an SL match over a location match made by an earlier row", () => {
@@ -182,14 +198,73 @@ describe("parsePaste", () => {
     expect(r.rows.map((x) => x.location)).toEqual(["Location Moar"]);
   });
 
+  it("keeps a first line whose Sl is a number even with no pin and location in its name", () => {
+    const r = parsePaste(good({ sl: "5", loc: "New Location Moar", lat: "", lng: "" }));
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0]).toMatchObject({ sl: 5, location: "New Location Moar", lat: null, lng: null });
+    expect(r.skipped).toEqual([]);
+  });
+
+  it("skips a heading that comes after blank lines", () => {
+    const heading = line("Sl. No", "OOH Location", "Brand", "Size", "Start", "End", "Amount", "Vendor", "Latitude", "Longitude");
+    const r = parsePaste(["", "  \t ", heading, good()].join("\n"));
+    expect(r.rows.map((x) => x.sl)).toEqual([1]);
+    expect(r.skipped).toEqual([]);
+  });
+
+  // His SL 28 row as Excel puts it on the clipboard: the brand cell has line breaks, so it is quoted; rows end in \r\n.
+  const SL28 =
+    "28\tNilkhet\t\"Twinkle Baby Dipaer/\nFreedom Sanitary Napkin/\nSavlon Respect Adult Diaper\"\tW 20' x H 10' \t01-Jan-2025\t31-Dec-2026\t 1,742,250 \tGazzali\t23.7321\t90.3852";
+
+  it("reads his SL 28 row, whose quoted brand cell has line breaks, as one site", () => {
+    const heading = line("Sl. No", "OOH Location", "Present display/Brand", "Size", "Bill Board Period ", "", "Present Amount (inc. VAT)", "Vendor", "Latitude", "Longitude");
+    const r = parsePaste([heading, SL28, good({ sl: "29" }), ""].join("\r\n"));
+    expect(r.skipped).toEqual([]);
+    expect(r.rows).toHaveLength(2);
+    // Stored as the master-sheet reader stores it: parts joined with " / ".
+    expect(r.rows[0]).toEqual({
+      sl: 28, location: "Nilkhet", city: "", brand: "Twinkle Baby Dipaer / Freedom Sanitary Napkin / Savlon Respect Adult Diaper",
+      size: "W 20' x H 10'", start: "", end: "", cost: 1742250, vendor: "Gazzali", lat: 23.7321, lng: 90.3852,
+    });
+    expect(r.rows[1].sl).toBe(29);
+  });
+
+  it("stores a pasted brand the same way the master-sheet reader does", () => {
+    const r = parsePaste(good({ brand: "\"  A/B /  C/ \"" }));
+    expect(r.rows[0].brand).toBe("A / B / C");
+  });
+
+  it("reads \"\" inside a quoted cell as one quote, and keeps tabs inside quotes", () => {
+    const r = parsePaste(good({ vendor: "\"Ad \"\"Noor\"\"\tLtd\"" }));
+    expect(r.skipped).toEqual([]);
+    expect(r.rows[0]).toMatchObject({ vendor: "Ad \"Noor\"\tLtd", lat: 23.73, lng: 90.39 });
+  });
+
+  it("gives a skipped row the text line it starts on, after a quoted cell with line breaks", () => {
+    const r = parsePaste([SL28, good({ loc: "" })].join("\r\n"));
+    expect(r.rows).toHaveLength(1);
+    expect(r.skipped).toEqual([{ line: 4, text: good({ loc: "" }), reason: "no location" }]);
+  });
+
+  it("reads a quote that never closes as plain text", () => {
+    const r = parsePaste(good({ loc: "\"Nilkhet" }));
+    expect(r.rows.map((x) => x.location)).toEqual(["\"Nilkhet"]);
+  });
+
   it("reads d/m/yyyy and dd/mm/yyyy dates, and blanks anything else", () => {
     const r = parsePaste([good({ start: "3/11/2026", end: "05/12/2026" }), good({ start: "Nov 3 2026", end: "31/02/2026" })].join("\n"));
     expect(r.rows.map((x) => [x.start, x.end])).toEqual([["2026-11-03", "2026-12-05"], ["", ""]]);
   });
 
-  it("reads numbers with commas", () => {
-    const r = parsePaste(good({ amt: "1,20,000", sl: "1,234" }));
-    expect(r.rows[0]).toMatchObject({ cost: 120000, sl: 1234 });
+  it("reads numbers with commas and spaces", () => {
+    const r = parsePaste([good({ amt: "1,20,000", sl: "1,234" }), good({ amt: " 1 742 250 " }), good({ amt: "" })].join("\n"));
+    expect(r.rows.map((x) => [x.sl, x.cost])).toEqual([[1234, 120000], [1, 1742250], [1, null]]);
+  });
+
+  it("skips a row whose Amount or Sl is there but isn't a number", () => {
+    const r = parsePaste([good({ amt: "Tk 5000" }), good({ sl: "12a" }), good()].join("\n"));
+    expect(r.skipped.map((s) => [s.line, s.reason])).toEqual([[1, "amount isn't a number"], [2, "SL isn't a number"]]);
+    expect(r.rows).toHaveLength(1);
   });
 
   it("skips a row with no location", () => {
@@ -223,6 +298,27 @@ describe("site edits", () => {
     expect(r.map((s) => [s.id, s.location, s.photos])).toEqual([["a", "A", ["p1"]], ["b", "B", []], ["x1", "C", []], ["x2", "D", []]]);
   });
 
+  it("addSites and editSite ignore a stray id or photos in the fields", () => {
+    const stray = { ...fields({ location: "C" }), id: "a", photos: ["evil"] } as SiteFields;
+    const added = addSites(list(), [stray], counter("x"));
+    expect(added[2]).toMatchObject({ id: "x1", location: "C", photos: [] });
+    const edited = editSite(list(), "b", stray);
+    expect(edited[1]).toMatchObject({ id: "b", location: "C", photos: [] });
+    expect(edited[0]).toMatchObject({ id: "a", photos: ["p1"] });
+  });
+
+  it("no edit changes the list it was given", () => {
+    const before = list();
+    const copy = structuredClone(before);
+    addSites(before, [fields()], counter());
+    editSite(before, "a", fields({ location: "Z" }));
+    deleteSite(before, "a");
+    setPin(before, "a", 23, 90);
+    addPhoto(before, "a", "p2");
+    removePhoto(before, "a", "p1");
+    expect(before).toEqual(copy);
+  });
+
   it("editSite replaces the fields but keeps id and photos", () => {
     const before = list();
     const r = editSite(before, "a", fields({ sl: 5, location: "A2", cost: 42 }));
@@ -254,6 +350,12 @@ describe("site edits", () => {
     expect(s[0].photos).toEqual(["p1", "p2", "p3", "p4"]);
     expect(MAX_PHOTOS).toBe(4);
     throwsWith(() => addPhoto(s, "a", "p5"), TOO_MANY_PHOTOS);
+  });
+
+  it("addPhoto refuses a photo id already on the site", () => {
+    expect(DUPLICATE_PHOTO).toBe("That photo is already on this site.");
+    throwsWith(() => addPhoto(list(), "a", "p1"), DUPLICATE_PHOTO);
+    expect(addPhoto(list(), "b", "p1")[1].photos).toEqual(["p1"]);
   });
 
   it("removePhoto drops the photo id, and refuses one not on the site", () => {
