@@ -1,4 +1,5 @@
 import { desc, eq, inArray } from "drizzle-orm";
+import { STALE_MESSAGE } from "@/lib/messages";
 import { ValidationError } from "@/server/errors";
 import { dataset, datasetVersion, uploadFile } from "./schema";
 import { saveFile } from "./files";
@@ -103,7 +104,8 @@ export async function getActiveData<T>(store: Store | StoreTx, datasetKey: strin
   return row ? { ...row, data: row.data as T } : null;
 }
 
-export const STALE_MESSAGE = "This data changed after you opened it. Reload to see the latest, then make your change again.";
+// The text lives in the leaf @/lib/messages so client code can compare against it without importing the store.
+export { STALE_MESSAGE };
 
 /**
  * Inside a write transaction: the dataset's active version, only while it is still the one the admin opened (null:

@@ -25,6 +25,8 @@ export const BAD_DATE = "Dates must be real dates (yyyy-mm-dd).";
 export const tooLong = (field: string, max: number): string => `${field} is too long (${max} characters at most).`;
 export const notText = (field: string): string => `${field} must be text.`;
 export const MAX_PHOTOS = 4;
+export const NOT_A_PHOTO = "Use a JPG, PNG or WebP photo.";
+export const PHOTO_TOO_LARGE = "That photo is too large (max 20 MB).";
 
 export type SiteFields = Omit<OohSite, "id" | "photos">;
 

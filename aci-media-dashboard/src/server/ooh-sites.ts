@@ -7,7 +7,8 @@ import { checkXlsxBytes } from "@/lib/ingest/xlsx-check";
 import { INVALID_INPUT } from "@/lib/messages";
 import { normName } from "@/lib/names-normal";
 import {
-  BAD_COST, COORD_MESSAGE, END_BEFORE_START, LOCATION_REQUIRED, MAX_PHOTOS, NO_SUCH_SITE, OUTSIDE_MAP, SiteFieldsSchema, TOO_MANY_PHOTOS,
+  BAD_COST, COORD_MESSAGE, END_BEFORE_START, LOCATION_REQUIRED, MAX_PHOTOS, NO_SUCH_SITE, NOT_A_PHOTO, OUTSIDE_MAP, PHOTO_TOO_LARGE,
+  SiteFieldsSchema, TOO_MANY_PHOTOS,
   addPhoto, addSites, deleteSite, editSite, mergeMaster, parsePaste, removePhoto, setPin, sitesVersion, unknownBrands,
 } from "@/lib/ooh/edits";
 import { OOH_SITES_KEY, type OohSite } from "@/lib/ooh/site";
@@ -26,8 +27,8 @@ export const NOT_MASTER = "This isn't the Billboard master sheet. Choose the ACI
 export const NO_BUSINESS = "That business doesn't exist.";
 export const ONE_MASTER = "Choose one master sheet.";
 const NO_ROWS = "No rows to add.";
-export const NOT_A_PHOTO = "Use a JPG, PNG or WebP photo.";
-export const PHOTO_TOO_LARGE = "That photo is too large (max 20 MB).";
+// The photo messages live in @/lib/ooh/edits, so the browser's shrinker refuses with the same text.
+export { NOT_A_PHOTO, PHOTO_TOO_LARGE };
 /** Our messages outside the site fields; any other zod issue becomes INVALID_INPUT, so no schema detail reaches the screen. */
 const KNOWN = new Set([LOCATION_REQUIRED, COORD_MESSAGE, END_BEFORE_START, BAD_COST, OUTSIDE_MAP, NO_SUCH_SITE]);
 const MAX_PASTE_CHARS = 1_000_000;
