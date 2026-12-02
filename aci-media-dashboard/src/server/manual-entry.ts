@@ -8,9 +8,10 @@ import {
   type ManualVersion,
 } from "@/lib/manual/rules";
 import { applyCatalogChanges, cleanName, getCatalog, type Catalog, type CatalogChange } from "@/store/catalog";
-import { STALE_MESSAGE, activeIfCurrentTx, publishVersionsTx } from "@/store/datasets";
+import { activeIfCurrentTx, publishVersionsTx } from "@/store/datasets";
 import type { Store, StoreTx } from "@/store/client";
 import { ValidationError } from "./errors";
+import { saveTx } from "./save-tx";
 
 // Manual Entry saves (design section 4): zod first, then one write transaction that checks the version the admin
 // opened, adds any new brand, and publishes with source "manual". Untrusted input: every id is checked here.
@@ -64,23 +65,6 @@ export type ManualSaved = { versionId: number; summary: string };
 async function publishManual<T>(tx: StoreTx, v: ManualVersion<T>): Promise<ManualSaved> {
   const [versionId] = await publishVersionsTx(tx, [{ ...v, source: "manual" }]);
   return { versionId, summary: v.summary.summary };
-}
-
-/** True for the libSQL errors a second overlapping write transaction gets while the first holds the lock. */
-function isLockError(e: unknown): boolean {
-  const code = (e as { code?: unknown } | null)?.code;
-  const msg = e instanceof Error ? e.message : "";
-  return code === "TRANSACTION_ACTIVE" || code === "SQLITE_BUSY" || /database is locked/i.test(msg);
-}
-
-/** Runs a save's transaction; the loser of two overlapping saves gets the same refusal as a stale version. */
-async function saveTx<T>(store: Store, fn: (tx: StoreTx) => Promise<T>): Promise<T> {
-  try {
-    return await store.transaction(fn);
-  } catch (e) {
-    if (isLockError(e)) throw new ValidationError(STALE_MESSAGE);
-    throw e;
-  }
 }
 
 /** The three Channel cost sheets as one new `channel` version, if nobody published it since `baseVersionId`. */
