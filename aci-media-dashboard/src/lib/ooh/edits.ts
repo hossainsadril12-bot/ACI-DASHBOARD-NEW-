@@ -1,0 +1,198 @@
+import { z } from "zod";
+import type { OohSiteRow } from "@/lib/ingest/readers/ooh-sites";
+import type { ManualVersion } from "@/lib/manual/rules";
+import { isIsoDate } from "@/lib/month";
+import { normName } from "@/lib/names-normal";
+import { ValidationError } from "../../server/errors";
+import { brandParts } from "./business";
+import { inBangladeshBox } from "./divisions";
+import { OOH_SITES_KEY, siteFromRow, type OohSite } from "./site";
+
+// The OOH site edits: field rules, master sheet merge, paste parsing and single-site changes. Pure: ids come in from the caller.
+
+export const LOCATION_REQUIRED = "Location is required.";
+export const COORD_MESSAGE = "Latitude must be 20–27 and longitude 88–93 for Bangladesh.";
+export const END_BEFORE_START = "End date can't be before the start date.";
+export const BAD_COST = "Cost must be 0 or more.";
+export const OUTSIDE_MAP = "That point is outside Bangladesh. Click inside the map.";
+export const TOO_MANY_PHOTOS = "Up to 4 photos per site.";
+export const NO_SUCH_SITE = "That site isn't on the list any more. Reload and try again.";
+export const MAX_PHOTOS = 4;
+
+export type SiteFields = Omit<OohSite, "id" | "photos">;
+
+const text = (max: number) => z.string().trim().max(max);
+const day = z.union([z.literal(""), z.iso.date()]);
+const coord = (min: number, max: number) =>
+  z.number({ error: COORD_MESSAGE }).min(min, { error: COORD_MESSAGE }).max(max, { error: COORD_MESSAGE }).nullable();
+
+export const SiteFieldsSchema: z.ZodType<SiteFields> = z
+  .object({
+    sl: z.number().int().min(0).max(100000).nullable(),
+    location: z.string().trim().min(1, { error: LOCATION_REQUIRED }).max(200),
+    city: text(120), brand: text(500), size: text(120),
+    start: day, end: day,
+    cost: z.number().min(0, { error: BAD_COST }).max(1e12).nullable(),
+    vendor: text(200),
+    lat: coord(20, 27), lng: coord(88, 93),
+  })
+  .superRefine((f, ctx) => {
+    if ((f.lat === null) !== (f.lng === null)) ctx.addIssue({ code: "custom", path: ["lat"], message: COORD_MESSAGE });
+    if (f.start && f.end && f.end < f.start) ctx.addIssue({ code: "custom", path: ["end"], message: END_BEFORE_START });
+  });
+
+// ---- Master sheet merge -------------------------------------------------------------------------------------
+
+export type MergeResult = { sites: OohSite[]; updated: number; added: number; kept: number };
+
+/** A row updates the site with its SL, else the site with its location; each site is matched at most once. SL matches are
+ *  made first for the whole sheet, so a location match never takes a site a later row names by SL. */
+export function mergeMaster(existing: OohSite[], rows: OohSiteRow[], newId: () => string): MergeResult {
+  const incoming = rows.map((r) => siteFromRow(r, ""));
+  const matchOf: (number | undefined)[] = new Array(rows.length);
+  const taken = new Set<number>();
+  const claim = (i: number, j: number): void => { matchOf[i] = j; taken.add(j); };
+
+  incoming.forEach((s, i) => {
+    if (s.sl === null) return;
+    const j = existing.findIndex((e, k) => !taken.has(k) && e.sl === s.sl);
+    if (j >= 0) claim(i, j);
+  });
+  incoming.forEach((s, i) => {
+    if (matchOf[i] !== undefined) return;
+    const key = normName(s.location);
+    const j = existing.findIndex((e, k) => !taken.has(k) && normName(e.location) === key);
+    if (j >= 0) claim(i, j);
+  });
+
+  const sites = [...existing];
+  const added: OohSite[] = [];
+  incoming.forEach((s, i) => {
+    const j = matchOf[i];
+    if (j === undefined) { added.push({ ...s, id: newId() }); return; }
+    const old = existing[j];
+    sites[j] = { ...s, id: old.id, city: s.city || old.city, photos: old.photos };
+  });
+  return { sites: [...sites, ...added], updated: taken.size, added: added.length, kept: existing.length - taken.size };
+}
+
+// ---- Paste --------------------------------------------------------------------------------------------------
+
+export type PasteResult = { rows: SiteFields[]; skipped: { line: number; text: string; reason: string }[] };
+
+const OUTSIDE_BD = "latitude/longitude outside Bangladesh";
+
+function pasteNumber(cell: string): number | null {
+  const t = cell.replace(/,/g, "").trim();
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+function pasteDate(cell: string): string {
+  const t = cell.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return isIsoDate(t) ? t : "";
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t);
+  if (!m) return "";
+  const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  return isIsoDate(iso) ? iso : "";
+}
+
+/** Rows copied from a sheet: tab-separated, Sl · Location · Brand · Size · Start · End · Amount · Vendor · Latitude · Longitude. */
+export function parsePaste(text: string): PasteResult {
+  const rows: SiteFields[] = [];
+  const skipped: PasteResult["skipped"] = [];
+  let first = true;
+  text.split(/\r?\n/).forEach((raw, i) => {
+    if (!raw.trim()) return;
+    const c = raw.split("\t").map((x) => x.trim());
+    const cell = (k: number): string => c[k] ?? "";
+    const isFirst = first;
+    first = false;
+    if (isFirst && /location/i.test(cell(1)) && pasteNumber(cell(8)) === null) return;
+
+    const skip = (reason: string): void => { skipped.push({ line: i + 1, text: raw, reason }); };
+    if (!cell(1)) return skip("no location");
+    const lat = pasteNumber(cell(8));
+    const lng = pasteNumber(cell(9));
+    if ((lat === null) !== (lng === null)) return skip(OUTSIDE_BD);
+    if (lat !== null && lng !== null && (lat < 20 || lat > 27 || lng < 88 || lng > 93)) return skip(OUTSIDE_BD);
+
+    const r = SiteFieldsSchema.safeParse({
+      sl: pasteNumber(cell(0)), location: cell(1), city: "", brand: cell(2), size: cell(3),
+      start: pasteDate(cell(4)), end: pasteDate(cell(5)), cost: pasteNumber(cell(6)), vendor: cell(7), lat, lng,
+    });
+    if (r.success) rows.push(r.data);
+    else skip(r.error.issues[0].message);
+  });
+  return { rows, skipped };
+}
+
+// ---- Single-site edits --------------------------------------------------------------------------------------
+
+function indexOf(sites: OohSite[], id: string): number {
+  const i = sites.findIndex((s) => s.id === id);
+  if (i < 0) throw new ValidationError(NO_SUCH_SITE);
+  return i;
+}
+
+function replaceAt(sites: OohSite[], i: number, s: OohSite): OohSite[] {
+  return sites.map((x, k) => (k === i ? s : x));
+}
+
+export function addSites(sites: OohSite[], fields: SiteFields[], newId: () => string): OohSite[] {
+  return [...sites, ...fields.map((f) => ({ id: newId(), ...f, photos: [] }))];
+}
+
+export function editSite(sites: OohSite[], id: string, fields: SiteFields): OohSite[] {
+  const i = indexOf(sites, id);
+  return replaceAt(sites, i, { id, ...fields, photos: sites[i].photos });
+}
+
+export function deleteSite(sites: OohSite[], id: string): { sites: OohSite[]; removed: OohSite } {
+  const i = indexOf(sites, id);
+  return { sites: sites.filter((_, k) => k !== i), removed: sites[i] };
+}
+
+const round6 = (n: number): number => Math.round(n * 1e6) / 1e6;
+
+export function setPin(sites: OohSite[], id: string, lat: number, lng: number): OohSite[] {
+  const i = indexOf(sites, id);
+  if (!inBangladeshBox(lat, lng)) throw new ValidationError(OUTSIDE_MAP);
+  return replaceAt(sites, i, { ...sites[i], lat: round6(lat), lng: round6(lng) });
+}
+
+export function addPhoto(sites: OohSite[], id: string, photoId: string): OohSite[] {
+  const i = indexOf(sites, id);
+  if (sites[i].photos.length >= MAX_PHOTOS) throw new ValidationError(TOO_MANY_PHOTOS);
+  return replaceAt(sites, i, { ...sites[i], photos: [...sites[i].photos, photoId] });
+}
+
+export function removePhoto(sites: OohSite[], id: string, photoId: string): OohSite[] {
+  const i = indexOf(sites, id);
+  if (!sites[i].photos.includes(photoId)) throw new ValidationError(NO_SUCH_SITE);
+  return replaceAt(sites, i, { ...sites[i], photos: sites[i].photos.filter((p) => p !== photoId) });
+}
+
+// ---- Brands and versions ------------------------------------------------------------------------------------
+
+/** Brands in the sites' brand text that the Brands list doesn't know: once each (normName), first spelling, first-seen order. */
+export function unknownBrands(sites: Pick<OohSite, "brand">[], brandOf: (n: string) => unknown): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const s of sites) for (const part of brandParts(s.brand)) {
+    const key = normName(part);
+    if (seen.has(key) || brandOf(part)) continue;
+    seen.add(key);
+    out.push(part);
+  }
+  return out;
+}
+
+export function sitesVersion(sites: OohSite[], summary: string, warnings: string[] = []): ManualVersion<OohSite[]> {
+  const n = sites.length;
+  return {
+    datasetKey: OOH_SITES_KEY, kind: "ooh-sites", label: `OOH sites, ${n} ${n === 1 ? "site" : "sites"}`,
+    summary: { summary, months: [], rowCount: n, warnings }, data: sites,
+  };
+}
