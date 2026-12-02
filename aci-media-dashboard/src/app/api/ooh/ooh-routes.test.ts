@@ -75,7 +75,8 @@ const photoForm = (base: number | null, siteId: string, bytes: Uint8Array<ArrayB
   return fd;
 };
 const asAdmin = async () => { h.jar.set(SESSION_COOKIE, (await createSession(h.store)).token); };
-const getPhotoRes = (id: string) => photo.GET(new Request(`http://app.test/api/ooh/photos/${id}`), { params: Promise.resolve({ id }) });
+const getPhotoRes = (id: string, headers: Record<string, string> = {}) =>
+  photo.GET(new Request(`http://app.test/api/ooh/photos/${id}`, { headers }), { params: Promise.resolve({ id }) });
 
 beforeEach(async () => { h.store = await createTestStore(); opened.push(h.store); h.jar.clear(); h.revalidated = []; });
 
@@ -121,7 +122,7 @@ describe("POST /api/ooh/photos", () => {
     expect(active?.versionId).toBe(j.versionId);
     expect(active?.data[0].photos).toEqual([j.photoId]);
     expect(await getPhoto(h.store, j.photoId)).toEqual({ type: "image/png", bytes: Buffer.from(PNG) });
-    expect(h.revalidated).toEqual(["/ooh"]);
+    expect(h.revalidated).toEqual(["/ooh", "/data-entry"]);
   });
 
   it("refuses a GIF, whatever type the browser claims", async () => {
@@ -223,6 +224,22 @@ describe("GET /api/ooh/photos/:id", () => {
     expect(await res.text()).toBe("Not found.");
     expect(res.headers.get("cache-control")).toBe("no-store");
   });
+  it("allows 300 requests a minute from one client, then refuses with 429 before opening the store", async () => {
+    await savePhoto(h.store, { id: ID, type: "image/png", bytes: Buffer.from(PNG) });
+    const ip = { "x-forwarded-for": "203.0.113.41, 10.0.0.1" };
+    for (let i = 0; i < 299; i++) expect((await getPhotoRes("bad", ip)).status).toBe(404);
+    expect((await getPhotoRes(ID, ip)).status).toBe(200); // the 300th
+    h.storeCalls = 0;
+    const res = await getPhotoRes(ID, ip);
+    expect(res.status).toBe(429);
+    expect(await res.text()).toBe("Too many requests. Try again in a minute.");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(Number(res.headers.get("retry-after"))).toBeGreaterThanOrEqual(1);
+    expect(Number(res.headers.get("retry-after"))).toBeLessThanOrEqual(60);
+    expect(h.storeCalls).toBe(0);
+    // Another client is counted on its own.
+    expect((await getPhotoRes(ID, { "x-forwarded-for": "203.0.113.42" })).status).toBe(200);
+  });
 });
 
 describe("master sheet routes", () => {
@@ -243,6 +260,44 @@ describe("master sheet routes", () => {
     const res = await preview.POST(await post("/api/ooh/master/preview", masterForm(undefined, book)));
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "This isn't the Billboard master sheet. Choose the ACI CB Media Billboard Master Sheet (.xlsx)." });
+  });
+});
+
+describe("master sheet publish refusals, on a small sheet built here", () => {
+  const H = ["Sl. No", "OOH Location", "Present display/Brand", "Size", "Bill Board Period", null, "Present Amount (inc. VAT)", "Vendor", "Latitude", "Longitude"];
+  const small = () => new File([new Uint8Array(makeXlsx([{ name: "Master File", rows: [H,
+    [1, "Trishal, Mymensingh", "ACI Pure Salt", "W 10' x H 6'", null, null, 1000, "Sadaf Ad", 24.5, 90.3],
+  ] }]))], "master.xlsx");
+
+  it("publishes the small sheet, so the refusals below are about the decisions", async () => {
+    await asAdmin();
+    const res = await publish.POST(await post("/api/ooh/master/publish", masterForm({ baseVersionId: null, newBrands: [] }, small())));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ error: null, ok: true, versionId: expect.any(Number), summary: "Master sheet: 0 updated, 1 new, 0 kept." });
+  });
+
+  it.each([
+    ["no decisions field", undefined],
+    ["decisions that aren't JSON", "{bad json"],
+    ["decisions of the wrong shape", { baseVersionId: "x", newBrands: [] }],
+  ])("refuses %s with the plain message and writes nothing", async (_name, decisions) => {
+    await asAdmin();
+    const res = await publish.POST(await post("/api/ooh/master/publish", masterForm(decisions, small())));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: INVALID_INPUT });
+    expect(await versions()).toBe(0);
+    expect(h.revalidated).toEqual([]);
+  });
+
+  it("refuses a publish from a stale version", async () => {
+    await asAdmin();
+    await publish.POST(await post("/api/ooh/master/publish", masterForm({ baseVersionId: null, newBrands: [] }, small())));
+    h.revalidated = [];
+    const res = await publish.POST(await post("/api/ooh/master/publish", masterForm({ baseVersionId: null, newBrands: [] }, small())));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: STALE_MESSAGE });
+    expect(await versions()).toBe(1);
+    expect(h.revalidated).toEqual([]);
   });
 });
 
@@ -267,27 +322,5 @@ describe.skipIf(!hasClientFiles)("master sheet routes with his sheet", () => {
     expect(row).toMatchObject({ versionId: j.versionId, datasetKey: OOH_SITES_KEY, source: "upload", fileName: MASTER });
     expect(Buffer.compare((await getFile(h.store, row.fileId!))!.bytes, clientFile(MASTER))).toBe(0);
     expect(h.revalidated).toEqual(["/ooh", "/data-entry"]);
-  });
-
-  it.each([
-    ["no decisions field", undefined],
-    ["decisions that aren't JSON", "{bad json"],
-    ["decisions of the wrong shape", { baseVersionId: "x", newBrands: [] }],
-  ])("refuses %s with the plain message and writes nothing", async (_name, decisions) => {
-    await asAdmin();
-    const res = await publish.POST(await post("/api/ooh/master/publish", masterForm(decisions)));
-    expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: INVALID_INPUT });
-    expect(await versions()).toBe(0);
-    expect(h.revalidated).toEqual([]);
-  });
-
-  it("refuses a publish from a stale version", async () => {
-    await asAdmin();
-    await publish.POST(await post("/api/ooh/master/publish", masterForm({ baseVersionId: null, newBrands: [] })));
-    const res = await publish.POST(await post("/api/ooh/master/publish", masterForm({ baseVersionId: null, newBrands: [] })));
-    expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: STALE_MESSAGE });
-    expect(await versions()).toBe(1);
   });
 });

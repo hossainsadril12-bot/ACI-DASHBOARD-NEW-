@@ -213,9 +213,9 @@ export function sniffImage(bytes: Uint8Array): PhotoType | null {
   return null;
 }
 
-/** Stores a photo's bytes and adds its id to the site, as one new manual version. */
+/** Stores a photo's bytes and adds its id to the site, as one new manual version. The ids arrive raw from the form; zod checks them. */
 export async function addSitePhoto(
-  store: Store, input: { baseVersionId: number | null; siteId: string; bytes: Uint8Array }, newId: () => string = newHexId,
+  store: Store, input: { baseVersionId: unknown; siteId: unknown; bytes: Uint8Array }, newId: () => string = newHexId,
 ): Promise<{ versionId: number; photoId: string }> {
   const { baseVersionId: base, siteId } = parse(PhotoInputSchema, { baseVersionId: input.baseVersionId, siteId: input.siteId });
   const bytes = input.bytes;

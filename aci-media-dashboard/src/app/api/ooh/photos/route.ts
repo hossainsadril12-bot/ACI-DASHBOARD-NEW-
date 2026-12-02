@@ -19,11 +19,12 @@ export async function POST(req: Request): Promise<Response> {
     const photo = r.form.get("photo");
     if (!(photo instanceof File)) throw new ValidationError(NOT_A_PHOTO);
     const { versionId, photoId } = await addSitePhoto(await getStore(), {
-      baseVersionId: baseOf(r.form.get("baseVersionId")) as number | null,
-      siteId: r.form.get("siteId") as string,
+      baseVersionId: baseOf(r.form.get("baseVersionId")),
+      siteId: r.form.get("siteId"),
       bytes: new Uint8Array(await photo.arrayBuffer()),
     });
     revalidatePath("/ooh");
+    revalidatePath("/data-entry");
     return json({ error: null, ok: true, versionId, photoId });
   } catch (e) {
     return failure(e);
