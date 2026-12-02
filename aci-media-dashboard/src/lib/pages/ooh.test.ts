@@ -3,6 +3,7 @@ import { answerKey, clientFile, hasClientFiles } from "@/lib/ingest/test-workboo
 import { openWorkbook } from "@/lib/ingest/workbook";
 import { readFy } from "@/lib/ingest/readers/fy";
 import type { OohSite } from "@/lib/ooh/site";
+import type { FyRow } from "@/lib/ingest/readers/fy";
 import { oohView, parseOohParams, type OohInput } from "./ooh";
 
 const site = (o: Partial<OohSite> & { id: string }): OohSite => ({
@@ -92,6 +93,130 @@ describe("oohView (hand-made sites)", () => {
   });
 });
 
+describe("oohView texts and rules (hand-made)", () => {
+  const dec = { start: "2026-12-01", end: "2026-12-31" };
+  const DHAKA = { lat: 23.79, lng: 90.41 };
+  const CTG = { lat: 22.3569, lng: 91.7832 };
+
+  it("footnotes use the plural and name three sites then +n more", () => {
+    const five = ["p1", "p2", "p3", "p4", "p5"].map((id) => site({ id, cost: 1000 }));
+    const v = oohView(base(five));
+    expect(v.noPin).toEqual({ count: 5, text: "5 sites have no map pin yet: p1, p2, p3 +2 more" });
+    expect(v.costByMonth.unspread).toBe("5 sites have a cost but no valid start and end date, so they can't be spread over months: p1, p2, p3 +2 more");
+    const four = oohView(base(five.slice(0, 4)));
+    expect(four.noPin.text).toBe("4 sites have no map pin yet: p1, p2, p3 +1 more");
+  });
+
+  describe("divisions", () => {
+    const a = site({ id: "a", location: "Trishal", brand: "ACI Pure Salt", start: "2026-05-04", end: "2027-05-03", cost: 326094, lat: 24.5826, lng: 90.3948 });
+    const b = site({ id: "b", location: "Gulshan", brand: "Savlon Soap", ...dec, cost: 31000, ...DHAKA });
+    const d = site({ id: "d", location: "Banani", brand: "Savlon Soap", ...dec, cost: 2000000, ...DHAKA });
+    const e = site({ id: "e", location: "Agrabad", brand: "Leona", ...CTG });
+    const byCost = oohView(base([a, b, d, e], { params: { fy: null, metric: "cost" } }));
+    const bySites = oohView(base([a, b, d, e], { params: { fy: null, metric: "sites" } }));
+    const rest = ["Barishal", "Khulna", "Rajshahi", "Rangpur", "Sylhet"];
+
+    it("cost metric: largest FY cost first, then sites, then name; text in Mn or a dash", () => {
+      expect(byCost.divisions.map((x) => x.name)).toEqual(["Dhaka", "Mymensingh", "Chattogram", ...rest]);
+      expect(byCost.divisions.map((x) => x.metricText)).toEqual(["2.03 Mn", "0.27 Mn", "–", "–", "–", "–", "–", "–"]);
+      expect(byCost.divisions[0].fyMn).toBeCloseTo(2.031, 6);
+    });
+    it("sites metric: most sites first, ties by name; '1 site' / 'N sites' / a dash", () => {
+      expect(bySites.divisions.map((x) => x.name)).toEqual(["Dhaka", "Chattogram", "Mymensingh", ...rest]);
+      expect(bySites.divisions.map((x) => x.metricText)).toEqual(["2 sites", "1 site", "1 site", "–", "–", "–", "–", "–"]);
+    });
+    it("share is the whole-percent part of the FY cost, or a dash", () => {
+      const sh = Object.fromEntries(byCost.divisions.map((x) => [x.name, x.share]));
+      // Dhaka 2.031 of 2.305276 Mn = 88.1%; Mymensingh 11.9%; Chattogram has no cost.
+      expect([sh.Dhaka, sh.Mymensingh, sh.Chattogram, sh.Sylhet]).toEqual(["88%", "12%", "–", "–"]);
+    });
+    it("brands: two most-sited joined, ties by name; topBrands up to 4; counts ignore case and spacing", () => {
+      const mk = (id: string, brand: string) => site({ id, brand, ...DHAKA });
+      const v = oohView(base([
+        mk("1", "savlon soap"), mk("2", "Savlon  Soap"), mk("3", "SAVLON SOAP"), mk("4", "ACI Pure Salt / Leona"), mk("5", "ACI Pure Salt"),
+        mk("6", "Zeta"), mk("7", "Alpha"),
+      ]));
+      const dhk = v.divisions.find((x) => x.name === "Dhaka")!;
+      expect(dhk.topBrands).toEqual([
+        { brand: "savlon soap", sites: 3 }, { brand: "ACI Pure Salt", sites: 2 }, { brand: "Alpha", sites: 1 }, { brand: "Leona", sites: 1 },
+      ]);
+      expect(dhk.brands).toBe("savlon soap · ACI Pure Salt");
+      expect(v.divisions.find((x) => x.name === "Sylhet")!.brands).toBe("–");
+    });
+  });
+
+  describe("sites table and cost by month", () => {
+    const a = site({ id: "a", sl: 2, location: "Trishal", brand: "ACI Pure Salt", start: "2026-05-04", end: "2027-05-03", cost: 326094, lat: 24.5826, lng: 90.3948 });
+    const b = site({ id: "b", sl: 1, location: "Gulshan", brand: "Savlon Soap", ...dec, cost: 31000, ...DHAKA });
+    const c = site({ id: "c", location: "No pin", brand: "Mystery", cost: 5000 });
+
+    it("fyText is the whole-BDT share in the chosen FY; empty when it cannot spread", () => {
+      const v = oohView(base([a, b, c]));
+      const t = Object.fromEntries(v.sites.map((s) => [s.id, s.fyText]));
+      expect(t).toEqual({ a: "2,74,276", b: "31,000", c: "" }); // a = 326094/365×307 = 274276.3
+    });
+    it("business rows carry label, Mn and whole-percent share; 'No business' appears only when a site has none", () => {
+      const v = oohView(base([a, b, c]));
+      expect(v.costByMonth.series).toEqual([
+        { key: "toiletries", label: "Toiletries", index: 0 }, { key: "salt", label: "Salt", index: 1 }, { key: "none", label: "No business", index: 2 },
+      ]);
+      const rows = v.costByMonth.businesses;
+      expect(rows.map((r) => [r.label, r.share])).toEqual([["Toiletries", "10%"], ["Salt", "90%"], ["No business", "0%"]]);
+      expect(rows[0].mn).toBeCloseTo(0.031, 6);
+      expect(rows[1].mn).toBeCloseTo(0.274276, 6);
+      expect(rows[2].mn).toBe(0);
+      expect(v.costByMonth.totalMn).toBeCloseTo(0.305276, 6);
+      const without = oohView(base([a, b]));
+      expect(without.costByMonth.series.map((x) => x.key)).toEqual(["toiletries", "salt"]);
+    });
+  });
+
+  describe("FY spend part (hand-made FY rows)", () => {
+    const row = (biz: string, b: string, med: string, m: number[], py = 0): FyRow => ({ biz, b, med, m: [...m, ...Array(12 - m.length).fill(0)], py });
+    const rows: FyRow[] = [
+      row("Salt", "ACI Pure Salt", "OOH", [1, 2], 3),
+      row("Toiletries", "Savlon Soap", "OOH", [0.5, 0.5], 1),
+      row("Toiletries", "Leona", "OOH", [0.25, 0.25]),
+      row("Salt", "Brand D", "OOH", [0.1, 0.1]),
+      row("Salt", "Brand E", "OOH", [0.05, 0.05]),
+      row("Salt", "ACI Pure Salt", "TV", [6, 6]),
+    ];
+    const site1 = site({ id: "s", brand: "ACI Pure Salt", ...DHAKA });
+    const v = oohView(base([site1], { fy: { rows, fyStart: 2026 } }));
+    const k = Object.fromEntries(v.kpis.map((x) => [x.id, x]));
+
+    it("spend and share KPI texts", () => {
+      expect(k.spend.value).toBe("4.80");
+      expect(k.spend.note).toBe("Jul–Aug'26 · FY media spend report");
+      expect(k.share.value).toBe("28.6%"); // 4.8 of 16.8
+      expect(k.share.note).toBe("FY 2025-26 OOH: 4.00 Mn");
+    });
+    it("FY labels are in one form with the page's own", () => {
+      expect(v.fyLabel).toBe("FY 2026-27");
+      expect(v.spend!.fyLabel).toBe("FY 2026-27");
+      expect(v.spend!.lastFyLabel).toBe("FY 2025-26");
+    });
+    it("bars largest first; monthly stacks cover reported months, the 4th and later brands join 'Other brands'", () => {
+      expect(v.spend!.bars.map((x) => [x.name, x.value, x.py])).toEqual([
+        ["ACI Pure Salt", 3, 3], ["Savlon Soap", 1, 1], ["Leona", 0.5, 0], ["Brand D", 0.2, 0], ["Brand E", 0.1, 0],
+      ]);
+      expect(v.spend!.series).toEqual(["ACI Pure Salt", "Savlon Soap", "Leona", "Other brands"]);
+      expect(v.spend!.monthly).toEqual([
+        { label: "Jul'26", values: { "ACI Pure Salt": 1, "Savlon Soap": 0.5, Leona: 0.25, "Other brands": 0.15 }, total: 1.9 },
+        { label: "Aug'26", values: { "ACI Pure Salt": 2, "Savlon Soap": 0.5, Leona: 0.25, "Other brands": 0.15 }, total: 2.9 },
+      ]);
+    });
+    it("with up to 3 OOH brands there is no 'Other brands'; the Business filter limits spend and share", () => {
+      const f = oohView(base([site1], { business: { slug: "toiletries", name: "Toiletries" }, fy: { rows, fyStart: 2026 } }));
+      const fk = Object.fromEntries(f.kpis.map((x) => [x.id, x]));
+      expect(fk.spend.value).toBe("1.50");
+      expect(fk.share.value).toBe("100.0%");
+      expect(f.spend!.series).toEqual(["Savlon Soap", "Leona"]);
+      expect(f.spend!.bars.reduce((s, x) => s + x.value, 0)).toBeCloseTo(1.5, 6);
+    });
+  });
+});
+
 describe.skipIf(!hasClientFiles)("oohView on his master sheet and FY report", () => {
   // His 40 sites from the answer key (= the master sheet, see readers/ooh-sites.test.ts), and his FY report.
   const key = Object.values(answerKey<Record<string, Record<string, unknown>>>("sites.json"));
@@ -119,5 +244,24 @@ describe.skipIf(!hasClientFiles)("oohView on his master sheet and FY report", ()
     const k = v.kpis.find((x) => x.id === "spend")!;
     expect(k.value).toBe(toDate.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
     expect(v.spend!.bars.reduce((a, b) => a + b.value, 0)).toBeCloseTo(toDate, 6);
+  });
+  it("with a Business filter, OOH spend and the bars equal that business's OOH rows, Jul to the last reported month", () => {
+    const names = ["Toiletries", "Hygiene", "Salt", "Foods", "Electrolyte"]; // the business names his FY file carries
+    const businesses = names.map((name) => ({ slug: name.toLowerCase(), name, hidden: false, names: [] }));
+    const cat: OohInput["catalog"] = {
+      businesses,
+      brandOf: () => null,
+      businessOf: (n) => businesses.find((b) => b.name.toLowerCase() === n.trim().toLowerCase()) ?? null,
+    };
+    const reported = Math.max(...fyRows.map((r) => r.m.reduce((last, x, i) => (x ? i + 1 : last), 0)));
+    const sumOf = (biz: string) => fyRows.filter((r) => r.med === "OOH" && r.biz === biz)
+      .reduce((a, r) => a + r.m.slice(0, reported).reduce((s, x) => s + x, 0), 0);
+    const hygiene = sumOf("Hygiene");
+    expect(hygiene).toBeGreaterThan(0);
+    expect(hygiene).toBeLessThan(sumOf("Toiletries") + hygiene + sumOf("Salt")); // the filter really narrows
+    const v = oohView(base(sites, { catalog: cat, business: { slug: "hygiene", name: "Hygiene" }, fy: { rows: fyRows, fyStart: 2026 } }));
+    const k = v.kpis.find((x) => x.id === "spend")!;
+    expect(k.value).toBe(hygiene.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+    expect(v.spend!.bars.reduce((a, b) => a + b.value, 0)).toBeCloseTo(hygiene, 6);
   });
 });

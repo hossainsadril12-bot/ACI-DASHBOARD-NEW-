@@ -5,6 +5,7 @@ import { isIsoDate } from "@/lib/month";
 import { brandParts, siteBusiness } from "@/lib/ooh/business";
 import { canSpread, fyCost, fyStartsOf, isLive, monthCost, perMonth } from "@/lib/ooh/cost";
 import { DIVISIONS, divisionOf, type DivisionName } from "@/lib/ooh/divisions";
+import { normName } from "@/lib/names-normal";
 import { project } from "@/lib/ooh/map-geometry";
 import { hasPin, type OohSite } from "@/lib/ooh/site";
 import { fySpendView, mnText, type FySpendInput } from "@/lib/pages/fy-spend";
@@ -103,6 +104,7 @@ export type OohView = {
   sites: OohSiteView[];
   /** null without an FY report. */
   spend: null | {
+    /** "FY 2026-27" and "FY 2025-26", as the top-level fyLabel. */
     fyLabel: string; lastFyLabel: string;
     /** Reported months only; series = top 3 OOH brands + "Other brands". */
     monthly: OohStack[];
@@ -206,10 +208,14 @@ function divisionRows(placed: Placed[], fyStart: number, today: string, totalFy:
   const rows = DIVISIONS.map((d): OohDivisionRow => {
     const mine = placed.filter((p) => p.division === d.name).map((p) => p.s);
     const fyMn = mn(sum(mine.map((s) => fyCost(s, fyStart))));
-    const counts = new Map<string, number>();
-    for (const s of mine) for (const b of brandParts(s.brand)) counts.set(b, (counts.get(b) ?? 0) + 1);
-    const topBrands = [...counts]
-      .map(([brand, sites]) => ({ brand, sites }))
+    // Counted ignoring case and spacing; shown as first spelt.
+    const counts = new Map<string, { brand: string; sites: number }>();
+    for (const s of mine) for (const b of brandParts(s.brand)) {
+      const e = counts.get(normName(b)) ?? { brand: b, sites: 0 };
+      e.sites++;
+      counts.set(normName(b), e);
+    }
+    const topBrands = [...counts.values()]
       .sort((a, b) => b.sites - a.sites || a.brand.localeCompare(b.brand, "en"))
       .slice(0, 4);
     const sitesText = mine.length ? `${mine.length} ${plural(mine.length, "site", "sites")}` : DASH;
@@ -317,5 +323,5 @@ function spend(input: OohInput, fy: NonNullable<OohInput["fy"]>): { kpis: OohKpi
       note: `FY ${all.lastFyLabel} OOH: ${mnText(py)} Mn`,
     },
   ];
-  return { kpis, view: { fyLabel: all.fyLabel, lastFyLabel: all.lastFyLabel, monthly, series, bars } };
+  return { kpis, view: { fyLabel: `FY ${all.fyLabel}`, lastFyLabel: `FY ${all.lastFyLabel}`, monthly, series, bars } };
 }
