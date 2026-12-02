@@ -94,7 +94,8 @@ export type OohView = {
     series: { key: string; label: string; index: number }[];
     /** Jul..Jun of the chosen FY. */
     columns: OohStack[];
-    businesses: { label: string; mn: number; share: string }[];
+    /** In series order; key is the series key. */
+    businesses: { key: string; label: string; mn: number; share: string }[];
     totalMn: number;
     /** Footnote, "" when none. */
     unspread: string;
@@ -115,7 +116,10 @@ export type OohView = {
 };
 
 const DASH = "–";
-const NONE = "none";
+/** The cost-by-month series key for sites with no business. */
+export const NONE = "none";
+/** The FY spend series that groups the brands past the top 3. */
+export const OTHER = "Other brands";
 const TOP_SPEND = 3;
 const LISTED = 3;
 
@@ -250,7 +254,7 @@ function costByMonth(placed: Placed[], businesses: OohInput["catalog"]["business
     return { label: labels[i], values, total: r6(sum(Object.values(values))) };
   });
 
-  const byBiz = series.map(({ key, label }) => ({ label, mn: mn(sum(placed.filter((p) => keyOf(p) === key).map((p) => fyCost(p.s, fyStart)))) }));
+  const byBiz = series.map(({ key, label }) => ({ key, label, mn: mn(sum(placed.filter((p) => keyOf(p) === key).map((p) => fyCost(p.s, fyStart)))) }));
   const totalMn = r6(sum(byBiz.map((b) => b.mn)));
   const unspread = placed.filter((p) => (p.s.cost ?? 0) > 0 && !canSpread(p.s)).map((p) => p.s.location);
   return {
@@ -303,7 +307,6 @@ function spend(input: OohInput, fy: NonNullable<OohInput["fy"]>): { kpis: OohKpi
 
   const lines = ooh.groups.flatMap((g) => g.lines).filter((l) => l.fytd > 0).sort((a, b) => b.fytd - a.fytd);
   const bars = lines.map((l) => ({ name: l.name, value: l.fytd, py: l.py }));
-  const OTHER = "Other brands";
   const series = [...lines.slice(0, TOP_SPEND).map((l) => l.name), ...(lines.length > TOP_SPEND ? [OTHER] : [])];
   const monthly: OohStack[] = ooh.monthLabels.slice(0, ooh.reported).map((label, i) => {
     const values: Record<string, number> = {};

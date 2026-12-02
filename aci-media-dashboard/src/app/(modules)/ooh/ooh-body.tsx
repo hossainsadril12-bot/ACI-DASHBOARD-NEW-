@@ -4,7 +4,7 @@ import { StatCard, UnitValue } from "@/components/data/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { mnText } from "@/lib/pages/fy-spend";
-import type { OohView } from "@/lib/pages/ooh";
+import { NONE, OTHER, type OohView } from "@/lib/pages/ooh";
 import { cn } from "@/lib/utils";
 import { formKey, HiddenFields, SELECT, SHOW } from "../atl/controls";
 import { BarsChart } from "../digital-performance/digital-charts";
@@ -21,8 +21,6 @@ import { SitesTable } from "./sites-table";
 const SERIES_BG = ["bg-blue-600", "bg-orange-500", "bg-emerald-600", "bg-amber-500 ring-1 ring-inset ring-amber-600", "bg-violet-600", "bg-cyan-600"];
 const GRAY = "bg-gray-400 ring-1 ring-inset ring-gray-500";
 const colour = (i: number) => SERIES_BG[i % SERIES_BG.length];
-const NONE = "none";
-const OTHER = "Other brands";
 const NO_REPORT = "No FY spend report yet";
 /** A link picker up to this many FYs; more go in a select. */
 const MAX_LINKS = 4;
@@ -74,6 +72,7 @@ function CostByMonth({ view }: { view: OohView }) {
   const c = view.costByMonth;
   const title = `Billboard cost by month · ${view.fyLabel}`;
   const series: StackSeries[] = c.series.map((s) => ({ key: s.key, label: s.label, className: s.key === NONE ? GRAY : colour(s.index) }));
+  const swatch = new Map(series.map((s) => [s.key, s.className]));
   return (
     <Card data-testid="ooh-cost-month" className="min-w-0">
       <CardHeader>
@@ -104,11 +103,11 @@ function CostByMonth({ view }: { view: OohView }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {c.businesses.map((b, i) => (
-                  <TableRow key={c.series[i].key} className="hover:bg-gray-50 dark:hover:bg-muted">
+                {c.businesses.map((b) => (
+                  <TableRow key={b.key} className="hover:bg-gray-50 dark:hover:bg-muted">
                     <TableCell className="border-b whitespace-normal">
                       <span className="flex items-center gap-2">
-                        <span className={cn("size-2.5 shrink-0 rounded-[3px]", series[i].className)} aria-hidden />
+                        <span className={cn("size-2.5 shrink-0 rounded-[3px]", swatch.get(b.key))} aria-hidden />
                         <span className="min-w-0 break-words">{b.label}</span>
                       </span>
                     </TableCell>

@@ -4,7 +4,7 @@ import { openWorkbook } from "@/lib/ingest/workbook";
 import { readFy } from "@/lib/ingest/readers/fy";
 import type { OohSite } from "@/lib/ooh/site";
 import type { FyRow } from "@/lib/ingest/readers/fy";
-import { oohView, parseOohParams, type OohInput } from "./ooh";
+import { NONE, OTHER, oohView, parseOohParams, type OohInput } from "./ooh";
 
 const site = (o: Partial<OohSite> & { id: string }): OohSite => ({
   sl: null, location: o.id, city: "", brand: "", size: "", start: "", end: "", cost: null, vendor: "", lat: null, lng: null, photos: [], ...o,
@@ -161,7 +161,8 @@ describe("oohView texts and rules (hand-made)", () => {
         { key: "toiletries", label: "Toiletries", index: 0 }, { key: "salt", label: "Salt", index: 1 }, { key: "none", label: "No business", index: 2 },
       ]);
       const rows = v.costByMonth.businesses;
-      expect(rows.map((r) => [r.label, r.share])).toEqual([["Toiletries", "10%"], ["Salt", "90%"], ["No business", "0%"]]);
+      expect(rows.map((r) => [r.key, r.label, r.share])).toEqual([["toiletries", "Toiletries", "10%"], ["salt", "Salt", "90%"], [NONE, "No business", "0%"]]);
+      expect(NONE).toBe("none");
       expect(rows[0].mn).toBeCloseTo(0.031, 6);
       expect(rows[1].mn).toBeCloseTo(0.274276, 6);
       expect(rows[2].mn).toBe(0);
@@ -200,7 +201,8 @@ describe("oohView texts and rules (hand-made)", () => {
       expect(v.spend!.bars.map((x) => [x.name, x.value, x.py])).toEqual([
         ["ACI Pure Salt", 3, 3], ["Savlon Soap", 1, 1], ["Leona", 0.5, 0], ["Brand D", 0.2, 0], ["Brand E", 0.1, 0],
       ]);
-      expect(v.spend!.series).toEqual(["ACI Pure Salt", "Savlon Soap", "Leona", "Other brands"]);
+      expect(v.spend!.series).toEqual(["ACI Pure Salt", "Savlon Soap", "Leona", OTHER]);
+      expect(OTHER).toBe("Other brands");
       expect(v.spend!.monthly).toEqual([
         { label: "Jul'26", values: { "ACI Pure Salt": 1, "Savlon Soap": 0.5, Leona: 0.25, "Other brands": 0.15 }, total: 1.9 },
         { label: "Aug'26", values: { "ACI Pure Salt": 2, "Savlon Soap": 0.5, Leona: 0.25, "Other brands": 0.15 }, total: 2.9 },
