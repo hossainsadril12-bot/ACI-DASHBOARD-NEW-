@@ -1,0 +1,77 @@
+"use client";
+
+import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { DivisionName } from "@/lib/ooh/divisions";
+import { mnText } from "@/lib/pages/fy-spend";
+import type { OohView } from "@/lib/pages/ooh";
+import { cn } from "@/lib/utils";
+import { DASH } from "./ooh-pills";
+
+// The division table beside the map: the builder's rows in its order (by the chosen metric), then the Total row.
+// A row (or its name, by keyboard) selects that division on the map; again clears it. Zero shows a dash.
+
+const RIGHT = "text-right tabular-nums";
+const WRAP = "min-w-[4.5rem] text-right leading-tight whitespace-normal";
+const count = (n: number) => (n ? String(n) : DASH);
+const mn = (n: number) => (n ? mnText(n) : DASH);
+
+export function DivisionTable({ view, selected, onSelect }: { view: OohView; selected: DivisionName | null; onSelect(name: DivisionName): void }) {
+  const t = view.total;
+  const note = `Contract = full cost of the sites; ${view.fyLabel} = the part of each contract in that financial year (cost spread evenly by day).`;
+  return (
+    <div className="min-w-0 space-y-3">
+      <div tabIndex={0} role="region" aria-label="Billboard sites by division"
+        className="min-w-0 overflow-x-auto rounded-md focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none">
+        {/* Compact cells, and the long headings and brands wrap, so all seven columns fit beside the map at a laptop width. */}
+        <table data-testid="ooh-division-table" className="w-full border-separate border-spacing-0 text-sm [&_td]:px-2 [&_th]:px-2">
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead>Division</TableHead>
+              <TableHead className="text-right">Sites</TableHead>
+              <TableHead className="text-right">Live</TableHead>
+              <TableHead className={WRAP}>Contract (Mn)</TableHead>
+              <TableHead className={WRAP}>{`FY ${view.fyShort} (Mn)`}</TableHead>
+              <TableHead className="text-right">Share</TableHead>
+              <TableHead>Brands</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {view.divisions.map((d) => {
+              const on = selected === d.name;
+              return (
+                <TableRow key={d.name} onClick={() => onSelect(d.name)} data-selected={on || undefined}
+                  className={cn("cursor-pointer", on ? "bg-primary/10 hover:bg-primary/15 dark:bg-primary/20" : "hover:bg-gray-50 dark:hover:bg-muted")}>
+                  <TableCell className="border-b">
+                    <button type="button" aria-pressed={on} onClick={(e) => { e.stopPropagation(); onSelect(d.name); }}
+                      className="flex items-center gap-2 rounded-sm font-semibold text-foreground focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none">
+                      <span className="size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: d.color }} aria-hidden />
+                      {d.name}
+                    </button>
+                  </TableCell>
+                  <TableCell className={cn("border-b", RIGHT)}>{count(d.sites)}</TableCell>
+                  <TableCell className={cn("border-b", RIGHT)}>{count(d.live)}</TableCell>
+                  <TableCell className={cn("border-b", RIGHT)}>{mn(d.contractMn)}</TableCell>
+                  <TableCell className={cn("border-b", RIGHT)}>{mn(d.fyMn)}</TableCell>
+                  <TableCell className={cn("border-b text-muted-foreground", RIGHT)}>{d.share}</TableCell>
+                  <TableCell className="min-w-24 border-b text-xs leading-snug whitespace-normal text-muted-foreground">{d.brands}</TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+          <TableFooter className="bg-transparent">
+            <TableRow className="hover:bg-transparent">
+              <TableCell className="font-semibold text-foreground">Total</TableCell>
+              <TableCell className={cn("font-semibold text-foreground", RIGHT)}>{count(t.sites)}</TableCell>
+              <TableCell className={cn("font-semibold text-foreground", RIGHT)}>{count(t.live)}</TableCell>
+              <TableCell className={cn("font-semibold text-foreground", RIGHT)}>{mn(t.contractMn)}</TableCell>
+              <TableCell className={cn("font-semibold text-foreground", RIGHT)}>{mn(t.fyMn)}</TableCell>
+              <TableCell className={cn("font-semibold text-foreground", RIGHT)}>{t.fyMn ? "100%" : DASH}</TableCell>
+              <TableCell />
+            </TableRow>
+          </TableFooter>
+        </table>
+      </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">{view.noPin.text ? `${note} ${view.noPin.text}` : note}</p>
+    </div>
+  );
+}

@@ -1,6 +1,80 @@
-import type { ReactElement } from "react";
+"use client";
+
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { OohSiteView } from "@/lib/pages/ooh";
+import { cn } from "@/lib/utils";
+import { DASH, DivisionPill, LivePill, NotOnMapPill, orDash } from "./ooh-pills";
+import { useOohSites } from "./ooh-sites-context";
+import { photoUrl } from "./site-dialog";
 
-// Stub for Task 6, which replaces it with the all-sites table.
+// All billboard sites, in the builder's order (SL, blank last, then location). Money is whole BDT in en-IN grouping,
+// already formatted by the builder. A location (or View) shows the site on the map; a photo opens the pop-up.
 
-export const SitesTable: (props: { sites: OohSiteView[]; fyShort: string }) => ReactElement = () => <div data-testid="ooh-sites-table-pending" />;
+const RIGHT = "text-right tabular-nums";
+const MUTED = "text-muted-foreground";
+const LINK = "rounded-sm text-left font-medium text-foreground underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none";
+const CELL = "border-b";
+
+export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: string }) {
+  const { focusSite, openSite } = useOohSites();
+  const heads = ["SL", "Photo", "Location", "Division", "Brand", "Size / format", "Vendor", "Business", "Period"];
+  const money = ["Contract cost (BDT)", "Per month", `FY ${fyShort} (BDT)`];
+  return (
+    // A focusable region, so a keyboard can scroll the wide table on a phone; the page itself never scrolls sideways.
+    <div data-testid="ooh-sites-table" tabIndex={0} role="region" aria-label="All billboard sites"
+      className="min-w-0 overflow-x-auto rounded-md focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none">
+      <table className="w-full border-separate border-spacing-0 text-sm">
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            {heads.map((h) => <TableHead key={h}>{h}</TableHead>)}
+            {money.map((h) => <TableHead key={h} className="text-right">{h}</TableHead>)}
+            <TableHead>Map pin</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {sites.map((s) => (
+            <TableRow key={s.id} className="hover:bg-gray-50 dark:hover:bg-muted">
+              <TableCell className={cn(CELL, MUTED)}>{orDash(s.sl)}</TableCell>
+              <TableCell className={CELL}>
+                {s.photos.length ? (
+                  <button type="button" onClick={() => openSite(s.id)} aria-label={`Photos of ${s.location}`}
+                    className="block overflow-hidden rounded-md ring-1 ring-border focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- served by our own route */}
+                    <img src={photoUrl(s.photos[0])} alt="" className="h-9 w-12 object-cover" />
+                  </button>
+                ) : <span className={MUTED}>{DASH}</span>}
+              </TableCell>
+              <TableCell className={cn(CELL, "whitespace-normal")}>
+                <button type="button" onClick={() => focusSite(s.id)} className={cn(LINK, "block min-w-32 max-w-56 break-words")}>{orDash(s.location)}</button>
+                {s.city && <span className={cn("mt-0.5 block text-xs", MUTED)}>{s.city}</span>}
+              </TableCell>
+              <TableCell className={CELL}><DivisionPill name={s.division} /></TableCell>
+              <TableCell className={cn(CELL, "min-w-32 max-w-48 whitespace-normal break-words")}>{orDash(s.brand)}</TableCell>
+              <TableCell className={CELL}>{orDash(s.size)}</TableCell>
+              <TableCell className={CELL}>{orDash(s.vendor)}</TableCell>
+              <TableCell className={cn(CELL, s.business === DASH && MUTED)}>{s.business}</TableCell>
+              <TableCell className={CELL}>
+                <span className="flex items-center gap-2">
+                  <span className={cn(s.period === DASH && MUTED)}>{s.period}</span>
+                  {s.live && <LivePill />}
+                </span>
+              </TableCell>
+              <TableCell className={cn(CELL, RIGHT)}>{orDash(s.costText)}</TableCell>
+              <TableCell className={cn(CELL, RIGHT, s.perMonthText === "no dates" && MUTED)}>{orDash(s.perMonthText)}</TableCell>
+              <TableCell className={cn(CELL, RIGHT)}>{orDash(s.fyText)}</TableCell>
+              <TableCell className={CELL}>
+                {s.division ? (
+                  <span className="flex items-center gap-2">
+                    <button type="button" onClick={() => focusSite(s.id)} aria-label={`View ${s.location} on the map`}
+                      className={cn(LINK, "text-primary dark:text-primary")}>View</button>
+                    <span className={cn("text-xs tabular-nums", MUTED)}>{s.pinText}</span>
+                  </span>
+                ) : <NotOnMapPill />}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </table>
+    </div>
+  );
+}

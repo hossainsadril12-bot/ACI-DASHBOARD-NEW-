@@ -135,18 +135,104 @@ describe("OohBody billboard cost by month", () => {
   });
 });
 
-describe("OohBody sites card and the Task 6 parts", () => {
+const rowsOf = (html: string) => [...html.matchAll(/<tr[^>]*>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
+
+describe("OohBody map card", () => {
+  const html = render();
+  const card = block(html, "ooh-map")!;
+
+  it("titles the card and explains it", () => {
+    expect(text(card)).toContain("OOH map · Bangladesh by division");
+    expect(text(card)).toContain("Billboard sites entered in the dashboard, placed by their map pin. Click a division to zoom in; hover a pin for details.");
+  });
+
+  it("offers Sites | Cost FY as links that keep the FY, and the FY picker that keeps the metric", () => {
+    const sw = block(card, "ooh-map-metric")!;
+    const links = [...sw.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [m[1].replace(/&amp;/g, "&"), m[2]]);
+    expect(links).toEqual([["/ooh?fy=2026", "Sites"], ["/ooh?fy=2026&metric=cost", "Cost FY"]]);
+    expect(sw).toMatch(/aria-current="page"[^>]*>Sites</);
+    const cost = block(render(view({ params: { fy: 2025, metric: "cost" } })), "ooh-map")!;
+    expect(cost).toContain('href="/ooh?fy=2026&amp;metric=cost"');
+  });
+
+  it("draws the 8 divisions as focusable buttons with their site counts, and a pin per pinned site", () => {
+    const labels = [...card.matchAll(/aria-label="([^"]+) division, ([^"]+)"/g)].map((m) => `${m[1]}: ${m[2]}`);
+    expect(labels).toHaveLength(8);
+    expect(labels).toContain("Dhaka: 1 site");
+    expect(labels).toContain("Mymensingh: 1 site");
+    expect(labels).toContain("Sylhet: 0 sites");
+    expect(card.match(/data-testid="ooh-pin"/g)).toHaveLength(2);
+    expect(card).toContain('aria-label="Trishal, ACI Pure Salt"');
+    expect(card).toContain('aria-label="Gulshan, Savlon Soap"');
+    expect(card).not.toContain("No billboard pins yet");
+  });
+
+  it("has the zoom buttons, the map title and the exact credit", () => {
+    for (const l of ["Zoom in", "Zoom out", "Reset map"]) expect(card).toMatch(new RegExp(`<button[^>]*aria-label="${l}"`));
+    expect(text(card)).toContain("BANGLADESH · 8 divisions");
+    expect(text(card)).toContain("Boundaries: BBS / OCHA via geoBoundaries (CC BY 4.0)");
+  });
+
+  it("says so when there are no pins", () => {
+    expect(text(block(render(view({}, [C])), "ooh-map")!)).toContain("No billboard pins yet");
+  });
+
+  it("lists the divisions by site count (ties by name), zero as a dash, then the Total row", () => {
+    const table = block(card, "ooh-division-table")!;
+    const rows = rowsOf(table).map(cells);
+    // By hand: Dhaka holds b (31000, all in Dec'26, live on 2 Dec); Mymensingh holds a (326094, 307 days in FY 2026-27, live).
+    // The Total counts c too (no pin, 5000, no dates).
+    const z = ["–", "–", "–", "–", "–", "–"];
+    expect(rows).toEqual([
+      ["Division", "Sites", "Live", "Contract (Mn)", "FY 2026-27 (Mn)", "Share", "Brands"],
+      ["Dhaka", "1", "1", two(0.031), two(TOI_FY), `${Math.round((TOI_FY / TOTAL_FY) * 100)}%`, "Savlon Soap"],
+      ["Mymensingh", "1", "1", two(0.326094), two(SALT_FY), `${Math.round((SALT_FY / TOTAL_FY) * 100)}%`, "ACI Pure Salt"],
+      ...["Barishal", "Chattogram", "Khulna", "Rajshahi", "Rangpur", "Sylhet"].map((n) => [n, ...z]),
+      ["Total", "3", "2", two(0.362094), two(TOTAL_FY), "100%", ""],
+    ]);
+  });
+
+  it("explains contract versus FY and names the site with no pin", () => {
+    expect(text(card)).toContain(
+      "Contract = full cost of the sites; FY 2026-27 = the part of each contract in that financial year (cost spread evenly by day). 1 site has no map pin yet: No pin",
+    );
+  });
+});
+
+describe("OohBody sites card", () => {
   it("shows All billboard sites with its counts and the sites table", () => {
     const card = block(render(), "ooh-sites")!;
     expect(text(card)).toContain("All billboard sites");
     expect(text(card)).toContain("3 sites · 2 on the map · click a location to see it on the map");
-    expect(card).toContain('data-testid="ooh-sites-table-pending"');
+    expect(card).toContain('data-testid="ooh-sites-table"');
+  });
+
+  it("has one row per site by SL, with Not on map for c and the Live pill for a", () => {
+    const table = block(render(), "ooh-sites-table")!;
+    expect(table).toMatch(/role="region"[^>]*aria-label="All billboard sites"|aria-label="All billboard sites"[^>]*role="region"/);
+    const [head, ...rows] = rowsOf(table);
+    expect(cells(head)).toEqual([
+      "SL", "Photo", "Location", "Division", "Brand", "Size / format", "Vendor", "Business", "Period",
+      "Contract cost (BDT)", "Per month", "FY 2026-27 (BDT)", "Map pin",
+    ]);
+    expect(rows).toHaveLength(3);
+    const [b, a, c] = rows.map(cells);
+    // a: 326094 / 365 × 365 / 12 = 27174.5 → 27,175 a month; its FY share 326094 / 365 × 307 = 274276.3.
+    expect(a).toEqual([
+      "2", "–", "Trishal", "Mymensingh", "ACI Pure Salt", "–", "–", "Salt", "2026-05-04 → 2027-05-03Live",
+      "3,26,094", "27,175", "2,74,276", "View24.5826, 90.3948",
+    ]);
+    expect(b[2]).toBe("Gulshan");
+    // Empty text shows a dash.
+    expect(c).toEqual(["–", "–", "No pin", "Not on map", "Mystery", "–", "–", "–", "–", "5,000", "no dates", "–", "Not on map"]);
+    expect(rows[1]).toMatch(/>Live</);
+    expect(rows[2]).not.toMatch(/>Live</);
   });
 
   it("leaves the sites card out when there are no sites, and keeps the map", () => {
     const html = render(view({}, []));
     expect(html).not.toContain('data-testid="ooh-sites"');
-    expect(html).toContain('data-testid="ooh-map-pending"');
+    expect(html).toContain('data-testid="ooh-map"');
   });
 });
 
@@ -188,6 +274,8 @@ describe("OohBody for viewers and the admin", () => {
   it("renders the same page either way: no edit controls in this slice", () => {
     const v = view({ fy: { rows: FY_ROWS, fyStart: 2026 } });
     expect(render(v, true)).toBe(render(v, false));
-    expect(render(v, true)).not.toMatch(/<button|<form/);
+    // Buttons only zoom the map, show a site or open its pop-up; nothing edits.
+    expect(render(v, true)).not.toMatch(/<form|<input/);
+    expect(text(render(v, true))).not.toMatch(/\b(Edit|Delete|Upload|Add billboard)\b/);
   });
 });

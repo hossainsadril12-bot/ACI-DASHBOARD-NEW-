@@ -1,4 +1,3 @@
-import { SegmentedLinks } from "@/components/data/segmented";
 import { StackedColumns, type StackSeries } from "@/components/data/stacked-columns";
 import { StatCard, UnitValue } from "@/components/data/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,8 +5,8 @@ import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } f
 import { mnText } from "@/lib/pages/fy-spend";
 import { NONE, OTHER, type OohView } from "@/lib/pages/ooh";
 import { cn } from "@/lib/utils";
-import { formKey, HiddenFields, SELECT, SHOW } from "../atl/controls";
 import { BarsChart } from "../digital-performance/digital-charts";
+import { FyPicker } from "./ooh-controls";
 import { OohMapCard } from "./ooh-map";
 import { OohSitesProvider } from "./ooh-sites-context";
 import { SitesTable } from "./sites-table";
@@ -22,8 +21,6 @@ const SERIES_BG = ["bg-blue-600", "bg-orange-500", "bg-emerald-600", "bg-amber-5
 const GRAY = "bg-gray-400 ring-1 ring-inset ring-gray-500";
 const colour = (i: number) => SERIES_BG[i % SERIES_BG.length];
 const NO_REPORT = "No FY spend report yet";
-/** A link picker up to this many FYs; more go in a select. */
-const MAX_LINKS = 4;
 const RIGHT = "text-right tabular-nums";
 
 /** Card notes wrap instead of cutting off on a phone, where the cards are two to a row. */
@@ -38,33 +35,6 @@ function Kpis({ view }: { view: OohView }) {
           value={<UnitValue value={k.value} unit={k.unit} />} note={<Wrap>{k.note}</Wrap>} />
       ))}
     </div>
-  );
-}
-
-/** The FY choice for the cost card: links (keeping the map metric), or a GET form with a select past MAX_LINKS. */
-function FyPicker({ view }: { view: OohView }) {
-  const keep: [string, string][] = view.metric === "cost" ? [["metric", "cost"]] : [];
-  const href = (fy: number) => `/ooh?${new URLSearchParams([["fy", String(fy)], ...keep]).toString()}`;
-  if (view.fyOptions.length <= MAX_LINKS) {
-    return (
-      // Scrolls inside the card if four FYs cannot fit on a phone.
-      <div className="min-w-0 max-w-full overflow-x-auto">
-        <SegmentedLinks label="Financial year" value={String(view.fyStart)}
-          items={view.fyOptions.map((o) => ({ key: String(o.value), label: o.label, href: href(o.value) }))} />
-      </div>
-    );
-  }
-  return (
-    <form key={formKey(String(view.fyStart), view.metric)} action="/ooh" className="flex min-w-0 max-w-full items-end gap-2">
-      <HiddenFields pairs={keep} />
-      <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-gray-600 dark:text-muted-foreground">
-        Financial year
-        <select name="fy" defaultValue={String(view.fyStart)} className={SELECT}>
-          {view.fyOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-      </label>
-      <button type="submit" className={SHOW}>Show</button>
-    </form>
   );
 }
 

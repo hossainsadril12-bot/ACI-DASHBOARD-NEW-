@@ -1,0 +1,30 @@
+import { MAP_VIEWBOX } from "@/lib/ooh/map-geometry";
+
+// Zoom and pan maths for the OOH map, in viewBox units. A map point p shows at k·p + (x, y).
+
+export type MapView = { k: number; x: number; y: number };
+export const MIN_K = 1;
+export const MAX_K = 40;
+const clamp = (k: number, max = MAX_K) => Math.min(max, Math.max(MIN_K, k));
+
+export function zoomAt(v: MapView, factor: number, px: number, py: number): MapView {
+  const k = clamp(v.k * factor);
+  const mx = (px - v.x) / v.k, my = (py - v.y) / v.k; // the map point under the pointer stays under it
+  return { k, x: px - mx * k, y: py - my * k };
+}
+
+export function panBy(v: MapView, dx: number, dy: number): MapView {
+  return { ...v, x: v.x + dx, y: v.y + dy };
+}
+
+/** Centres a box in the view, filling about 80 % of it, never past maxK. */
+export function fitBox(box: { x0: number; y0: number; x1: number; y1: number }, maxK: number): MapView {
+  const bw = Math.max(1, box.x1 - box.x0), bh = Math.max(1, box.y1 - box.y0);
+  const k = clamp(0.8 * Math.min(MAP_VIEWBOX.w / bw, MAP_VIEWBOX.h / bh), maxK);
+  const cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
+  return { k, x: MAP_VIEWBOX.w / 2 - k * cx, y: MAP_VIEWBOX.h / 2 - k * cy };
+}
+
+export function isClick(dx: number, dy: number): boolean {
+  return Math.hypot(dx, dy) < 4;
+}
