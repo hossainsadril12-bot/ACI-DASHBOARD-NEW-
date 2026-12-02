@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readOohSites, type OohSiteRow } from "@/lib/ingest/readers/ooh-sites";
 import { openWorkbook } from "@/lib/ingest/workbook";
-import { answerKey, clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
+import { answerKey, clientFile, hasClientFiles, makeXlsx } from "@/lib/ingest/test-workbooks";
 import { normName } from "@/lib/names-normal";
 import { ValidationError } from "../../server/errors";
 import { OOH_SITES_KEY, type OohSite } from "./site";
@@ -12,6 +12,10 @@ import {
 } from "./edits";
 
 const MASTER = "ACI_CB_Media_Billboard_Master_Sheet_02_Nov_Updated_2026.xlsx";
+
+// His SL 28 row as Excel puts it on the clipboard: the brand cell has line breaks, so it is quoted; rows end in \r\n.
+const SL28 =
+  "28\tNilkhet\t\"Twinkle Baby Dipaer/\nFreedom Sanitary Napkin/\nSavlon Respect Adult Diaper\"\tW 20' x H 10' \t01-Jan-2025\t31-Dec-2026\t 1,742,250 \tGazzali\t23.7321\t90.3852";
 
 const counter = (prefix = "n") => { let i = 0; return () => `${prefix}${++i}`; };
 
@@ -212,19 +216,16 @@ describe("parsePaste", () => {
     expect(r.skipped).toEqual([]);
   });
 
-  // His SL 28 row as Excel puts it on the clipboard: the brand cell has line breaks, so it is quoted; rows end in \r\n.
-  const SL28 =
-    "28\tNilkhet\t\"Twinkle Baby Dipaer/\nFreedom Sanitary Napkin/\nSavlon Respect Adult Diaper\"\tW 20' x H 10' \t01-Jan-2025\t31-Dec-2026\t 1,742,250 \tGazzali\t23.7321\t90.3852";
-
   it("reads his SL 28 row, whose quoted brand cell has line breaks, as one site", () => {
     const heading = line("Sl. No", "OOH Location", "Present display/Brand", "Size", "Bill Board Period ", "", "Present Amount (inc. VAT)", "Vendor", "Latitude", "Longitude");
     const r = parsePaste([heading, SL28, good({ sl: "29" }), ""].join("\r\n"));
     expect(r.skipped).toEqual([]);
     expect(r.rows).toHaveLength(2);
-    // Stored as the master-sheet reader stores it: parts joined with " / ".
+    // Stored as the master-sheet reader stores SL 28 (read from his sheet with readOohSites): brand parts joined with " / ",
+    // and the dates 2025-01-01 to 2026-12-31.
     expect(r.rows[0]).toEqual({
       sl: 28, location: "Nilkhet", city: "", brand: "Twinkle Baby Dipaer / Freedom Sanitary Napkin / Savlon Respect Adult Diaper",
-      size: "W 20' x H 10'", start: "", end: "", cost: 1742250, vendor: "Gazzali", lat: 23.7321, lng: 90.3852,
+      size: "W 20' x H 10'", start: "2025-01-01", end: "2026-12-31", cost: 1742250, vendor: "Gazzali", lat: 23.7321, lng: 90.3852,
     });
     expect(r.rows[1].sl).toBe(29);
   });
@@ -251,9 +252,54 @@ describe("parsePaste", () => {
     expect(r.rows.map((x) => x.location)).toEqual(["\"Nilkhet"]);
   });
 
-  it("reads d/m/yyyy and dd/mm/yyyy dates, and blanks anything else", () => {
-    const r = parsePaste([good({ start: "3/11/2026", end: "05/12/2026" }), good({ start: "Nov 3 2026", end: "31/02/2026" })].join("\n"));
-    expect(r.rows.map((x) => [x.start, x.end])).toEqual([["2026-11-03", "2026-12-05"], ["", ""]]);
+  it("reads yyyy-mm-dd, d/m/yyyy, dd/mm/yyyy and dd-Mon-yyyy dates (month name in any case)", () => {
+    const r = parsePaste([
+      good({ start: "3/11/2026", end: "05/12/2026" }),
+      good({ start: "01-Jan-2025", end: "31-Dec-2026" }),
+      good({ start: "1-feb-2026", end: "15-SEP-2026" }),
+      good({ start: "2026-11-01", end: "" }),
+    ].join("\n"));
+    expect(r.skipped).toEqual([]);
+    expect(r.rows.map((x) => [x.start, x.end])).toEqual([
+      ["2026-11-03", "2026-12-05"], ["2025-01-01", "2026-12-31"], ["2026-02-01", "2026-09-15"], ["2026-11-01", ""],
+    ]);
+  });
+
+  it("skips a row with a date it can't read, with the plain date message, never a silent blank", () => {
+    const bad = ["Nov 3 2026", "31/02/2026", "2026-02-30", "31-Feb-2026", "01-Sept-2026", "01-Jan-25"];
+    const r = parsePaste(bad.map((d, k) => (k % 2 ? good({ end: d }) : good({ start: d }))).join("\n"));
+    expect(r.rows).toEqual([]);
+    expect(r.skipped.map((s) => s.reason)).toEqual(bad.map(() => "Dates must be real dates (yyyy-mm-dd)."));
+  });
+
+  it("squeezes spaces and line breaks in location and size, and drops a trailing \".\" from location", () => {
+    const r = parsePaste(good({ loc: "\"  Sonadanga Truck\r\nTerminal,   Khulna. \"", size: "\"W 65'  x\nH 7' \"" }));
+    expect(r.skipped).toEqual([]);
+    expect(r.rows[0]).toMatchObject({ location: "Sonadanga Truck Terminal, Khulna", size: "W 65' x H 7'" });
+  });
+
+  it("treats a location of just \".\" as no location", () => {
+    expect(parsePaste(good({ loc: "." })).skipped.map((s) => s.reason)).toEqual(["no location"]);
+  });
+
+  it("stores location and size exactly as the master-sheet reader does", () => {
+    const loc = "  Nilkhet\n  Moar,  Dhaka. ";
+    const size = " W 20'  x\nH 10' ";
+    const heading = ["Sl. No", "OOH Location", "Present display/Brand", "Size", "Start", "End", "Amount", "Vendor", "Latitude", "Longitude"];
+    const wb = openWorkbook(new Uint8Array(makeXlsx([{ name: "S", rows: [heading, [1, loc, "B", size, "", "", 5, "V", 23.7, 90.4]] }])));
+    const read = readOohSites(wb).data[0];
+    const pasted = parsePaste(good({ loc: `"${loc}"`, size: `"${size}"` })).rows[0];
+    expect([pasted.location, pasted.size]).toEqual([read.location, read.size]);
+    expect(read.location).toBe("Nilkhet Moar, Dhaka");
+  });
+
+  it("skips a row whose Latitude or Longitude is there but isn't a number; both blank is no pin", () => {
+    const r = parsePaste([good({ lat: "abc" }), good({ lng: "N/A" }), good({ lat: "x", lng: "y" }), good({ lat: "", lng: "" })].join("\n"));
+    expect(r.skipped.map((s) => [s.line, s.reason])).toEqual([
+      [1, "Latitude isn't a number"], [2, "Longitude isn't a number"], [3, "Latitude isn't a number"],
+    ]);
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0]).toMatchObject({ lat: null, lng: null });
   });
 
   it("reads numbers with commas and spaces", () => {
@@ -429,6 +475,13 @@ describe.skipIf(!hasClientFiles)("mergeMaster and unknownBrands on his master sh
     const r = mergeMaster(first, [changed], counter("b"));
     expect(r).toMatchObject({ updated: 1, added: 0, kept: 39 });
     expect(r.sites.find((s) => s.id === target.id)).toMatchObject({ cost: 123 });
+  });
+
+  it("a pasted SL 28 row stores what the master-sheet reader stores for SL 28", () => {
+    const read = rows().find((x) => x.sl === 28)!;
+    const pasted = parsePaste(SL28).rows[0];
+    expect(pasted).toEqual({ ...read, city: "" });
+    expect([read.start, read.end]).toEqual(["2025-01-01", "2026-12-31"]);
   });
 
   it("unknownBrands lists his five unknown brands in first-seen order", () => {

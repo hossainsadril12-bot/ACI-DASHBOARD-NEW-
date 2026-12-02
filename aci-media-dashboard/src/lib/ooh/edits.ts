@@ -148,13 +148,27 @@ function pasteRecords(text: string): PasteRecord[] {
 /** The master-sheet reader's brand rule (readOohSites), so a pasted site and an uploaded one store the same text. */
 const pasteBrand = (cell: string): string => cell.split("/").map((s) => s.trim()).filter(Boolean).join(" / ");
 
+/** The master-sheet reader's text rules (readOohSites): whitespace, line breaks included, squeezed to one space and trimmed;
+ *  location also loses a trailing ".". The reader keeps them inline, so they are restated here, and a test reads the same
+ *  cells through readOohSites and parsePaste to keep the two in step. */
+const squeeze = (cell: string): string => cell.replace(/\s+/g, " ").trim();
+const pasteLocation = (cell: string): string => squeeze(cell).replace(/\.$/, "");
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** yyyy-mm-dd, d/m/yyyy, dd/mm/yyyy or dd-Mon-yyyy (English short month, any case) as yyyy-mm-dd. Text it can't read as a
+ *  real date comes back unchanged, so the field rules refuse it with their plain message instead of blanking it. */
 function pasteDate(cell: string): string {
   const t = cell.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return isIsoDate(t) ? t : "";
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t);
-  if (!m) return "";
-  const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  return isIsoDate(iso) ? iso : "";
+  if (!t || /^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
+  let day: string, month: number, year: string;
+  const slash = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t);
+  const named = /^(\d{1,2})-([a-z]{3})-(\d{4})$/i.exec(t);
+  if (slash) [day, month, year] = [slash[1], Number(slash[2]), slash[3]];
+  else if (named && MONTHS.includes(named[2].toLowerCase())) [day, month, year] = [named[1], MONTHS.indexOf(named[2].toLowerCase()) + 1, named[3]];
+  else return t;
+  const iso = `${year}-${String(month).padStart(2, "0")}-${day.padStart(2, "0")}`;
+  return isIsoDate(iso) ? iso : t;
 }
 
 /** Rows copied from a sheet: tab-separated, Sl · Location · Brand · Size · Start · End · Amount · Vendor · Latitude · Longitude. */
@@ -171,20 +185,21 @@ export function parsePaste(text: string): PasteResult {
     if (isFirst && heading) continue;
 
     const skip = (reason: string): void => { skipped.push({ line, text: raw, reason }); };
-    if (!cell(1)) { skip("no location"); continue; }
+    const location = pasteLocation(cell(1));
+    if (!location) { skip("no location"); continue; }
     const sl = pasteNumber(cell(0));
     if (sl !== null && Number.isNaN(sl)) { skip("SL isn't a number"); continue; }
     const cost = pasteNumber(cell(6));
     if (cost !== null && Number.isNaN(cost)) { skip("amount isn't a number"); continue; }
-    // A latitude or longitude that isn't a number counts as not given.
-    const pin = (k: number): number | null => { const n = pasteNumber(cell(k)); return isNumber(n) ? n : null; };
-    const lat = pin(8);
-    const lng = pin(9);
+    const lat = pasteNumber(cell(8));
+    if (lat !== null && Number.isNaN(lat)) { skip("Latitude isn't a number"); continue; }
+    const lng = pasteNumber(cell(9));
+    if (lng !== null && Number.isNaN(lng)) { skip("Longitude isn't a number"); continue; }
     if ((lat === null) !== (lng === null)) { skip(OUTSIDE_BD); continue; }
     if (lat !== null && lng !== null && (lat < 20 || lat > 27 || lng < 88 || lng > 93)) { skip(OUTSIDE_BD); continue; }
 
     const r = SiteFieldsSchema.safeParse({
-      sl, location: cell(1), city: "", brand: pasteBrand(cell(2)), size: cell(3),
+      sl, location, city: "", brand: pasteBrand(cell(2)), size: squeeze(cell(3)),
       start: pasteDate(cell(4)), end: pasteDate(cell(5)), cost, vendor: cell(7), lat, lng,
     });
     if (r.success) rows.push(r.data);
