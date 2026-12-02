@@ -200,7 +200,8 @@ export function OohMapCard({ view }: { view: OohView }) {
                     onPointerEnter={(e) => showTip("division", p.name, e.clientX, e.clientY)}
                     onPointerMove={(e) => { if (tip?.kind === "division") showTip("division", p.name, e.clientX, e.clientY); }}
                     onPointerLeave={() => setTip(null)} onFocus={(e) => focusTip("division", p.name, p.label, e.currentTarget)} onBlur={() => setTip(null)}
-                    onKeyDown={(e) => { if (pressed(e)) { e.preventDefault(); selectDivision(p.name); } }} />
+                    onKeyDown={(e) => { if (pressed(e)) { e.preventDefault(); selectDivision(p.name); } }}
+                    onClick={(e) => { if (e.detail === 0) selectDivision(p.name); }} />
                 );
               })}
               {DIVISION_PATHS.map((p) => {

@@ -52,7 +52,7 @@ function CostByMonth({ view }: { view: OohView }) {
             <CardTitle>{title}</CardTitle>
             <CardDescription>Each site&apos;s contract cost is spread evenly over its start–end period · BDT Mn · by business</CardDescription>
           </div>
-          <FyPicker view={view} />
+          <FyPicker view={view} label="Financial year, cost by month" />
         </div>
       </CardHeader>
       <CardContent className="space-y-4">

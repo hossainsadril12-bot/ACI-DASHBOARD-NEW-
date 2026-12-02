@@ -59,6 +59,15 @@ describe("oohView (hand-made sites)", () => {
     expect(v.pins.map((p) => p.id).sort()).toEqual(["a", "b"]);
     expect(v.divisions[0].sites).toBeGreaterThanOrEqual(v.divisions[7].sites);
   });
+  it("a pin outside Bangladesh is named separately from a site with no pin", () => {
+    const out = site({ id: "o", location: "Kolkata", brand: "ACI Pure Salt", lat: 22.57, lng: 87.5 });
+    const far = site({ id: "f", location: "Delhi", brand: "ACI Pure Salt", lat: 28.6, lng: 77.2 });
+    const one = oohView(base([c, out]));
+    expect(one.noPin).toEqual({ count: 2, text: "1 site has no map pin yet: No pin; 1 site has a map pin outside Bangladesh: Kolkata" });
+    expect(one.pins).toEqual([]);
+    const many = oohView(base([out, far, site({ id: "x", location: "Paris", lat: 48.8, lng: 2.3 }), site({ id: "y", location: "Rome", lat: 41.9, lng: 12.5 })]));
+    expect(many.noPin.text).toBe("4 sites have map pins outside Bangladesh: Kolkata, Delhi, Paris +1 more");
+  });
   it("cost by month: Dec'26 holds b's whole cost plus a's 31 days; site c is named in the footnote", () => {
     const dec = v.costByMonth.columns.find((col) => col.label === "Dec'26")!;
     expect(dec.total).toBeCloseTo(((326094 / 365) * 31 + 31000) / 1e6, 6);

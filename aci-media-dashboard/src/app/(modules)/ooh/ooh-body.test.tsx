@@ -293,4 +293,9 @@ describe("OohBody for viewers and the admin", () => {
     expect(render(v, true)).not.toMatch(/<form|<input/);
     expect(text(render(v, true))).not.toMatch(/\b(Edit|Delete|Upload|Add billboard)\b/);
   });
+  it("the two FY pickers are separate navigation landmarks", () => {
+    const html = render();
+    expect(html.match(/aria-label="Financial year"/g)).toHaveLength(1);
+    expect(html.match(/aria-label="Financial year, cost by month"/g)).toHaveLength(1);
+  });
 });

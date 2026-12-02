@@ -8,14 +8,14 @@ import { formKey, HiddenFields, SELECT, SHOW } from "../atl/controls";
 const MAX_LINKS = 4;
 
 /** The FY choice: links (keeping the map metric), or a GET form with a select past MAX_LINKS. */
-export function FyPicker({ view }: { view: OohView }) {
+export function FyPicker({ view, label = "Financial year" }: { view: OohView; label?: string }) {
   const keep: [string, string][] = view.metric === "cost" ? [["metric", "cost"]] : [];
   const href = (fy: number) => `/ooh?${new URLSearchParams([["fy", String(fy)], ...keep]).toString()}`;
   if (view.fyOptions.length <= MAX_LINKS) {
     return (
       // Scrolls inside the card if four FYs cannot fit on a phone.
       <div className="min-w-0 max-w-full overflow-x-auto">
-        <SegmentedLinks label="Financial year" value={String(view.fyStart)}
+        <SegmentedLinks label={label} value={String(view.fyStart)}
           items={view.fyOptions.map((o) => ({ key: String(o.value), label: o.label, href: href(o.value) }))} />
       </div>
     );
@@ -24,7 +24,7 @@ export function FyPicker({ view }: { view: OohView }) {
     <form key={formKey(String(view.fyStart), view.metric)} action="/ooh" className="flex min-w-0 max-w-full items-end gap-2">
       <HiddenFields pairs={keep} />
       <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-gray-600 dark:text-muted-foreground">
-        Financial year
+        {label}
         <select name="fy" defaultValue={String(view.fyStart)} className={SELECT}>
           {view.fyOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>

@@ -237,6 +237,12 @@ test("the map: SL 1's pin tooltip and pop-up, a division filter and Reset, zoom"
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 
+  // An assistive-technology click (detail 0, no pointer events) opens the pin too.
+  await pin.dispatchEvent("click", { detail: 0 });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+
   // Mymensingh, clicked on the map where nothing lies on top of it.
   const mym = divisionPath(page, "Mymensingh");
   const n = Number(/, (\d+) sites?$/.exec((await mym.getAttribute("aria-label"))!)![1]);

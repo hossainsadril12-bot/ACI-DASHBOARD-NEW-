@@ -163,12 +163,15 @@ export function oohView(input: OohInput): OohView {
     fyMn: mn(sum(shown.map((s) => fyCost(s, fyStart)))),
   };
 
-  const noPinNames = placed.filter((p) => !p.division).map((p) => p.s.location);
+  // No pin = no usable coordinates; "outside" = coordinates that fall outside Bangladesh. Both stay off the map.
+  const noPinNames = placed.filter((p) => !p.division && !hasPin(p.s)).map((p) => p.s.location);
+  const outsideNames = placed.filter((p) => !p.division && hasPin(p.s)).map((p) => p.s.location);
   const noPin = {
-    count: noPinNames.length,
-    text: noPinNames.length
-      ? `${noPinNames.length} ${plural(noPinNames.length, "site has", "sites have")} no map pin yet: ${listed(noPinNames)}`
-      : "",
+    count: noPinNames.length + outsideNames.length,
+    text: [
+      noPinNames.length ? `${noPinNames.length} ${plural(noPinNames.length, "site has", "sites have")} no map pin yet: ${listed(noPinNames)}` : "",
+      outsideNames.length ? `${outsideNames.length} ${plural(outsideNames.length, "site has a map pin", "sites have map pins")} outside Bangladesh: ${listed(outsideNames)}` : "",
+    ].filter(Boolean).join("; "),
   };
 
   const pins: OohPin[] = placed.flatMap(({ s, division }) => {

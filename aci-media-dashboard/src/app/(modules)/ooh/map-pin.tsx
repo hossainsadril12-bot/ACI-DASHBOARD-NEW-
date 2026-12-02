@@ -4,7 +4,7 @@ import type { KeyboardEvent } from "react";
 import type { OohPin } from "@/lib/pages/ooh";
 
 // One billboard pin on the OOH map: a navy teardrop with a white dot (amber and 35 % bigger when focused), kept at
-// the same screen size at any zoom (s = one screen pixel in map units). A button by keyboard: Enter or Space opens it.
+// the same screen size at any zoom (s = one screen pixel in map units). A button by keyboard: Enter or Space opens it; an assistive-technology click (detail 0) does too.
 
 // A teardrop 24 units tall, its tip at (0, 0) on the site.
 const PIN = "M0 0C-1.6-5-8-9.5-8-15.5A8 8 0 1 1 8-15.5C8-9.5 1.6-5 0 0Z";
@@ -20,7 +20,8 @@ export function Pin({ pin, s, focused, label, refOf, onOpen, onTip, onTipEnd }: 
       transform={`translate(${pin.x} ${pin.y})`} className="cursor-pointer outline-none [&:focus-visible>g>path]:stroke-amber-300"
       onPointerEnter={(e) => onTip(null, e.clientX, e.clientY)} onPointerLeave={onTipEnd}
       onFocus={(e) => onTip(e.currentTarget)} onBlur={onTipEnd}
-      onKeyDown={(e) => { if (pressed(e)) { e.preventDefault(); onOpen(); } }}>
+      onKeyDown={(e) => { if (pressed(e)) { e.preventDefault(); onOpen(); } }}
+      onClick={(e) => { if (e.detail === 0) onOpen(); }}>
       <g transform={`scale(${size})`}>
         <path d={PIN} className={focused ? "fill-[#f59e0b]" : "fill-[#1e2a5a]"} stroke="white" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
         <circle cx={0} cy={-15.5} r={3.2} fill="white" />

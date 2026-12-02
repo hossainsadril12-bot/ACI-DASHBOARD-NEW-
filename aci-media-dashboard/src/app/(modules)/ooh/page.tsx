@@ -49,7 +49,7 @@ async function Ooh({ searchParams }: { searchParams: Search }) {
   // No upload card for the master sheet in this slice (card null), so nobody gets an Upload button; viewers and the
   // admin see the same message.
   if (!sites) {
-    return (<><Header /><NoDataYet fileName="Billboard master sheet" card={null} admin={false} /></>);
+    return (<><Header /><NoDataYet fileName="Billboard master sheet" card={null} admin={false} note="Not uploaded yet. The master sheet upload is coming to this page." /></>);
   }
   const view = oohView({
     sites: sites.data, catalog, business: choice, fy: fy ? { rows: fy.data, fyStart: fyStartOf(fy, new Date()) } : null,
