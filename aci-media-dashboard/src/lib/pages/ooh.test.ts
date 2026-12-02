@@ -4,7 +4,7 @@ import { openWorkbook } from "@/lib/ingest/workbook";
 import { readFy } from "@/lib/ingest/readers/fy";
 import type { OohSite } from "@/lib/ooh/site";
 import type { FyRow } from "@/lib/ingest/readers/fy";
-import { NONE, OTHER, oohView, parseOohParams, type OohInput } from "./ooh";
+import { DASH, NO_DATES, NONE, OTHER, oohView, parseOohParams, type OohInput } from "./ooh";
 
 const site = (o: Partial<OohSite> & { id: string }): OohSite => ({
   sl: null, location: o.id, city: "", brand: "", size: "", start: "", end: "", cost: null, vendor: "", lat: null, lng: null, photos: [], ...o,
@@ -77,6 +77,19 @@ describe("oohView (hand-made sites)", () => {
     expect(ra.division).toBe("Mymensingh");
     const rc = v.sites.find((s) => s.id === "c")!;
     expect([rc.business, rc.division, rc.perMonthText, rc.pinText]).toEqual(["–", null, "no dates", ""]);
+  });
+  it("latitude and longitude texts come from the builder: 4 decimals, empty without a pin", () => {
+    const ra = v.sites.find((s) => s.id === "a")!;
+    expect(ra.latText).toBe(ra.pinText.split(", ")[0]);
+    expect(ra.lngText).toBe(ra.pinText.split(", ")[1]);
+    expect(ra.latText).toMatch(/^\d+\.\d{4}$/);
+    const rc = v.sites.find((s) => s.id === "c")!;
+    expect([rc.latText, rc.lngText]).toEqual(["", ""]);
+  });
+  it("exports the dash and no-dates texts the table compares against", () => {
+    expect(DASH).toBe("–");
+    expect(NO_DATES).toBe("no dates");
+    expect(v.sites.find((s) => s.id === "c")!.perMonthText).toBe(NO_DATES);
   });
   it("the Business filter keeps only that business's sites", () => {
     const s = oohView(base([a, b, c], { business: { slug: "salt", name: "Salt" } }));

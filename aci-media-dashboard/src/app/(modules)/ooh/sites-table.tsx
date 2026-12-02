@@ -1,9 +1,9 @@
 "use client";
 
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { OohSiteView } from "@/lib/pages/ooh";
+import { DASH, NO_DATES, type OohSiteView } from "@/lib/pages/ooh";
 import { cn } from "@/lib/utils";
-import { DASH, DivisionPill, LivePill, NotOnMapPill, orDash } from "./ooh-pills";
+import { DivisionPill, LivePill, NotOnMapPill, orDash } from "./ooh-pills";
 import { useOohSites } from "./ooh-sites-context";
 import { photoUrl } from "./site-dialog";
 
@@ -60,7 +60,7 @@ export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: 
                 </span>
               </TableCell>
               <TableCell className={cn(CELL, RIGHT)}>{orDash(s.costText)}</TableCell>
-              <TableCell className={cn(CELL, RIGHT, s.perMonthText === "no dates" && MUTED)}>{orDash(s.perMonthText)}</TableCell>
+              <TableCell className={cn(CELL, RIGHT, s.perMonthText === NO_DATES && MUTED)}>{orDash(s.perMonthText)}</TableCell>
               <TableCell className={cn(CELL, RIGHT)}>{orDash(s.fyText)}</TableCell>
               <TableCell className={CELL}>
                 {s.division ? (

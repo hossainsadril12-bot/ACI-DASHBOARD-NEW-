@@ -4,16 +4,16 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from "rea
 import { Minus, Plus, RotateCcw } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DIVISIONS, type DivisionName } from "@/lib/ooh/divisions";
+import { haloOf, textOn } from "@/lib/ooh/text-on";
 import { DIVISION_PATHS, MAP_VIEWBOX, project } from "@/lib/ooh/map-geometry";
-import { formatMn } from "@/lib/pages/fy-spend";
-import type { OohPin, OohView } from "@/lib/pages/ooh";
+import type { OohView } from "@/lib/pages/ooh";
 import { cn } from "@/lib/utils";
 import { DivisionTable } from "./division-table";
 import { FyPicker, MetricSwitch } from "./ooh-controls";
 import { useOohSites } from "./ooh-sites-context";
 import { Pin, pressed } from "./map-pin";
-import { photoUrl } from "./site-dialog";
-import { fitBox, isClick, MIN_K, panBy, zoomAt, type MapView } from "./map-view";
+import { MapTooltip, plural, type Tip } from "./map-tooltip";
+import { fitBox, isClick, MIN_K, panBy, panIntoView, zoomAt, type MapView } from "./map-view";
 
 // The 2.3 map card: Bangladesh's 8 divisions in plain SVG with the billboard pins, beside the division table.
 // Wheel zooms around the pointer, drag pans, + / − / Reset; a division (map or table) zooms in and filters the pins.
@@ -27,10 +27,7 @@ const BOX = new Map(DIVISIONS.map((d) => {
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   return [d.name, { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }];
 }));
-const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
-
-/** Where the tooltip points, in panel pixels, and the panel's width. */
-type Tip = { kind: "pin" | "division"; id: string; left: number; top: number; width: number };
+const SEE = { x0: MAP_VIEWBOX.x, y0: MAP_VIEWBOX.y, x1: MAP_VIEWBOX.x + W, y1: MAP_VIEWBOX.y + H }; // the whole viewBox is always on screen
 type Drag = { id: number; cx: number; cy: number; start: MapView; target: Element | null; moved: boolean } | null;
 
 export function OohMapCard({ view }: { view: OohView }) {
@@ -45,6 +42,7 @@ export function OohMapCard({ view }: { view: OohView }) {
   const drag = useRef<Drag>(null);
   const pins = useRef(new Map<string, SVGGElement>());
   const kNow = useRef(1); // the zoom, for the wheel listener
+  const landing = useRef<{ timer: number; fn: () => void } | null>(null); // the pending focus after focusSite's scroll
   const quiet = useRef(false); // while the page scrolls to a pin, hover from the still pointer is ignored
   useEffect(() => { kNow.current = v.k; }, [v.k]);
 
@@ -74,26 +72,34 @@ export function OohMapCard({ view }: { view: OohView }) {
     return () => { ro.disconnect(); el.removeEventListener("wheel", wheel); };
   }, [toMap]);
 
+  const cancelLanding = useCallback(() => {
+    const l = landing.current;
+    if (!l) return;
+    window.clearTimeout(l.timer);
+    window.removeEventListener("scrollend", l.fn);
+    landing.current = null;
+    quiet.current = false;
+  }, []);
+  useEffect(() => cancelLanding, [cancelLanding]); // unmount
+
   useEffect(() => registerMap((id) => {
     const pin = view.pins.find((p) => p.id === id);
     if (!pin) return;
     setSel((s) => (s && s !== pin.division ? null : s));
     setV(fitBox({ x0: pin.x, y0: pin.y, x1: pin.x, y1: pin.y }, 6));
     setTip(null);
-    // Focus the pin (which shows its tooltip) once the scroll has settled and the pin is drawn.
-    let done = false;
+    // Focus the pin (which shows its tooltip) once the scroll has settled and the pin is drawn. A new call cancels the old one.
+    cancelLanding();
     const land = () => {
-      if (done) return;
-      done = true;
-      quiet.current = false;
+      cancelLanding();
       pins.current.get(id)?.focus({ preventScroll: true });
     };
     quiet.current = true;
     const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     card.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
     window.addEventListener("scrollend", land, { once: true });
-    window.setTimeout(land, smooth ? 900 : 50); // no scrollend when nothing had to scroll
-  }), [registerMap, view.pins]);
+    landing.current = { fn: land, timer: window.setTimeout(land, smooth ? 900 : 50) }; // no scrollend when nothing had to scroll
+  }), [registerMap, view.pins, cancelLanding]);
 
   const selectDivision = (name: DivisionName) => {
     setTip(null);
@@ -112,6 +118,14 @@ export function OohMapCard({ view }: { view: OohView }) {
   const tipAt = (kind: "pin" | "division", id: string, el: Element) => {
     const b = el.getBoundingClientRect();
     showTip(kind, id, b.left + b.width / 2, b.top);
+  };
+
+  /** Keyboard focus on something off the panel while zoomed in: pan it into view, then point the tooltip at it. */
+  const focusTip = (kind: "pin" | "division", id: string, at: [number, number], el: Element) => {
+    const next = panIntoView(v, at, SEE, 32 * upp);
+    if (next === v) { tipAt(kind, id, el); return; }
+    setV(next);
+    requestAnimationFrame(() => { if (el.isConnected && document.activeElement === el) tipAt(kind, id, el); });
   };
 
   const onDown = (e: PointerEvent<SVGSVGElement>) => {
@@ -157,6 +171,19 @@ export function OohMapCard({ view }: { view: OohView }) {
       {/* The map is taller than wide, so its panel letterboxes: halves up to 2xl give the table its seven columns. */}
       <CardContent className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-[11fr_9fr]">
         <div ref={panel} className="relative h-[420px] min-w-0 overflow-hidden rounded-lg bg-slate-100 sm:h-[520px] lg:h-[600px] dark:bg-slate-900/60">
+          {/* Before the map in the DOM so Tab reaches them first; shown top left. */}
+          <div className="absolute top-3 left-3 flex flex-col overflow-hidden rounded-md border border-border bg-card shadow-xs">
+            {[
+              { label: "Zoom in", icon: Plus, act: () => zoomBy(STEP) },
+              { label: "Zoom out", icon: Minus, act: () => zoomBy(1 / STEP) },
+              { label: "Reset map", icon: RotateCcw, act: reset },
+            ].map(({ label, icon: Icon, act }) => (
+              <button key={label} type="button" aria-label={label} title={label} onClick={act}
+                className="flex size-8 items-center justify-center text-gray-600 transition-colors not-first:border-t not-first:border-border hover:bg-gray-50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none focus-visible:ring-inset active:scale-95 dark:text-muted-foreground dark:hover:bg-muted">
+                <Icon className="size-4" strokeWidth={2} aria-hidden />
+              </button>
+            ))}
+          </div>
           <svg ref={svg} viewBox={`${MAP_VIEWBOX.x} ${MAP_VIEWBOX.y} ${W} ${H}`} role="group" aria-label="Map of Bangladesh by division"
             className={cn("size-full select-none", v.k > 1 ? "cursor-grab touch-none active:cursor-grabbing" : "touch-pan-y")}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; }}>
@@ -170,38 +197,29 @@ export function OohMapCard({ view }: { view: OohView }) {
                     strokeWidth={1.5} vectorEffect="non-scaling-stroke" opacity={sel && sel !== p.name ? 0.3 : 1}
                     onPointerEnter={(e) => showTip("division", p.name, e.clientX, e.clientY)}
                     onPointerMove={(e) => { if (tip?.kind === "division") showTip("division", p.name, e.clientX, e.clientY); }}
-                    onPointerLeave={() => setTip(null)} onFocus={(e) => tipAt("division", p.name, e.currentTarget)} onBlur={() => setTip(null)}
+                    onPointerLeave={() => setTip(null)} onFocus={(e) => focusTip("division", p.name, p.label, e.currentTarget)} onBlur={() => setTip(null)}
                     onKeyDown={(e) => { if (pressed(e)) { e.preventDefault(); selectDivision(p.name); } }} />
                 );
               })}
               {DIVISION_PATHS.map((p) => {
                 const row = view.divisions.find((d) => d.name === p.name)!;
                 const [x, y] = p.label;
+                const ink = textOn(row.color), halo = haloOf(ink);
+                // Text in the colour that reads on the division, with a thin screen-pixel halo so pins and borders never hide it.
+                const outline = { stroke: halo, strokeWidth: 2.5, strokeLinejoin: "round" as const, paintOrder: "stroke" as const, vectorEffect: "non-scaling-stroke" as const };
                 return (
                   <g key={p.name} className="pointer-events-none" opacity={sel && sel !== p.name ? 0.3 : 1} aria-hidden>
-                    <circle cx={x} cy={y} r={3 * s} fill="white" />
-                    <text x={x} y={y - 7 * s} textAnchor="middle" fontSize={13 * s} fontWeight={700} fill="white">{p.name}</text>
-                    <text x={x} y={y + 15 * s} textAnchor="middle" fontSize={11 * s} fontWeight={500} fill="white" fillOpacity={0.92}>{row.metricText}</text>
+                    <circle cx={x} cy={y} r={3 * s} fill={ink} stroke={halo} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+                    <text x={x} y={y - 7 * s} textAnchor="middle" fontSize={13 * s} fontWeight={700} fill={ink} {...outline}>{p.name}</text>
+                    <text x={x} y={y + 15 * s} textAnchor="middle" fontSize={11 * s} fontWeight={600} fill={ink} {...outline}>{row.metricText}</text>
                   </g>
                 );
               })}
               {shownPins.map((pin) => <Pin key={pin.id} pin={pin} s={s} focused={pin.id === focusId} label={v.k >= 3}
                 refOf={(el) => { if (el) pins.current.set(pin.id, el); else pins.current.delete(pin.id); }}
-                onOpen={() => openSite(pin.id)} onTip={(el, cx, cy) => (el ? tipAt("pin", pin.id, el) : showTip("pin", pin.id, cx!, cy!))} onTipEnd={() => setTip(null)} />)}
+                onOpen={() => openSite(pin.id)} onTip={(el, cx, cy) => (el ? focusTip("pin", pin.id, [pin.x, pin.y], el) : showTip("pin", pin.id, cx!, cy!))} onTipEnd={() => setTip(null)} />)}
             </g>
           </svg>
-          <div className="absolute top-3 left-3 flex flex-col overflow-hidden rounded-md border border-border bg-card shadow-xs">
-            {[
-              { label: "Zoom in", icon: Plus, act: () => zoomBy(STEP) },
-              { label: "Zoom out", icon: Minus, act: () => zoomBy(1 / STEP) },
-              { label: "Reset map", icon: RotateCcw, act: reset },
-            ].map(({ label, icon: Icon, act }) => (
-              <button key={label} type="button" aria-label={label} title={label} onClick={act}
-                className="flex size-8 items-center justify-center text-gray-600 transition-colors not-first:border-t not-first:border-border hover:bg-gray-50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none focus-visible:ring-inset active:scale-95 dark:text-muted-foreground dark:hover:bg-muted">
-                <Icon className="size-4" strokeWidth={2} aria-hidden />
-              </button>
-            ))}
-          </div>
           <p className="pointer-events-none absolute top-3 right-3 rounded bg-slate-100/85 px-1.5 py-0.5 text-xs font-semibold tracking-wide text-slate-600 dark:bg-slate-900/85 dark:text-slate-300">BANGLADESH · 8 divisions</p>
           <p className="pointer-events-none absolute right-2 bottom-2 rounded bg-slate-100/85 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-slate-900/85 dark:text-slate-400">Boundaries: BBS / OCHA via geoBoundaries (CC BY 4.0)</p>
           {view.pins.length === 0 && (
@@ -212,44 +230,5 @@ export function OohMapCard({ view }: { view: OohView }) {
         <DivisionTable view={view} selected={sel} onSelect={selectDivision} />
       </CardContent>
     </Card>
-  );
-}
-
-
-function MapTooltip({ tip, pin, division, fyLabel }: { tip: Tip; pin?: OohPin; division?: OohView["divisions"][number]; fyLabel: string }) {
-  // Above the point, or below it near the top; kept inside the panel sideways.
-  const x = Math.min(Math.max(tip.left, 130), Math.max(130, tip.width - 130));
-  const below = tip.top < (pin?.photo ? 260 : 150);
-  return (
-    <div role="tooltip" style={{ left: x, top: tip.top }}
-      className={cn("pointer-events-none absolute z-10 w-max max-w-60 -translate-x-1/2 rounded-lg border border-border bg-popover px-3 py-2.5 text-xs text-popover-foreground shadow-lg",
-        below ? "translate-y-4" : "-translate-y-[calc(100%+12px)]")}>
-      {pin && (
-        <div className="space-y-0.5">
-          {/* eslint-disable-next-line @next/next/no-img-element -- served by slice B's photo route */}
-          {pin.photo && <img src={photoUrl(pin.photo)} alt="" className="mb-2 h-28 w-56 rounded-md object-cover" />}
-          <p className="text-sm font-semibold text-foreground">{pin.location}</p>
-          <p>{pin.brand}</p>
-          {(pin.size || pin.vendor) && <p className="text-muted-foreground">{[pin.size, pin.vendor].filter(Boolean).join(" · ")}</p>}
-          <p className="text-muted-foreground tabular-nums">{pin.period}</p>
-          {pin.costText && <p className="font-medium tabular-nums">{`BDT ${pin.costText}`}</p>}
-        </div>
-      )}
-      {division && (
-        <div className="space-y-0.5">
-          <p className="text-sm font-semibold text-foreground">{`${division.name} Division`}</p>
-          <p>{`${plural(division.sites, "billboard site")} · ${division.live} live`}</p>
-          <p className="tabular-nums">{`Contract cost: ${formatMn(division.contractMn)}`}</p>
-          <p className="tabular-nums">{`${fyLabel}: ${formatMn(division.fyMn)}`}</p>
-          {division.topBrands.length > 0 && (
-            <ul className="mt-1.5 space-y-0.5 border-t border-border pt-1.5">
-              {division.topBrands.map((b) => (
-                <li key={b.brand} className="flex justify-between gap-4"><span className="truncate">{b.brand}</span><span className="tabular-nums text-muted-foreground">{b.sites}</span></li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </div>
   );
 }

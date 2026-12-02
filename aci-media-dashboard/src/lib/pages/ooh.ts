@@ -48,13 +48,15 @@ export type OohSiteView = {
   live: boolean;
   /** Whole BDT ("3,26,094"), or "" when no cost. */
   costText: string;
-  /** Whole BDT, "no dates" (cost without valid dates), or "". */
+  /** Whole BDT, NO_DATES (cost without valid dates), or "". */
   perMonthText: string;
   /** Whole BDT share in the chosen FY, or "". */
   fyText: string;
   pin: { lat: number; lng: number } | null;
   /** "24.5826, 90.3948", or "". */
   pinText: string;
+  /** Latitude and longitude, 4 decimals, or "". */
+  latText: string; lngText: string;
   photos: string[];
 };
 export type OohDivisionRow = {
@@ -115,7 +117,10 @@ export type OohView = {
   };
 };
 
-const DASH = "–";
+/** What a figure shows when it is empty. */
+export const DASH = "–";
+/** The per-month text of a site with a cost but no valid dates. */
+export const NO_DATES = "no dates";
 /** The cost-by-month series key for sites with no business. */
 export const NONE = "none";
 /** The FY spend series that groups the brands past the top 3. */
@@ -284,10 +289,12 @@ function siteRows(placed: Placed[], fyStart: number, today: string): OohSiteView
       start: s.start, end: s.end, period: period(s),
       live: isLive(s, today),
       costText: costText(s),
-      perMonthText: spreads ? formatTaka(Math.round(perMonth(s)!)) : (s.cost ?? 0) > 0 ? "no dates" : "",
+      perMonthText: spreads ? formatTaka(Math.round(perMonth(s)!)) : (s.cost ?? 0) > 0 ? NO_DATES : "",
       fyText: spreads ? formatTaka(Math.round(fyCost(s, fyStart))) : "",
       pin: hasPin(s) ? { lat: s.lat, lng: s.lng } : null,
       pinText: hasPin(s) ? `${s.lat.toFixed(4)}, ${s.lng.toFixed(4)}` : "",
+      latText: hasPin(s) ? s.lat.toFixed(4) : "",
+      lngText: hasPin(s) ? s.lng.toFixed(4) : "",
       photos: s.photos,
     };
   });

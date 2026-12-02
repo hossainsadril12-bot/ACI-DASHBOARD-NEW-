@@ -2,9 +2,9 @@
 
 import { useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { OohSiteView } from "@/lib/pages/ooh";
+import { DASH, type OohSiteView } from "@/lib/pages/ooh";
 import { cn } from "@/lib/utils";
-import { DASH, DivisionPill, LivePill, orDash } from "./ooh-pills";
+import { DivisionPill, LivePill, orDash } from "./ooh-pills";
 
 // The site pop-up: the photo viewer and every field of one billboard site, read-only. Esc or Close shuts it.
 // Photos are served by slice B at /api/ooh/photos/<id>; in this slice no site has one yet.
@@ -39,8 +39,8 @@ function Body({ site }: { site: OohSiteView }) {
     ["Start", orDash(site.start)],
     ["End", orDash(site.end)],
     ["Cost (BDT)", orDash(site.costText)],
-    ["Latitude", site.pin ? site.pin.lat.toFixed(4) : DASH],
-    ["Longitude", site.pin ? site.pin.lng.toFixed(4) : DASH],
+    ["Latitude", orDash(site.latText)],
+    ["Longitude", orDash(site.lngText)],
   ];
   return (
     <>

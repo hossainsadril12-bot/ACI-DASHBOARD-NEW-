@@ -1,5 +1,7 @@
 import type { DivisionName } from "@/lib/ooh/divisions";
 import { DIVISIONS } from "@/lib/ooh/divisions";
+import { textOn } from "@/lib/ooh/text-on";
+import { DASH } from "@/lib/pages/ooh";
 import { cn } from "@/lib/utils";
 
 // The small status pills the sites table and the site pop-up share. Names are React text.
@@ -16,12 +18,12 @@ export function NotOnMapPill() {
   return <span className={cn(PILL, "bg-amber-100 text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-800")}>Not on map</span>;
 }
 
-/** The division's own colour with white text; a site with no division shows Not on map. */
+/** The division's own colour with the text colour that reads best on it (white or near-black); a site with no division shows Not on map. */
 export function DivisionPill({ name }: { name: DivisionName | null }) {
   if (!name) return <NotOnMapPill />;
-  return <span className={cn(PILL, "font-semibold text-white")} style={{ backgroundColor: COLOR.get(name) }}>{name}</span>;
+  const bg = COLOR.get(name)!;
+  return <span className={cn(PILL, "font-semibold")} style={{ backgroundColor: bg, color: textOn(bg) }}>{name}</span>;
 }
 
-export const DASH = "–";
 /** Empty text shows a dash. */
 export const orDash = (s: string) => (s.trim() ? s : DASH);

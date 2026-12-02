@@ -3,9 +3,8 @@
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { DivisionName } from "@/lib/ooh/divisions";
 import { mnText } from "@/lib/pages/fy-spend";
-import type { OohView } from "@/lib/pages/ooh";
+import { DASH, type OohView } from "@/lib/pages/ooh";
 import { cn } from "@/lib/utils";
-import { DASH } from "./ooh-pills";
 
 // The division table beside the map: the builder's rows in its order (by the chosen metric), then the Total row.
 // A row (or its name, by keyboard) selects that division on the map; again clears it. Zero shows a dash.

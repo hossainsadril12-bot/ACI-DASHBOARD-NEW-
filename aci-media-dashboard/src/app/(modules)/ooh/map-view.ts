@@ -25,6 +25,13 @@ export function fitBox(box: { x0: number; y0: number; x1: number; y1: number }, 
   return { k, x: MAP_VIEWBOX.w / 2 - k * cx, y: MAP_VIEWBOX.h / 2 - k * cy };
 }
 
+/** Pans just enough to bring a map point inside the box (viewBox units), keeping a margin; the same object if it is already in. */
+export function panIntoView(v: MapView, [px, py]: [number, number], box: { x0: number; y0: number; x1: number; y1: number }, margin: number): MapView {
+  const into = (s: number, lo: number, hi: number) => (s < lo + margin ? lo + margin - s : s > hi - margin ? hi - margin - s : 0);
+  const dx = into(v.k * px + v.x, box.x0, box.x1), dy = into(v.k * py + v.y, box.y0, box.y1);
+  return dx || dy ? panBy(v, dx, dy) : v;
+}
+
 export function isClick(dx: number, dy: number): boolean {
   return Math.hypot(dx, dy) < 4;
 }

@@ -229,6 +229,15 @@ describe("OohBody sites card", () => {
     expect(rows[2]).not.toMatch(/>Live</);
   });
 
+  it("division pills and map labels use the text colour that reads on the division colour", () => {
+    const html = render();
+    const rows = rowsOf(block(html, "ooh-sites-table")!);
+    // Both take near-black (Mymensingh teal is a near tie with white).
+    expect(rows[2]).toMatch(/background-color:\s*#118a83;\s*color:\s*#0f172a/i);
+    expect(rows[1]).toMatch(/background-color:\s*#e08a1e;\s*color:\s*#0f172a/i);
+    expect(block(html, "ooh-map")!).toMatch(/fill="#0f172a"[^>]*paint-order="stroke"|paint-order="stroke"[^>]*fill="#0f172a"/);
+  });
+
   it("leaves the sites card out when there are no sites, and keeps the map", () => {
     const html = render(view({}, []));
     expect(html).not.toContain('data-testid="ooh-sites"');
