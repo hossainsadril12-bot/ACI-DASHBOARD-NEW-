@@ -277,7 +277,10 @@ test("the map: SL 1's pin tooltip and pop-up, a division filter and Reset, zoom"
 });
 
 test("a mouse press on a division does not pan the map; keyboard focus pans its label into view", async () => {
-  await page.getByRole("button", { name: "Zoom in" }).click();
+  // Known start: reset, then three zoom steps (does not depend on the previous test's zoom).
+  await page.getByRole("button", { name: "Reset map" }).click();
+  await expect.poll(async () => (await mapView(page)).k).toBe(1);
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Zoom in" }).click();
   await expect.poll(async () => (await mapView(page)).k).toBeCloseTo(STEP ** 3, 6);
   await page.mouse.move(0, 0);
   // A division whose label (the map pans to it on focus) is off the map, with a free point of its own on the map.
@@ -363,6 +366,7 @@ test("the Business filter shows only that business's sites, by the brand rule wo
     if (!his.rows.some((r) => parts(r.brand).some((p) => catalog.brandOf(p)))) {
       const toiletries = catalog.businessOf("Toiletries");
       expect(toiletries, "the Toiletries business from the fresh-store specs").not.toBeNull();
+      // Safe without cleanup: e2e temp store only, and later specs create this same brand.
       await createBrand(store, toiletries!.slug, "Savlon Soap");
       catalog = await getCatalog(store);
     }
