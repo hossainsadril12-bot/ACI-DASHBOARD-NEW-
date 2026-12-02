@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clientKey, createRateLimiter } from "./rate-limit";
+import { clientKey, createRateLimiter, namedRateLimiter, resetNamedRateLimiters } from "./rate-limit";
 
 const clock = (start = 1_000_000) => {
   const c = { t: start, now: () => c.t };
@@ -65,14 +65,37 @@ describe("createRateLimiter: a fixed window per key", () => {
 describe("clientKey: the client IP the reverse proxy reports", () => {
   const req = (h: Record<string, string>) => new Request("http://app.test/x", { headers: h });
 
-  it("takes the first X-Forwarded-For entry, then X-Real-IP, then 'unknown'", () => {
-    expect(clientKey(req({ "x-forwarded-for": " 203.0.113.7 , 10.0.0.1", "x-real-ip": "198.51.100.1" }))).toBe("203.0.113.7");
+  it("takes the rightmost X-Forwarded-For entry (the nearest proxy's, or Next's own), then X-Real-IP, then 'unknown'", () => {
+    expect(clientKey(req({ "x-forwarded-for": "1.2.3.4, 9.9.9.9" }))).toBe("9.9.9.9");
+    expect(clientKey(req({ "x-forwarded-for": " 203.0.113.7 " }))).toBe("203.0.113.7");
+    expect(clientKey(req({ "x-forwarded-for": "1.2.3.4, 9.9.9.9 , ", "x-real-ip": "198.51.100.1" }))).toBe("9.9.9.9");
+    expect(clientKey(req({ "x-forwarded-for": " , ", "x-real-ip": " 198.51.100.1 " }))).toBe("198.51.100.1");
     expect(clientKey(req({ "x-real-ip": " 198.51.100.1 " }))).toBe("198.51.100.1");
-    expect(clientKey(req({ "x-forwarded-for": " , 10.0.0.1", "x-real-ip": "198.51.100.1" }))).toBe("198.51.100.1");
     expect(clientKey(req({}))).toBe("unknown");
+  });
+
+  it("limits a client on the address its proxy appended, whatever it puts on the left", () => {
+    const rl = createRateLimiter({ limit: 2, windowMs: 60_000, now: () => 0 });
+    const from = (fake: string) => clientKey(req({ "x-forwarded-for": `${fake}, 198.51.100.77` }));
+    expect(rl.hit(from("10.0.0.1"))).toEqual({ ok: true });
+    expect(rl.hit(from("10.0.0.2"))).toEqual({ ok: true });
+    expect(rl.hit(from("10.0.0.3")).ok).toBe(false);
   });
 
   it("keeps a key short, whatever the header holds", () => {
     expect(clientKey(req({ "x-forwarded-for": "x".repeat(5000) })).length).toBe(64);
+  });
+});
+
+describe("namedRateLimiter: one limiter per name, made on first use", () => {
+  it("returns the same limiter for a name until reset, then a fresh one", () => {
+    const a = namedRateLimiter("t", { limit: 1, windowMs: 60_000 });
+    expect(namedRateLimiter("t", { limit: 1, windowMs: 60_000 })).toBe(a);
+    a.hit("k");
+    expect(a.hit("k").ok).toBe(false);
+    resetNamedRateLimiters();
+    const b = namedRateLimiter("t", { limit: 1, windowMs: 60_000 });
+    expect(b).not.toBe(a);
+    expect(b.hit("k")).toEqual({ ok: true });
   });
 });

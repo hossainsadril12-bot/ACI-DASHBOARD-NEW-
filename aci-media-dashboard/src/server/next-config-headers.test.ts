@@ -35,6 +35,13 @@ describe("next.config headers()", () => {
     });
   });
 
+  it("sets only the CSP in the photo entry; the other headers come from the site-wide entry", async () => {
+    const entries = (await nextConfig.headers?.()) ?? [];
+    const photo = entries.find((e) => e.source === "/api/ooh/photos/:id");
+    expect(photo?.headers).toEqual([{ key: "Content-Security-Policy", value: PHOTO_CSP }]);
+    expect(entries.indexOf(photo!)).toBeGreaterThan(entries.findIndex((e) => e.source === "/:path*"));
+  });
+
   it.each(["/", "/ooh", "/data-entry", "/api/ooh/photos"])("keeps the site CSP on %s", async (path) => {
     const h = await effectiveHeaders(path);
     expect(h["content-security-policy"]).toBe(SITE_CSP);

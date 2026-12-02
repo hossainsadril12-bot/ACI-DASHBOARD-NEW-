@@ -19,6 +19,7 @@ const photos = await import("./photos/route");
 const photo = await import("./photos/[id]/route");
 const { SESSION_COOKIE, createSession } = await import("@/auth/session");
 const { NOT_ADMIN_MESSAGE } = await import("@/auth/admin");
+const { resetNamedRateLimiters } = await import("@/server/rate-limit");
 
 // Expected texts, written out here rather than taken from the code under test.
 const INVALID_INPUT = "Some values could not be saved. Check them and try again.";
@@ -78,7 +79,7 @@ const asAdmin = async () => { h.jar.set(SESSION_COOKIE, (await createSession(h.s
 const getPhotoRes = (id: string, headers: Record<string, string> = {}) =>
   photo.GET(new Request(`http://app.test/api/ooh/photos/${id}`, { headers }), { params: Promise.resolve({ id }) });
 
-beforeEach(async () => { h.store = await createTestStore(); opened.push(h.store); h.jar.clear(); h.revalidated = []; });
+beforeEach(async () => { h.store = await createTestStore(); opened.push(h.store); h.jar.clear(); h.revalidated = []; resetNamedRateLimiters(); });
 
 const POSTS = [
   ["preview", "/api/ooh/master/preview", () => preview.POST],
@@ -226,11 +227,12 @@ describe("GET /api/ooh/photos/:id", () => {
   });
   it("allows 300 requests a minute from one client, then refuses with 429 before opening the store", async () => {
     await savePhoto(h.store, { id: ID, type: "image/png", bytes: Buffer.from(PNG) });
-    const ip = { "x-forwarded-for": "203.0.113.41, 10.0.0.1" };
-    for (let i = 0; i < 299; i++) expect((await getPhotoRes("bad", ip)).status).toBe(404);
-    expect((await getPhotoRes(ID, ip)).status).toBe(200); // the 300th
+    // The client varies the leftmost entry each time; the proxy's appended address is what counts.
+    const ip = (i = 0) => ({ "x-forwarded-for": `10.9.${i >> 8}.${i & 255}, 203.0.113.41` });
+    for (let i = 0; i < 299; i++) expect((await getPhotoRes("bad", ip(i))).status).toBe(404);
+    expect((await getPhotoRes(ID, ip(299))).status).toBe(200); // the 300th
     h.storeCalls = 0;
-    const res = await getPhotoRes(ID, ip);
+    const res = await getPhotoRes(ID, ip(300));
     expect(res.status).toBe(429);
     expect(await res.text()).toBe("Too many requests. Try again in a minute.");
     expect(res.headers.get("cache-control")).toBe("no-store");
@@ -238,7 +240,13 @@ describe("GET /api/ooh/photos/:id", () => {
     expect(Number(res.headers.get("retry-after"))).toBeLessThanOrEqual(60);
     expect(h.storeCalls).toBe(0);
     // Another client is counted on its own.
-    expect((await getPhotoRes(ID, { "x-forwarded-for": "203.0.113.42" })).status).toBe(200);
+    expect((await getPhotoRes(ID, { "x-forwarded-for": "10.9.0.1, 203.0.113.42" })).status).toBe(200);
+  });
+
+  it("starts each test with a fresh limit", async () => {
+    // The test above used up 203.0.113.41's minute; beforeEach resets the route's limiter.
+    await savePhoto(h.store, { id: ID, type: "image/png", bytes: Buffer.from(PNG) });
+    expect((await getPhotoRes(ID, { "x-forwarded-for": "203.0.113.41" })).status).toBe(200);
   });
 });
 

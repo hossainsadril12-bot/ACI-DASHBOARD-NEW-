@@ -17,15 +17,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // A site photo by id: nothing but the image itself. It must come after "/:path*": for a key both entries set,
-        // the later one wins. Next sets these before the route handler runs and keeps them over the handler's own.
+        // A site photo by id: nothing but the image itself. Every matching entry applies, and for a key both set the
+        // later one wins, so this must come after "/:path*", which still gives the photo its other security headers.
+        // Next sets these before the route handler runs and keeps them over the handler's own.
         source: "/api/ooh/photos/:id",
-        headers: [
-          { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Content-Security-Policy", value: "default-src 'none'; img-src 'self'" },
-        ],
+        headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; img-src 'self'" }],
       },
     ];
   },

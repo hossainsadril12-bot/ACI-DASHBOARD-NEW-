@@ -1,14 +1,13 @@
 import { getStore } from "@/store/client";
 import { PHOTO_ID_RE, getPhoto } from "@/store/ooh-photos";
-import { clientKey, createRateLimiter, type RateLimiter } from "@/server/rate-limit";
+import { clientKey, namedRateLimiter } from "@/server/rate-limit";
 
 const text = (body: string, status: number, extra: Record<string, string> = {}) =>
   new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...extra } });
 const notFound = () => text("Not found.", 404);
 
 /** 300 requests a minute per client IP: plenty for a page of photos, and a brake on anyone pulling them in a loop. */
-let limiter: RateLimiter | undefined;
-const photoLimiter = () => (limiter ??= createRateLimiter({ limit: 300, windowMs: 60_000 }));
+const photoLimiter = () => namedRateLimiter("ooh-photo-get", { limit: 300, windowMs: 60_000 });
 
 /**
  * A site photo by its id. Public: viewers see photos without signing in. The id is checked for shape before any lookup;

@@ -37,13 +37,31 @@ export function createRateLimiter(opts: { limit: number; windowMs: number; now?:
   };
 }
 
+/** Limiters by name, made on first use; the Map itself is made on first use too, so nothing runs at import. */
+let named: Map<string, RateLimiter> | undefined;
+
+/** The one limiter for `name` in this process (a route's own), made with `opts` the first time it is asked for. */
+export function namedRateLimiter(name: string, opts: Parameters<typeof createRateLimiter>[0]): RateLimiter {
+  named ??= new Map();
+  let rl = named.get(name);
+  if (!rl) named.set(name, (rl = createRateLimiter(opts)));
+  return rl;
+}
+
+/** For tests: forget every named limiter, so each test starts with fresh counts. */
+export function resetNamedRateLimiters(): void {
+  named = undefined;
+}
+
 /**
- * The client's IP, as the key for a rate limit: the first X-Forwarded-For entry, else X-Real-IP, else "unknown".
- * The deployed reverse proxy must set these headers (and overwrite any the client sent); without one in front, a client
- * can name any key it likes. Cut to 64 characters so a long header cannot grow the Map's memory.
+ * The client's IP, as the key for a rate limit: the rightmost non-empty X-Forwarded-For entry, else X-Real-IP, else
+ * "unknown". The rightmost entry is the one the nearest proxy appended, or the socket address Next fills in when the
+ * client sent no X-Forwarded-For; everything to its left is whatever the client wrote. The deployment's reverse proxy
+ * must append to or overwrite X-Forwarded-For (or set X-Real-IP); without that, the key is only as good as the client's
+ * word. Cut to 64 characters so a long header cannot grow the Map's memory.
  */
 export function clientKey(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const hops = (req.headers.get("x-forwarded-for") ?? "").split(",").map((x) => x.trim()).filter(Boolean);
   const real = req.headers.get("x-real-ip")?.trim();
-  return (forwarded || real || "unknown").slice(0, 64);
+  return (hops.at(-1) || real || "unknown").slice(0, 64);
 }
