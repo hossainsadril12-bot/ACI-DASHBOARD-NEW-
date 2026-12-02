@@ -30,6 +30,23 @@ export const uploadFile = sqliteTable(
   (t) => [check("upload_file_size_positive", sql`${t.sizeBytes} > 0`)],
 );
 
+/** OOH site photos (Phase 4). Append-only like Upload History: a site's version lists the photo ids it shows. */
+export const oohPhoto = sqliteTable(
+  "ooh_photo",
+  {
+    id: text("id").primaryKey(),
+    type: text("type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    bytes: blob("bytes", { mode: "buffer" }).notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
+  },
+  (t) => [
+    check("ooh_photo_id_format", sql`length(${t.id}) = 32 AND ${t.id} NOT GLOB '*[^0-9a-f]*'`),
+    check("ooh_photo_type_valid", sql`${t.type} IN ('image/jpeg', 'image/png', 'image/webp')`),
+    check("ooh_photo_size_valid", sql`${t.sizeBytes} > 0 AND ${t.sizeBytes} <= 4194304 AND ${t.sizeBytes} = length(${t.bytes})`),
+  ],
+);
+
 /** Every published version of every dataset: the Upload History. Never updated, never deleted. */
 export const datasetVersion = sqliteTable(
   "dataset_version",
