@@ -27,7 +27,7 @@ The admin keeps the sites up to date from the OOH page. Home gets an OOH snapsho
    - The brand text is split on "/" (and line breaks).
    - Each part is matched to the admin's Businesses & Brands list, including same-as names.
    - The business of the first matched brand gets the site's whole cost.
-   - In an upload or paste, a brand that matches nothing shows "Not on your list" with Add it, the same as other uploads. The file is not Ready until that is fixed.
+   - In an upload or paste, a brand that matches nothing shows "Not on your list" with Add it, the same as other uploads. Like other uploads, it never blocks Publish: a site whose brands are still unknown counts under "No business" until the brand is added (Sadril, 2 Dec, slice B planning).
    - The Add/Edit form shows the business it found.
    - A site with no matched brand counts under "No business" and is never guessed.
 4. **Three slices, one spec.** A: the read-only OOH page. B: admin editing. C: the Home snapshot plus the Phase 4 walk. Each slice is its own branch: it is built, reviewed, merged into main and pushed to `personal`.
