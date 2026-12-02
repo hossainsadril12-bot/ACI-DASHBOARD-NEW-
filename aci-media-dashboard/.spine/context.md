@@ -23,3 +23,8 @@
 - **Business filter:** the shared choice of one business (or All businesses) at the top of most pages, remembered across pages. A view control.
 - **Being-built page:** a PRD page whose link works but whose content is not built yet; it names the file it will read.
 - **Empty state (page):** what a built page shows when its file has no data: names the file; the admin gets an Upload it button.
+- **Site (OOH):** one billboard contract: location, brand text, size, period, cost, vendor, optional map pin and photos. Has a fixed id that never changes.
+- **Live (site):** the site's start-to-end period covers today's date in Dhaka.
+- **Division (of a site):** the division whose outline holds the site's pin (nearest outline if just outside all). No pin means no division ("Not on map"); never guessed from words.
+- **Contract cost:** a site's full cost. **FY cost (OOH):** the part of the contract cost that falls in that FY, spread evenly by day.
+- **Site business:** the business of the first brand in the site's brand text that matches the Brands list.

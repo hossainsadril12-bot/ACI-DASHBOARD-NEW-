@@ -120,12 +120,12 @@ type InScope = { code: string; url: string; marker: (page: Page) => Locator };
 const noData = (page: Page) => page.getByText("No data yet", { exact: true });
 const withData = (id: string) => (page: Page) => page.getByTestId(id).or(noData(page));
 
-/** Every in-scope page (PRD 1 to 7.3, the being-built 2.3 and the not-found page); 6.4's business page is added once its slug is known. */
+/** Every in-scope page (PRD 1 to 7.3, 2.3 (empty state or data) and the not-found page); 6.4's business page is added once its slug is known. */
 const IN_SCOPE: InScope[] = [
   { code: "1", url: "/", marker: withData("home-card-spend") },
   { code: "2.1", url: "/atl", marker: withData("atl-overview") },
   { code: "2.2", url: "/digital-performance", marker: withData("dg-card-spend") },
-  { code: "2.3", url: "/ooh", marker: (p) => p.getByText("This page is being built.") },
+  { code: "2.3", url: "/ooh", marker: (p) => p.getByTestId("ooh-sites-table").or(p.getByText("This page needs the Billboard master sheet file.")) },
   { code: "2.4", url: "/influencer", marker: withData("inf-card-spend") },
   { code: "3.1", url: "/calendar", marker: withData("calendar-chart") },
   { code: "3.2", url: "/fy-spend", marker: withData("fy-table") },

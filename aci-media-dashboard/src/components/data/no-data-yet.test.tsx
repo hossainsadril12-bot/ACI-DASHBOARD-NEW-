@@ -18,4 +18,12 @@ describe("NoDataYet", () => {
     expect(html).toContain("Not uploaded yet. The admin uploads it in Data Entry.");
     expect(html).not.toContain("Upload it");
   });
+  it("a note replaces the upload hint and the button, for viewer and admin alike", () => {
+    for (const admin of [true, false]) {
+      const html = renderToStaticMarkup(<NoDataYet fileName="Billboard master sheet" card={null} admin={admin} note="Not uploaded yet. The master sheet upload is coming to this page." />);
+      expect(html).toContain("Not uploaded yet. The master sheet upload is coming to this page.");
+      expect(html).not.toContain("Data Entry");
+      expect(html).not.toContain("Upload it");
+    }
+  });
 });

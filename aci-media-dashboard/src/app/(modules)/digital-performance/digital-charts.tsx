@@ -65,9 +65,10 @@ export function MonthlyChart({ prefix, sub, monthly, totalText, columnText }: {
   );
 }
 
-/** Horizontal bars, biggest first (the builder's order). Home's bars use it too. */
+/** Horizontal bars, biggest first (the builder's order). Home's and 2.3's bars use it too. An item's `note` (2.3: last
+ *  FY's figure) shows under its bar and joins its read-out. */
 export function BarsChart({ prefix, title, sub, items, valueText }: {
-  prefix: "dg" | "inf" | "home"; title: string; sub: string; items: { name: string; value: number }[]; valueText: (n: number) => string;
+  prefix: "dg" | "inf" | "home" | "ooh"; title: string; sub: string; items: { name: string; value: number; note?: string }[]; valueText: (n: number) => string;
 }) {
   if (!items.length) return null;
   const widths = barScale(items.map((b) => b.value));
@@ -90,7 +91,8 @@ export function BarsChart({ prefix, title, sub, items, valueText }: {
                 <div className="mt-1.5 h-2 rounded-full bg-muted" aria-hidden>
                   <div className="h-2 rounded-full bg-primary" style={{ width: `${widths[i]}%` }} />
                 </div>
-                <span className="sr-only">{`${b.name}: ${valueText(b.value)}`}</span>
+                {b.note && <p className="mt-1 text-xs text-muted-foreground tabular-nums" aria-hidden>{b.note}</p>}
+                <span className="sr-only">{`${b.name}: ${valueText(b.value)}${b.note ? `, ${b.note}` : ""}`}</span>
               </li>
             ))}
           </ul>

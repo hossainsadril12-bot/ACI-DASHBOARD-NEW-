@@ -26,9 +26,11 @@ test("every sidebar link opens its page; unbuilt pages name their file", async (
   }
 });
 
-test("an unbuilt page with no upload card names its file and gives the admin no upload link", async ({ page }) => {
+test("2.3 OOH with no data names its file and gives the admin no upload link (no upload card in slice A)", async ({ page }) => {
   await page.goto("/ooh");
-  await expect(page.getByText("It will read: the Billboard master sheet").first()).toBeVisible();
+  await expect(page.getByText("This page needs the Billboard master sheet file.")).toBeVisible();
+  await expect(page.getByText("Not uploaded yet. The master sheet upload is coming to this page.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Upload it" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Open its upload card" })).toHaveCount(0);
 });
 
@@ -192,10 +194,11 @@ test.describe("viewer", () => {
     await expect(page.getByRole("link", { name: "Upload it" })).toHaveCount(0);
     await expect(page.locator('a[href="/data-entry#card-fy"]')).toHaveCount(0);
   });
-  test("sees the being-built note with no upload link", async ({ page }) => {
+  test("sees 2.3 OOH has no data yet, with no upload link", async ({ page }) => {
     await page.goto("/ooh");
-    await expect(page.getByText("This page is being built.").first()).toBeVisible();
-    await expect(page.getByRole("link", { name: "Open its upload card" })).toHaveCount(0);
+    await expect(page.getByText("This page needs the Billboard master sheet file.")).toBeVisible();
+    await expect(page.getByText("Not uploaded yet. The master sheet upload is coming to this page.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Upload it" })).toHaveCount(0);
   });
   for (const [url, name] of [["/digital-performance", "2.2 Digital Media Performance"], ["/influencer", "2.4 Influencer Campaign Performance"]] as const) {
     test(`sees ${name} has no data yet, with no upload link`, async ({ page }) => {
