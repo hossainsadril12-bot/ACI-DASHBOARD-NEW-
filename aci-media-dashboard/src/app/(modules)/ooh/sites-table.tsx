@@ -1,7 +1,8 @@
 "use client";
 
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { DASH, NO_DATES, type OohSiteView } from "@/lib/pages/ooh";
+import type { OohSiteView } from "@/lib/pages/ooh";
+import { DASH, NO_DATES } from "@/lib/pages/ooh-texts";
 import { cn } from "@/lib/utils";
 import { DivisionPill, LivePill, NotOnMapPill, orDash } from "./ooh-pills";
 import { useOohSites } from "./ooh-sites-context";

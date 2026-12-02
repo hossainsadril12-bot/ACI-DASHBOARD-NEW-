@@ -120,8 +120,10 @@ export function OohMapCard({ view }: { view: OohView }) {
     showTip(kind, id, b.left + b.width / 2, b.top);
   };
 
-  /** Keyboard focus on something off the panel while zoomed in: pan it into view, then point the tooltip at it. */
+  /** Keyboard focus on something off the panel while zoomed in: pan it into view, then point the tooltip at it. Only
+   *  keyboard focus pans: a mouse press (which focuses too) may be the start of a drag, and must not jump the map. */
   const focusTip = (kind: "pin" | "division", id: string, at: [number, number], el: Element) => {
+    if (!el.matches(":focus-visible")) { tipAt(kind, id, el); return; }
     const next = panIntoView(v, at, SEE, 32 * upp);
     if (next === v) { tipAt(kind, id, el); return; }
     setV(next);

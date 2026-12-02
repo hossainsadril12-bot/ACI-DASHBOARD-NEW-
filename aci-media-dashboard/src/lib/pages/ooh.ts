@@ -9,6 +9,7 @@ import { normName } from "@/lib/names-normal";
 import { project } from "@/lib/ooh/map-geometry";
 import { hasPin, type OohSite } from "@/lib/ooh/site";
 import { fySpendView, mnText, type FySpendInput } from "@/lib/pages/fy-spend";
+import { DASH, NO_DATES } from "@/lib/pages/ooh-texts";
 import { r6, sum } from "@/lib/pages/numbers";
 import type { Catalog } from "@/store/catalog";
 
@@ -117,10 +118,7 @@ export type OohView = {
   };
 };
 
-/** What a figure shows when it is empty. */
-export const DASH = "–";
-/** The per-month text of a site with a cost but no valid dates. */
-export const NO_DATES = "no dates";
+export { DASH, NO_DATES };
 /** The cost-by-month series key for sites with no business. */
 export const NONE = "none";
 /** The FY spend series that groups the brands past the top 3. */

@@ -236,6 +236,12 @@ describe("OohBody sites card", () => {
     expect(rows[2]).toMatch(/background-color:\s*#118a83;\s*color:\s*#0f172a/i);
     expect(rows[1]).toMatch(/background-color:\s*#e08a1e;\s*color:\s*#0f172a/i);
     expect(block(html, "ooh-map")!).toMatch(/fill="#0f172a"[^>]*paint-order="stroke"|paint-order="stroke"[^>]*fill="#0f172a"/);
+    // Barishal's dark navy takes white text, outlined in near-black.
+    const barishal = block(html, "ooh-map")!.match(/<text\b[^>]*>Barishal<\/text>/)?.[0];
+    expect(barishal).toBeDefined();
+    expect(barishal).toMatch(/\bfill="#ffffff"/);
+    expect(barishal).toMatch(/\bstroke="#0f172a"/);
+    expect(barishal).toMatch(/\bpaint-order="stroke"/);
   });
 
   it("leaves the sites card out when there are no sites, and keeps the map", () => {

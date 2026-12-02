@@ -2,7 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DASH, type OohSiteView } from "@/lib/pages/ooh";
+import type { OohSiteView } from "@/lib/pages/ooh";
+import { DASH } from "@/lib/pages/ooh-texts";
 import { cn } from "@/lib/utils";
 import { DivisionPill, LivePill, orDash } from "./ooh-pills";
 

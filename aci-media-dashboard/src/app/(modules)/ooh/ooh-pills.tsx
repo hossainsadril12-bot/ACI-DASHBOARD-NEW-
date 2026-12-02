@@ -1,7 +1,7 @@
 import type { DivisionName } from "@/lib/ooh/divisions";
 import { DIVISIONS } from "@/lib/ooh/divisions";
 import { textOn } from "@/lib/ooh/text-on";
-import { DASH } from "@/lib/pages/ooh";
+import { DASH } from "@/lib/pages/ooh-texts";
 import { cn } from "@/lib/utils";
 
 // The small status pills the sites table and the site pop-up share. Names are React text.

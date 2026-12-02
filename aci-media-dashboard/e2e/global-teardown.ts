@@ -1,15 +1,13 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { loadEnvConfig } from "@next/env";
 import { gte, like } from "drizzle-orm";
+import { isE2eTempStore } from "./temp-store";
 
 // Delete the run's temp store folder, and only a media-mind-e2e-* folder directly inside the OS temp folder.
 function removeTempStore(dir: string | undefined) {
-  if (!dir) return;
-  const tmp = path.resolve(os.tmpdir());
+  if (!isE2eTempStore(dir)) return;
   const target = path.resolve(dir);
-  if (path.dirname(target) !== tmp || !path.basename(target).startsWith("media-mind-e2e-")) return;
   const remove = () => fs.rmSync(target, { recursive: true, force: true });
   try {
     remove();

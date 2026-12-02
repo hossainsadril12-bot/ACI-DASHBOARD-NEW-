@@ -3,7 +3,8 @@
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { DivisionName } from "@/lib/ooh/divisions";
 import { mnText } from "@/lib/pages/fy-spend";
-import { DASH, type OohView } from "@/lib/pages/ooh";
+import type { OohView } from "@/lib/pages/ooh";
+import { DASH } from "@/lib/pages/ooh-texts";
 import { cn } from "@/lib/utils";
 
 // The division table beside the map: the builder's rows in its order (by the chosen metric), then the Total row.
