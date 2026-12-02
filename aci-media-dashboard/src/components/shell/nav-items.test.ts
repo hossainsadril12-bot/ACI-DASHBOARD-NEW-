@@ -30,8 +30,8 @@ describe("PRD_SECTIONS", () => {
     for (const p of PRD_PAGES.filter((x) => !x.built)) expect(p.files ?? p.note, p.code).toBeTruthy();
   });
 
-  it("marks only Home, ATL, Digital and Influencer Performance, the Activity Calendar, FY Media Spend, Channel Wise, Billing & Statement, Data Entry, Businesses & Brands and Settings as built", () => {
-    expect(PRD_PAGES.filter((p) => p.built).map((p) => p.code)).toEqual(["1", "2.1", "2.2", "2.4", "3.1", "3.2", "4.1", "4.2", "4.3", "5.1", "5.2", "5.3", "5.4", "6.1", "6.2", "6.3", "6.4", "7.2", "7.3"]);
+  it("marks every page built, 2.3 OOH Media Performance last", () => {
+    expect(PRD_PAGES.filter((p) => p.built).map((p) => p.code)).toEqual(["1", "2.1", "2.2", "2.3", "2.4", "3.1", "3.2", "4.1", "4.2", "4.3", "5.1", "5.2", "5.3", "5.4", "6.1", "6.2", "6.3", "6.4", "7.2", "7.3"]);
   });
 
   it("hides the Business filter on Channel Wise, Data Entry and Settings", () => {
