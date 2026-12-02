@@ -4,7 +4,7 @@ import { openWorkbook } from "@/lib/ingest/workbook";
 import { answerKey, clientFile, hasClientFiles, makeXlsx } from "@/lib/ingest/test-workbooks";
 import { normName } from "@/lib/names-normal";
 import { ValidationError } from "../../server/errors";
-import { OOH_SITES_KEY, type OohSite } from "./site";
+import { OOH_SITES_KEY, siteFromRow, type OohSite } from "./site";
 import {
   BAD_COST, COORD_MESSAGE, DUPLICATE_PHOTO, END_BEFORE_START, LOCATION_REQUIRED, MAX_PHOTOS, NO_SUCH_SITE, OUTSIDE_MAP, SiteFieldsSchema,
   TOO_MANY_PHOTOS, addPhoto, addSites, deleteSite, editSite, mergeMaster, parsePaste, removePhoto, setPin, sitesVersion,
@@ -91,6 +91,23 @@ describe("SiteFieldsSchema", () => {
     expect(messageOf(fields({ cost: 0 }))).toBeUndefined();
     expect(messageOf(fields({ cost: 1e12 }))).toBeUndefined();
     expect(messageOf(fields({ cost: 1e12 + 1 }))).toBe("Cost is too large.");
+  });
+
+  it("gives a plain message, never zod's own text, when a value has the wrong type", () => {
+    const bad = (over: Record<string, unknown>) => messageOf({ ...fields(), ...over });
+    expect(bad({ cost: "5" })).toBe(BAD_COST);
+    expect(bad({ start: 5 })).toBe("Dates must be real dates (yyyy-mm-dd).");
+    expect(bad({ end: null })).toBe("Dates must be real dates (yyyy-mm-dd).");
+    expect(bad({ location: 5 })).toBe(LOCATION_REQUIRED);
+    expect(bad({ location: undefined })).toBe(LOCATION_REQUIRED);
+    expect(bad({ city: 5 })).toBe("City must be text.");
+    expect(bad({ brand: null })).toBe("Brand must be text.");
+    expect(bad({ size: [] })).toBe("Size must be text.");
+    expect(bad({ vendor: undefined })).toBe("Vendor must be text.");
+    expect(bad({ sl: "1" })).toBe("SL must be a whole number from 0 to 100000.");
+    expect(bad({ lat: "23", lng: 90 })).toBe(COORD_MESSAGE);
+    expect(messageOf(null)).toBe("Some values could not be saved. Check them and try again.");
+    expect(messageOf("x")).toBe("Some values could not be saved. Check them and try again.");
   });
 
   it("gives the coordinate message for every lat/lng problem", () => {
@@ -197,9 +214,17 @@ describe("parsePaste", () => {
     expect(r.skipped).toEqual([]);
   });
 
-  it("keeps a first line whose Latitude is a number even if its location says location", () => {
-    const r = parsePaste(good({ loc: "Location Moar" }));
-    expect(r.rows.map((x) => x.location)).toEqual(["Location Moar"]);
+  it("keeps a first line whose Latitude is a number even if its location says location and it has no Sl", () => {
+    const r = parsePaste(good({ sl: "", loc: "Location Moar" }));
+    expect(r.rows.map((x) => [x.sl, x.location])).toEqual([[null, "Location Moar"]]);
+    expect(r.skipped).toEqual([]);
+  });
+
+  it("does not drop a heading-like line that isn't the first line: it is skipped with the SL message", () => {
+    const heading = line("Sl. No", "OOH Location", "Brand", "Size", "Start", "End", "Amount", "Vendor", "Latitude", "Longitude");
+    const r = parsePaste([good(), heading].join("\n"));
+    expect(r.rows).toHaveLength(1);
+    expect(r.skipped).toEqual([{ line: 2, text: heading, reason: "SL isn't a number." }]);
   });
 
   it("keeps a first line whose Sl is a number even with no pin and location in its name", () => {
@@ -244,7 +269,7 @@ describe("parsePaste", () => {
   it("gives a skipped row the text line it starts on, after a quoted cell with line breaks", () => {
     const r = parsePaste([SL28, good({ loc: "" })].join("\r\n"));
     expect(r.rows).toHaveLength(1);
-    expect(r.skipped).toEqual([{ line: 4, text: good({ loc: "" }), reason: "no location" }]);
+    expect(r.skipped).toEqual([{ line: 4, text: good({ loc: "" }), reason: "No location." }]);
   });
 
   it("reads a quote that never closes as plain text", () => {
@@ -279,7 +304,7 @@ describe("parsePaste", () => {
   });
 
   it("treats a location of just \".\" as no location", () => {
-    expect(parsePaste(good({ loc: "." })).skipped.map((s) => s.reason)).toEqual(["no location"]);
+    expect(parsePaste(good({ loc: "." })).skipped.map((s) => s.reason)).toEqual(["No location."]);
   });
 
   it("stores location and size exactly as the master-sheet reader does", () => {
@@ -293,10 +318,20 @@ describe("parsePaste", () => {
     expect(read.location).toBe("Nilkhet Moar, Dhaka");
   });
 
+  it("rounds cost to 2 decimals and reads SL 0 as blank, as the master-sheet reader does", () => {
+    const heading = ["Sl. No", "OOH Location", "Present display/Brand", "Size", "Start", "End", "Amount", "Vendor", "Latitude", "Longitude"];
+    const wb = openWorkbook(new Uint8Array(makeXlsx([{ name: "S", rows: [heading, [0, "Nilkhet", "B", "S", "", "", 1234.567, "V", 23.7, 90.4]] }])));
+    const read = siteFromRow(readOohSites(wb).data[0], "");
+    const pasted = parsePaste(good({ sl: "0", amt: "1,234.567" })).rows[0];
+    expect([pasted.sl, pasted.cost]).toEqual([read.sl, read.cost]);
+    expect([pasted.sl, pasted.cost]).toEqual([null, 1234.57]);
+    expect(parsePaste(good({ amt: "99.994" })).rows[0].cost).toBe(99.99);
+  });
+
   it("skips a row whose Latitude or Longitude is there but isn't a number; both blank is no pin", () => {
     const r = parsePaste([good({ lat: "abc" }), good({ lng: "N/A" }), good({ lat: "x", lng: "y" }), good({ lat: "", lng: "" })].join("\n"));
     expect(r.skipped.map((s) => [s.line, s.reason])).toEqual([
-      [1, "Latitude isn't a number"], [2, "Longitude isn't a number"], [3, "Latitude isn't a number"],
+      [1, "Latitude isn't a number."], [2, "Longitude isn't a number."], [3, "Latitude isn't a number."],
     ]);
     expect(r.rows).toHaveLength(1);
     expect(r.rows[0]).toMatchObject({ lat: null, lng: null });
@@ -309,21 +344,21 @@ describe("parsePaste", () => {
 
   it("skips a row whose Amount or Sl is there but isn't a number", () => {
     const r = parsePaste([good({ amt: "Tk 5000" }), good({ sl: "12a" }), good()].join("\n"));
-    expect(r.skipped.map((s) => [s.line, s.reason])).toEqual([[1, "amount isn't a number"], [2, "SL isn't a number"]]);
+    expect(r.skipped.map((s) => [s.line, s.reason])).toEqual([[1, "Amount isn't a number."], [2, "SL isn't a number."]]);
     expect(r.rows).toHaveLength(1);
   });
 
   it("skips a row with no location", () => {
     const r = parsePaste([good(), good({ loc: "  " })].join("\n"));
     expect(r.rows).toHaveLength(1);
-    expect(r.skipped).toEqual([{ line: 2, text: good({ loc: "  " }), reason: "no location" }]);
+    expect(r.skipped).toEqual([{ line: 2, text: good({ loc: "  " }), reason: "No location." }]);
   });
 
   it("skips a row whose latitude/longitude is outside Bangladesh or only half given", () => {
     const text = [good({ lat: "10" }), good({ lng: "" }), good({ lat: "", lng: "" })].join("\n");
     const r = parsePaste(text);
     expect(r.skipped.map((s) => [s.line, s.reason])).toEqual([
-      [1, "latitude/longitude outside Bangladesh"], [2, "latitude/longitude outside Bangladesh"],
+      [1, "Latitude/longitude outside Bangladesh."], [2, "Latitude/longitude outside Bangladesh."],
     ]);
     expect(r.rows).toHaveLength(1);
     expect(r.rows[0]).toMatchObject({ lat: null, lng: null });

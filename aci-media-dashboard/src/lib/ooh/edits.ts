@@ -22,11 +22,13 @@ export const SL_MESSAGE = "SL must be a whole number from 0 to 100000.";
 export const COST_TOO_LARGE = "Cost is too large.";
 export const BAD_DATE = "Dates must be real dates (yyyy-mm-dd).";
 export const tooLong = (field: string, max: number): string => `${field} is too long (${max} characters at most).`;
+export const notText = (field: string): string => `${field} must be text.`;
+export const BAD_FIELDS = "Some values could not be saved. Check them and try again.";
 export const MAX_PHOTOS = 4;
 
 export type SiteFields = Omit<OohSite, "id" | "photos">;
 
-const text = (field: string, max: number) => z.string().trim().max(max, { error: tooLong(field, max) });
+const text = (field: string, max: number) => z.string({ error: notText(field) }).trim().max(max, { error: tooLong(field, max) });
 const day = z.string({ error: BAD_DATE }).refine((v) => v === "" || isIsoDate(v), { error: BAD_DATE });
 const coord = (min: number, max: number) =>
   z.number({ error: COORD_MESSAGE }).min(min, { error: COORD_MESSAGE }).max(max, { error: COORD_MESSAGE }).nullable();
@@ -40,7 +42,7 @@ export const SiteFieldsSchema: z.ZodType<SiteFields> = z
     cost: z.number({ error: BAD_COST }).min(0, { error: BAD_COST }).max(1e12, { error: COST_TOO_LARGE }).nullable(),
     vendor: text("Vendor", 200),
     lat: coord(20, 27), lng: coord(88, 93),
-  })
+  }, { error: BAD_FIELDS })
   .superRefine((f, ctx) => {
     if ((f.lat === null) !== (f.lng === null)) ctx.addIssue({ code: "custom", path: ["lat"], message: COORD_MESSAGE });
     if (f.start && f.end && f.end < f.start) ctx.addIssue({ code: "custom", path: ["end"], message: END_BEFORE_START });
@@ -85,7 +87,7 @@ export function mergeMaster(existing: OohSite[], rows: OohSiteRow[], newId: () =
 
 export type PasteResult = { rows: SiteFields[]; skipped: { line: number; text: string; reason: string }[] };
 
-const OUTSIDE_BD = "latitude/longitude outside Bangladesh";
+const OUTSIDE_BD = "Latitude/longitude outside Bangladesh.";
 
 /** null for an empty cell, NaN for a cell that isn't a number once commas and spaces are removed. */
 function pasteNumber(cell: string): number | null {
@@ -186,21 +188,23 @@ export function parsePaste(text: string): PasteResult {
 
     const skip = (reason: string): void => { skipped.push({ line, text: raw, reason }); };
     const location = pasteLocation(cell(1));
-    if (!location) { skip("no location"); continue; }
+    if (!location) { skip("No location."); continue; }
     const sl = pasteNumber(cell(0));
-    if (sl !== null && Number.isNaN(sl)) { skip("SL isn't a number"); continue; }
+    if (sl !== null && Number.isNaN(sl)) { skip("SL isn't a number."); continue; }
     const cost = pasteNumber(cell(6));
-    if (cost !== null && Number.isNaN(cost)) { skip("amount isn't a number"); continue; }
+    if (cost !== null && Number.isNaN(cost)) { skip("Amount isn't a number."); continue; }
     const lat = pasteNumber(cell(8));
-    if (lat !== null && Number.isNaN(lat)) { skip("Latitude isn't a number"); continue; }
+    if (lat !== null && Number.isNaN(lat)) { skip("Latitude isn't a number."); continue; }
     const lng = pasteNumber(cell(9));
-    if (lng !== null && Number.isNaN(lng)) { skip("Longitude isn't a number"); continue; }
+    if (lng !== null && Number.isNaN(lng)) { skip("Longitude isn't a number."); continue; }
     if ((lat === null) !== (lng === null)) { skip(OUTSIDE_BD); continue; }
     if (lat !== null && lng !== null && (lat < 20 || lat > 27 || lng < 88 || lng > 93)) { skip(OUTSIDE_BD); continue; }
 
+    // As the master-sheet reader does: SL 0 is blank, and cost is rounded to 2 decimals.
     const r = SiteFieldsSchema.safeParse({
-      sl, location, city: "", brand: pasteBrand(cell(2)), size: squeeze(cell(3)),
-      start: pasteDate(cell(4)), end: pasteDate(cell(5)), cost, vendor: cell(7), lat, lng,
+      sl: sl || null, location, city: "", brand: pasteBrand(cell(2)), size: squeeze(cell(3)),
+      start: pasteDate(cell(4)), end: pasteDate(cell(5)), cost: cost === null ? null : Math.round(cost * 100) / 100,
+      vendor: cell(7), lat, lng,
     });
     if (r.success) rows.push(r.data);
     else skip(r.error.issues[0].message);
