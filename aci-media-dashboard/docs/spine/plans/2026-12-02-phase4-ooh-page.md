@@ -18,7 +18,7 @@
 - PRD v2.1 wins over his template. Decisions in the spec win over both.
 - **Units:**
   - KPI cards, the division table and the charts show BDT Mn with 2 decimals (`formatMn` / `mnText` from `src/lib/pages/fy-spend.ts`).
-  - The all-sites table and the site pop-up show whole BDT (`formatTaka` from `src/lib/money.ts`).
+  - The all-sites table and the site pop-up show whole BDT (`formatTaka` from `src/lib/money.ts`, en-IN lakh grouping "3,26,094", the same as 5.4; Sadril, 2 Dec).
   - Round only at display. Builders keep full precision, or `r6` for Mn.
 - **Cost rule:**
   - days = end − start + 1.
@@ -706,7 +706,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
     division: DivisionName | null;
     start: string; end: string; period: string;   // "2026-05-04 → 2027-05-03", or "–"
     live: boolean;
-    costText: string;              // whole BDT ("326,094"), or "" when no cost
+    costText: string;              // whole BDT ("3,26,094", formatTaka en-IN), or "" when no cost
     perMonthText: string;          // whole BDT, "no dates" (cost without valid dates), or ""
     fyText: string;                // whole BDT share in the chosen FY, or ""
     pin: { lat: number; lng: number } | null;
@@ -837,8 +837,8 @@ describe("oohView (hand-made sites)", () => {
   it("sites table: SL order with blank last; whole BDT; Live pill; Not on map", () => {
     expect(v.sites.map((s) => s.id)).toEqual(["b", "a", "c"]);
     const ra = v.sites.find((s) => s.id === "a")!;
-    expect(ra.costText).toBe("326,094");
-    expect(ra.perMonthText).toBe(Math.round(326094 / 12).toLocaleString("en-US"));
+    expect(ra.costText).toBe("3,26,094");
+    expect(ra.perMonthText).toBe(Math.round(326094 / 12).toLocaleString("en-IN"));
     expect(ra.period).toBe("2026-05-04 → 2027-05-03");
     expect(ra.live).toBe(true);
     expect(ra.business).toBe("Salt");
@@ -1328,12 +1328,12 @@ Test cases (serial):
 2. **Viewer** (a new context with no `storageState`): `/ooh` shows the h1 "2.3 OOH Media Performance".
    - KPI "Billboard sites" = 40, with the note "<pinned> on the map". Pinned is counted from his sheet in the test.
    - The division table Total "Sites" = 40.
-   - The sites table has 40 rows. Row SL 1 shows "Trishal, Mymensingh", "Mymensingh", "326,094".
+   - The sites table has 40 rows. Row SL 1 shows "Trishal, Mymensingh", "Mymensingh", "3,26,094".
    - No button named "Upload master sheet", "Add billboard" or "Edit" exists.
 3. **Contract total:** the Total row's Contract (Mn) = Σ his amounts ÷ 1e6, 2 decimals, worked out in the test from the reader rows.
 4. **Cost by month:** pick FY 2026-27 (`?fy=2026`). Σ of the column totals = the Total in the business table. Both equal Σ over sites of the FY share, worked out in the test with the hand rule (days by `Date.UTC`), to 2 decimals.
 5. **Map:**
-   - hover the SL 1 pin (`getByRole("button", { name: /^Trishal, Mymensingh/ })`): the tooltip shows "Sadaf Ad" and "BDT 326,094";
+   - hover the SL 1 pin (`getByRole("button", { name: /^Trishal, Mymensingh/ })`): the tooltip shows "Sadaf Ad" and "BDT 3,26,094";
    - click it: the dialog shows "Trishal, Mymensingh" and "No billboard photo yet"; Esc closes it;
    - click the Mymensingh division: other division paths get `opacity` 0.3, and only Mymensingh pins are visible; Reset clears this;
    - press "Zoom in" twice: the map `<g>` transform scale is 4.
