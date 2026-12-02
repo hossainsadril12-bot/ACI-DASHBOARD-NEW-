@@ -24,9 +24,10 @@ import { saveTx } from "./save-tx";
 
 export const NOT_MASTER = "This isn't the Billboard master sheet. Choose the ACI CB Media Billboard Master Sheet (.xlsx).";
 export const NO_BUSINESS = "That business doesn't exist.";
+export const ONE_MASTER = "Choose one master sheet.";
 const NO_ROWS = "No rows to add.";
-const NOT_A_PHOTO = "Use a JPG, PNG or WebP photo.";
-const PHOTO_TOO_LARGE = "That photo is too large (max 20 MB).";
+export const NOT_A_PHOTO = "Use a JPG, PNG or WebP photo.";
+export const PHOTO_TOO_LARGE = "That photo is too large (max 20 MB).";
 /** Our messages outside the site fields; any other zod issue becomes INVALID_INPUT, so no schema detail reaches the screen. */
 const KNOWN = new Set([LOCATION_REQUIRED, COORD_MESSAGE, END_BEFORE_START, BAD_COST, OUTSIDE_MAP, NO_SUCH_SITE]);
 const MAX_PASTE_CHARS = 1_000_000;
