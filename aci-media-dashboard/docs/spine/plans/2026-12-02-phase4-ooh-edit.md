@@ -277,7 +277,7 @@ export async function getPhoto(store: Store, id: string): Promise<{ type: PhotoT
     - Rows are split on line breaks and columns on tabs, in the order Sl · Location · Brand · Size · Start · End · Amount · Vendor · Latitude · Longitude.
     - The first line is a heading, and is skipped silently, when its Location cell contains "location" (any case) and its Latitude cell is not a number.
     - Blank lines are ignored.
-    - Dates may be `yyyy-mm-dd`, `d/m/yyyy` or `dd/mm/yyyy`. Anything else becomes "".
+    - Dates may be `yyyy-mm-dd`, `d/m/yyyy`, `dd/mm/yyyy` or `dd-Mon-yyyy` (how his sheet reaches the clipboard). A blank date stays "". Any other text skips the row with the date message, never a silent blank (locked rule: never guess silently; controller, 2 Dec).
     - Numbers may have commas.
     - Skip reasons are "no location", and "latitude/longitude outside Bangladesh" (outside 20–27 / 88–93, or only one of the two given).
     - Each kept row is then checked with `SiteFieldsSchema`. A row that fails becomes a skip with the schema message as its reason.
