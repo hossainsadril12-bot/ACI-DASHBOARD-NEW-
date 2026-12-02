@@ -4,6 +4,7 @@ import { ReadError } from "@/lib/ingest/read-result";
 import { readOohSites, type OohSiteRow } from "@/lib/ingest/readers/ooh-sites";
 import { openWorkbook, type Workbook } from "@/lib/ingest/workbook";
 import { checkXlsxBytes } from "@/lib/ingest/xlsx-check";
+import { INVALID_INPUT } from "@/lib/messages";
 import { normName } from "@/lib/names-normal";
 import {
   BAD_COST, COORD_MESSAGE, END_BEFORE_START, LOCATION_REQUIRED, MAX_PHOTOS, NO_SUCH_SITE, OUTSIDE_MAP, SiteFieldsSchema, TOO_MANY_PHOTOS,
@@ -23,7 +24,6 @@ import { saveTx } from "./save-tx";
 
 export const NOT_MASTER = "This isn't the Billboard master sheet. Choose the ACI CB Media Billboard Master Sheet (.xlsx).";
 export const NO_BUSINESS = "That business doesn't exist.";
-const INVALID_INPUT = "Some values could not be saved. Check them and try again.";
 const NO_ROWS = "No rows to add.";
 const NOT_A_PHOTO = "Use a JPG, PNG or WebP photo.";
 const PHOTO_TOO_LARGE = "That photo is too large (max 20 MB).";

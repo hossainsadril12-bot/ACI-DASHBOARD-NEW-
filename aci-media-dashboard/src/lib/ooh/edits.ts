@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { OohSiteRow } from "@/lib/ingest/readers/ooh-sites";
 import type { ManualVersion } from "@/lib/manual/rules";
+import { INVALID_INPUT } from "@/lib/messages";
 import { isIsoDate } from "@/lib/month";
 import { normName } from "@/lib/names-normal";
 import { ValidationError } from "../../server/errors";
@@ -23,7 +24,6 @@ export const COST_TOO_LARGE = "Cost is too large.";
 export const BAD_DATE = "Dates must be real dates (yyyy-mm-dd).";
 export const tooLong = (field: string, max: number): string => `${field} is too long (${max} characters at most).`;
 export const notText = (field: string): string => `${field} must be text.`;
-export const BAD_FIELDS = "Some values could not be saved. Check them and try again.";
 export const MAX_PHOTOS = 4;
 
 export type SiteFields = Omit<OohSite, "id" | "photos">;
@@ -42,7 +42,7 @@ export const SiteFieldsSchema: z.ZodType<SiteFields> = z
     cost: z.number({ error: BAD_COST }).min(0, { error: BAD_COST }).max(1e12, { error: COST_TOO_LARGE }).nullable(),
     vendor: text("Vendor", 200),
     lat: coord(20, 27), lng: coord(88, 93),
-  }, { error: BAD_FIELDS })
+  }, { error: INVALID_INPUT })
   .superRefine((f, ctx) => {
     if ((f.lat === null) !== (f.lng === null)) ctx.addIssue({ code: "custom", path: ["lat"], message: COORD_MESSAGE });
     if (f.start && f.end && f.end < f.start) ctx.addIssue({ code: "custom", path: ["end"], message: END_BEFORE_START });

@@ -226,6 +226,11 @@ describe("saveSiteChange", () => {
     expect((await activeSites()).map((s) => [s.id, s.location])).toEqual([[hex(0x1001), "Mirpur 10"], [hex(0x1002), "Uttara"]]);
   });
 
+  it("says Pasted 1 site for a one-row paste", async () => {
+    const res = await saveSiteChange(store, { op: "paste", baseVersionId: null, text: "7\tMirpur 10\tSavlon", newBrands: [] }, ids());
+    expect(res.summary).toBe("Pasted 1 site");
+  });
+
   it("refuses a paste that keeps no row", async () => {
     await refused(saveSiteChange(store, { op: "paste", baseVersionId: null, text: "SL\tLocation\n\t\n5\t\tno location", newBrands: [] }), "No rows to add.");
     expect(await versions()).toBe(0);
@@ -272,6 +277,15 @@ describe("saveSiteChange", () => {
   ])("refuses fields with %s with the form's message", async (_name, over, message) => {
     await refused(saveSiteChange(store, { op: "add", baseVersionId: null, fields: fields(over as Partial<SiteFields>), newBrands: [] }), message);
     expect(await versions()).toBe(0);
+  });
+
+  // Messages written for the site form but not in the service's own list: shown because they come from `fields`.
+  it.each([
+    ["an SL that isn't whole", { sl: 1.5 }, "SL must be a whole number from 0 to 100000."],
+    ["a date that isn't real", { start: "2026-13-01" }, "Dates must be real dates (yyyy-mm-dd)."],
+  ])("passes through the field message for %s", async (_name, over, message) => {
+    await refused(saveSiteChange(store, { op: "add", baseVersionId: null, fields: fields(over as Partial<SiteFields>), newBrands: [] }), message);
+    await refused(saveSiteChange(store, { op: "edit", baseVersionId: null, siteId: hex(0xa), fields: fields(over as Partial<SiteFields>), newBrands: [] }), message);
   });
 
   it.each([

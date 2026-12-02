@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { INVALID_INPUT } from "@/lib/messages";
 import { normName } from "@/lib/names-normal";
 import type { BillboardData, BillboardRow } from "@/lib/ingest/readers/billboard";
 import type { ChannelData } from "@/lib/ingest/readers/channel";
@@ -16,7 +17,6 @@ import { saveTx } from "./save-tx";
 // Manual Entry saves (design section 4): zod first, then one write transaction that checks the version the admin
 // opened, adds any new brand, and publishes with source "manual". Untrusted input: every id is checked here.
 
-export const INVALID_INPUT = "Some values could not be saved. Check them and try again.";
 const NO_BUSINESS = "That business doesn't exist.";
 const NO_BRAND = "That brand isn't on the list. Add it with + Add brand first.";
 /** A row's (business, brand) pair, as the same names however they are spelled. */
