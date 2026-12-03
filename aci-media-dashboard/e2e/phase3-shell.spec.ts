@@ -200,7 +200,7 @@ test.describe("viewer", () => {
   test("sees 2.3 OOH has no data yet, with no upload link", async ({ page }) => {
     await page.goto("/ooh");
     await expect(page.getByText("This page needs the Billboard master sheet file.")).toBeVisible();
-    await expect(page.getByText("Not uploaded yet. The master sheet upload is coming to this page.")).toBeVisible();
+    await expect(page.getByText("Not uploaded yet. The admin uploads it on this page.")).toBeVisible();
     await expect(page.getByRole("link", { name: "Upload it" })).toHaveCount(0);
   });
   for (const [url, name] of [["/digital-performance", "2.2 Digital Media Performance"], ["/influencer", "2.4 Influencer Campaign Performance"]] as const) {

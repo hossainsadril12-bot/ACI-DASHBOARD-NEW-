@@ -61,7 +61,7 @@ async function Ooh({ searchParams }: { searchParams: Search }) {
     sites: sites?.data ?? [],
   } : undefined;
   if (!sites && !edit) {
-    return (<><Header /><NoDataYet fileName="Billboard master sheet" card={null} admin={false} note="Not uploaded yet. The master sheet upload is coming to this page." /></>);
+    return (<><Header /><NoDataYet fileName="Billboard master sheet" card={null} admin={false} note="Not uploaded yet. The admin uploads it on this page." /></>);
   }
   // The admin's empty page offers the same Upload master sheet dialog (no version yet), or one site by hand.
   const body = !sites ? (

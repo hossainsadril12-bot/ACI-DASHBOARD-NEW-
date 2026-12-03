@@ -123,6 +123,15 @@ export function MasterDialog({ onClose }: { onClose(): void }) {
     onClose();
   }
 
+  /** After a stale refusal: the preview was worked out against the old sites, so it goes, with its file and picks. The
+   *  admin chooses the sheet again for a preview against the latest. */
+  function reload() {
+    setError(null);
+    setFile(null);
+    setPreview(null);
+    setPicks([]);
+  }
+
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
@@ -134,7 +143,7 @@ export function MasterDialog({ onClose }: { onClose(): void }) {
         </DialogHeader>
         <MasterDropZone file={file} busy={!!busy} onChoose={(f) => void choose(f)} />
         {busy === "reading" && <p className="text-sm text-muted-foreground" aria-live="polite">Reading…</p>}
-        <SaveError error={error} onReload={() => setError(null)} />
+        <SaveError error={error} onReload={reload} />
         {preview && <MasterPreviewView preview={preview} businesses={admin.businesses} picks={picks} onPicks={setPicks} disabled={!!busy} />}
         <DialogFooter>
           <DialogClose render={<Button type="button" variant="outline" disabled={!!busy} />}>Cancel</DialogClose>

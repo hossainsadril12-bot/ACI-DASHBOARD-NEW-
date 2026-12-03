@@ -5,9 +5,9 @@ import { readOohSites, type OohSiteRow } from "@/lib/ingest/readers/ooh-sites";
 import { openWorkbook, type Workbook } from "@/lib/ingest/workbook";
 import { checkXlsxBytes } from "@/lib/ingest/xlsx-check";
 import { INVALID_INPUT } from "@/lib/messages";
-import { normName } from "@/lib/names-normal";
+import { MAX_NAME_CHARS, normName } from "@/lib/names-normal";
 import {
-  BAD_COST, COORD_MESSAGE, END_BEFORE_START, LOCATION_REQUIRED, MAX_PHOTOS, NO_SUCH_SITE, NOT_A_PHOTO, OUTSIDE_MAP, PHOTO_TOO_LARGE,
+  BAD_COST, COORD_MESSAGE, END_BEFORE_START, LOCATION_REQUIRED, MAX_BRAND_CHARS, MAX_PHOTOS, NO_SUCH_SITE, NOT_A_PHOTO, OUTSIDE_MAP, PHOTO_TOO_LARGE,
   SiteFieldsSchema, TOO_MANY_PHOTOS,
   addPhoto, addSites, deleteSite, editSite, mergeMaster, parsePaste, removePhoto, setPin, sitesVersion, unknownBrands,
 } from "@/lib/ooh/edits";
@@ -46,7 +46,8 @@ export const newHexId = (): string => crypto.randomUUID().replace(/-/g, "");
 // ---- Input -----------------------------------------------------------------------------------------------------
 
 const baseVersionId = z.number().int().positive().nullable();
-const newBrands = z.array(z.object({ name: z.string().trim().min(1).max(120), businessSlug: z.string().min(1).max(60) })).max(200);
+/** A new brand is a part of a brand cell, so it may be as long as the cell; one too long for the Brands list is skipped. */
+const newBrands = z.array(z.object({ name: z.string().trim().min(1).max(MAX_BRAND_CHARS), businessSlug: z.string().min(1).max(60) })).max(200);
 /** A site or photo id: the server's 32 lowercase hex, checked for shape before any lookup. */
 const hexId = z.string({ error: NO_SUCH_SITE }).regex(PHOTO_ID_RE, { error: NO_SUCH_SITE });
 
@@ -93,6 +94,8 @@ async function addNewBrands(tx: StoreTx, list: NewBrand[], sites: Pick<OohSite, 
   for (const nb of list) {
     const biz = catalog.businesses.find((b) => b.slug === nb.businessSlug && !b.hidden);
     if (!biz) throw new ValidationError(NO_BUSINESS);
+    // Longer than a Brands list name: it stays not on the list (unknown brands never block), and the save goes on.
+    if (nb.name.trim().replace(/\s+/g, " ").length > MAX_NAME_CHARS) continue;
     const name = cleanName(nb.name);
     const key = normName(name);
     if (!unknown.has(key) || seen.has(key) || catalog.brandOf(name)) continue;

@@ -119,7 +119,7 @@ The page sits at `/ooh` and replaces the being-built page. Its title is "OOH Med
 
 Tracker items: p4-01, p4-02, p4-06, p4-12, and the photo part of p4-05.
 
-Viewers see none of this. Every write checks `requireAdmin()` first, then validates its input with zod, and is refused if the sites changed since the page loaded ("These sites were changed since you opened the page. Reload and try again."). Every write then publishes a new version of `ooh-sites` and calls `revalidatePath`.
+Viewers see none of this. Every write checks `requireAdmin()` first, then validates its input with zod, and is refused if the sites changed since the page loaded ("This data changed after you opened it. Reload to see the latest, then make your change again."). Every write then publishes a new version of `ooh-sites` and calls `revalidatePath`.
 
 - **Upload master sheet** (a button on the map card):
   - A dialog picks the .xlsx and reads it with the existing `readOohSites`.
@@ -151,7 +151,7 @@ Viewers see none of this. Every write checks `requireAdmin()` first, then valida
   - The rules are under Assumed above.
   - The bytes go through an API route that checks the admin first (`/api/ooh/photos`). Photos are served by a public GET route by photo id, with long caching.
   - Removing a photo with × saves a new version without that photo.
-  - Error messages: "Up to 4 photos per site.", "That photo is too large (max 20 MB).", "Use a JPG, PNG or WebP photo.", "Upload failed; try again."
+  - Error messages: "Up to 4 photos per site.", "That photo is too large (max 20 MB).", "Use a JPG, PNG or WebP photo.", "Something went wrong. Please try again."
 
 ## Slice C: Home snapshot and walk (branch `phase4-ooh-home`)
 

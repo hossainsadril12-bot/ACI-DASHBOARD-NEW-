@@ -1,12 +1,13 @@
 import path from "node:path";
-import { test, expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { test, expect, type BrowserContext, type Locator, type Page, type Route } from "@playwright/test";
 import { clientFile, hasClientFiles } from "../src/lib/ingest/test-workbooks";
 import { openWorkbook } from "../src/lib/ingest/workbook";
 import { readOohSites, type OohSiteRow } from "../src/lib/ingest/readers/ooh-sites";
+import { sitesVersion } from "../src/lib/ooh/edits";
 import type { OohSite } from "../src/lib/ooh/site";
 import { getCatalog } from "../src/store/catalog";
 import { openStore, STORE_FILE, toFileUrl } from "../src/store/client";
-import { getActiveData, listHistory, restoreVersion } from "../src/store/datasets";
+import { getActiveData, listHistory, publishVersion, restoreVersion } from "../src/store/datasets";
 import { XLSX_TYPE } from "./helpers";
 import { OOH_MASTER, seedOohSites } from "./ooh-seed";
 import { isE2eTempStore } from "./temp-store";
@@ -308,6 +309,27 @@ test("2. the admin uploads his master sheet through the dialog: the preview's co
   expect(Buffer.compare(await file.body(), clientFile(OOH_MASTER))).toBe(0);
 });
 
+test("2b. a stale master sheet publish: Reload clears the old preview, so the admin previews again", async () => {
+  await open(page);
+  const dialog = await openDialog(page, toolbar(page).getByRole("button", { name: "Upload master sheet", exact: true }));
+  await dialog.getByLabel("Choose the master sheet").setInputFiles({ name: OOH_MASTER, mimeType: XLSX_TYPE, buffer: clientFile(OOH_MASTER) });
+  await expect(dialog.getByTestId("ooh-master-preview")).toBeVisible({ timeout: 30_000 });
+  // Someone else's change after the preview: a new version of the same sites, straight into the e2e store.
+  const current = (await activeSites())!;
+  const elsewhere = await withE2eStore((store) => publishVersion(store, { ...sitesVersion(current.data, "E2E change elsewhere"), source: "manual" }));
+  await dialog.getByRole("button", { name: /^Update \d+ sites?$/ }).click();
+  const alert = dialog.getByRole("alert");
+  await expect(alert.locator("p")).toHaveText(STALE);
+  expect((await activeSites())!.versionId, "the stale publish changed nothing").toBe(elsewhere.versionId);
+  await alert.getByRole("button", { name: "Reload", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await expect(dialog.getByTestId("ooh-master-preview")).toHaveCount(0);
+  await expect(dialog.getByText("Choose the master sheet, or drop it here", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Update sites", exact: true })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("3. Add billboard: a site with no coordinates shows as Not on map, and Total sites goes up by 1", async () => {
   await open(page);
   const total = await kpiSites(page);
@@ -406,6 +428,59 @@ test("4. Set on map: the banner, a click outside Bangladesh, Esc, then a click i
   await expect(row.getByRole("button", { name: `Move pin: ${SITE}`, exact: true })).toBeVisible();
   const stored = (await activeSites())!.data.find((s) => s.location === SITE)!;
   for (const n of [stored.lat!, stored.lng!]) expect(Math.round(n * 1e6) / 1e6).toBe(n); // 6 decimals
+});
+
+test("4b. Move pin, then Edit at once: the form waits for the page, shows the new coordinates, and Save keeps the pin", async () => {
+  await open(page);
+  const old = (await activeSites())!.data.find((s) => s.location === SITE)!;
+  expect(old.lat, "case 4 placed a pin").not.toBeNull();
+  // Hold the page's refresh (a GET with the RSC header), so Edit opens while the page still shows the old pin: the
+  // window in which a form filled from the page would save the old coordinates back over the new ones.
+  let release!: () => void;
+  const held = new Promise<void>((r) => { release = r; });
+  let heldCount = 0;
+  const onPage = (url: URL) => url.pathname === PAGE;
+  const hold = async (route: Route) => {
+    if (route.request().method() === "GET" && route.request().headers()["rsc"]) {
+      heldCount++;
+      await held;
+    }
+    await route.fallback();
+  };
+  await page.route(onPage, hold);
+  try {
+    const movePin = rowOf(page, SITE).getByRole("button", { name: `Move pin: ${SITE}`, exact: true });
+    await expect(async () => {
+      await movePin.click({ timeout: 2_000 });
+      await expect(banner(page)).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    await scrolled(page);
+    const at = await dhakaPoint(page); // the old pin covers its own point, so this is a different one
+    expect(at, "a free point inside Dhaka").not.toBeNull();
+    await page.mouse.click(at!.x, at!.y);
+    await expect(toast(page, `Saved the pin for ${SITE}.`)).toBeVisible();
+    const moved = (await activeSites())!.data.find((s) => s.location === SITE)!;
+    expect([moved.lat, moved.lng], "the pin moved").not.toEqual([old.lat, old.lng]);
+    await expect.poll(() => heldCount, { message: "the page's refresh is held" }).toBeGreaterThan(0);
+
+    const dialog = await openDialog(page, page.getByRole("button", { name: `Edit ${SITE}`, exact: true }));
+    // While the page is behind, the form is not there to fill from the old site.
+    await expect(dialog.getByText("Loading the latest…", { exact: true })).toBeVisible();
+    await expect(dialog.getByLabel("Latitude", { exact: true })).toHaveCount(0);
+    release();
+    const lat = dialog.getByLabel("Latitude", { exact: true });
+    await expect(lat).toHaveValue(String(moved.lat));
+    await expect(dialog.getByLabel("Longitude", { exact: true })).toHaveValue(String(moved.lng));
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(toast(page, `Saved ${SITE}.`)).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const after = (await activeSites())!.data.find((s) => s.location === SITE)!;
+    expect([after.lat, after.lng], "Save kept the new pin").toEqual([moved.lat, moved.lng]);
+    expect(after.cost).toBe(old.cost);
+  } finally {
+    release();
+    await page.unroute(onPage, hold);
+  }
 });
 
 test("5. a photo: thumbnail, the pin's hover tooltip, and the photo route's headers", async () => {

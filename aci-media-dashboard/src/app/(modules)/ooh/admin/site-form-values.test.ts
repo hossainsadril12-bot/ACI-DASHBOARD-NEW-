@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BAD_COST, COORD_MESSAGE, END_BEFORE_START, LOCATION_REQUIRED, SL_MESSAGE, tooLong } from "@/lib/ooh/edits";
 import type { OohSite } from "@/lib/ooh/site";
-import { EMPTY_FORM, clearedErrors, fieldOfMessage, firstInvalid, formFromSite, formView, readForm, reloadStep, splitLatLng } from "./site-form-values";
+import { EMPTY_FORM, clearedErrors, fieldOfMessage, firstInvalid, formFromSite, formView, readForm, reloadStep, splitLatLng, versionAhead } from "./site-form-values";
 
 // The Add billboard / Edit form keeps every box as text; readForm turns it into the site fields with the same rules and
 // messages the server uses (SiteFieldsSchema), so an error shows under its box before and after the round trip.
@@ -100,6 +100,26 @@ describe("reload and the edit form", () => {
     expect(formView({ siteId: "a", found: false, pageVersion: null, awaitVersion: 1 })).toBe("loading");
     expect(formView({ siteId: "a", found: false, pageVersion: 5, awaitVersion: 5 })).toBe("gone");
     expect(formView({ siteId: "a", found: false, pageVersion: 6, awaitVersion: null })).toBe("gone");
+  });
+  // Edit opened right after this page's own write (a pin, an earlier edit): the page still shows the old site, but the
+  // save would go against the new version and write the old values back. The form waits for the page to catch up.
+  it("waits when the site is found but the page is still behind the version a save would go against", () => {
+    expect(formView({ siteId: "a", found: true, pageVersion: 4, awaitVersion: 5 })).toBe("loading");
+    expect(formView({ siteId: "a", found: true, pageVersion: null, awaitVersion: 5 })).toBe("loading");
+  });
+  it("shows the form once the page has caught up (or gone past)", () => {
+    expect(formView({ siteId: "a", found: true, pageVersion: 5, awaitVersion: 5 })).toBe("form");
+    expect(formView({ siteId: "a", found: true, pageVersion: 7, awaitVersion: 5 })).toBe("form");
+  });
+  it("Add never waits: it sends no values from the page", () => {
+    expect(formView({ siteId: null, found: false, pageVersion: 4, awaitVersion: 5 })).toBe("form");
+  });
+  it("the version the page is behind: this page's last write when the page has not caught up yet, else none", () => {
+    expect(versionAhead(5, 4)).toBe(5);
+    expect(versionAhead(5, null)).toBe(5);
+    expect(versionAhead(5, 5)).toBeNull();
+    expect(versionAhead(5, 6)).toBeNull();
+    expect(versionAhead(null, null)).toBeNull();
   });
 });
 

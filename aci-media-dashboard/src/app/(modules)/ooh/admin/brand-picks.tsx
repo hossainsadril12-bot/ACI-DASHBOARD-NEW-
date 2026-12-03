@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { MAX_NAME_CHARS } from "@/lib/names-normal";
 import type { NewBrand } from "@/server/ooh-sites";
 import type { AdminBusiness } from "./admin-context";
 
@@ -42,7 +43,10 @@ export function BrandPicks({ names, businesses, picks, onChange, disabled }: {
           return (
             <li key={n} className="flex flex-wrap items-center gap-x-3 gap-y-2 bg-card px-3 py-2">
               <span className="min-w-0 flex-1 break-words text-sm text-foreground">{n}</span>
-              {open ? (
+              {n.length > MAX_NAME_CHARS ? (
+                // The save still goes through; the brand just can't go on the list under this name.
+                <span className="text-xs text-muted-foreground">{`Too long for the Brands list (${MAX_NAME_CHARS} characters at most).`}</span>
+              ) : open ? (
                 <span className="flex w-full items-center gap-2 sm:w-auto">
                   <select aria-label={`Business for ${n}`} className={SELECT} value={pickOf(n)} disabled={disabled}
                     onChange={(e) => set(n, e.target.value)}>

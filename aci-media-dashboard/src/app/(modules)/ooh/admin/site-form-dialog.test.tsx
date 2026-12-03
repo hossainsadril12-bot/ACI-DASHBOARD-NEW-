@@ -55,6 +55,15 @@ describe("site form", () => {
     expect(form({ ...V1, brand: "Mojo" })).toMatch(/<button[^>]*aria-label="Add it: Mojo to the Brands list"[^>]*>Add it<\/button>/);
   });
 
+  it("offers no Add it for a brand part too long for the Brands list (121+ characters), and says why", () => {
+    const long = "X".repeat(121);
+    const html = form({ ...V1, brand: `${long} / Mojo` });
+    expect(html).not.toContain(`aria-label="Add it: ${long} to the Brands list"`);
+    expect(text(html)).toContain("Too long for the Brands list (120 characters at most).");
+    expect(html).toContain('aria-label="Add it: Mojo to the Brands list"');
+    expect(text(form({ ...V1, brand: "X".repeat(120) }))).not.toContain("Too long for the Brands list");
+  });
+
   it("an edit shows the photos, with No photos yet; Add has no photos and no 'open Edit' hint", () => {
     expect(text(form(V1))).toContain("No photos yet");
     expect(text(form(V1))).toContain("Upload photo");

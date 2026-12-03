@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { answerKey, clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
 import { readFy } from "@/lib/ingest/readers/fy";
@@ -361,14 +361,20 @@ describe("oohView carry-overs (hand-made)", () => {
 });
 
 describe.skipIf(!hasClientFiles)("oohView on his master sheet and FY report", () => {
-  // His 40 sites from the answer key (= the master sheet, see readers/ooh-sites.test.ts), and his FY report.
-  const key = Object.values(answerKey<Record<string, Record<string, unknown>>>("sites.json"));
-  const sites: OohSite[] = key.map((k, i) => site({
-    id: `k${i}`, sl: k.sl === "" ? null : Number(k.sl), location: String(k.location), brand: String(k.brand), start: String(k.start), end: String(k.end),
-    cost: k.cost === "" ? null : Number(k.cost), lat: k.lat === "" ? null : Number(k.lat), lng: k.lng === "" ? null : Number(k.lng),
-  }));
-  const fyFile = "CB_media_Spent_Report_2026-27_V4_-_Oct_26_Updated_27.10.26.xlsx";
-  const fyRows = readFy(openWorkbook(new Uint8Array(clientFile(fyFile))), { fileName: fyFile }).data;
+  // His 40 sites from the answer key (= the master sheet, see readers/ooh-sites.test.ts), and his FY report. Read in
+  // beforeAll, which a skipped block never runs: the describe body itself runs at collection even when skipped.
+  let key: Record<string, unknown>[] = [];
+  let sites: OohSite[] = [];
+  let fyRows: FyRow[] = [];
+  beforeAll(() => {
+    key = Object.values(answerKey<Record<string, Record<string, unknown>>>("sites.json"));
+    sites = key.map((k, i) => site({
+      id: `k${i}`, sl: k.sl === "" ? null : Number(k.sl), location: String(k.location), brand: String(k.brand), start: String(k.start), end: String(k.end),
+      cost: k.cost === "" ? null : Number(k.cost), lat: k.lat === "" ? null : Number(k.lat), lng: k.lng === "" ? null : Number(k.lng),
+    }));
+    const fyFile = "CB_media_Spent_Report_2026-27_V4_-_Oct_26_Updated_27.10.26.xlsx";
+    fyRows = readFy(openWorkbook(new Uint8Array(clientFile(fyFile))), { fileName: fyFile }).data;
+  });
 
   it("counts his 40 sites and the contract total is the sum of his amounts", () => {
     const v = oohView(base(sites, { fy: { rows: fyRows, fyStart: 2026 } }));

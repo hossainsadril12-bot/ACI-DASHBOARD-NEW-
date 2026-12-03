@@ -225,14 +225,15 @@ describe("GET /api/ooh/photos/:id", () => {
     expect(await res.text()).toBe("Not found.");
     expect(res.headers.get("cache-control")).toBe("no-store");
   });
-  it("allows 300 requests a minute from one client, then refuses with 429 before opening the store", async () => {
+  // 1200 a minute: an office behind one shared address, each person's page loading up to 40 thumbnails, stays well under.
+  it("allows 1200 requests a minute from one client, then refuses with 429 before opening the store", async () => {
     await savePhoto(h.store, { id: ID, type: "image/png", bytes: Buffer.from(PNG) });
     // The client varies the leftmost entry each time; the proxy's appended address is what counts.
     const ip = (i = 0) => ({ "x-forwarded-for": `10.9.${i >> 8}.${i & 255}, 203.0.113.41` });
-    for (let i = 0; i < 299; i++) expect((await getPhotoRes("bad", ip(i))).status).toBe(404);
-    expect((await getPhotoRes(ID, ip(299))).status).toBe(200); // the 300th
+    for (let i = 0; i < 1199; i++) expect((await getPhotoRes("bad", ip(i))).status).toBe(404);
+    expect((await getPhotoRes(ID, ip(1199))).status).toBe(200); // the 1200th
     h.storeCalls = 0;
-    const res = await getPhotoRes(ID, ip(300));
+    const res = await getPhotoRes(ID, ip(1200));
     expect(res.status).toBe(429);
     expect(await res.text()).toBe("Too many requests. Try again in a minute.");
     expect(res.headers.get("cache-control")).toBe("no-store");

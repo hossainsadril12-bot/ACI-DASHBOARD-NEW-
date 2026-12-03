@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { normName } from "@/lib/names-normal";
+import { MAX_NAME_CHARS, normName } from "@/lib/names-normal";
 import { ValidationError } from "@/server/errors";
 import { atlCategory, brand, business, nameMatch } from "./schema";
 import type { Store, StoreTx } from "./client";
@@ -27,7 +27,7 @@ export type CatalogChange =
 
 type MatchKind = "business" | "brand";
 
-const MAX_NAME = 120;
+const MAX_NAME = MAX_NAME_CHARS;
 const MAX_SLUG = 60;
 const MAX_OWN_BRANDS = 50;
 

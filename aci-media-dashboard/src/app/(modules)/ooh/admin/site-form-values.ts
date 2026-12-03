@@ -76,12 +76,19 @@ export function reloadStep(s: ReloadState, pageVersion: number | null): ReloadSt
   return s.awaiting !== null && pageVersion !== s.awaiting ? { gen: s.gen + 1, awaiting: null } : s;
 }
 
-/** What the Add / Edit dialog shows: the form; "loading" while a site this page just added is not in the page yet
- *  (the refresh brings `awaitVersion`); "gone" when the site is not in the page's version. Versions only go up. */
+/** The version this page's own last write made, while the page still shows an older one (the refresh has not landed);
+ *  else null. Edit opened in that window would fill from the old site and save against the new version. */
+export function versionAhead(baseVersion: number | null, pageVersion: number | null): number | null {
+  return baseVersion !== null && (pageVersion === null || pageVersion < baseVersion) ? baseVersion : null;
+}
+
+/** What the Add / Edit dialog shows: the form; "loading" while the page is behind `awaitVersion` (a site this page just
+ *  added, or any write this page made just before Edit opened), so the form never fills from an older site than the
+ *  version its save goes against; "gone" when the site is not in the page's version. Versions only go up. */
 export function formView(o: { siteId: string | null; found: boolean; pageVersion: number | null; awaitVersion: number | null }): "form" | "loading" | "gone" {
-  if (!o.siteId || o.found) return "form";
+  if (!o.siteId) return "form";
   if (o.awaitVersion !== null && (o.pageVersion === null || o.pageVersion < o.awaitVersion)) return "loading";
-  return "gone";
+  return o.found ? "form" : "gone";
 }
 
 /** "24.582612, 90.394811", as Google Maps copies a point, into the two boxes; anything else is null. */

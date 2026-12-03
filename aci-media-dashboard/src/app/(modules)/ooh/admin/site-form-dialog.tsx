@@ -24,7 +24,7 @@ import { BrandPicks, picksFor } from "./brand-picks";
 import { postForm, safeAction } from "./requests";
 import { SaveError } from "./save-error";
 import {
-  EMPTY_FORM, clearedErrors, fieldOfMessage, firstInvalid, formFromSite, formView, readForm, reloadStep, splitLatLng,
+  EMPTY_FORM, clearedErrors, fieldOfMessage, firstInvalid, formFromSite, formView, readForm, reloadStep, splitLatLng, versionAhead,
   type FieldErrors, type FieldKey, type FormValues, type ReloadState,
 } from "./site-form-values";
 
@@ -39,11 +39,14 @@ export function SiteFormDialog({ siteId, focusPhotos = false, awaitVersion, onCl
 }) {
   const admin = useOohAdmin();
   const page = admin?.pageVersionId ?? null;
+  // Captured once, at open: a write this page made just before (a pin, an earlier save) whose refresh has not landed. The
+  // form waits for it. Only at open, so a photo upload inside the open form never swaps the form for the skeleton.
+  const [ahead] = useState(() => versionAhead(admin?.baseVersionId ?? null, page));
   const [reload, setReload] = useState<ReloadState>({ gen: 0, awaiting: null });
   const next = reloadStep(reload, page);
   if (next !== reload) setReload(next); // the refreshed sites are here: remount the form from them
   const site = admin && siteId ? admin.sites.find((s) => s.id === siteId) ?? null : null;
-  const view = formView({ siteId, found: !!site, pageVersion: page, awaitVersion: awaitVersion ?? null });
+  const view = formView({ siteId, found: !!site, pageVersion: page, awaitVersion: awaitVersion ?? ahead });
 
   useEffect(() => {
     if (view !== "gone") return;
@@ -64,13 +67,13 @@ export function SiteFormDialog({ siteId, focusPhotos = false, awaitVersion, onCl
   );
 }
 
-/** While a just-added site comes in with the refresh: the form's shape, no spinner. */
+/** While the page's refresh brings the latest version of the site (or a just-added one): the form's shape, no spinner. */
 function FormSkeleton() {
   return (
     <div className="grid gap-4" aria-busy="true">
       <DialogHeader>
         <DialogTitle>Edit billboard</DialogTitle>
-        <DialogDescription>Loading the new site…</DialogDescription>
+        <DialogDescription>Loading the latest…</DialogDescription>
       </DialogHeader>
       <div className="grid grid-cols-6 gap-4">
         {[2, 4, 3, 3, 3, 3].map((span, i) => (

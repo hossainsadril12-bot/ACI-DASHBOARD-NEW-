@@ -187,6 +187,27 @@ describe("saveSiteChange", () => {
     expect(await activeSites()).toEqual([{ ...fields({ location: "Mohakhali" }), id: hex(0x1001), photos: [] }]);
   });
 
+  // A brand cell may be 500 characters, but a Brands list name at most 120: a pick for a longer part must not fail the
+  // whole save. The long part stays off the list (unknown brands never block); the other pick is added.
+  it("saves a site whose brand part is longer than the Brands list allows, with a pick for it", async () => {
+    const long = "X".repeat(300);
+    const res = await saveSiteChange(store, {
+      op: "add", baseVersionId: null, fields: fields({ brand: `${long} / Mojo` }),
+      newBrands: [{ name: long, businessSlug: "salt" }, { name: "Mojo", businessSlug: "salt" }],
+    }, ids());
+    expect(res.summary).toBe("Added Gulshan 1");
+    expect((await activeSites())[0].brand).toBe(`${long} / Mojo`);
+    const catalog = await getCatalog(store);
+    expect(catalog.brandOf("Mojo")).toMatchObject({ name: "Mojo", businessSlug: "salt" });
+    expect(catalog.brandOf(long)).toBeNull();
+  });
+  it("still refuses a new brand name longer than the brand field itself (501 characters)", async () => {
+    await refused(saveSiteChange(store, {
+      op: "add", baseVersionId: null, fields: fields(), newBrands: [{ name: "X".repeat(501), businessSlug: "salt" }],
+    }, ids()), INVALID_INPUT);
+    expect(await versions()).toBe(0);
+  });
+
   it("makes real 32-hex ids by default", () => {
     expect(newHexId()).toMatch(/^[0-9a-f]{32}$/);
     expect(newHexId()).not.toBe(newHexId());

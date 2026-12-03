@@ -24,6 +24,8 @@ export const COST_TOO_LARGE = "Cost is too large.";
 export const BAD_DATE = "Dates must be real dates (yyyy-mm-dd).";
 export const tooLong = (field: string, max: number): string => `${field} is too long (${max} characters at most).`;
 export const notText = (field: string): string => `${field} must be text.`;
+/** A site's brand cell: several brands, "/"-separated, so longer than one name on the Brands list. */
+export const MAX_BRAND_CHARS = 500;
 export const MAX_PHOTOS = 4;
 export const NOT_A_PHOTO = "Use a JPG, PNG or WebP photo.";
 export const PHOTO_TOO_LARGE = "That photo is too large (max 20 MB).";
@@ -39,7 +41,7 @@ export const SiteFieldsSchema: z.ZodType<SiteFields> = z
   .object({
     sl: z.number({ error: SL_MESSAGE }).int({ error: SL_MESSAGE }).min(0, { error: SL_MESSAGE }).max(100000, { error: SL_MESSAGE }).nullable(),
     location: z.string({ error: LOCATION_REQUIRED }).trim().min(1, { error: LOCATION_REQUIRED }).max(200, { error: tooLong("Location", 200) }),
-    city: text("City", 120), brand: text("Brand", 500), size: text("Size", 120),
+    city: text("City", 120), brand: text("Brand", MAX_BRAND_CHARS), size: text("Size", 120),
     start: day, end: day,
     cost: z.number({ error: BAD_COST }).min(0, { error: BAD_COST }).max(1e12, { error: COST_TOO_LARGE }).nullable(),
     vendor: text("Vendor", 200),

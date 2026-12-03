@@ -6,8 +6,9 @@ const text = (body: string, status: number, extra: Record<string, string> = {}) 
   new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...extra } });
 const notFound = () => text("Not found.", 404);
 
-/** 300 requests a minute per client IP: plenty for a page of photos, and a brake on anyone pulling them in a loop. */
-const photoLimiter = () => namedRateLimiter("ooh-photo-get", { limit: 300, windowMs: 60_000 });
+/** 1200 requests a minute per client IP: an office sharing one address, 40 thumbnails a page each, stays under it;
+ *  still a brake on anyone pulling photos in a loop. */
+const photoLimiter = () => namedRateLimiter("ooh-photo-get", { limit: 1200, windowMs: 60_000 });
 
 /**
  * A site photo by its id. Public: viewers see photos without signing in. The id is checked for shape before any lookup;
