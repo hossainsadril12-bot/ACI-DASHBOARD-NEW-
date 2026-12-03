@@ -242,7 +242,8 @@ export function deleteSite(sites: OohSite[], id: string): { sites: OohSite[]; re
   return { sites: sites.filter((_, k) => k !== i), removed: sites[i] };
 }
 
-const round6 = (n: number): number => Math.round(n * 1e6) / 1e6;
+/** Map pin coordinates are kept to 6 decimals (about 0.1 m). */
+export const round6 = (n: number): number => Math.round(n * 1e6) / 1e6;
 
 export function setPin(sites: OohSite[], id: string, lat: number, lng: number): OohSite[] {
   const i = indexOf(sites, id);

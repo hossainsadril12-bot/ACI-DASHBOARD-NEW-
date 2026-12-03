@@ -298,7 +298,7 @@ describe("OohBody for viewers and the admin", () => {
     const html = render(v, false);
     // Buttons only zoom the map, show a site or open its pop-up; nothing edits.
     expect(html).not.toMatch(/<form|<input|<textarea/);
-    expect(text(html)).not.toMatch(/\b(Edit|Delete|Upload|Paste|Add billboard)\b|\+ Photo/);
+    expect(text(html)).not.toMatch(/\b(Edit|Delete|Upload|Paste|Add billboard|Set on map|Move pin)\b|\+ Photo/);
     expect(html).not.toContain('aria-label="Edit billboard sites"');
   });
 
@@ -314,6 +314,21 @@ describe("OohBody for viewers and the admin", () => {
     // The Edit column's hidden label is absolute: its cell must hold it, or it escapes the table's scroll box and a
     // phone page scrolls sideways (seen at 375 px).
     expect(table).toMatch(/<th[^>]*class="[^"]*\brelative\b[^"]*"[^>]*><span class="sr-only">Edit<\/span><\/th>/);
+  });
+  it("the admin gets Set on map for the site with no pin and Move pin for the pinned ones, in the Map pin column", () => {
+    const table = block(render(v, true), "ooh-sites-table")!;
+    const rows = [...table.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((m) => cells(m[0]));
+    const pinCell = (loc: string) => rows.find((r) => r[2] === loc)![12];
+    expect(pinCell("No pin")).toBe("Not on mapSet on map");
+    expect(pinCell("Trishal")).toBe("View24.5826, 90.3948Move pin");
+    expect(pinCell("Gulshan")).toBe("View23.7900, 90.4100Move pin");
+    expect(table).toMatch(/<button[^>]*aria-label="Set on map: No pin"/);
+    expect(table).toMatch(/<button[^>]*aria-label="Move pin: Trishal"/);
+  });
+  it("a viewer's Map pin column has View and Not on map only", () => {
+    const table = block(render(v, false), "ooh-sites-table")!;
+    expect(text(table)).toContain("Not on map");
+    expect(text(table)).not.toMatch(/Set on map|Move pin/);
   });
   it("the two FY pickers are separate navigation landmarks", () => {
     const html = render();

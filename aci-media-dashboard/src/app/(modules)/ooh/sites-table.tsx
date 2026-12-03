@@ -12,7 +12,8 @@ import { photoUrl } from "./site-dialog";
 
 // All billboard sites, in the builder's order (SL, blank last, then location). Money is whole BDT in en-IN grouping,
 // already formatted by the builder. A location (or View) shows the site on the map; a photo opens the pop-up.
-// The admin also gets + Photo for a site with no photo and Edit on every row; a viewer gets neither.
+// The admin also gets + Photo for a site with no photo, Set on map / Move pin in the Map pin column, and Edit on every
+// row; a viewer gets none of them.
 
 const RIGHT = "text-right tabular-nums";
 const MUTED = "text-muted-foreground";
@@ -20,7 +21,7 @@ const LINK = "rounded-sm text-left font-medium text-foreground underline-offset-
 const CELL = "border-b";
 
 export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: string }) {
-  const { focusSite, openSite } = useOohSites();
+  const { focusSite, openSite, startPick } = useOohSites();
   const admin = useOohAdmin();
   const heads = ["SL", "Photo", "Location", "Division", "Brand", "Size / format", "Vendor", "Business", "Period"];
   const money = ["Contract cost (BDT)", "Per month", `FY ${fyShort} (BDT)`];
@@ -73,13 +74,19 @@ export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: 
               <TableCell className={cn(CELL, RIGHT, s.perMonthText === NO_DATES && MUTED)}>{orDash(s.perMonthText)}</TableCell>
               <TableCell className={cn(CELL, RIGHT)}>{orDash(s.fyText)}</TableCell>
               <TableCell className={CELL}>
-                {s.division ? (
-                  <span className="flex items-center gap-2">
-                    <button type="button" onClick={() => focusSite(s.id)} aria-label={`View ${s.location} on the map`}
-                      className={cn(LINK, "text-primary dark:text-primary")}>View</button>
-                    <span className={cn("text-xs tabular-nums", MUTED)}>{s.pinText}</span>
-                  </span>
-                ) : <NotOnMapPill />}
+                <span className="flex items-center gap-2">
+                  {s.division ? (
+                    <>
+                      <button type="button" onClick={() => focusSite(s.id)} aria-label={`View ${s.location} on the map`}
+                        className={cn(LINK, "text-primary dark:text-primary")}>View</button>
+                      <span className={cn("text-xs tabular-nums", MUTED)}>{s.pinText}</span>
+                    </>
+                  ) : <NotOnMapPill />}
+                  {admin && (
+                    <button type="button" onClick={() => startPick(s.id)} aria-label={`${s.division ? "Move pin" : "Set on map"}: ${s.location}`}
+                      className={cn(LINK, "text-xs whitespace-nowrap text-primary dark:text-primary")}>{s.division ? "Move pin" : "Set on map"}</button>
+                  )}
+                </span>
               </TableCell>
               {admin && (
                 <TableCell className={cn(CELL, "text-right")}>

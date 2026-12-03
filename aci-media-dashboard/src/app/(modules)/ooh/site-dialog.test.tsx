@@ -17,11 +17,12 @@ const SITE: OohSiteView = {
   latText: "24.5826", lngText: "90.3948", photos: [],
 };
 const DATA = { baseVersionId: 4, businesses: [], brandBusiness: [], sites: [] };
-const popup = (admin: boolean) => renderToStaticMarkup(
+const popup = (admin: boolean, site: OohSiteView = SITE) => renderToStaticMarkup(
   <OohAdminProvider data={admin ? DATA : null}>
-    <Dialog open><SiteDetails site={SITE} onClose={() => {}} /></Dialog>
+    <Dialog open><SiteDetails site={site} onClose={() => {}} onPick={() => {}} /></Dialog>
   </OohAdminProvider>,
 );
+const NO_PIN: OohSiteView = { ...SITE, division: null, pin: null, pinText: "", latText: "", lngText: "" };
 const buttons = (html: string) => [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]);
 
 describe("site pop-up", () => {
@@ -35,5 +36,18 @@ describe("site pop-up", () => {
     const b = buttons(popup(false));
     expect(b).toContain("Close");
     expect(b).not.toContain("Edit");
+  });
+  it("the admin gets Move pin for a pinned site and Set on map for one with no pin", () => {
+    expect(buttons(popup(true))).toEqual(expect.arrayContaining(["Move pin", "Edit", "Close"]));
+    expect(buttons(popup(true))).not.toContain("Set on map");
+    expect(buttons(popup(true, NO_PIN))).toEqual(expect.arrayContaining(["Set on map", "Edit", "Close"]));
+  });
+  it("a viewer gets neither, pinned or not", () => {
+    for (const s of [SITE, NO_PIN]) {
+      const b = buttons(popup(false, s));
+      expect(b).toContain("Close");
+      expect(b).not.toContain("Set on map");
+      expect(b).not.toContain("Move pin");
+    }
   });
 });

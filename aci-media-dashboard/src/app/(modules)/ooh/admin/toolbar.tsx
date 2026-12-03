@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useOohAdmin } from "./admin-context";
 
 /** The admin's site actions. Nothing renders for a viewer. `empty`: the page has no sites yet, so no Paste. `children`:
- *  a slot for more tools (Task 6 adds pin placing here). */
+ *  a slot for more tools. (Pin placing starts from a site's row or pop-up, not here.) */
 export function OohAdminToolbar({ empty = false, children }: { empty?: boolean; children?: ReactNode }) {
   const admin = useOohAdmin();
   if (!admin) return null;

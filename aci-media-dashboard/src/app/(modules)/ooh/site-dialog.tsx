@@ -10,11 +10,12 @@ import { useOohAdmin } from "./admin/admin-context";
 import { DivisionPill, LivePill, orDash } from "./ooh-pills";
 
 // The site pop-up: the photo viewer and every field of one billboard site, read-only. Esc or Close shuts it.
-// Photos are served at /api/ooh/photos/<id>. The admin also gets Edit, which swaps this pop-up for the edit form.
+// Photos are served at /api/ooh/photos/<id>. The admin also gets Edit, which swaps this pop-up for the edit form, and
+// Set on map / Move pin, which closes it and starts pick mode on the map.
 
 export const photoUrl = (id: string) => `/api/ooh/photos/${encodeURIComponent(id)}`;
 
-export function SiteDialog({ site, onClose }: { site: OohSiteView | null; onClose(): void }) {
+export function SiteDialog({ site, onClose, onPick }: { site: OohSiteView | null; onClose(): void; onPick?: (id: string) => void }) {
   // Keeps the last site while the pop-up fades out after closing.
   const [last, setLast] = useState(site);
   if (site && site !== last) setLast(site);
@@ -22,7 +23,7 @@ export function SiteDialog({ site, onClose }: { site: OohSiteView | null; onClos
   return (
     <Dialog open={site !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent showCloseButton={false} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
-        {shown && <SiteDetails key={shown.id} site={shown} onClose={onClose} />}
+        {shown && <SiteDetails key={shown.id} site={shown} onClose={onClose} onPick={onPick && (() => onPick(shown.id))} />}
       </DialogContent>
     </Dialog>
   );
@@ -30,8 +31,8 @@ export function SiteDialog({ site, onClose }: { site: OohSiteView | null; onClos
 
 const NUMERIC = new Set(["Start", "End", "Cost (BDT)", "Latitude", "Longitude"]);
 
-/** The pop-up's content: photos, every field, Close, and Edit for the admin only. */
-export function SiteDetails({ site, onClose }: { site: OohSiteView; onClose(): void }) {
+/** The pop-up's content: photos, every field, Close, and for the admin only Set on map / Move pin and Edit. */
+export function SiteDetails({ site, onClose, onPick }: { site: OohSiteView; onClose(): void; onPick?: () => void }) {
   const admin = useOohAdmin();
   const fields: [string, ReactNode][] = [
     ["Brand", orDash(site.brand)],
@@ -67,6 +68,9 @@ export function SiteDetails({ site, onClose }: { site: OohSiteView; onClose(): v
         ))}
       </dl>
       <DialogFooter showCloseButton>
+        {admin && onPick && (
+          <Button type="button" variant="outline" onClick={() => { onClose(); onPick(); }}>{site.division ? "Move pin" : "Set on map"}</Button>
+        )}
         {admin && (
           <Button type="button" variant="outline" onClick={() => { onClose(); admin.open({ kind: "edit", siteId: site.id }); }}>Edit</Button>
         )}
