@@ -47,3 +47,24 @@ describe("cost by day", () => {
     expect(fyStartsOf({ start: "", end: "" })).toEqual([]);
   });
 });
+
+describe("leap day and non-positive cost", () => {
+  // 2028-02-28 to 2028-03-02 is 28, 29 Feb and 1, 2 Mar = 4 days; 400,000 / 4 = 100,000 a day.
+  const LEAP = { start: "2028-02-28", end: "2028-03-02", cost: 400000 };
+  it("counts 29 Feb 2028 as a day", () => {
+    expect(siteDays(LEAP)).toBe(4);
+    expect(monthCost(LEAP, "2028-02")).toBeCloseTo(200000, 6);
+    expect(monthCost(LEAP, "2028-03")).toBeCloseTo(200000, 6);
+    expect(fyCost(LEAP, 2027)).toBeCloseTo(400000, 6);
+    expect(fyStartsOf(LEAP)).toEqual([2027]);
+  });
+  it("a contract spanning 30 Jun and 1 Jul belongs to both FYs", () => {
+    expect(fyStartsOf({ start: "2028-06-30", end: "2028-07-01" })).toEqual([2027, 2028]);
+  });
+  it("zero or negative cost is not spread", () => {
+    for (const cost of [0, -500]) {
+      const s = { start: "2026-12-01", end: "2026-12-31", cost };
+      expect([canSpread(s), siteDays(s), perMonth(s), monthCost(s, "2026-12"), fyCost(s, 2026)]).toEqual([false, null, null, 0, 0]);
+    }
+  });
+});

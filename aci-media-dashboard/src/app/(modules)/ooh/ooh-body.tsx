@@ -2,7 +2,7 @@ import { StackedColumns, type StackSeries } from "@/components/data/stacked-colu
 import { StatCard, UnitValue } from "@/components/data/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { mnText } from "@/lib/pages/fy-spend";
+import { mnText } from "@/lib/pages/mn-format";
 import { NONE, OTHER, type OohView } from "@/lib/pages/ooh";
 import { cn } from "@/lib/utils";
 import { BarsChart } from "../digital-performance/digital-charts";
@@ -140,7 +140,7 @@ function Spend({ view }: { view: OohView }) {
       </Card>
       <div className="min-w-0 lg:col-span-2">
         {hasBars ? (
-          <BarsChart prefix="ooh" title={`OOH spend by brand${fy}`} sub="FY to date, BDT Mn" valueText={mnText}
+          <BarsChart prefix="ooh" title={`OOH spend by brand${fy}`} sub="FY to date, BDT Mn" valueText={mnText} footnote={spend.creditNote}
             items={spend.bars.map((b) => ({ name: b.name, value: b.value, note: `${spend.lastFyLabel}: ${mnText(b.py)} Mn` }))} />
         ) : (
           <Card data-testid="ooh-bars" className="h-full min-w-0">

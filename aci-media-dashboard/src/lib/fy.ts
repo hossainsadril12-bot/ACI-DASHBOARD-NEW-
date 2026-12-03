@@ -6,11 +6,14 @@ import { monthLabel, pad2 } from "./ingest/cells";
 export const dhakaDate = (now: Date): string =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 
-/** The start year of the FY a moment falls in, in Dhaka. */
-export function currentFyStart(now: Date): number {
-  const [y, m] = dhakaDate(now).split("-").map(Number);
+/** The start year of the FY a "YYYY-MM-DD" date falls in: Jul to Dec belong to that year's FY, Jan to Jun to the one before. */
+export function fyStartOfDate(date: string): number {
+  const [y, m] = date.split("-").map(Number);
   return m >= 7 ? y : y - 1;
 }
+
+/** The start year of the FY a moment falls in, in Dhaka. */
+export const currentFyStart = (now: Date): number => fyStartOfDate(dhakaDate(now));
 
 /** The 12 months of an FY, "YYYY-MM", Jul to Jun. */
 export const fyMonths = (fyStart: number): string[] =>

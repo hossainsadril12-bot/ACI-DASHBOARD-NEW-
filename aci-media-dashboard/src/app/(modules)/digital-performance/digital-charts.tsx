@@ -67,8 +67,10 @@ export function MonthlyChart({ prefix, sub, monthly, totalText, columnText }: {
 
 /** Horizontal bars, biggest first (the builder's order). Home's and 2.3's bars use it too. An item's `note` (2.3: last
  *  FY's figure) shows under its bar and joins its read-out. */
-export function BarsChart({ prefix, title, sub, items, valueText }: {
+export function BarsChart({ prefix, title, sub, items, valueText, footnote }: {
   prefix: "dg" | "inf" | "home" | "ooh"; title: string; sub: string; items: { name: string; value: number; note?: string }[]; valueText: (n: number) => string;
+  /** A line under the bars (2.3: the credits the bars leave out). */
+  footnote?: string;
 }) {
   if (!items.length) return null;
   const widths = barScale(items.map((b) => b.value));
@@ -97,6 +99,7 @@ export function BarsChart({ prefix, title, sub, items, valueText }: {
             ))}
           </ul>
         </div>
+        {footnote && <p data-testid={`${prefix}-bars-note`} className="mt-3 text-xs leading-relaxed text-muted-foreground">{footnote}</p>}
       </CardContent>
     </Card>
   );

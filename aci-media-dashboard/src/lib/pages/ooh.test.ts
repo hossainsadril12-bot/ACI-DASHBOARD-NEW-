@@ -241,6 +241,114 @@ describe("oohView texts and rules (hand-made)", () => {
   });
 });
 
+describe("oohView carry-overs (hand-made)", () => {
+  const DHAKA = { lat: 23.79, lng: 90.41 };
+  const dec = { start: "2026-12-01", end: "2026-12-31" };
+
+  describe("Not on map row", () => {
+    // Dhaka 31,000 (all Dec'26 days, in FY 2026-27); Mymensingh 326,094 (307 of 365 days in FY 2026-27);
+    // no pin 5,000 with Dec'26 dates (all 31 days); outside Bangladesh (Kolkata) 62,000 with Dec'26 dates.
+    const dhaka = site({ id: "d", brand: "Savlon Soap", ...dec, cost: 31000, ...DHAKA });
+    const mym = site({ id: "m", brand: "ACI Pure Salt", start: "2026-05-04", end: "2027-05-03", cost: 326094, lat: 24.5826, lng: 90.3948 });
+    const nopin = site({ id: "n", location: "No pin", ...dec, cost: 5000 });
+    const kolkata = site({ id: "k", location: "Kolkata", ...dec, cost: 62000, lat: 22.57, lng: 87.5 });
+    const v = oohView(base([dhaka, mym, nopin, kolkata]));
+    // FY 2026-27 cost of all four: 31,000 + 326,094/365*307 + 5,000 + 62,000.
+    const fyAll = 31000 + (326094 / 365) * 307 + 5000 + 62000;
+
+    it("holds the sites with no pin and the pins outside Bangladesh, with their live, contract and FY figures", () => {
+      expect(v.notOnMap).toEqual({ sites: 2, live: 2, contractMn: 0.067, fyMn: 0.067, share: `${Math.round((67000 / fyAll) * 100)}%` });
+      expect(v.notOnMap!.share).toBe("18%"); // 67,000 / 372,277 = 17.997
+    });
+    it("the 8 division rows plus Not on map add up to the Total for sites, contract and FY", () => {
+      const rows = v.divisions;
+      expect(rows).toHaveLength(8);
+      const add = (f: (r: { sites: number; contractMn: number; fyMn: number }) => number) => [...rows, v.notOnMap!].reduce((a, r) => a + f(r), 0);
+      expect(add((r) => r.sites)).toBe(4);
+      expect(add((r) => r.sites)).toBe(v.total.sites);
+      expect(add((r) => r.contractMn)).toBeCloseTo((31000 + 326094 + 5000 + 62000) / 1e6, 6);
+      expect(add((r) => r.contractMn)).toBeCloseTo(v.total.contractMn, 6);
+      expect(add((r) => r.fyMn)).toBeCloseTo(fyAll / 1e6, 6);
+      expect(add((r) => r.fyMn)).toBeCloseTo(v.total.fyMn, 6);
+    });
+    it("is null when every site is on the map", () => {
+      expect(oohView(base([dhaka, mym])).notOnMap).toBeNull();
+      expect(oohView(base([])).notOnMap).toBeNull();
+    });
+    it("without any cost in the FY the share is a dash", () => {
+      expect(oohView(base([site({ id: "z" })])).notOnMap).toEqual({ sites: 1, live: 0, contractMn: 0, fyMn: 0, share: DASH });
+    });
+    it("follows the Business filter like every other row", () => {
+      const salt = oohView(base([dhaka, mym, site({ id: "q", brand: "ACI Pure Salt", cost: 100 })], { business: { slug: "salt", name: "Salt" } }));
+      expect(salt.notOnMap).toEqual({ sites: 1, live: 0, contractMn: 0.0001, fyMn: 0, share: DASH });
+    });
+  });
+
+  describe("Task 1 gaps", () => {
+    it("hasPin: a site with a pin is on the map and a site missing either coordinate is not", () => {
+      const v = oohView(base([
+        site({ id: "p", ...DHAKA }),
+        site({ id: "half", lat: 23.79, lng: null }),
+        site({ id: "none" }),
+      ]));
+      expect(v.sites.find((s) => s.id === "p")!.pin).toEqual({ lat: 23.79, lng: 90.41 });
+      expect(v.sites.find((s) => s.id === "half")!.pin).toBeNull();
+      expect(v.sites.find((s) => s.id === "none")!.pin).toBeNull();
+      expect(v.pins.map((x) => x.id)).toEqual(["p"]);
+      expect(v.noPin.count).toBe(2);
+    });
+    it("city passes through to the site row", () => {
+      const v = oohView(base([site({ id: "c1", city: "Sylhet", ...DHAKA })]));
+      expect(v.sites[0].city).toBe("Sylhet");
+    });
+    it("a leap-day contract: 2028-02-28 to 2028-03-02 is 4 days, 2 in Feb'28 (28 and 29) and 2 in Mar'28", () => {
+      // 400,000 / 4 days = 100,000 a day; Feb'28 = 200,000, Mar'28 = 200,000; all inside FY 2027-28.
+      const leap = site({ id: "l", brand: "ACI Pure Salt", start: "2028-02-28", end: "2028-03-02", cost: 400000, ...DHAKA });
+      const v = oohView(base([leap], { params: { fy: 2027, metric: "sites" }, today: "2028-02-29" }));
+      expect(v.fyStart).toBe(2027);
+      const col = (label: string) => v.costByMonth.columns.find((c) => c.label === label)!;
+      expect(col("Feb'28").total).toBeCloseTo(0.2, 6);
+      expect(col("Mar'28").total).toBeCloseTo(0.2, 6);
+      expect(v.total.fyMn).toBeCloseTo(0.4, 6);
+      expect(v.sites[0].live).toBe(true); // 2028-02-29 is inside the period
+      expect(v.sites[0].fyText).toBe("4,00,000");
+    });
+    it("zero or negative cost is not spread: no per-month figure, no FY share, no month column value", () => {
+      const zero = site({ id: "z", ...dec, cost: 0, ...DHAKA });
+      const neg = site({ id: "g", ...dec, cost: -1000, ...DHAKA });
+      const v = oohView(base([zero, neg]));
+      for (const id of ["z", "g"]) {
+        const r = v.sites.find((s) => s.id === id)!;
+        expect([r.perMonthText, r.fyText]).toEqual(["", ""]);
+      }
+      expect(v.total.fyMn).toBe(0);
+      expect(v.costByMonth.empty).toBe(true);
+      expect(v.costByMonth.unspread).toBe("");
+    });
+  });
+
+  describe("credit note", () => {
+    const row = (b: string, m: number[]): FyRow => ({ biz: "Salt", b, med: "OOH", m: [...m, ...Array(12 - m.length).fill(0)], py: 0 });
+    const s1 = site({ id: "s", brand: "ACI Pure Salt", ...DHAKA });
+    const withRows = (rows: FyRow[]) => oohView(base([s1], { fy: { rows, fyStart: 2026 } })).spend!;
+
+    it("bars keep only lines above 0; hand-made negative lines are counted in the note", () => {
+      // Brand A +2.00 (1.5 + 0.5); Brand B -0.75 (-1 + 0.25); Brand C -0.5 (-0.5 + 0). Credits: 0.75 + 0.5 = 1.25.
+      const sp = withRows([row("Brand A", [1.5, 0.5]), row("Brand B", [-1, 0.25]), row("Brand C", [-0.5, 0])]);
+      expect(sp.bars.map((b) => b.name)).toEqual(["Brand A"]);
+      expect(sp.creditNote).toBe("Includes credits of 1.25 Mn not shown as bars.");
+    });
+    it("no note when no line is negative", () => {
+      expect(withRows([row("Brand A", [1, 1])]).creditNote).toBe("");
+    });
+    it("a line that nets to exactly 0 is neither a bar nor a credit", () => {
+      const sp = withRows([row("Brand A", [1, 1]), row("Brand Z", [0.5, -0.5])]);
+      expect(sp.bars.map((b) => b.name)).toEqual(["Brand A"]);
+      expect(sp.creditNote).toBe("");
+    });
+  });
+});
+
 describe.skipIf(!hasClientFiles)("oohView on his master sheet and FY report", () => {
   // His 40 sites from the answer key (= the master sheet, see readers/ooh-sites.test.ts), and his FY report.
   const key = Object.values(answerKey<Record<string, Record<string, unknown>>>("sites.json"));

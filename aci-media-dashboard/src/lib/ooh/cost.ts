@@ -1,4 +1,4 @@
-import { fyMonths } from "@/lib/fy";
+import { fyMonths, fyStartOfDate } from "@/lib/fy";
 import { isIsoDate } from "@/lib/month";
 import type { OohSite } from "./site";
 
@@ -47,8 +47,7 @@ export function isLive(s: Pick<OohSite, "start" | "end">, today: string): boolea
 
 export function fyStartsOf(s: Pick<OohSite, "start" | "end">): number[] {
   if (!validPeriod(s)) return [];
-  const fyOf = (d: string) => { const [y, m] = d.split("-").map(Number); return m >= 7 ? y : y - 1; };
   const out: number[] = [];
-  for (let f = fyOf(s.start); f <= fyOf(s.end); f++) out.push(f);
+  for (let f = fyStartOfDate(s.start); f <= fyStartOfDate(s.end); f++) out.push(f);
   return out;
 }

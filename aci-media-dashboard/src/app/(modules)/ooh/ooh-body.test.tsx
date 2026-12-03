@@ -194,8 +194,18 @@ describe("OohBody map card", () => {
       ["Dhaka", "1", "1", two(0.031), two(TOI_FY), `${Math.round((TOI_FY / TOTAL_FY) * 100)}%`, "Savlon Soap"],
       ["Mymensingh", "1", "1", two(0.326094), two(SALT_FY), `${Math.round((SALT_FY / TOTAL_FY) * 100)}%`, "ACI Pure Salt"],
       ...["Barishal", "Chattogram", "Khulna", "Rajshahi", "Rangpur", "Sylhet"].map((n) => [n, ...z]),
+      ["Not on map", "1", "–", "0.01", "–", "–", ""],
       ["Total", "3", "2", two(0.362094), two(TOTAL_FY), "100%", ""],
     ]);
+  });
+
+  it("Not on map is a plain row before Total: no division button, and no row when every site is on the map", () => {
+    const table = block(card, "ooh-division-table")!;
+    const row = rowsOf(table).find((r) => cells(r)[0] === "Not on map")!;
+    expect(row).not.toContain("<button");
+    expect(row).not.toContain("aria-pressed");
+    expect(table.indexOf(row)).toBeLessThan(table.indexOf(rowsOf(table).find((r) => cells(r)[0] === "Total")!));
+    expect(rowsOf(block(render(view({}, [A, B])), "ooh-division-table")!).map((r) => cells(r)[0])).not.toContain("Not on map");
   });
 
   it("explains contract versus FY and names the site with no pin", () => {
@@ -280,6 +290,15 @@ describe("OohBody FY spend cards", () => {
     expect(bars.match(/data-testid="ooh-bar"/g)).toHaveLength(4);
     expect(srOnly(bars)[0]).toBe("ACI Pure Salt: 3.00, FY 2025-26: 3.00 Mn");
     expect(text(bars)).toContain("FY 2025-26: 1.00 Mn"); // Savlon Soap's last year
+  });
+
+  it("says under the bars how much credit they leave out, and says nothing without a credit", () => {
+    // Brand Credit nets to -0.75 (-1 + 0.25), so it is no bar; the note shows its size.
+    const html = render(view({ fy: { rows: [...FY_ROWS, row("Salt", "Brand Credit", "OOH", [-1, 0.25])], fyStart: 2026 } }));
+    const bars = block(html, "ooh-bars")!;
+    expect(bars.match(/data-testid="ooh-bar"/g)).toHaveLength(4);
+    expect(text(bars)).toContain("Includes credits of 0.75 Mn not shown as bars.");
+    expect(text(block(render(view({ fy: { rows: FY_ROWS, fyStart: 2026 } })), "ooh-bars")!)).not.toContain("credits");
   });
 
   it("with the report but no OOH spend for this business, both cards say so", () => {

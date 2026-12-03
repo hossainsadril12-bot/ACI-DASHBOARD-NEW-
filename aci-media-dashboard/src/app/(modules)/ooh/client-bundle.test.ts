@@ -90,6 +90,31 @@ describe("2.3 client components and server modules", () => {
   });
 });
 
+// The FY spend builder pulls the FY readers into the bundle; the Mn formatters the OOH files need live in the light
+// @/lib/pages/mn-format. No OOH .tsx file (server body included) may value-import @/lib/pages/fy-spend.
+const fySpendImports = (src: string) => [...src.matchAll(/(?:import|export)\s+([^;]*?)\s+from\s+["']@\/lib\/pages\/fy-spend["']/g)].map((m) => m[1]);
+
+describe("2.3 files and the FY spend builder", () => {
+  const ADMIN = path.join(DIR, "admin");
+  const tsx = [DIR, ADMIN].flatMap((d) => fs.readdirSync(d).filter((f) => /\.tsx$/.test(f) && !/\.test\.tsx$/.test(f)).map((f) => path.join(d, f)));
+
+  it("checks every component, including the server body and the admin folder", () => {
+    const names = tsx.map((f) => path.relative(DIR, f).replace(/\\/g, "/"));
+    expect(names).toEqual(expect.arrayContaining(["division-table.tsx", "ooh-body.tsx", "map-tooltip.tsx", "admin/toolbar.tsx"]));
+  });
+
+  it("the rule catches a value import or re-export from fy-spend and lets a type through", () => {
+    expect(fySpendImports('import { mnText } from "@/lib/pages/fy-spend";').filter(bringsValue)).toHaveLength(1);
+    expect(fySpendImports('import { type FyLine, formatMn } from "@/lib/pages/fy-spend";').filter(bringsValue)).toHaveLength(1);
+    expect(fySpendImports('import type { FyLine } from "@/lib/pages/fy-spend";').filter(bringsValue)).toHaveLength(0);
+    expect(fySpendImports('import { mnText } from "@/lib/pages/mn-format";')).toHaveLength(0);
+  });
+
+  it("no OOH .tsx file value-imports @/lib/pages/fy-spend", () => {
+    for (const f of tsx) expect(fySpendImports(fs.readFileSync(f, "utf8")).filter(bringsValue), f).toEqual([]);
+  });
+});
+
 const SRC = path.resolve(DIR, "../../..");
 /** Every import or re-export that brings in a value: its module specifier. */
 function valueSpecifiers(src: string): string[] {
