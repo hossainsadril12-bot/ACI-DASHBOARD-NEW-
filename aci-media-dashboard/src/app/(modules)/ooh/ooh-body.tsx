@@ -6,8 +6,6 @@ import { mnText } from "@/lib/pages/fy-spend";
 import { NONE, OTHER, type OohView } from "@/lib/pages/ooh";
 import { cn } from "@/lib/utils";
 import { BarsChart } from "../digital-performance/digital-charts";
-import { OohAdminProvider, type OohAdminData } from "./admin/admin-context";
-import { OohAdminDialogs } from "./admin/admin-dialogs";
 import { FyPicker } from "./ooh-controls";
 import { OohMapCard } from "./ooh-map";
 import { OohSitesProvider } from "./ooh-sites-context";
@@ -15,8 +13,8 @@ import { SitesTable } from "./sites-table";
 
 // The 2.3 body: five KPI cards, the division map, billboard cost by month, all sites, and the two FY-report cards.
 // Only maps oohView to markup; every figure and text comes from the builder. Names from his files are React text.
-// The admin also gets the editing controls (toolbar, + Photo, Edit) and their dialogs; a viewer gets none of them, and
-// the stored sites and brand lookup in `edit` are sent only for the admin.
+// The admin's editing controls (toolbar, + Photo, Edit) read the page's one admin provider (page.tsx), which also holds
+// the dialogs; a viewer's page has no provider value, so none of them render.
 
 /** Series colours by index, cycling; "No business" and "Other brands" are gray (gray-400 alone is under 3:1 on white,
  *  so it gets a gray-500 edge, as Home's "Other"; amber-500 likewise). */
@@ -160,24 +158,18 @@ function Spend({ view }: { view: OohView }) {
   );
 }
 
-/** Used when the admin flag comes without editing data (tests). A viewer gets no provider value at all. */
-const NO_EDIT_DATA: OohAdminData = { baseVersionId: null, businesses: [], brandBusiness: [], sites: [] };
-
-export function OohBody({ view, admin, edit }: { view: OohView; admin: boolean; edit?: OohAdminData }) {
+export function OohBody({ view }: { view: OohView }) {
   return (
-    <OohAdminProvider data={admin ? (edit ?? NO_EDIT_DATA) : null}>
-      <div className="space-y-6">
-        <Kpis view={view} />
-        <OohSitesProvider sites={view.sites}>
-          <div className="space-y-6">
-            <OohMapCard view={view} />
-            <CostByMonth view={view} />
-            {view.sites.length > 0 && <AllSites view={view} />}
-            <Spend view={view} />
-          </div>
-        </OohSitesProvider>
-      </div>
-      <OohAdminDialogs />
-    </OohAdminProvider>
+    <div className="space-y-6">
+      <Kpis view={view} />
+      <OohSitesProvider sites={view.sites}>
+        <div className="space-y-6">
+          <OohMapCard view={view} />
+          <CostByMonth view={view} />
+          {view.sites.length > 0 && <AllSites view={view} />}
+          <Spend view={view} />
+        </div>
+      </OohSitesProvider>
+    </div>
   );
 }

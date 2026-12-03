@@ -5,6 +5,7 @@ import { UnitValue } from "@/components/data/stat-card";
 import type { FyRow } from "@/lib/ingest/readers/fy";
 import type { OohSite } from "@/lib/ooh/site";
 import { oohView, type OohInput } from "@/lib/pages/ooh";
+import { OohAdminProvider, type OohAdminData } from "./admin/admin-context";
 import { OohBody } from "./ooh-body";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -42,7 +43,10 @@ const FY_ROWS: FyRow[] = [
   row("Salt", "ACI Pure Salt", "TV", [6, 6]),
 ];
 
-const render = (v = view(), admin = false) => renderToStaticMarkup(<OohBody view={v} admin={admin} />);
+/** The page holds the one admin provider (shared by the empty page and this body), so the body takes its admin state from it. */
+const ADMIN_DATA: OohAdminData = { baseVersionId: 1, businesses: [], brandBusiness: [], sites: [] };
+const render = (v = view(), admin = false) =>
+  renderToStaticMarkup(<OohAdminProvider data={admin ? ADMIN_DATA : null}><OohBody view={v} /></OohAdminProvider>);
 const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 const block = (html: string, id: string) => {
   const m = html.match(new RegExp(`<(\\w+)[^>]*data-testid="${id}"[^>]*>`));

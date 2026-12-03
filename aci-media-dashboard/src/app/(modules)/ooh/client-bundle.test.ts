@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -70,8 +71,11 @@ describe("2.3 client components and server modules", () => {
   });
 
   it("the walk follows imports through other files and stops at use server", () => {
-    const tmp = fs.mkdtempSync(path.join(SRC, "lib", ".bundle-walk-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bundle-walk-"));
     try {
+      // The fixture never lands in the working tree: it lives in the system temp folder.
+      expect(path.dirname(tmp)).toBe(os.tmpdir());
+      expect(path.relative(path.resolve(SRC, ".."), tmp)).toMatch(/^(\.\.|[A-Za-z]:)/);
       const write = (name: string, body: string) => { fs.writeFileSync(path.join(tmp, name), body); return path.join(tmp, name); };
       write("leaf.ts", 'import { STALE_MESSAGE } from "@/store/datasets";\nexport const x = STALE_MESSAGE;\n');
       write("typed.ts", 'import type { Store } from "@/store/client";\nexport type S = Store;\n');

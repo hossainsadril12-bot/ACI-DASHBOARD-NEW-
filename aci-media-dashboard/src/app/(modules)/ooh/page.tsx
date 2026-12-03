@@ -60,26 +60,29 @@ async function Ooh({ searchParams }: { searchParams: Search }) {
     brandBusiness: brandBusinessPairs(catalog),
     sites: sites?.data ?? [],
   } : undefined;
-  if (!sites) {
-    if (!edit) {
-      return (<><Header /><NoDataYet fileName="Billboard master sheet" card={null} admin={false} note="Not uploaded yet. The master sheet upload is coming to this page." /></>);
-    }
-    // The admin's empty page: the same Upload master sheet dialog (no version yet), or one site by hand.
-    return (
-      <>
-        <Header />
-        <OohAdminProvider data={edit}>
-          <EmptyState icon={FileSpreadsheet} title="No data yet" message="This page needs the Billboard master sheet file.">
-            <OohAdminToolbar empty />
-          </EmptyState>
-          <OohAdminDialogs />
-        </OohAdminProvider>
-      </>
-    );
+  if (!sites && !edit) {
+    return (<><Header /><NoDataYet fileName="Billboard master sheet" card={null} admin={false} note="Not uploaded yet. The master sheet upload is coming to this page." /></>);
   }
-  const view = oohView({
-    sites: sites.data, catalog, business: choice, fy: fy ? { rows: fy.data, fyStart: fyStartOf(fy, new Date()) } : null,
-    params: parseOohParams(sp), today: todayDhaka(),
-  });
-  return (<><Header /><OohBody view={view} admin={admin} edit={edit} /></>);
+  // The admin's empty page offers the same Upload master sheet dialog (no version yet), or one site by hand.
+  const body = !sites ? (
+    <EmptyState icon={FileSpreadsheet} title="No data yet" message="This page needs the Billboard master sheet file.">
+      <OohAdminToolbar empty />
+    </EmptyState>
+  ) : (
+    <OohBody view={oohView({
+      sites: sites.data, catalog, business: choice, fy: fy ? { rows: fy.data, fyStart: fyStartOf(fy, new Date()) } : null,
+      params: parseOohParams(sp), today: todayDhaka(),
+    })} />
+  );
+  // One admin provider and one dialog slot, in the same place whether the page is empty or full: the refresh after the
+  // first Add swaps the body but keeps the open dialog, so Add still turns into Edit for the new site.
+  return (
+    <>
+      <Header />
+      <OohAdminProvider data={edit ?? null}>
+        {body}
+        <OohAdminDialogs />
+      </OohAdminProvider>
+    </>
+  );
 }
