@@ -1,6 +1,6 @@
 import type { BillingData } from "@/lib/ingest/readers/billing";
 import { monthLabel } from "@/lib/ingest/cells";
-import { fyMonthLabels, fyMonths, fyName } from "@/lib/fy";
+import { fyMonthLabels, fyMonths, fyName, fyStartOfDate } from "@/lib/fy";
 import { normName } from "@/lib/names-normal";
 import {
   matchesSearch, parseFlag, parseFy, parseSearch, plural, query, resolveFy, str, type FyChoice, type SearchParams,
@@ -70,7 +70,7 @@ export function billingHref(path: "/billing/overview" | "/billing/vendors", p: {
 // ---- FY ------------------------------------------------------------------------------------------------------------
 
 /** The start year of the FY (July to June) a "YYYY-MM" month falls in. */
-export const fyOfMonth = (m: string): number => (Number(m.slice(5, 7)) >= 7 ? Number(m.slice(0, 4)) : Number(m.slice(0, 4)) - 1);
+export const fyOfMonth = (m: string): number => fyStartOfDate(m);
 const monthOf = (l: Line): string | null => (typeof l[BL.MONTH] === "string" && l[BL.MONTH] ? (l[BL.MONTH] as string) : null);
 
 /** Every FY the lines have a month in, newest first. */

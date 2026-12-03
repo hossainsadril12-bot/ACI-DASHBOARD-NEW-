@@ -344,7 +344,9 @@ function spend(input: OohInput, fy: NonNullable<OohInput["fy"]>): { kpis: OohKpi
 
   // "Jul–Oct'26"; one month reported shows just its label; none says so.
   const months = !all.reported ? "No months reported yet" : all.reported === 1 ? all.lastReportedLabel! : `Jul–${all.lastReportedLabel}`;
-  const creditNote = credits ? `Includes credits of ${mnText(-credits)} Mn not shown as bars.` : "";
+  // Judged on the text shown, so a credit that rounds to 0.00 Mn gets no note.
+  const creditText = mnText(-credits);
+  const creditNote = creditText === mnText(0) ? "" : `Includes credits of ${creditText} Mn not shown as bars.`;
   const kpis: OohKpi[] = [
     { id: "spend", label: "OOH spend to date", value: mnText(toDate), unit: "BDT Mn", note: `${months} · FY media spend report` },
     {

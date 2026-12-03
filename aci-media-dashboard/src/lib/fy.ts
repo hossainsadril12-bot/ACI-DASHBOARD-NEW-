@@ -6,7 +6,7 @@ import { monthLabel, pad2 } from "./ingest/cells";
 export const dhakaDate = (now: Date): string =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 
-/** The start year of the FY a "YYYY-MM-DD" date falls in: Jul to Dec belong to that year's FY, Jan to Jun to the one before. */
+/** The start year of the FY a "YYYY-MM-DD" date (or a "YYYY-MM" month) falls in: Jul to Dec belong to that year's FY, Jan to Jun to the one before. */
 export function fyStartOfDate(date: string): number {
   const [y, m] = date.split("-").map(Number);
   return m >= 7 ? y : y - 1;

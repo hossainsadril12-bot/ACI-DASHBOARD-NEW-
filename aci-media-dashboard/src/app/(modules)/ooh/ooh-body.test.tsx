@@ -301,6 +301,14 @@ describe("OohBody FY spend cards", () => {
     expect(text(block(render(view({ fy: { rows: FY_ROWS, fyStart: 2026 } })), "ooh-bars")!)).not.toContain("credits");
   });
 
+  it("when every OOH line is a credit, the bars card has no bars but still says how much credit there is", () => {
+    const rows = [...FY_ROWS.filter((r) => r.med !== "OOH"), row("Salt", "Brand Credit", "OOH", [-1, 0.25])];
+    const bars = block(render(view({ fy: { rows, fyStart: 2026 } })), "ooh-bars")!;
+    expect(bars).not.toContain('data-testid="ooh-bar"');
+    expect(text(bars)).toContain("No OOH spend for this business in FY 2026-27 so far.");
+    expect(text(bars)).toContain("Includes credits of 0.75 Mn not shown as bars.");
+  });
+
   it("with the report but no OOH spend for this business, both cards say so", () => {
     const rows = FY_ROWS.filter((r) => r.biz === "Toiletries" || r.med === "TV");
     const html = render(view({ fy: { rows, fyStart: 2026 }, business: { slug: "salt", name: "Salt" } }));

@@ -150,6 +150,7 @@ function Spend({ view }: { view: OohView }) {
             </CardHeader>
             <CardContent>
               <p className="py-10 text-center text-sm text-muted-foreground">{message}</p>
+              {spend?.creditNote && <p data-testid="ooh-bars-note" className="mt-3 text-xs leading-relaxed text-muted-foreground">{spend.creditNote}</p>}
             </CardContent>
           </Card>
         )}

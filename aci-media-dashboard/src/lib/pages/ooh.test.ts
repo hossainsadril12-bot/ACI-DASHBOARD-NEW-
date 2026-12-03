@@ -342,9 +342,20 @@ describe("oohView carry-overs (hand-made)", () => {
       expect(withRows([row("Brand A", [1, 1])]).creditNote).toBe("");
     });
     it("a line that nets to exactly 0 is neither a bar nor a credit", () => {
-      const sp = withRows([row("Brand A", [1, 1]), row("Brand Z", [0.5, -0.5])]);
+      // Last year's figure keeps the line in the FY report's OOH lines, so it reaches the bars and credits here.
+      const sp = withRows([row("Brand A", [1, 1]), { ...row("Brand Z", [0.5, -0.5]), py: 2 }]);
       expect(sp.bars.map((b) => b.name)).toEqual(["Brand A"]);
       expect(sp.creditNote).toBe("");
+    });
+    it("a credit that rounds to 0.00 Mn has no note", () => {
+      expect(withRows([row("Brand A", [1, 1]), row("Brand Y", [-0.004])]).creditNote).toBe("");
+      // Positive control: 0.005 rounds to 0.01.
+      expect(withRows([row("Brand A", [1, 1]), row("Brand Y", [-0.005])]).creditNote).toBe("Includes credits of 0.01 Mn not shown as bars.");
+    });
+    it("when every line is a credit there are no bars, and the note still says how much", () => {
+      const sp = withRows([row("Brand B", [-1, 0.25]), row("Brand C", [-0.5])]);
+      expect(sp.bars).toEqual([]);
+      expect(sp.creditNote).toBe("Includes credits of 1.25 Mn not shown as bars.");
     });
   });
 });

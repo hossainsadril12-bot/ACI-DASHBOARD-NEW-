@@ -65,7 +65,7 @@ describe("2.3 client components and server modules", () => {
 
   // Followed through every file they reach: a client file importing a lib module that imports the store pulls the store in
   // all the same. Type-only imports are erased; a "use server" module (../actions) is sent as a reference, so it stops there.
-  it("nothing a client file reaches, through relative or @/ imports, is under src/server or src/store", () => {
+  it("nothing a client file reaches, through relative or @/ imports, is under src/server or src/store, or is the FY spend builder", () => {
     const offenders = reachedServerFiles(clientFiles);
     expect(offenders).toEqual([]);
   });
@@ -84,6 +84,13 @@ describe("2.3 client components and server modules", () => {
       const clean = write("b.tsx", 'import type { S } from "./typed";\nimport { a } from "./action";\nexport const z = a;\n');
       expect(reachedServerFiles([viaLeaf]).map((p) => p.replace(/\\/g, "/"))).toEqual(["src/store/datasets.ts"]);
       expect(reachedServerFiles([clean])).toEqual([]);
+      // The FY spend builder (and the readers it pulls in) is refused too, reached through another file.
+      write("mid.ts", 'import { formatMn } from "@/lib/pages/fy-spend";\nexport const f = formatMn;\n');
+      const viaMid = write("c.tsx", 'import { f } from "./mid";\nexport const g = f;\n');
+      expect(reachedServerFiles([viaMid])).toEqual(["src/lib/pages/fy-spend.ts"]);
+      // Positive control: the light formatter is fine.
+      const light = write("d.tsx", 'import { formatMn } from "@/lib/pages/mn-format";\nexport const h = formatMn;\n');
+      expect(reachedServerFiles([light])).toEqual([]);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
@@ -137,7 +144,9 @@ function resolveSpecifier(from: string, spec: string): string | null {
   }
   return null;
 }
-/** The files under src/server or src/store reached from `start`, relative to the repo root. */
+/** Files outside src/server and src/store that no client file may reach: the FY spend builder pulls in the FY readers. */
+const REFUSED = new Set(["lib/pages/fy-spend.ts"]);
+/** The files under src/server or src/store, or in REFUSED, reached from `start`, relative to the repo root. */
 function reachedServerFiles(start: string[]): string[] {
   const seen = new Set<string>();
   const queue = [...start];
@@ -147,7 +156,7 @@ function reachedServerFiles(start: string[]): string[] {
     if (seen.has(file)) continue;
     seen.add(file);
     const rel = path.relative(SRC, file).replace(/\\/g, "/");
-    if (rel.startsWith("server/") || rel.startsWith("store/")) { bad.add(`src/${rel}`); continue; }
+    if (rel.startsWith("server/") || rel.startsWith("store/") || REFUSED.has(rel)) { bad.add(`src/${rel}`); continue; }
     if (!/\.tsx?$/.test(file)) continue;
     const src = fs.readFileSync(file, "utf8");
     if (!start.includes(file) && /^\s*["']use server["']/.test(src)) continue;
