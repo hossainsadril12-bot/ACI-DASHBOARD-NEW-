@@ -9,16 +9,19 @@ import type { AtlCategory } from "@/lib/ingest/readers/atl";
 import type { DigitalData } from "@/lib/ingest/readers/digital";
 import type { FyRow } from "@/lib/ingest/readers/fy";
 import { fyStartOf } from "@/lib/manual/rules";
+import { todayDhaka } from "@/lib/month";
+import { OOH_SITES_KEY, type OohSite } from "@/lib/ooh/site";
 import type { AtlSource } from "@/lib/pages/atl";
 import { digitalSources } from "@/lib/pages/digital";
 import { homeView } from "@/lib/pages/home";
+import { oohSnapshot } from "@/lib/pages/home-ooh";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData, listActiveVersions } from "@/store/datasets";
 import { getUsdRate } from "@/store/settings";
 import { HomeBody } from "./home-body";
 
-// 1 Home: the FY spend at a glance (from 3.2), the first ATL category (from 2.1) and the latest Digital month (from 2.2),
+// 1 Home: the FY spend at a glance (from 3.2), the first ATL category (from 2.1), the latest Digital month (from 2.2) and the OOH snapshot (from 2.3),
 // all under the Business filter. Read-only; viewers and the admin see the same page. Every figure comes from homeView.
 
 export const metadata: Metadata = { title: "Home" };
@@ -47,8 +50,8 @@ function Header({ subtitle }: { subtitle: string }) {
 async function Home() {
   await connection();
   const store = await getStore();
-  const [fy, versions, catalog, choice, admin, rate] = await Promise.all([
-    getActiveData<FyRow[]>(store, "fy"), listActiveVersions(store), getCatalog(store), getBusinessChoice(), isAdmin(), getUsdRate(store),
+  const [fy, versions, catalog, choice, admin, rate, oohSites] = await Promise.all([
+    getActiveData<FyRow[]>(store, "fy"), listActiveVersions(store), getCatalog(store), getBusinessChoice(), isAdmin(), getUsdRate(store), getActiveData<OohSite[]>(store, OOH_SITES_KEY),
   ]);
 
   // ATL and Digital load as 2.1 and 2.4 load them.
@@ -70,10 +73,12 @@ async function Home() {
     rate,
   });
 
+  const ooh = oohSnapshot({ sites: oohSites?.data ?? null, catalog, business: choice, today: todayDhaka() });
+
   return (
     <>
       <Header subtitle={view.subline} />
-      <HomeBody view={view} admin={admin} business={choice?.name ?? null} />
+      <HomeBody view={view} ooh={ooh} admin={admin} business={choice?.name ?? null} />
     </>
   );
 }
