@@ -7,6 +7,8 @@ import type { OohSite } from "@/lib/ooh/site";
 import { oohView, type OohInput } from "@/lib/pages/ooh";
 import { OohBody } from "./ooh-body";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("./actions", () => ({ saveOohSiteAction: vi.fn() }));
 vi.mock("next/link", () => ({
   default: ({ href, prefetch, children, ...p }: { href: string; prefetch?: boolean; children?: ReactNode }) =>
     <a href={href} data-prefetch={String(prefetch)} {...p}>{children}</a>,
@@ -286,12 +288,28 @@ describe("OohBody FY spend cards", () => {
 });
 
 describe("OohBody for viewers and the admin", () => {
-  it("renders the same page either way: no edit controls in this slice", () => {
-    const v = view({ fy: { rows: FY_ROWS, fyStart: 2026 } });
-    expect(render(v, true)).toBe(render(v, false));
+  const v = view({ fy: { rows: FY_ROWS, fyStart: 2026 } });
+
+  it("a viewer sees no editing control anywhere", () => {
+    const html = render(v, false);
     // Buttons only zoom the map, show a site or open its pop-up; nothing edits.
-    expect(render(v, true)).not.toMatch(/<form|<input/);
-    expect(text(render(v, true))).not.toMatch(/\b(Edit|Delete|Upload|Add billboard)\b/);
+    expect(html).not.toMatch(/<form|<input|<textarea/);
+    expect(text(html)).not.toMatch(/\b(Edit|Delete|Upload|Paste|Add billboard)\b|\+ Photo/);
+    expect(html).not.toContain('aria-label="Edit billboard sites"');
+  });
+
+  it("the admin gets the toolbar on the map card, + Photo for a site with no photo, and Edit on every row", () => {
+    const html = render(v, true);
+    const bar = block(html, "ooh-admin-toolbar")!;
+    expect(bar).not.toBeNull();
+    expect(block(html, "ooh-map")).toContain('data-testid="ooh-admin-toolbar"');
+    expect(text(bar)).toBe("Upload master sheetPaste from ExcelAdd billboard");
+    const table = block(html, "ooh-sites-table")!;
+    expect(table.match(/>\+ Photo</g)).toHaveLength(3);
+    for (const loc of ["Trishal", "Gulshan", "No pin"]) expect(table).toMatch(new RegExp(`<button[^>]*aria-label="Edit ${loc}"`));
+    // The Edit column's hidden label is absolute: its cell must hold it, or it escapes the table's scroll box and a
+    // phone page scrolls sideways (seen at 375 px).
+    expect(table).toMatch(/<th[^>]*class="[^"]*\brelative\b[^"]*"[^>]*><span class="sr-only">Edit<\/span><\/th>/);
   });
   it("the two FY pickers are separate navigation landmarks", () => {
     const html = render();

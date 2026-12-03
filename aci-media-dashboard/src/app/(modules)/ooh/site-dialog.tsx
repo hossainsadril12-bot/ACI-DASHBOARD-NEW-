@@ -1,14 +1,16 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { OohSiteView } from "@/lib/pages/ooh";
 import { DASH } from "@/lib/pages/ooh-texts";
 import { cn } from "@/lib/utils";
+import { useOohAdmin } from "./admin/admin-context";
 import { DivisionPill, LivePill, orDash } from "./ooh-pills";
 
 // The site pop-up: the photo viewer and every field of one billboard site, read-only. Esc or Close shuts it.
-// Photos are served by slice B at /api/ooh/photos/<id>; in this slice no site has one yet.
+// Photos are served at /api/ooh/photos/<id>. The admin also gets Edit, which swaps this pop-up for the edit form.
 
 export const photoUrl = (id: string) => `/api/ooh/photos/${encodeURIComponent(id)}`;
 
@@ -20,7 +22,7 @@ export function SiteDialog({ site, onClose }: { site: OohSiteView | null; onClos
   return (
     <Dialog open={site !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent showCloseButton={false} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
-        {shown && <Body key={shown.id} site={shown} />}
+        {shown && <Body key={shown.id} site={shown} onClose={onClose} />}
       </DialogContent>
     </Dialog>
   );
@@ -28,7 +30,8 @@ export function SiteDialog({ site, onClose }: { site: OohSiteView | null; onClos
 
 const NUMERIC = new Set(["Start", "End", "Cost (BDT)", "Latitude", "Longitude"]);
 
-function Body({ site }: { site: OohSiteView }) {
+function Body({ site, onClose }: { site: OohSiteView; onClose(): void }) {
+  const admin = useOohAdmin();
   const fields: [string, ReactNode][] = [
     ["Brand", orDash(site.brand)],
     ["Location", orDash(site.location)],
@@ -62,7 +65,11 @@ function Body({ site }: { site: OohSiteView }) {
           </div>
         ))}
       </dl>
-      <DialogFooter showCloseButton />
+      <DialogFooter showCloseButton>
+        {admin && (
+          <Button type="button" variant="outline" onClick={() => { onClose(); admin.open({ kind: "edit", siteId: site.id }); }}>Edit</Button>
+        )}
+      </DialogFooter>
     </>
   );
 }

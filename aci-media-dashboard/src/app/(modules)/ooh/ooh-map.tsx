@@ -8,6 +8,7 @@ import { haloOf, textOn } from "@/lib/ooh/text-on";
 import { DIVISION_PATHS, MAP_VIEWBOX, project } from "@/lib/ooh/map-geometry";
 import type { OohView } from "@/lib/pages/ooh";
 import { cn } from "@/lib/utils";
+import { OohAdminToolbar } from "./admin/toolbar";
 import { DivisionTable } from "./division-table";
 import { FyPicker, MetricSwitch } from "./ooh-controls";
 import { useOohSites } from "./ooh-sites-context";
@@ -168,6 +169,10 @@ export function OohMapCard({ view }: { view: OohView }) {
             <MetricSwitch view={view} />
             <FyPicker view={view} />
           </div>
+        </div>
+        {/* Admin only (renders nothing for a viewer). The pin-placing tool joins this toolbar in Task 6. */}
+        <div className="empty:hidden mt-3 border-t border-border pt-3">
+          <OohAdminToolbar />
         </div>
       </CardHeader>
       {/* The map is taller than wide, so its panel letterboxes: halves up to 2xl give the table its seven columns. */}

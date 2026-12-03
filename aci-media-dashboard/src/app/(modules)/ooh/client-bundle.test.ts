@@ -32,3 +32,33 @@ describe("2.3 client components and the page builder", () => {
     for (const f of files) expect(builderImports(fs.readFileSync(path.join(DIR, f), "utf8")).filter(bringsValue), f).toEqual([]);
   });
 });
+
+// The admin dialogs run in the browser: they take only types from the server and the store (MasterPreview, for one).
+// Writes go through the server action (../actions, "use server") or the upload routes, never a server module.
+const serverImports = (src: string) => [...src.matchAll(/import\s+([^;]*?)\s+from\s+["']@\/(?:server|store)\/[^"']+["']/g)].map((m) => m[1]);
+
+describe("2.3 client components and server modules", () => {
+  const ADMIN = path.join(DIR, "admin");
+  const clientFiles = [
+    ...fs.readdirSync(DIR).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !SERVER.has(f) && f !== "actions.ts").map((f) => path.join(DIR, f)),
+    ...fs.readdirSync(ADMIN).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f)).map((f) => path.join(ADMIN, f)),
+  ];
+
+  it("checks the admin folder and the photo shrinker", () => {
+    const names = clientFiles.map((f) => path.relative(DIR, f).replace(/\\/g, "/"));
+    expect(names).toEqual(expect.arrayContaining(["photo-shrink.ts", "admin/admin-context.tsx", "admin/master-dialog.tsx", "admin/paste-dialog.tsx", "admin/site-form-dialog.tsx"]));
+  });
+
+  it("the rule catches a value import from the store", () => {
+    expect(serverImports('import { STALE_MESSAGE } from "@/store/datasets";').filter(bringsValue)).toHaveLength(1);
+    expect(serverImports('import type { MasterPreview } from "@/server/ooh-sites";').filter(bringsValue)).toHaveLength(0);
+  });
+
+  it("every client file imports only types from @/server and @/store, and nothing from the builder", () => {
+    for (const f of clientFiles) {
+      const src = fs.readFileSync(f, "utf8");
+      expect(serverImports(src).filter(bringsValue), f).toEqual([]);
+      expect(builderImports(src).filter(bringsValue), f).toEqual([]);
+    }
+  });
+});
