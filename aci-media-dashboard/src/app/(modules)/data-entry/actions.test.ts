@@ -12,7 +12,7 @@ const { NOT_ADMIN_MESSAGE } = await import("@/auth/admin");
 const { SESSION_COOKIE, createSession } = await import("@/auth/session");
 const { createBusiness, getCatalog } = await import("@/store/catalog");
 const { STALE_MESSAGE, getActiveData, listHistory } = await import("@/store/datasets");
-const { INVALID_INPUT } = await import("@/server/manual-entry");
+const { INVALID_INPUT } = await import("@/lib/messages");
 
 const opened: Store[] = [];
 afterAll(() => { for (const s of opened.splice(0)) s.$client.close(); });

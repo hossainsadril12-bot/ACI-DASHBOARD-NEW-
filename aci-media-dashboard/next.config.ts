@@ -16,6 +16,13 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" },
         ],
       },
+      {
+        // A site photo by id: nothing but the image itself. Every matching entry applies, and for a key both set the
+        // later one wins, so this must come after "/:path*", which still gives the photo its other security headers.
+        // Next sets these before the route handler runs and keeps them over the handler's own.
+        source: "/api/ooh/photos/:id",
+        headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; img-src 'self'" }],
+      },
     ];
   },
   experimental: {

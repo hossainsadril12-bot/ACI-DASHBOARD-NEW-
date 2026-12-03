@@ -1,5 +1,5 @@
 import type { FyRow } from "@/lib/ingest/readers/fy";
-import { fyMonthLabels, fyMonths, fyName } from "@/lib/fy";
+import { fyMonthLabels, fyMonths, fyName, fyStartOfDate } from "@/lib/fy";
 import { formatTaka } from "@/lib/money";
 import { isIsoDate } from "@/lib/month";
 import { brandParts, siteBusiness } from "@/lib/ooh/business";
@@ -8,7 +8,8 @@ import { DIVISIONS, divisionOf, type DivisionName } from "@/lib/ooh/divisions";
 import { normName } from "@/lib/names-normal";
 import { project } from "@/lib/ooh/map-geometry";
 import { hasPin, type OohSite } from "@/lib/ooh/site";
-import { fySpendView, mnText, type FySpendInput } from "@/lib/pages/fy-spend";
+import { fySpendView, type FySpendInput } from "@/lib/pages/fy-spend";
+import { mnText } from "@/lib/pages/mn-format";
 import { DASH, NO_DATES } from "@/lib/pages/ooh-texts";
 import { r6, sum } from "@/lib/pages/numbers";
 import type { Catalog } from "@/store/catalog";
@@ -89,6 +90,8 @@ export type OohView = {
   /** All 8, sorted by the metric (largest first, ties by sites, then name). */
   divisions: OohDivisionRow[];
   total: { sites: number; live: number; contractMn: number; fyMn: number };
+  /** The sites with no usable pin (none, or outside Bangladesh), as one row before Total so the rows add up; null when all are on the map. */
+  notOnMap: { sites: number; live: number; contractMn: number; fyMn: number; share: string } | null;
   /** Footnote part; text "" when count 0. */
   noPin: { count: number; text: string };
   pins: OohPin[];
@@ -115,6 +118,8 @@ export type OohView = {
     series: string[];
     /** OOH brands with FY-to-date spend, largest first. */
     bars: { name: string; value: number; py: number }[];
+    /** "Includes credits of 1.25 Mn not shown as bars.", or "" when no line is negative. */
+    creditNote: string;
   };
 };
 
@@ -139,11 +144,6 @@ function listed(names: string[]): string {
   return `${names.slice(0, LISTED).join(", ")}${more > 0 ? ` +${more} more` : ""}`;
 }
 
-function fyStartOfDay(today: string): number {
-  const [y, m] = today.split("-").map(Number);
-  return m >= 7 ? y : y - 1;
-}
-
 export function oohView(input: OohInput): OohView {
   const { catalog, params, today } = input;
   const placed: Placed[] = input.sites
@@ -151,7 +151,7 @@ export function oohView(input: OohInput): OohView {
     .filter((p) => !input.business || p.biz?.slug === input.business.slug);
   const shown = placed.map((p) => p.s);
 
-  const current = fyStartOfDay(today);
+  const current = fyStartOfDate(today);
   const starts = [...new Set([current, ...shown.flatMap(fyStartsOf)])].sort((a, b) => b - a);
   const fyStart = params.fy !== null && starts.includes(params.fy) ? params.fy : current;
   const fyShort = fyName(fyStart);
@@ -206,6 +206,7 @@ export function oohView(input: OohInput): OohView {
     kpis,
     divisions: divisionRows(placed, fyStart, today, total.fyMn, params.metric),
     total,
+    notOnMap: notOnMapRow(placed, fyStart, today, total.fyMn),
     noPin,
     pins,
     costByMonth: costByMonth(placed, catalog.businesses, fyStart),
@@ -244,6 +245,19 @@ function divisionRows(placed: Placed[], fyStart: number, today: string, totalFy:
   });
   const value = (r: OohDivisionRow) => (metric === "sites" ? r.sites : r.fyMn);
   return rows.sort((a, b) => value(b) - value(a) || b.sites - a.sites || a.name.localeCompare(b.name, "en"));
+}
+
+function notOnMapRow(placed: Placed[], fyStart: number, today: string, totalFy: number): OohView["notOnMap"] {
+  const mine = placed.filter((p) => !p.division).map((p) => p.s);
+  if (!mine.length) return null;
+  const fyMn = mn(sum(mine.map((s) => fyCost(s, fyStart))));
+  return {
+    sites: mine.length,
+    live: mine.filter((s) => isLive(s, today)).length,
+    contractMn: mn(sum(mine.map((s) => s.cost ?? 0))),
+    fyMn,
+    share: totalFy && fyMn ? `${Math.round((fyMn / totalFy) * 100)}%` : DASH,
+  };
 }
 
 function costByMonth(placed: Placed[], businesses: OohInput["catalog"]["businesses"], fyStart: number): OohView["costByMonth"] {
@@ -313,7 +327,10 @@ function spend(input: OohInput, fy: NonNullable<OohInput["fy"]>): { kpis: OohKpi
   const py = card?.py ?? 0;
   const allToDate = all.grandTotal.fytd;
 
-  const lines = ooh.groups.flatMap((g) => g.lines).filter((l) => l.fytd > 0).sort((a, b) => b.fytd - a.fytd);
+  const allLines = ooh.groups.flatMap((g) => g.lines);
+  const lines = allLines.filter((l) => l.fytd > 0).sort((a, b) => b.fytd - a.fytd);
+  // Credits (negative lines) are in the KPI but not in the bars, so the page says how much.
+  const credits = r6(sum(allLines.filter((l) => l.fytd < 0).map((l) => l.fytd)));
   const bars = lines.map((l) => ({ name: l.name, value: l.fytd, py: l.py }));
   const series = [...lines.slice(0, TOP_SPEND).map((l) => l.name), ...(lines.length > TOP_SPEND ? [OTHER] : [])];
   const monthly: OohStack[] = ooh.monthLabels.slice(0, ooh.reported).map((label, i) => {
@@ -327,6 +344,9 @@ function spend(input: OohInput, fy: NonNullable<OohInput["fy"]>): { kpis: OohKpi
 
   // "Jul–Oct'26"; one month reported shows just its label; none says so.
   const months = !all.reported ? "No months reported yet" : all.reported === 1 ? all.lastReportedLabel! : `Jul–${all.lastReportedLabel}`;
+  // Judged on the text shown, so a credit that rounds to 0.00 Mn gets no note.
+  const creditText = mnText(-credits);
+  const creditNote = creditText === mnText(0) ? "" : `Includes credits of ${creditText} Mn not shown as bars.`;
   const kpis: OohKpi[] = [
     { id: "spend", label: "OOH spend to date", value: mnText(toDate), unit: "BDT Mn", note: `${months} · FY media spend report` },
     {
@@ -334,5 +354,5 @@ function spend(input: OohInput, fy: NonNullable<OohInput["fy"]>): { kpis: OohKpi
       note: `FY ${all.lastFyLabel} OOH: ${mnText(py)} Mn`,
     },
   ];
-  return { kpis, view: { fyLabel: `FY ${all.fyLabel}`, lastFyLabel: `FY ${all.lastFyLabel}`, monthly, series, bars } };
+  return { kpis, view: { fyLabel: `FY ${all.fyLabel}`, lastFyLabel: `FY ${all.lastFyLabel}`, monthly, series, bars, creditNote } };
 }

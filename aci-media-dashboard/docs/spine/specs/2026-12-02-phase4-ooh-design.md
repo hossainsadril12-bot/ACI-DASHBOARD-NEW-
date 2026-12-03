@@ -27,7 +27,7 @@ The admin keeps the sites up to date from the OOH page. Home gets an OOH snapsho
    - The brand text is split on "/" (and line breaks).
    - Each part is matched to the admin's Businesses & Brands list, including same-as names.
    - The business of the first matched brand gets the site's whole cost.
-   - In an upload or paste, a brand that matches nothing shows "Not on your list" with Add it, the same as other uploads. The file is not Ready until that is fixed.
+   - In an upload or paste, a brand that matches nothing shows "Not on your list" with Add it, the same as other uploads. Like other uploads, it never blocks Publish: a site whose brands are still unknown counts under "No business" until the brand is added (Sadril, 2 Dec, slice B planning).
    - The Add/Edit form shows the business it found.
    - A site with no matched brand counts under "No business" and is never guessed.
 4. **Three slices, one spec.** A: the read-only OOH page. B: admin editing. C: the Home snapshot plus the Phase 4 walk. Each slice is its own branch: it is built, reviewed, merged into main and pushed to `personal`.
@@ -119,7 +119,7 @@ The page sits at `/ooh` and replaces the being-built page. Its title is "OOH Med
 
 Tracker items: p4-01, p4-02, p4-06, p4-12, and the photo part of p4-05.
 
-Viewers see none of this. Every write checks `requireAdmin()` first, then validates its input with zod, and is refused if the sites changed since the page loaded ("These sites were changed since you opened the page. Reload and try again."). Every write then publishes a new version of `ooh-sites` and calls `revalidatePath`.
+Viewers see none of this. Every write checks `requireAdmin()` first, then validates its input with zod, and is refused if the sites changed since the page loaded ("This data changed after you opened it. Reload to see the latest, then make your change again."). Every write then publishes a new version of `ooh-sites` and calls `revalidatePath`.
 
 - **Upload master sheet** (a button on the map card):
   - A dialog picks the .xlsx and reads it with the existing `readOohSites`.
@@ -151,7 +151,7 @@ Viewers see none of this. Every write checks `requireAdmin()` first, then valida
   - The rules are under Assumed above.
   - The bytes go through an API route that checks the admin first (`/api/ooh/photos`). Photos are served by a public GET route by photo id, with long caching.
   - Removing a photo with × saves a new version without that photo.
-  - Error messages: "Up to 4 photos per site.", "That photo is too large (max 20 MB).", "Use a JPG, PNG or WebP photo.", "Upload failed; try again."
+  - Error messages: "Up to 4 photos per site.", "That photo is too large (max 20 MB).", "Use a JPG, PNG or WebP photo.", "Something went wrong. Please try again."
 
 ## Slice C: Home snapshot and walk (branch `phase4-ooh-home`)
 

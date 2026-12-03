@@ -1,3 +1,4 @@
+import { TRY_AGAIN } from "@/lib/messages";
 import { ValidationError } from "./errors";
 
 export type ActionState = { error: string | null; ok?: boolean };
@@ -8,5 +9,5 @@ export type ManualSaveState = ActionState & { versionId?: number; summary?: stri
 export function toActionError(e: unknown): ActionState {
   if (e instanceof ValidationError) return { error: e.message };
   console.error(e);
-  return { error: "Something went wrong. Please try again." };
+  return { error: TRY_AGAIN };
 }

@@ -5,8 +5,11 @@ import { UnitValue } from "@/components/data/stat-card";
 import type { FyRow } from "@/lib/ingest/readers/fy";
 import type { OohSite } from "@/lib/ooh/site";
 import { oohView, type OohInput } from "@/lib/pages/ooh";
+import { OohAdminProvider, type OohAdminData } from "./admin/admin-context";
 import { OohBody } from "./ooh-body";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("./actions", () => ({ saveOohSiteAction: vi.fn() }));
 vi.mock("next/link", () => ({
   default: ({ href, prefetch, children, ...p }: { href: string; prefetch?: boolean; children?: ReactNode }) =>
     <a href={href} data-prefetch={String(prefetch)} {...p}>{children}</a>,
@@ -40,7 +43,10 @@ const FY_ROWS: FyRow[] = [
   row("Salt", "ACI Pure Salt", "TV", [6, 6]),
 ];
 
-const render = (v = view(), admin = false) => renderToStaticMarkup(<OohBody view={v} admin={admin} />);
+/** The page holds the one admin provider (shared by the empty page and this body), so the body takes its admin state from it. */
+const ADMIN_DATA: OohAdminData = { baseVersionId: 1, businesses: [], brandBusiness: [], sites: [] };
+const render = (v = view(), admin = false) =>
+  renderToStaticMarkup(<OohAdminProvider data={admin ? ADMIN_DATA : null}><OohBody view={v} /></OohAdminProvider>);
 const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 const block = (html: string, id: string) => {
   const m = html.match(new RegExp(`<(\\w+)[^>]*data-testid="${id}"[^>]*>`));
@@ -188,8 +194,18 @@ describe("OohBody map card", () => {
       ["Dhaka", "1", "1", two(0.031), two(TOI_FY), `${Math.round((TOI_FY / TOTAL_FY) * 100)}%`, "Savlon Soap"],
       ["Mymensingh", "1", "1", two(0.326094), two(SALT_FY), `${Math.round((SALT_FY / TOTAL_FY) * 100)}%`, "ACI Pure Salt"],
       ...["Barishal", "Chattogram", "Khulna", "Rajshahi", "Rangpur", "Sylhet"].map((n) => [n, ...z]),
+      ["Not on map", "1", "–", "0.01", "–", "–", ""],
       ["Total", "3", "2", two(0.362094), two(TOTAL_FY), "100%", ""],
     ]);
+  });
+
+  it("Not on map is a plain row before Total: no division button, and no row when every site is on the map", () => {
+    const table = block(card, "ooh-division-table")!;
+    const row = rowsOf(table).find((r) => cells(r)[0] === "Not on map")!;
+    expect(row).not.toContain("<button");
+    expect(row).not.toContain("aria-pressed");
+    expect(table.indexOf(row)).toBeLessThan(table.indexOf(rowsOf(table).find((r) => cells(r)[0] === "Total")!));
+    expect(rowsOf(block(render(view({}, [A, B])), "ooh-division-table")!).map((r) => cells(r)[0])).not.toContain("Not on map");
   });
 
   it("explains contract versus FY and names the site with no pin", () => {
@@ -276,6 +292,23 @@ describe("OohBody FY spend cards", () => {
     expect(text(bars)).toContain("FY 2025-26: 1.00 Mn"); // Savlon Soap's last year
   });
 
+  it("says under the bars how much credit they leave out, and says nothing without a credit", () => {
+    // Brand Credit nets to -0.75 (-1 + 0.25), so it is no bar; the note shows its size.
+    const html = render(view({ fy: { rows: [...FY_ROWS, row("Salt", "Brand Credit", "OOH", [-1, 0.25])], fyStart: 2026 } }));
+    const bars = block(html, "ooh-bars")!;
+    expect(bars.match(/data-testid="ooh-bar"/g)).toHaveLength(4);
+    expect(text(bars)).toContain("Includes credits of 0.75 Mn not shown as bars.");
+    expect(text(block(render(view({ fy: { rows: FY_ROWS, fyStart: 2026 } })), "ooh-bars")!)).not.toContain("credits");
+  });
+
+  it("when every OOH line is a credit, the bars card has no bars but still says how much credit there is", () => {
+    const rows = [...FY_ROWS.filter((r) => r.med !== "OOH"), row("Salt", "Brand Credit", "OOH", [-1, 0.25])];
+    const bars = block(render(view({ fy: { rows, fyStart: 2026 } })), "ooh-bars")!;
+    expect(bars).not.toContain('data-testid="ooh-bar"');
+    expect(text(bars)).toContain("No OOH spend for this business in FY 2026-27 so far.");
+    expect(text(bars)).toContain("Includes credits of 0.75 Mn not shown as bars.");
+  });
+
   it("with the report but no OOH spend for this business, both cards say so", () => {
     const rows = FY_ROWS.filter((r) => r.biz === "Toiletries" || r.med === "TV");
     const html = render(view({ fy: { rows, fyStart: 2026 }, business: { slug: "salt", name: "Salt" } }));
@@ -286,12 +319,43 @@ describe("OohBody FY spend cards", () => {
 });
 
 describe("OohBody for viewers and the admin", () => {
-  it("renders the same page either way: no edit controls in this slice", () => {
-    const v = view({ fy: { rows: FY_ROWS, fyStart: 2026 } });
-    expect(render(v, true)).toBe(render(v, false));
+  const v = view({ fy: { rows: FY_ROWS, fyStart: 2026 } });
+
+  it("a viewer sees no editing control anywhere", () => {
+    const html = render(v, false);
     // Buttons only zoom the map, show a site or open its pop-up; nothing edits.
-    expect(render(v, true)).not.toMatch(/<form|<input/);
-    expect(text(render(v, true))).not.toMatch(/\b(Edit|Delete|Upload|Add billboard)\b/);
+    expect(html).not.toMatch(/<form|<input|<textarea/);
+    expect(text(html)).not.toMatch(/\b(Edit|Delete|Upload|Paste|Add billboard|Set on map|Move pin)\b|\+ Photo/);
+    expect(html).not.toContain('aria-label="Edit billboard sites"');
+  });
+
+  it("the admin gets the toolbar on the map card, + Photo for a site with no photo, and Edit on every row", () => {
+    const html = render(v, true);
+    const bar = block(html, "ooh-admin-toolbar")!;
+    expect(bar).not.toBeNull();
+    expect(block(html, "ooh-map")).toContain('data-testid="ooh-admin-toolbar"');
+    expect(text(bar)).toBe("Upload master sheetPaste from ExcelAdd billboard");
+    const table = block(html, "ooh-sites-table")!;
+    expect(table.match(/>\+ Photo</g)).toHaveLength(3);
+    for (const loc of ["Trishal", "Gulshan", "No pin"]) expect(table).toMatch(new RegExp(`<button[^>]*aria-label="Edit ${loc}"`));
+    // The Edit column's hidden label is absolute: its cell must hold it, or it escapes the table's scroll box and a
+    // phone page scrolls sideways (seen at 375 px).
+    expect(table).toMatch(/<th[^>]*class="[^"]*\brelative\b[^"]*"[^>]*><span class="sr-only">Edit<\/span><\/th>/);
+  });
+  it("the admin gets Set on map for the site with no pin and Move pin for the pinned ones, in the Map pin column", () => {
+    const table = block(render(v, true), "ooh-sites-table")!;
+    const rows = [...table.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((m) => cells(m[0]));
+    const pinCell = (loc: string) => rows.find((r) => r[2] === loc)![12];
+    expect(pinCell("No pin")).toBe("Not on mapSet on map");
+    expect(pinCell("Trishal")).toBe("View24.5826, 90.3948Move pin");
+    expect(pinCell("Gulshan")).toBe("View23.7900, 90.4100Move pin");
+    expect(table).toMatch(/<button[^>]*aria-label="Set on map: No pin"/);
+    expect(table).toMatch(/<button[^>]*aria-label="Move pin: Trishal"/);
+  });
+  it("a viewer's Map pin column has View and Not on map only", () => {
+    const table = block(render(v, false), "ooh-sites-table")!;
+    expect(text(table)).toContain("Not on map");
+    expect(text(table)).not.toMatch(/Set on map|Move pin/);
   });
   it("the two FY pickers are separate navigation landmarks", () => {
     const html = render();

@@ -2,13 +2,14 @@
 
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { DivisionName } from "@/lib/ooh/divisions";
-import { mnText } from "@/lib/pages/fy-spend";
+import { mnText } from "@/lib/pages/mn-format";
 import type { OohView } from "@/lib/pages/ooh";
 import { DASH } from "@/lib/pages/ooh-texts";
 import { cn } from "@/lib/utils";
 
 // The division table beside the map: the builder's rows in its order (by the chosen metric), then the Total row.
-// A row (or its name, by keyboard) selects that division on the map; again clears it. Zero shows a dash.
+// A row (or its name, by keyboard) selects that division on the map; again clears it. Zero shows a dash. A Not on map row
+// (sites with no usable pin) comes before Total when there are any, so the rows add up.
 
 const RIGHT = "text-right tabular-nums";
 const WRAP = "min-w-[4.5rem] text-right leading-tight whitespace-normal";
@@ -57,6 +58,23 @@ export function DivisionTable({ view, selected, onSelect }: { view: OohView; sel
                 </TableRow>
               );
             })}
+            {/* Sites with no usable pin: not a division, so not clickable; here so the rows add up to the Total. */}
+            {view.notOnMap && (
+              <TableRow data-testid="ooh-division-not-on-map" className="hover:bg-transparent">
+                <TableCell className="border-b font-semibold text-muted-foreground">
+                  <span className="flex items-center gap-2">
+                    <span className="size-2.5 shrink-0 rounded-[3px] border border-dashed border-muted-foreground" aria-hidden />
+                    Not on map
+                  </span>
+                </TableCell>
+                <TableCell className={cn("border-b", RIGHT)}>{count(view.notOnMap.sites)}</TableCell>
+                <TableCell className={cn("border-b", RIGHT)}>{count(view.notOnMap.live)}</TableCell>
+                <TableCell className={cn("border-b", RIGHT)}>{mn(view.notOnMap.contractMn)}</TableCell>
+                <TableCell className={cn("border-b", RIGHT)}>{mn(view.notOnMap.fyMn)}</TableCell>
+                <TableCell className={cn("border-b text-muted-foreground", RIGHT)}>{view.notOnMap.share}</TableCell>
+                <TableCell className="border-b" />
+              </TableRow>
+            )}
           </TableBody>
           <TableFooter className="bg-transparent">
             <TableRow className="hover:bg-transparent">

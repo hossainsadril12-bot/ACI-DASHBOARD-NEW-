@@ -9,7 +9,8 @@ import * as datasets from "@/store/datasets";
 import { STALE_MESSAGE, getActiveData, listHistory, publishVersion, restoreVersion } from "@/store/datasets";
 import { createTestStore as openTestStore } from "@/store/test-store";
 import { ValidationError } from "./errors";
-import { INVALID_INPUT, changeBillboard, saveChannel, saveFy } from "./manual-entry";
+import { INVALID_INPUT } from "@/lib/messages";
+import { changeBillboard, saveChannel, saveFy } from "./manual-entry";
 
 const opened: Store[] = [];
 afterAll(() => { for (const s of opened.splice(0)) s.$client.close(); });

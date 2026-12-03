@@ -1,4 +1,4 @@
-import { formatMn } from "@/lib/pages/fy-spend";
+import { formatMn } from "@/lib/pages/mn-format";
 import type { OohPin, OohView } from "@/lib/pages/ooh";
 import { cn } from "@/lib/utils";
 import { photoUrl } from "./site-dialog";

@@ -1,9 +1,9 @@
 import { round } from "../ingest/cells";
-import { currentFyStart, fyMonths, fyName } from "../fy";
+import { currentFyStart, fyMonths, fyName, fyStartOfDate } from "../fy";
 import { DEFAULT_BILL_STATUSES, billboardLabel, businessGroup, type BillboardData, type BillboardRow } from "../ingest/readers/billboard";
 import { channelLabel, channelSummary, type ChannelData, type ChannelSheet } from "../ingest/readers/channel";
 import type { FyRow } from "../ingest/readers/fy";
-import { ValidationError } from "../../server/errors";
+import { ValidationError } from "../errors";
 
 // Manual Entry's save rules (design 3.1 to 3.3). Pure: no store, no clock of its own, safe for the browser.
 
@@ -53,10 +53,7 @@ export function fyStartOf(active: { label: string; summary: Record<string, unkno
   const months = active.summary.months;
   const valid = Array.isArray(months) ? months.filter((x): x is string => typeof x === "string" && /^\d{4}-\d{2}$/.test(x)) : [];
   const latest = valid.sort().at(-1);
-  if (latest) {
-    const [y, m] = latest.split("-").map(Number);
-    return m >= 7 ? y : y - 1;
-  }
+  if (latest) return fyStartOfDate(latest);
   return currentFyStart(now);
 }
 

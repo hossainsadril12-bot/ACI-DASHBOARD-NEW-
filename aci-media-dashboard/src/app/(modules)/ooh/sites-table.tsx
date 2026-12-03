@@ -1,15 +1,19 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { OohSiteView } from "@/lib/pages/ooh";
 import { DASH, NO_DATES } from "@/lib/pages/ooh-texts";
 import { cn } from "@/lib/utils";
 import { DivisionPill, LivePill, NotOnMapPill, orDash } from "./ooh-pills";
+import { useOohAdmin } from "./admin/admin-context";
 import { useOohSites } from "./ooh-sites-context";
 import { photoUrl } from "./site-dialog";
 
 // All billboard sites, in the builder's order (SL, blank last, then location). Money is whole BDT in en-IN grouping,
 // already formatted by the builder. A location (or View) shows the site on the map; a photo opens the pop-up.
+// The admin also gets + Photo for a site with no photo, Set on map / Move pin in the Map pin column, and Edit on every
+// row; a viewer gets none of them.
 
 const RIGHT = "text-right tabular-nums";
 const MUTED = "text-muted-foreground";
@@ -17,7 +21,10 @@ const LINK = "rounded-sm text-left font-medium text-foreground underline-offset-
 const CELL = "border-b";
 
 export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: string }) {
-  const { focusSite, openSite } = useOohSites();
+  const { focusSite, openSite, startPick, endPick } = useOohSites();
+  const admin = useOohAdmin();
+  /** An admin dialog takes over from pick mode. */
+  const edit = (siteId: string, photos?: boolean) => { endPick(); admin?.open({ kind: "edit", siteId, ...(photos ? { photos } : {}) }); };
   const heads = ["SL", "Photo", "Location", "Division", "Brand", "Size / format", "Vendor", "Business", "Period"];
   const money = ["Contract cost (BDT)", "Per month", `FY ${fyShort} (BDT)`];
   return (
@@ -30,6 +37,8 @@ export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: 
             {heads.map((h) => <TableHead key={h}>{h}</TableHead>)}
             {money.map((h) => <TableHead key={h} className="text-right">{h}</TableHead>)}
             <TableHead>Map pin</TableHead>
+            {/* relative: the hidden label is absolute, and must stay inside the table's scroll box (else a phone page scrolls sideways). */}
+            {admin && <TableHead className="relative"><span className="sr-only">Edit</span></TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -43,6 +52,9 @@ export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: 
                     {/* eslint-disable-next-line @next/next/no-img-element -- served by our own route */}
                     <img src={photoUrl(s.photos[0])} alt="" className="h-9 w-12 object-cover" />
                   </button>
+                ) : admin ? (
+                  <button type="button" onClick={() => edit(s.id, true)} aria-label={`Add a photo of ${s.location}`}
+                    className={cn(LINK, "text-xs whitespace-nowrap text-primary dark:text-primary")}>+ Photo</button>
                 ) : <span className={MUTED}>{DASH}</span>}
               </TableCell>
               <TableCell className={cn(CELL, "whitespace-normal")}>
@@ -64,14 +76,25 @@ export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: 
               <TableCell className={cn(CELL, RIGHT, s.perMonthText === NO_DATES && MUTED)}>{orDash(s.perMonthText)}</TableCell>
               <TableCell className={cn(CELL, RIGHT)}>{orDash(s.fyText)}</TableCell>
               <TableCell className={CELL}>
-                {s.division ? (
-                  <span className="flex items-center gap-2">
-                    <button type="button" onClick={() => focusSite(s.id)} aria-label={`View ${s.location} on the map`}
-                      className={cn(LINK, "text-primary dark:text-primary")}>View</button>
-                    <span className={cn("text-xs tabular-nums", MUTED)}>{s.pinText}</span>
-                  </span>
-                ) : <NotOnMapPill />}
+                <span className="flex items-center gap-2">
+                  {s.division ? (
+                    <>
+                      <button type="button" onClick={() => focusSite(s.id)} aria-label={`View ${s.location} on the map`}
+                        className={cn(LINK, "text-primary dark:text-primary")}>View</button>
+                      <span className={cn("text-xs tabular-nums", MUTED)}>{s.pinText}</span>
+                    </>
+                  ) : <NotOnMapPill />}
+                  {admin && (
+                    <button type="button" onClick={(e) => startPick(s.id, e.currentTarget)} aria-label={`${s.division ? "Move pin" : "Set on map"}: ${s.location}`}
+                      className={cn(LINK, "text-xs whitespace-nowrap text-primary dark:text-primary")}>{s.division ? "Move pin" : "Set on map"}</button>
+                  )}
+                </span>
               </TableCell>
+              {admin && (
+                <TableCell className={cn(CELL, "text-right")}>
+                  <Button type="button" variant="outline" size="xs" aria-label={`Edit ${s.location}`} onClick={() => edit(s.id)}>Edit</Button>
+                </TableCell>
+              )}
             </TableRow>
           ))}
         </TableBody>

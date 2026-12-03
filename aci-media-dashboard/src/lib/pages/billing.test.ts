@@ -4,7 +4,7 @@ import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
 import { formatBdt } from "@/lib/pages/channel";
 import {
-  BL, BILLING_NOTE, NO_UNBILLED, TABLE_EMPTY, VENDOR_EMPTY, billingFys, chartColumnText, billingHref, billingOverview, fyLabel, fyOptions, overviewCards, overviewChartTitle,
+  BL, BILLING_NOTE, NO_UNBILLED, TABLE_EMPTY, VENDOR_EMPTY, billingFys, chartColumnText, billingHref, billingOverview, fyLabel, fyOfMonth, fyOptions, overviewCards, overviewChartTitle,
   parseBillingParams, statementCell, vendorCards, vendorStatement, type BillingParams,
 } from "./billing";
 
@@ -84,6 +84,9 @@ describe("billingHref", () => {
 // ---- FY ----------------------------------------------------------------------------------------------------------
 
 describe("FY list", () => {
+  it("a month's FY runs Jul to Jun", () => {
+    expect(["2026-06", "2026-07", "2026-12", "2027-01", "2027-06"].map(fyOfMonth)).toEqual([2025, 2026, 2026, 2026, 2026]);
+  });
   it("is every FY in the lines, newest first, Jul to Jun", () => {
     expect(billingFys(BLINES)).toEqual([2026, 2025]);
     expect(billingFys([L({ month: "2027-06" }), L({ month: "2027-07" }), L({ month: null })])).toEqual([2027, 2026]);

@@ -2,7 +2,7 @@ import { StackedColumns, type StackSeries } from "@/components/data/stacked-colu
 import { StatCard, UnitValue } from "@/components/data/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { mnText } from "@/lib/pages/fy-spend";
+import { mnText } from "@/lib/pages/mn-format";
 import { NONE, OTHER, type OohView } from "@/lib/pages/ooh";
 import { cn } from "@/lib/utils";
 import { BarsChart } from "../digital-performance/digital-charts";
@@ -13,7 +13,8 @@ import { SitesTable } from "./sites-table";
 
 // The 2.3 body: five KPI cards, the division map, billboard cost by month, all sites, and the two FY-report cards.
 // Only maps oohView to markup; every figure and text comes from the builder. Names from his files are React text.
-// Viewers and the admin see the same page in this slice (no edit controls).
+// The admin's editing controls (toolbar, + Photo, Edit) read the page's one admin provider (page.tsx), which also holds
+// the dialogs; a viewer's page has no provider value, so none of them render.
 
 /** Series colours by index, cycling; "No business" and "Other brands" are gray (gray-400 alone is under 3:1 on white,
  *  so it gets a gray-500 edge, as Home's "Other"; amber-500 likewise). */
@@ -139,7 +140,7 @@ function Spend({ view }: { view: OohView }) {
       </Card>
       <div className="min-w-0 lg:col-span-2">
         {hasBars ? (
-          <BarsChart prefix="ooh" title={`OOH spend by brand${fy}`} sub="FY to date, BDT Mn" valueText={mnText}
+          <BarsChart prefix="ooh" title={`OOH spend by brand${fy}`} sub="FY to date, BDT Mn" valueText={mnText} footnote={spend.creditNote}
             items={spend.bars.map((b) => ({ name: b.name, value: b.value, note: `${spend.lastFyLabel}: ${mnText(b.py)} Mn` }))} />
         ) : (
           <Card data-testid="ooh-bars" className="h-full min-w-0">
@@ -149,6 +150,7 @@ function Spend({ view }: { view: OohView }) {
             </CardHeader>
             <CardContent>
               <p className="py-10 text-center text-sm text-muted-foreground">{message}</p>
+              {spend?.creditNote && <p data-testid="ooh-bars-note" className="mt-3 text-xs leading-relaxed text-muted-foreground">{spend.creditNote}</p>}
             </CardContent>
           </Card>
         )}
@@ -157,8 +159,7 @@ function Spend({ view }: { view: OohView }) {
   );
 }
 
-// `admin` is taken for the page contract; this slice has no edit controls, so both see the same page.
-export function OohBody({ view }: { view: OohView; admin: boolean }) {
+export function OohBody({ view }: { view: OohView }) {
   return (
     <div className="space-y-6">
       <Kpis view={view} />

@@ -1,4 +1,5 @@
-import { MAP_VIEWBOX } from "@/lib/ooh/map-geometry";
+import { round6 } from "@/lib/ooh/edits";
+import { MAP_VIEWBOX, unproject } from "@/lib/ooh/map-geometry";
 
 // Zoom and pan maths for the OOH map, in viewBox units. A map point p shows at k·p + (x, y).
 
@@ -34,4 +35,15 @@ export function panIntoView(v: MapView, [px, py]: [number, number], box: { x0: n
 
 export function isClick(dx: number, dy: number): boolean {
   return Math.hypot(dx, dy) < 4;
+}
+
+/** An affine matrix's six numbers, as a DOMMatrix has them: x' = a·x + c·y + e, y' = b·x + d·y + f. */
+export type Affine = { a: number; b: number; c: number; d: number; e: number; f: number };
+
+/** A client point on the map to its lat/lng (6 decimals): `toViewBox` is the SVG's inverse screen matrix, `v` the zoom. */
+export function screenToLngLat(cx: number, cy: number, toViewBox: Affine, v: MapView): { lat: number; lng: number } {
+  const m = toViewBox;
+  const u = m.a * cx + m.c * cy + m.e, w = m.b * cx + m.d * cy + m.f;
+  const [lng, lat] = unproject((u - v.x) / v.k, (w - v.y) / v.k);
+  return { lat: round6(lat), lng: round6(lng) };
 }

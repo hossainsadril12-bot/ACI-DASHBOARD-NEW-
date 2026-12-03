@@ -1,6 +1,7 @@
 import type { FyRow } from "@/lib/ingest/readers/fy";
 import { normName } from "@/lib/names-normal";
 import { FY_MEDIA, fyMonthLabels, fyName } from "@/lib/manual/rules";
+import { formatMn, mnText } from "@/lib/pages/mn-format";
 import { r6, sum, tidy } from "@/lib/pages/numbers";
 
 // 3.2 FY Media Spend: the page's numbers, from the stored fy rows. Pure; the page only renders this.
@@ -12,14 +13,7 @@ export function parseMedia(v: unknown): MediaChoice {
   return typeof v === "string" && (FY_MEDIA as readonly string[]).includes(v) ? (v as FyMedium) : "All";
 }
 
-export function formatMn(n: number): string {
-  const text = n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return `${/^-[0.,]+$/.test(text) ? text.slice(1) : text} BDT Mn`;
-}
-
-/** A figure already in BDT Mn, as `formatMn` shows it but without the unit (a column or caption names it). Not for raw
- *  BDT: atl.ts `mnNum` divides by a million first. */
-export const mnText = (mn: number) => formatMn(mn).replace(/ BDT Mn$/, "");
+export { formatMn, mnText };
 
 export type FySpendInput = {
   rows: FyRow[];
