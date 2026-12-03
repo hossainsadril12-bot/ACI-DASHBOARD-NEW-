@@ -15,7 +15,7 @@ import { FyPicker, MetricSwitch } from "./ooh-controls";
 import { useOohSites } from "./ooh-sites-context";
 import { Pin, pressed } from "./map-pin";
 import { MapTooltip, plural, type Tip } from "./map-tooltip";
-import { releaseAction, type PressTarget } from "./map-pick";
+import { pinToFocus, releaseAction, type PressTarget } from "./map-pick";
 import { fitBox, isClick, MIN_K, panBy, panIntoView, screenToLngLat, zoomAt, type MapView } from "./map-view";
 
 // The 2.3 map card: Bangladesh's 8 divisions in plain SVG with the billboard pins, beside the division table.
@@ -57,6 +57,7 @@ export function OohMapCard({ view }: { view: OohView }) {
   const pins = useRef(new Map<string, SVGGElement>());
   const kNow = useRef(1); // the zoom, for the wheel listener
   const landing = useRef<{ timer: number; fn: () => void } | null>(null); // the pending focus after focusSite's scroll
+  const afterSave = useRef<{ id: string; x: number; y: number } | null>(null); // the saved pin, focused when the refresh draws it
   const quiet = useRef(false); // while the page scrolls to a pin, hover from the still pointer is ignored
   useEffect(() => { kNow.current = v.k; }, [v.k]);
 
@@ -101,6 +102,7 @@ export function OohMapCard({ view }: { view: OohView }) {
     const atPin = (pin: { x: number; y: number }) => fitBox({ x0: pin.x, y0: pin.y, x1: pin.x, y1: pin.y }, 6);
     return registerMap({
       focus(id) {
+        afterSave.current = null;
         const pin = view.pins.find((p) => p.id === id);
         if (!pin) return;
         setSel((s) => (s && s !== pin.division ? null : s));
@@ -120,14 +122,32 @@ export function OohMapCard({ view }: { view: OohView }) {
       // Pick mode: every pin shows, the map jumps to this site's pin (6x) if it has one, and comes into view.
       pick(id) {
         cancelLanding();
+        afterSave.current = null;
         setSel(null);
         setTip(null);
         const pin = view.pins.find((p) => p.id === id);
         if (pin) setV(atPin(pin));
         card.current?.scrollIntoView({ behavior: smooth() ? "smooth" : "auto", block: "start" });
       },
+      focusPin(id) {
+        const el = pins.current.get(id);
+        el?.focus({ preventScroll: true });
+        return !!el;
+      },
+      focusAfterSave(id, lat, lng) {
+        const [x, y] = project(lng, lat);
+        afterSave.current = { id, x, y };
+      },
     });
   }, [registerMap, view.pins, cancelLanding]);
+
+  // A saved pin takes keyboard focus once the refresh draws it at its new place (pinToFocus), as focusSite's pin does.
+  useEffect(() => {
+    const id = pinToFocus(afterSave.current, view.pins);
+    if (!id) return;
+    afterSave.current = null;
+    pins.current.get(id)?.focus({ preventScroll: true });
+  }, [view.pins]);
 
   const selectDivision = (name: DivisionName) => {
     if (picking) return;
@@ -136,7 +156,8 @@ export function OohMapCard({ view }: { view: OohView }) {
     setSel(name);
     setV(fitBox(BOX.get(name)!, 4));
   };
-  const reset = () => { setSel(null); setV(HOME); setTip(null); clearFocus(); };
+  // While picking, the site being placed keeps its amber highlight.
+  const reset = () => { setSel(null); setV(HOME); setTip(null); if (!picking) clearFocus(); };
   const zoomBy = (f: number) => setV((cur) => zoomAt(cur, f, W / 2, H / 2));
 
   const showTip = (kind: "pin" | "division", id: string, cx: number, cy: number) => {

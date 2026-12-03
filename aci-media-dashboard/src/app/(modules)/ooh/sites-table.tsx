@@ -21,7 +21,9 @@ const LINK = "rounded-sm text-left font-medium text-foreground underline-offset-
 const CELL = "border-b";
 
 export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: string }) {
-  const { focusSite, openSite, startPick } = useOohSites();
+  const { focusSite, openSite, startPick, endPick } = useOohSites();
+  /** An admin dialog takes over from pick mode. */
+  const edit = (siteId: string, photos?: boolean) => { endPick(); admin?.open({ kind: "edit", siteId, ...(photos ? { photos } : {}) }); };
   const admin = useOohAdmin();
   const heads = ["SL", "Photo", "Location", "Division", "Brand", "Size / format", "Vendor", "Business", "Period"];
   const money = ["Contract cost (BDT)", "Per month", `FY ${fyShort} (BDT)`];
@@ -51,7 +53,7 @@ export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: 
                     <img src={photoUrl(s.photos[0])} alt="" className="h-9 w-12 object-cover" />
                   </button>
                 ) : admin ? (
-                  <button type="button" onClick={() => admin.open({ kind: "edit", siteId: s.id, photos: true })} aria-label={`Add a photo of ${s.location}`}
+                  <button type="button" onClick={() => edit(s.id, true)} aria-label={`Add a photo of ${s.location}`}
                     className={cn(LINK, "text-xs whitespace-nowrap text-primary dark:text-primary")}>+ Photo</button>
                 ) : <span className={MUTED}>{DASH}</span>}
               </TableCell>
@@ -83,14 +85,14 @@ export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: 
                     </>
                   ) : <NotOnMapPill />}
                   {admin && (
-                    <button type="button" onClick={() => startPick(s.id)} aria-label={`${s.division ? "Move pin" : "Set on map"}: ${s.location}`}
+                    <button type="button" onClick={(e) => startPick(s.id, e.currentTarget)} aria-label={`${s.division ? "Move pin" : "Set on map"}: ${s.location}`}
                       className={cn(LINK, "text-xs whitespace-nowrap text-primary dark:text-primary")}>{s.division ? "Move pin" : "Set on map"}</button>
                   )}
                 </span>
               </TableCell>
               {admin && (
                 <TableCell className={cn(CELL, "text-right")}>
-                  <Button type="button" variant="outline" size="xs" aria-label={`Edit ${s.location}`} onClick={() => admin.open({ kind: "edit", siteId: s.id })}>Edit</Button>
+                  <Button type="button" variant="outline" size="xs" aria-label={`Edit ${s.location}`} onClick={() => edit(s.id)}>Edit</Button>
                 </TableCell>
               )}
             </TableRow>

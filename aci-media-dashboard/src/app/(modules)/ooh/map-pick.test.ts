@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { OUTSIDE_MAP } from "@/lib/ooh/edits";
-import { pickStep, releaseAction, type Pick } from "./map-pick";
+import { escCancelsPick, pickStep, pinToFocus, releaseAction, viewAction, type Pick } from "./map-pick";
 
 // Pick mode (Set on map / Move pin) as pure steps: what a pointer release does, and how the pick state moves.
 
@@ -56,5 +56,46 @@ describe("pickStep", () => {
   it("does nothing when not picking", () => {
     expect(pickStep(null, { type: "place", lat: 24, lng: 90 })).toBeNull();
     expect(pickStep(null, { type: "cancel" })).toBeNull();
+  });
+});
+
+describe("pinToFocus (after a save, the pin takes focus once the refresh draws it at its new place)", () => {
+  const pending = { id: "s1", x: 400, y: 300 };
+  it("nothing pending: nothing to focus", () => {
+    expect(pinToFocus(null, [{ id: "s1", x: 400, y: 300 }])).toBeNull();
+  });
+  it("a site that had no pin waits until the refresh adds it", () => {
+    expect(pinToFocus(pending, [{ id: "other", x: 400, y: 300 }])).toBeNull();
+    expect(pinToFocus(pending, [{ id: "other", x: 1, y: 1 }, { id: "s1", x: 400, y: 300 }])).toBe("s1");
+  });
+  it("a moved pin waits while it is still drawn at its old place", () => {
+    expect(pinToFocus(pending, [{ id: "s1", x: 250, y: 610 }])).toBeNull();
+    expect(pinToFocus(pending, [{ id: "s1", x: 400 + 1e-9, y: 300 - 1e-9 }])).toBe("s1");
+  });
+});
+
+describe("viewAction (the table's View while picking)", () => {
+  it("does nothing while picking: no highlight move, no pop-up", () => {
+    expect(viewAction({ picking: true, onMap: true })).toBeNull();
+    expect(viewAction({ picking: true, onMap: false })).toBeNull();
+  });
+  it("otherwise focuses a site on the map, or opens the pop-up of one that isn't", () => {
+    expect(viewAction({ picking: false, onMap: true })).toBe("focus");
+    expect(viewAction({ picking: false, onMap: false })).toBe("open");
+  });
+});
+
+describe("escCancelsPick", () => {
+  it("Esc cancels", () => {
+    expect(escCancelsPick({ key: "Escape", defaultPrevented: false }, false)).toBe(true);
+  });
+  it("other keys do not", () => {
+    for (const key of ["Enter", " ", "Esc", "e"]) expect(escCancelsPick({ key, defaultPrevented: false }, false)).toBe(false);
+  });
+  it("an Esc something else already handled does not", () => {
+    expect(escCancelsPick({ key: "Escape", defaultPrevented: true }, false)).toBe(false);
+  });
+  it("an Esc while an admin dialog is open belongs to the dialog", () => {
+    expect(escCancelsPick({ key: "Escape", defaultPrevented: false }, true)).toBe(false);
   });
 });

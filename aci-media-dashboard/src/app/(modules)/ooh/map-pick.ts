@@ -36,3 +36,23 @@ export function releaseAction({ picking, moved, target }: { picking: boolean; mo
   if (moved) return null;
   return picking ? "place" : target;
 }
+
+/** After a save: the pin to focus once the refreshed map draws it at the saved point (viewBox units), else null. A site
+ *  that had no pin waits for the refresh to add it; a moved one waits while it is still drawn at its old place. */
+export function pinToFocus(pending: { id: string; x: number; y: number } | null, pins: readonly { id: string; x: number; y: number }[]): string | null {
+  if (!pending) return null;
+  const pin = pins.find((p) => p.id === pending.id);
+  return pin && Math.abs(pin.x - pending.x) < 1e-6 && Math.abs(pin.y - pending.y) < 1e-6 ? pin.id : null;
+}
+
+/** The table's View: nothing while picking (the highlight stays on the site being placed, no pop-up); else focus the
+ *  site on the map, or open the pop-up of one that is not on it. */
+export function viewAction({ picking, onMap }: { picking: boolean; onMap: boolean }): "focus" | "open" | null {
+  if (picking) return null;
+  return onMap ? "focus" : "open";
+}
+
+/** Esc cancels pick mode, unless something already handled it or an admin dialog is open (its Esc is the dialog's). */
+export function escCancelsPick(e: { key: string; defaultPrevented: boolean }, dialogOpen: boolean): boolean {
+  return e.key === "Escape" && !e.defaultPrevented && !dialogOpen;
+}
