@@ -22,12 +22,12 @@ function MiniMap({ map }: { map: NonNullable<HomeOoh["map"]> }) {
       aria-label={map.label}
       className="block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
-      <svg viewBox={VIEWBOX} aria-hidden className="mx-auto h-auto max-h-[280px] w-full">
+      <svg viewBox={VIEWBOX} aria-hidden className="mx-auto h-auto max-h-[360px] w-full">
         {DIVISION_PATHS.map((p) => (
           <path key={p.name} d={p.d} fill={COLOR.get(p.name)} className="stroke-white dark:stroke-slate-900" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
         ))}
         {map.pins.map((p) => (
-          <circle key={p.id} cx={p.x} cy={p.y} r={5} data-pin={p.id} className="fill-[#1e2a5a] stroke-white" strokeWidth={1.5} vectorEffect="non-scaling-stroke">
+          <circle key={p.id} cx={p.x} cy={p.y} r={18} data-pin={p.id} className="fill-[#1e2a5a] stroke-white" strokeWidth={1} vectorEffect="non-scaling-stroke">
             <title>{p.label}</title>
           </circle>
         ))}
@@ -41,7 +41,7 @@ function Ending({ ending }: { ending: NonNullable<HomeOoh["ending"]> }) {
     <div className="space-y-2">
       <h3 className="text-sm font-medium">Ending in 60 days</h3>
       <div data-testid="home-ooh-ending" tabIndex={0} role="region" aria-label="Sites ending in 60 days" className="overflow-x-auto rounded-md">
-        <table className="w-full text-sm">
+        <table className="w-full table-auto text-sm">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>Site</TableHead>
@@ -52,8 +52,8 @@ function Ending({ ending }: { ending: NonNullable<HomeOoh["ending"]> }) {
           <TableBody>
             {ending.rows.map((r) => (
               <TableRow key={r.id}>
-                <TableCell className="font-medium text-foreground">{r.location}</TableCell>
-                <TableCell>{r.brand}</TableCell>
+                <TableCell className="font-medium whitespace-normal break-words text-foreground">{r.location}</TableCell>
+                <TableCell className="whitespace-normal break-words">{r.brand}</TableCell>
                 <TableCell className="text-right whitespace-nowrap tabular-nums">{r.ends}</TableCell>
               </TableRow>
             ))}
@@ -85,7 +85,7 @@ export function OohSnapshot({ snap, admin }: { snap: HomeOoh; admin: boolean }) 
               </div>
             )}
             <div className="min-w-0 space-y-4 lg:col-span-3">
-              <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <dl className="grid grid-cols-2 gap-4">
                 {snap.figures?.map((f) => (
                   <div key={f.label} data-testid="home-ooh-figure" className="min-w-0">
                     <dt className="text-xs text-muted-foreground">{f.label}</dt>
@@ -93,7 +93,7 @@ export function OohSnapshot({ snap, admin }: { snap: HomeOoh; admin: boolean }) 
                       {...(f.warn ? { "data-warn": "true" } : {})}
                       className={cn("mt-1 text-lg font-semibold tabular-nums", f.warn ? "text-amber-700 dark:text-amber-400" : "text-foreground")}
                     >
-                      <FigureValue value={f.value} unit={f.unit} />
+                      <span className="whitespace-nowrap"><FigureValue value={f.value} unit={f.unit} /></span>
                     </dd>
                     <dd className="text-xs text-muted-foreground">{f.sub}</dd>
                   </div>
