@@ -451,7 +451,7 @@ export async function getPhoto(store: Store, id: string): Promise<{ type: PhotoT
   - `src/app/(modules)/ooh/admin/admin-context.tsx`: `OohAdminProvider { admin, baseVersionId, businesses }` and `useOohAdmin()`. Null for viewers, so no admin UI renders.
   - `admin/toolbar.tsx`: "Upload master sheet", "Paste from Excel", and "Add billboard" (primary). Only when admin.
   - `admin/master-dialog.tsx`:
-    - pick an .xlsx, "Reading…", then the preview text "N billboard rows read. X update existing sites, Y are new. K sites already in the dashboard are not in this sheet and will be kept.";
+    - pick an .xlsx, "Reading…", then the preview text "N billboard rows read. X update existing sites, Y are new. K sites already in the dashboard are not in this sheet and will be kept." (singular forms for 1; the kept sentence is left out when K is 0; controller, 3 Dec);
     - up to 8 warnings plus "…and n more";
     - the "Not on your list" list, each with Add it (business select), using `admin/brand-picks.tsx`;
     - the button "Update N sites";
