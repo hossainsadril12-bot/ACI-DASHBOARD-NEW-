@@ -32,7 +32,13 @@ describe("one FY-start rule", () => {
   });
 
   // Every module takes the FY start from fyStartOfDate, so Jul..Jun is written down once.
-  it("no other source file works out the FY start by its own 'month >= 7' rule", () => {
+  /** A month compared with July (or June) in a ternary: m >= 7 ?, m < 7 ?, m > 6 ?, m <= 6 ?. */
+  const OWN_RULE = /(?:>=\s*7|<\s*7|>\s*6|<=\s*6)\s*\?/;
+  it("the scan's rule catches each way of writing the July split, and not other numbers", () => {
+    for (const s of ["m >= 7 ? y : y - 1", "m < 7 ? y - 1 : y", "m > 6 ? y : y - 1", "m <= 6 ? y - 1 : y", "Number(x)>=7?a:b"]) expect(s).toMatch(OWN_RULE);
+    for (const s of ["n >= 70 ? a : b", "n < 75 ? a : b", "x > 60 ? a : b", "m >= 7 && y"]) expect(s).not.toMatch(OWN_RULE);
+  });
+  it("no other source file works out the FY start by its own July rule", () => {
     const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
     const own: string[] = [];
     const walk = (dir: string) => {
@@ -40,7 +46,7 @@ describe("one FY-start rule", () => {
         const p = path.join(dir, e.name);
         if (e.isDirectory()) walk(p);
         else if (/\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) && p !== path.join(src, "lib", "fy.ts")
-          && />=\s*7\s*\?/.test(fs.readFileSync(p, "utf8"))) own.push(path.relative(src, p).split(path.sep).join("/"));
+          && OWN_RULE.test(fs.readFileSync(p, "utf8"))) own.push(path.relative(src, p).split(path.sep).join("/"));
       }
     };
     walk(src);

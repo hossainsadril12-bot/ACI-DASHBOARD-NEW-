@@ -128,8 +128,12 @@ const dhakaPoint = (page: Page) => dhaka(page).evaluate((node) => {
 /** A loaded image (not a broken one). */
 const loaded = (img: Locator) => expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
 
-/** WCAG contrast of each element's text against what is painted behind it (backgrounds composited up to the page). */
-const contrasts = (els: Locator) => els.evaluateAll((nodes) => {
+/**
+ * The dialog's panel luminance, and the WCAG contrast of every piece of text in it: each element (any tag) with a text
+ * node of its own, shown on screen (not the 1 px sr-only copies), against what is painted behind it (backgrounds
+ * composited up to the page). Text under an effective opacity below 1 (a disabled control, which WCAG exempts) is left out.
+ */
+const readability = (root: Locator) => root.evaluate((rootEl) => {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
@@ -146,14 +150,28 @@ const contrasts = (els: Locator) => els.evaluateAll((nodes) => {
     const [r, g, b] = c.slice(0, 3).map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
-  return nodes.map((node) => {
+  const behind = (node: Element) => {
     const layers: number[][] = [];
     for (let el: Element | null = node; el; el = el.parentElement) layers.push(rgba(getComputedStyle(el).backgroundColor));
-    const bg = layers.reverse().reduce((under, top) => over(top, under), [255, 255, 255, 1]);
+    return layers.reverse().reduce((under, top) => over(top, under), [255, 255, 255, 1]);
+  };
+  const opacity = (node: Element) => {
+    let o = 1;
+    for (let el: Element | null = node; el; el = el.parentElement) o *= Number(getComputedStyle(el).opacity);
+    return o;
+  };
+  const ownText = (el: Element) => [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && /\S/.test(n.textContent ?? ""));
+  const onScreen = (el: Element) => {
+    const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+    return r.width > 1 && r.height > 1 && cs.visibility === "visible" && cs.display !== "none";
+  };
+  const texts = [rootEl, ...rootEl.querySelectorAll("*")].filter((el) => ownText(el) && onScreen(el) && opacity(el) >= 0.999).map((node) => {
+    const bg = behind(node);
     const fg = over(rgba(getComputedStyle(node).color), bg);
     const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x);
-    return { text: (node.textContent ?? "").trim().slice(0, 40), ratio: (a + 0.05) / (b + 0.05), bgLum: lum(bg) };
+    return { tag: node.tagName.toLowerCase(), text: (node.textContent ?? "").trim().slice(0, 40), ratio: (a + 0.05) / (b + 0.05) };
   });
+  return { panelLum: lum(behind(rootEl)), texts };
 });
 
 let admin: BrowserContext;
@@ -255,10 +273,11 @@ test("2. the admin uploads his master sheet through the dialog: the preview's co
   const kept = m.kept ? ` ${m.kept} ${plural(m.kept, "site", "sites")} already in the dashboard ${plural(m.kept, "is", "are")} not in this sheet and will be kept.` : "";
   const summary = `${rows.length} billboard ${plural(rows.length, "row", "rows")} read. ${m.updated} ${plural(m.updated, "updates an existing site", "update existing sites")}, ${m.added} ${plural(m.added, "is new", "are new")}.${kept}`;
   await expect(preview.locator("p").nth(1)).toHaveText(summary);
-  // After slice A's spec (or this spec's own seed) the store holds the same 40: all of them update, none is new.
-  if (before.data.length === 40 && before.data.every((s) => s.id.startsWith("e2e-site-"))) {
-    expect(summary).toBe("40 billboard rows read. 40 update existing sites, 0 are new.");
-  }
+  // The baseline is the seed (his 40, ids e2e-site-N): no other spec publishes OOH sites before this one. Anything else
+  // is a store this spec did not expect, and fails here by name.
+  const seeded = before.versionId === baseline && before.data.length === 40 && before.data.every((s, i) => s.id === `e2e-site-${i + 1}`);
+  expect(seeded, `the baseline is the seeded 40 (found version ${before.versionId} with ${before.data.length} sites, ids ${before.data.slice(0, 3).map((s) => s.id).join(", ")}…)`).toBe(true);
+  await expect(preview.locator("p").nth(1)).toHaveText("40 billboard rows read. 40 update existing sites, 0 are new.");
   // "Not on your list": the test's own list, from his rows and the e2e catalog.
   const names = preview.getByRole("region", { name: "Brands not on your list" }).locator("li > span:first-child");
   if (unknown.length) {
@@ -315,6 +334,33 @@ test("3. Add billboard: a site with no coordinates shows as Not on map, and Tota
   const stored = (await activeSites())!.data.find((s) => s.location === SITE)!;
   expect(stored.id).toMatch(/^[0-9a-f]{32}$/);
   expect([stored.lat, stored.lng, stored.cost]).toEqual([null, null, 120000]);
+
+  // A site with no pin is where Set on map would show. The admin gets it in the row and in the site's pop-up (positive
+  // control); a viewer gets neither Set on map nor Move pin, in the row or the pop-up.
+  const pickButtons = /^(Set on map|Move pin)\b/;
+  await expect(row.getByRole("button", { name: `Set on map: ${SITE}`, exact: true })).toBeVisible();
+  const adminPopup = await openDialog(page, row.getByRole("button", { name: SITE, exact: true }));
+  await expect(adminPopup.getByRole("button", { name: "Set on map", exact: true })).toBeVisible();
+  await expect(adminPopup.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  const vp = await viewer.newPage();
+  try {
+    await open(vp);
+    const viewerRow = rowOf(vp, SITE);
+    await expect(viewerRow).toHaveCount(1);
+    await expect(viewerRow.locator("td").nth(12), "the Map pin cell: the pill and nothing else").toHaveText("Not on map");
+    await expect(viewerRow.getByRole("button", { name: pickButtons })).toHaveCount(0);
+    await expect(vp.getByRole("button", { name: `Set on map: ${SITE}`, exact: true })).toHaveCount(0);
+    const popup = await openDialog(vp, viewerRow.getByRole("button", { name: SITE, exact: true }));
+    await expect(popup.getByRole("heading")).toContainText(SITE);
+    await expect(popup.getByRole("button", { name: pickButtons })).toHaveCount(0);
+    await expect(popup.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+    await expect(popup.getByRole("button", { name: "Close" }).first()).toBeVisible();
+  } finally {
+    await vp.close();
+  }
 });
 
 test("4. Set on map: the banner, a click outside Bangladesh, Esc, then a click in Dhaka places the pin and focuses it", async () => {
@@ -333,6 +379,8 @@ test("4. Set on map: the banner, a click outside Bangladesh, Esc, then a click i
   await page.mouse.click(svgBox.x + 4, svgBox.y + svgBox.height - 4);
   await expect(banner(page).getByRole("alert")).toHaveText(OUTSIDE);
   await expect(pinOf(page, SITE)).toHaveCount(0);
+  const untouched = (await activeSites())!.data.find((s) => s.location === SITE)!;
+  expect([untouched.lat, untouched.lng], "the outside click saved nothing").toEqual([null, null]);
 
   // Esc leaves pick mode and gives focus back to the button that started it.
   await page.keyboard.press("Escape");
@@ -401,8 +449,8 @@ test("5. a photo: thumbnail, the pin's hover tooltip, and the photo route's head
   expect(h["x-content-type-options"]).toBe("nosniff");
   expect(h["cache-control"]).toBe("public, max-age=31536000, immutable");
   expect(h["content-security-policy"]).toBe("default-src 'none'; img-src 'self'");
-  expect(h["strict-transport-security"]).toBeTruthy();
-  expect(h["x-frame-options"]).toBeTruthy();
+  expect(h["strict-transport-security"]).toBe("max-age=31536000; includeSubDomains");
+  expect(h["x-frame-options"]).toBe("DENY");
   expect([...(await res.body()).subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
 });
 
@@ -522,27 +570,53 @@ test("10. a stale save: two pages open Add; the second save gets the exact stale
   }
 });
 
-/** The admin dialogs the phone and dark-mode checks open, each from its own button. */
-const DIALOGS: { name: string; button: (p: Page) => Locator }[] = [
+/** The admin dialogs the phone and dark-mode checks open, each from its own button; `fill` brings up its preview. */
+const DIALOGS: { name: string; button: (p: Page) => Locator; fill?: (d: Locator) => Promise<void> }[] = [
   { name: "Upload master sheet", button: (p) => toolbar(p).getByRole("button", { name: "Upload master sheet", exact: true }) },
+  {
+    name: "Upload master sheet", button: (p) => toolbar(p).getByRole("button", { name: "Upload master sheet", exact: true }),
+    fill: async (d) => {
+      await d.getByLabel("Choose the master sheet").setInputFiles({ name: OOH_MASTER, mimeType: XLSX_TYPE, buffer: clientFile(OOH_MASTER) });
+      await expect(d.getByTestId("ooh-master-preview")).toBeVisible({ timeout: 30_000 });
+    },
+  },
   { name: "Paste from Excel", button: (p) => toolbar(p).getByRole("button", { name: "Paste from Excel", exact: true }) },
+  {
+    name: "Paste from Excel", button: (p) => toolbar(p).getByRole("button", { name: "Paste from Excel", exact: true }),
+    fill: async (d) => {
+      const rows = [
+        ["", "E2E Preview Site", "ACI Pure Salt", "20x10 ft", "2026-08-01", "2027-07-31", "50,000", "E2E Vendor", "23.75", "90.4"],
+        ["", "E2E Preview Bad", "Brand Nobody Has", "20x10 ft", "2026-08-01", "2027-07-31", "50,000", "E2E Vendor", "10", "90.4"],
+      ];
+      await d.getByLabel("Rows from Excel").fill(rows.map((r) => r.join("\t")).join("\n"));
+      await expect(d.getByTestId("ooh-paste-preview").getByText(PASTE_OUTSIDE, { exact: true })).toBeVisible();
+    },
+  },
   { name: "Add billboard", button: (p) => toolbar(p).getByRole("button", { name: "Add billboard", exact: true }) },
   { name: "Edit billboard", button: (p) => p.getByRole("button", { name: `Edit ${SITE}`, exact: true }) },
 ];
+const label = (d: (typeof DIALOGS)[number]) => `${d.name}${d.fill ? " with its preview" : ""}`;
+/** Opens one of DIALOGS, fills it, and waits until its open animation (and any other) has finished. */
+async function showDialog(page: Page, d: (typeof DIALOGS)[number]) {
+  const dialog = await openDialog(page, d.button(page));
+  await expect(dialog.getByRole("heading", { name: d.name })).toBeVisible();
+  await d.fill?.(dialog);
+  await expect.poll(() => dialog.evaluate((el) => el.getAnimations({ subtree: true }).length), { message: `${label(d)}: animations done` }).toBe(0);
+  return dialog;
+}
 
 test("11. phone, 375 px: every admin dialog fits, with no sideways page scroll", async () => {
   await page.setViewportSize({ width: 375, height: 812 });
   try {
     await open(page);
     for (const d of DIALOGS) {
-      const dialog = await openDialog(page, d.button(page));
-      await expect(dialog.getByRole("heading", { name: d.name })).toBeVisible();
+      const dialog = await showDialog(page, d);
       const box = (await dialog.boundingBox())!;
-      expect(box.x, `${d.name}: left edge`).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width, `${d.name}: right edge`).toBeLessThanOrEqual(375);
+      expect(box.x, `${label(d)}: left edge`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `${label(d)}: right edge`).toBeLessThanOrEqual(375);
       const inner = await dialog.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth }));
-      expect(inner.sw, `${d.name}: no sideways scroll inside`).toBeLessThanOrEqual(inner.cw);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${d.name}: no page sideways scroll`).toBeLessThanOrEqual(375);
+      expect(inner.sw, `${label(d)}: no sideways scroll inside`).toBeLessThanOrEqual(inner.cw);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${label(d)}: no page sideways scroll`).toBeLessThanOrEqual(375);
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
     }
@@ -560,17 +634,14 @@ test("12. dark mode: the admin dialogs are readable; the theme is put back", asy
       await expect(html).toHaveClass(/(^|\s)dark(\s|$)/, { timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
     for (const d of DIALOGS) {
-      const dialog = await openDialog(page, d.button(page));
-      await expect(dialog.getByRole("heading", { name: d.name })).toBeVisible();
+      const dialog = await showDialog(page, d);
       await page.mouse.move(0, 0); // no hover colours
       await expect(dialog.locator(":hover")).toHaveCount(0);
-      const text = dialog.locator("h2, p, label, button, th, td").filter({ hasText: /\S/ }).filter({ visible: true });
-      const found = await contrasts(text);
-      expect(found.length, d.name).toBeGreaterThan(3);
+      const { panelLum, texts } = await readability(dialog);
+      expect(texts.length, label(d)).toBeGreaterThan(3);
       // A dark panel, and every piece of text on it (buttons on their own fill) at 4.5:1 or more.
-      const [panel] = await contrasts(dialog);
-      expect(panel.bgLum, `${d.name}: a dark panel`).toBeLessThan(0.1);
-      expect(found.filter((f) => f.ratio < 4.5), `${d.name}: text under 4.5:1`).toEqual([]);
+      expect(panelLum, `${label(d)}: a dark panel`).toBeLessThan(0.1);
+      expect(texts.filter((f) => f.ratio < 4.5), `${label(d)}: text under 4.5:1`).toEqual([]);
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
     }
