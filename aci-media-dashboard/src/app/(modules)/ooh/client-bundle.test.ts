@@ -61,4 +61,71 @@ describe("2.3 client components and server modules", () => {
       expect(builderImports(src).filter(bringsValue), f).toEqual([]);
     }
   });
+
+  // Followed through every file they reach: a client file importing a lib module that imports the store pulls the store in
+  // all the same. Type-only imports are erased; a "use server" module (../actions) is sent as a reference, so it stops there.
+  it("nothing a client file reaches, through relative or @/ imports, is under src/server or src/store", () => {
+    const offenders = reachedServerFiles(clientFiles);
+    expect(offenders).toEqual([]);
+  });
+
+  it("the walk follows imports through other files and stops at use server", () => {
+    const tmp = fs.mkdtempSync(path.join(SRC, "lib", ".bundle-walk-"));
+    try {
+      const write = (name: string, body: string) => { fs.writeFileSync(path.join(tmp, name), body); return path.join(tmp, name); };
+      write("leaf.ts", 'import { STALE_MESSAGE } from "@/store/datasets";\nexport const x = STALE_MESSAGE;\n');
+      write("typed.ts", 'import type { Store } from "@/store/client";\nexport type S = Store;\n');
+      write("action.ts", '"use server";\nimport { getStore } from "@/store/client";\nexport async function a() { return getStore(); }\n');
+      const viaLeaf = write("a.tsx", 'import { x } from "./leaf";\nexport const y = x;\n');
+      const clean = write("b.tsx", 'import type { S } from "./typed";\nimport { a } from "./action";\nexport const z = a;\n');
+      expect(reachedServerFiles([viaLeaf]).map((p) => p.replace(/\\/g, "/"))).toEqual(["src/store/datasets.ts"]);
+      expect(reachedServerFiles([clean])).toEqual([]);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });
+
+const SRC = path.resolve(DIR, "../../..");
+/** Every import or re-export that brings in a value: its module specifier. */
+function valueSpecifiers(src: string): string[] {
+  const out: string[] = [];
+  for (const m of src.matchAll(/(?:^|\n)\s*(import|export)\s+([^;'"]*?)\s+from\s+["']([^"']+)["']/g)) {
+    const clause = m[2].trim();
+    if (m[1] === "export" ? clause.startsWith("type ") : !bringsValue(clause)) continue;
+    out.push(m[3]);
+  }
+  for (const m of src.matchAll(/(?:^|\n)\s*import\s+["']([^"']+)["']/g)) out.push(m[1]);
+  return out;
+}
+/** A relative or @/ specifier as a file under src, or null for a package. */
+function resolveSpecifier(from: string, spec: string): string | null {
+  const base = spec.startsWith("@/") ? path.join(SRC, spec.slice(2)) : spec.startsWith(".") ? path.resolve(path.dirname(from), spec) : null;
+  if (!base) return null;
+  for (const ext of ["", ".ts", ".tsx", "/index.ts", "/index.tsx"]) {
+    const p = base + ext;
+    if (fs.existsSync(p) && fs.statSync(p).isFile()) return p;
+  }
+  return null;
+}
+/** The files under src/server or src/store reached from `start`, relative to the repo root. */
+function reachedServerFiles(start: string[]): string[] {
+  const seen = new Set<string>();
+  const queue = [...start];
+  const bad = new Set<string>();
+  while (queue.length) {
+    const file = queue.shift()!;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const rel = path.relative(SRC, file).replace(/\\/g, "/");
+    if (rel.startsWith("server/") || rel.startsWith("store/")) { bad.add(`src/${rel}`); continue; }
+    if (!/\.tsx?$/.test(file)) continue;
+    const src = fs.readFileSync(file, "utf8");
+    if (!start.includes(file) && /^\s*["']use server["']/.test(src)) continue;
+    for (const spec of valueSpecifiers(src)) {
+      const next = resolveSpecifier(file, spec);
+      if (next) queue.push(next);
+    }
+  }
+  return [...bad].sort();
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { MasterPreview } from "@/server/ooh-sites";
-import { MasterPreviewView, masterSummary, updateLabel, updatedMessage } from "./master-dialog";
+import { MasterDropZone, MasterPreviewView, masterSummary, updateLabel, updatedMessage } from "./master-dialog";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
@@ -26,6 +26,24 @@ describe("master sheet preview", () => {
 
   it("says one row and one kept site in the singular", () => {
     expect(masterSummary({ rows: 1, updated: 1, added: 0, kept: 1 })).toBe("1 billboard row read. 1 updates an existing site, 0 are new. 1 site already in the dashboard is not in this sheet and will be kept.");
+  });
+
+  it("leaves out the kept sentence when no site is kept", () => {
+    expect(masterSummary({ rows: 40, updated: 0, added: 40, kept: 0 })).toBe("40 billboard rows read. 0 update existing sites, 40 are new.");
+  });
+
+  it("names each Add it by its visible words and the brand", () => {
+    const html = render();
+    expect(html).toMatch(/<button[^>]*aria-label="Add it: Mojo to the Brands list"[^>]*>Add it<\/button>/);
+    expect(html).toMatch(/<button[^>]*aria-label="Add it: Fit Biscuits to the Brands list"[^>]*>Add it<\/button>/);
+  });
+
+  it("the drop zone shows a focus ring, in both themes, when its hidden file input has focus", () => {
+    const zone = renderToStaticMarkup(<MasterDropZone file={null} busy={false} onChoose={() => {}} />);
+    const cls = zone.match(/<label[^>]*class="([^"]*)"/)![1].split(/\s+/);
+    expect(cls).toEqual(expect.arrayContaining(["focus-within:ring-3", "focus-within:ring-ring/50", "focus-within:border-primary"]));
+    expect(cls.some((c) => c.startsWith("dark:focus-within:"))).toBe(true);
+    expect(zone).toMatch(/<input[^>]*type="file"[^>]*aria-label="Choose the master sheet"/);
   });
 
   it("lists the first 8 warnings, then how many more", () => {

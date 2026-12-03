@@ -3,7 +3,7 @@ import { readOohSites, type OohSiteRow } from "@/lib/ingest/readers/ooh-sites";
 import { openWorkbook } from "@/lib/ingest/workbook";
 import { answerKey, clientFile, hasClientFiles, makeXlsx } from "@/lib/ingest/test-workbooks";
 import { normName } from "@/lib/names-normal";
-import { ValidationError } from "../../server/errors";
+import { ValidationError } from "@/lib/errors";
 import { OOH_SITES_KEY, siteFromRow, type OohSite } from "./site";
 import {
   BAD_COST, COORD_MESSAGE, DUPLICATE_PHOTO, END_BEFORE_START, LOCATION_REQUIRED, MAX_PHOTOS, NO_SUCH_SITE, OUTSIDE_MAP, SiteFieldsSchema,

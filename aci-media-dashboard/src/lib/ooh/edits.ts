@@ -4,7 +4,7 @@ import type { ManualVersion } from "@/lib/manual/rules";
 import { INVALID_INPUT } from "@/lib/messages";
 import { isIsoDate } from "@/lib/month";
 import { normName } from "@/lib/names-normal";
-import { ValidationError } from "../../server/errors";
+import { ValidationError } from "@/lib/errors";
 import { brandParts } from "./business";
 import { inBangladeshBox } from "./divisions";
 import { OOH_SITES_KEY, siteFromRow, type OohSite } from "./site";

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ValidationError } from "@/lib/errors";
 import { NOT_A_PHOTO, PHOTO_TOO_LARGE } from "@/lib/ooh/edits";
 import { fitWithin, shrinkPhoto } from "./photo-shrink";
 
@@ -18,6 +19,10 @@ describe("fitWithin", () => {
   it("takes another limit", () => {
     expect(fitWithin(400, 200, 100)).toEqual({ w: 100, h: 50 });
   });
+  it("never rounds a side down to 0 px", () => {
+    expect(fitWithin(5000, 1)).toEqual({ w: 1600, h: 1 });
+    expect(fitWithin(1, 5000)).toEqual({ w: 1, h: 1600 });
+  });
 });
 
 describe("shrinkPhoto refusals", () => {
@@ -28,6 +33,9 @@ describe("shrinkPhoto refusals", () => {
   it("refuses a photo over 20 MB before shrinking", async () => {
     const big = new File([new Uint8Array(20 * 1024 * 1024 + 1)], "huge.jpg", { type: "image/jpeg" });
     await expect(shrinkPhoto(big)).rejects.toThrow(PHOTO_TOO_LARGE);
+  });
+  it("refuses with a ValidationError, so the form shows its message (and anything else as the generic one)", async () => {
+    await expect(shrinkPhoto(new File(["x"], "a.txt", { type: "text/plain" }))).rejects.toBeInstanceOf(ValidationError);
   });
   it("uses the exact messages", () => {
     expect(NOT_A_PHOTO).toBe("Use a JPG, PNG or WebP photo.");

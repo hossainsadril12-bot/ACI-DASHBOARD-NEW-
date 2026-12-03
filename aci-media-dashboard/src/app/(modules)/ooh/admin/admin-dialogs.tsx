@@ -14,6 +14,6 @@ export function OohAdminDialogs() {
     case "master": return <MasterDialog onClose={admin.close} />;
     case "paste": return <PasteDialog onClose={admin.close} />;
     case "add": return <SiteFormDialog siteId={null} onClose={admin.close} />;
-    case "edit": return <SiteFormDialog key={d.siteId} siteId={d.siteId} focusPhotos={d.photos} onClose={admin.close} />;
+    case "edit": return <SiteFormDialog key={d.siteId} siteId={d.siteId} focusPhotos={d.photos} awaitVersion={d.awaitVersion} onClose={admin.close} />;
   }
 }

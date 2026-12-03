@@ -17,11 +17,16 @@ export type OohAdminData = {
   brandBusiness: [string, string][];
   sites: OohSite[];
 };
-export type AdminDialog = { kind: "master" } | { kind: "paste" } | { kind: "add" } | { kind: "edit"; siteId: string; photos?: boolean };
+/** `awaitVersion`: the edit form for a site this page just added waits for the refresh that brings that version. */
+export type AdminDialog =
+  | { kind: "master" } | { kind: "paste" } | { kind: "add" }
+  | { kind: "edit"; siteId: string; photos?: boolean; awaitVersion?: number };
 
 export type OohAdmin = {
   /** The version every write is checked against: the page's, or the one this page's own last write made. */
   baseVersionId: number | null;
+  /** The version the page itself shows (moves only with a refresh); `sites` are that version's. */
+  pageVersionId: number | null;
   businesses: AdminBusiness[];
   sites: OohSite[];
   brands: ReadonlyMap<string, string>;
@@ -50,7 +55,7 @@ export function OohAdminProvider({ data, children }: { data: OohAdminData | null
   const businessOf = useCallback((text: string) => businessFromPairs(text, brands), [brands]);
 
   const value = useMemo<OohAdmin | null>(() => (data ? {
-    baseVersionId: base.value, businesses: data.businesses, sites: data.sites, brands, businessOf, noteVersion, dialog, open: setDialog, close,
+    baseVersionId: base.value, pageVersionId: data.baseVersionId, businesses: data.businesses, sites: data.sites, brands, businessOf, noteVersion, dialog, open: setDialog, close,
   } : null), [data, base.value, brands, businessOf, noteVersion, dialog, close]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

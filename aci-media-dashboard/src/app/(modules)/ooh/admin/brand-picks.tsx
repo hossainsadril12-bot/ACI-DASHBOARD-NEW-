@@ -53,7 +53,7 @@ export function BrandPicks({ names, businesses, picks, onChange, disabled }: {
                 </span>
               ) : (
                 <Button type="button" size="xs" variant="outline" disabled={disabled || businesses.length === 0}
-                  onClick={() => setAdding((a) => [...a, n])} aria-label={`Add ${n} to the Brands list`}>Add it</Button>
+                  onClick={() => setAdding((a) => [...a, n])} aria-label={`Add it: ${n} to the Brands list`}>Add it</Button>
               )}
             </li>
           );

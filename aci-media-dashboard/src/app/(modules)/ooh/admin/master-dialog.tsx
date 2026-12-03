@@ -53,16 +53,43 @@ export function MasterPreviewView({ preview, businesses, picks, onPicks, disable
   );
 }
 
+/** Pick or drop his .xlsx. The file input is hidden but takes the focus, so the zone shows the focus ring for it. */
+export function MasterDropZone({ file, busy, onChoose }: { file: File | null; busy: boolean; onChoose(f: File | undefined): void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const choose = (f: File | undefined) => {
+    onChoose(f);
+    if (input.current) input.current.value = ""; // the same file can be chosen again
+  };
+  return (
+    <label
+      onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(e) => { e.preventDefault(); setDragging(false); choose(e.dataTransfer.files[0]); }}
+      className={cn(
+        "relative flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed px-4 py-7 text-center text-sm transition-colors outline-none",
+        "focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/50 dark:focus-within:border-primary dark:focus-within:ring-ring/60",
+        dragging ? "border-primary bg-accent" : "border-gray-300 bg-gray-50 hover:border-primary/60 hover:bg-accent/50 dark:border-input dark:bg-muted dark:hover:border-primary/60 dark:hover:bg-accent/50",
+        busy && "pointer-events-none opacity-60",
+      )}
+    >
+      <FileSpreadsheet className="mb-1 size-5 text-gray-400 dark:text-muted-foreground" aria-hidden />
+      <span className="max-w-full truncate font-medium text-foreground">{file ? file.name : "Choose the master sheet, or drop it here"}</span>
+      <span className="text-xs text-muted-foreground">ACI CB Media Billboard Master Sheet · .xlsx</span>
+      <input ref={input} type="file" accept=".xlsx" aria-label="Choose the master sheet" className="sr-only" disabled={busy}
+        onChange={(e) => choose(e.target.files?.[0])} />
+    </label>
+  );
+}
+
 export function MasterDialog({ onClose }: { onClose(): void }) {
   const admin = useOohAdmin();
   const router = useRouter();
-  const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<MasterPreview | null>(null);
   const [picks, setPicks] = useState<NewBrand[]>([]);
   const [busy, setBusy] = useState<"reading" | "saving" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [dragging, setDragging] = useState(false);
   if (!admin) return null;
 
   async function choose(f: File | undefined) {
@@ -78,7 +105,6 @@ export function MasterDialog({ onClose }: { onClose(): void }) {
     setBusy(null);
     if (r.error !== null) setError(r.error);
     else setPreview(r.preview);
-    if (input.current) input.current.value = "";
   }
 
   async function publish() {
@@ -106,24 +132,9 @@ export function MasterDialog({ onClose }: { onClose(): void }) {
             A row updates the site with the same SL, or else the same location. Sites not in the sheet are kept, with their photos.
           </DialogDescription>
         </DialogHeader>
-        <label
-          onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => { e.preventDefault(); setDragging(false); void choose(e.dataTransfer.files[0]); }}
-          className={cn(
-            "flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed px-4 py-7 text-center text-sm transition-colors",
-            dragging ? "border-primary bg-accent" : "border-gray-300 bg-gray-50 hover:border-primary/60 hover:bg-accent/50 dark:border-input dark:bg-muted dark:hover:border-primary/60 dark:hover:bg-accent/50",
-            busy && "pointer-events-none opacity-60",
-          )}
-        >
-          <FileSpreadsheet className="mb-1 size-5 text-gray-400 dark:text-muted-foreground" aria-hidden />
-          <span className="max-w-full truncate font-medium text-foreground">{file ? file.name : "Choose the master sheet, or drop it here"}</span>
-          <span className="text-xs text-muted-foreground">ACI CB Media Billboard Master Sheet · .xlsx</span>
-          <input ref={input} type="file" accept=".xlsx" aria-label="Choose the master sheet" className="sr-only" disabled={!!busy}
-            onChange={(e) => void choose(e.target.files?.[0])} />
-        </label>
+        <MasterDropZone file={file} busy={!!busy} onChoose={(f) => void choose(f)} />
         {busy === "reading" && <p className="text-sm text-muted-foreground" aria-live="polite">Reading…</p>}
-        <SaveError error={error} />
+        <SaveError error={error} onReload={() => setError(null)} />
         {preview && <MasterPreviewView preview={preview} businesses={admin.businesses} picks={picks} onPicks={setPicks} disabled={!!busy} />}
         <DialogFooter>
           <DialogClose render={<Button type="button" variant="outline" disabled={!!busy} />}>Cancel</DialogClose>

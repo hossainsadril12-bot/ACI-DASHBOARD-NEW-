@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BAD_COST, COORD_MESSAGE, END_BEFORE_START, LOCATION_REQUIRED, SL_MESSAGE, tooLong } from "@/lib/ooh/edits";
 import type { OohSite } from "@/lib/ooh/site";
-import { EMPTY_FORM, fieldOfMessage, formFromSite, readForm, splitLatLng } from "./site-form-values";
+import { EMPTY_FORM, clearedErrors, fieldOfMessage, firstInvalid, formFromSite, formView, readForm, reloadStep, splitLatLng } from "./site-form-values";
 
 // The Add billboard / Edit form keeps every box as text; readForm turns it into the site fields with the same rules and
 // messages the server uses (SiteFieldsSchema), so an error shows under its box before and after the round trip.
@@ -55,11 +55,51 @@ describe("site form values", () => {
     expect(fieldOfMessage("This data changed after you opened it. Reload to see the latest, then make your change again.")).toBeNull();
   });
 
+  it("a changed box clears its own error, and the errors it shares (lat/lng, start/end)", () => {
+    const all = { sl: SL_MESSAGE, lat: COORD_MESSAGE, end: END_BEFORE_START, cost: BAD_COST };
+    expect(clearedErrors(all, "sl")).toEqual({ lat: COORD_MESSAGE, end: END_BEFORE_START, cost: BAD_COST });
+    expect(clearedErrors(all, "lng")).toEqual({ sl: SL_MESSAGE, end: END_BEFORE_START, cost: BAD_COST });
+    expect(clearedErrors(all, "lat")).toEqual({ sl: SL_MESSAGE, end: END_BEFORE_START, cost: BAD_COST });
+    expect(clearedErrors(all, "start")).toEqual({ sl: SL_MESSAGE, lat: COORD_MESSAGE, cost: BAD_COST });
+    expect(clearedErrors(all, "end")).toEqual({ sl: SL_MESSAGE, lat: COORD_MESSAGE, cost: BAD_COST });
+  });
+
+  it("finds the first box with an error, in the form's order", () => {
+    expect(firstInvalid({ cost: BAD_COST, location: LOCATION_REQUIRED, lat: COORD_MESSAGE })).toBe("location");
+    expect(firstInvalid({ lat: COORD_MESSAGE, end: END_BEFORE_START })).toBe("end");
+    expect(firstInvalid({})).toBeNull();
+  });
+
   it("splits a Google Maps 'lat, lng' copy into the two boxes", () => {
     expect(splitLatLng("24.582612, 90.394811")).toEqual({ lat: "24.582612", lng: "90.394811" });
     expect(splitLatLng(" 23.79,90.41 ")).toEqual({ lat: "23.79", lng: "90.41" });
     expect(splitLatLng("24.58")).toBeNull();
     expect(splitLatLng("Gulshan, Dhaka")).toBeNull();
+  });
+});
+
+// Reload after a stale refusal: the form waits for the page's new version, then starts again from the refreshed site
+// (a new generation remounts it with the other person's values and no stale message).
+describe("reload and the edit form", () => {
+  it("waits while the page still shows the version the stale refusal came from", () => {
+    const s = { gen: 0, awaiting: 5 };
+    expect(reloadStep(s, 5)).toBe(s);
+  });
+  it("starts a new generation once the refreshed version arrives", () => {
+    expect(reloadStep({ gen: 0, awaiting: 5 }, 6)).toEqual({ gen: 1, awaiting: null });
+    expect(reloadStep({ gen: 3, awaiting: null }, 9)).toEqual({ gen: 3, awaiting: null });
+  });
+  it("keeps the same object when nothing changes, so the render does not loop", () => {
+    const s = { gen: 2, awaiting: null };
+    expect(reloadStep(s, 7)).toBe(s);
+  });
+  it("shows the form, waits for a just-added site, or says the site is gone", () => {
+    expect(formView({ siteId: null, found: false, pageVersion: 4, awaitVersion: null })).toBe("form");
+    expect(formView({ siteId: "a", found: true, pageVersion: 4, awaitVersion: null })).toBe("form");
+    expect(formView({ siteId: "a", found: false, pageVersion: 4, awaitVersion: 5 })).toBe("loading");
+    expect(formView({ siteId: "a", found: false, pageVersion: null, awaitVersion: 1 })).toBe("loading");
+    expect(formView({ siteId: "a", found: false, pageVersion: 5, awaitVersion: 5 })).toBe("gone");
+    expect(formView({ siteId: "a", found: false, pageVersion: 6, awaitVersion: null })).toBe("gone");
   });
 });
 

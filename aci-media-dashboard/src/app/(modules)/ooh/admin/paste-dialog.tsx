@@ -15,6 +15,7 @@ import type { NewBrand } from "@/server/ooh-sites";
 import { saveOohSiteAction } from "../actions";
 import { useOohAdmin } from "./admin-context";
 import { BrandPicks, picksFor } from "./brand-picks";
+import { safeAction } from "./requests";
 import { SaveError } from "./save-error";
 
 // Paste from Excel: rows copied from a sheet in the master sheet's column order. The browser parses them with parsePaste
@@ -98,13 +99,17 @@ export function PasteDialog({ onClose }: { onClose(): void }) {
     if (!admin) return;
     setError(null);
     setBusy(true);
-    const res = await saveOohSiteAction({ op: "paste", baseVersionId: admin.baseVersionId, text, newBrands: picksFor(picks, unknown) });
-    setBusy(false);
-    if (res.error !== null) return setError(res.error);
-    if (res.versionId) admin.noteVersion(res.versionId);
-    toast.success(`${n} billboard ${plural(n, "site", "sites")} added.`);
-    router.refresh();
-    onClose();
+    try {
+      const res = await safeAction(() => saveOohSiteAction({ op: "paste", baseVersionId: admin.baseVersionId, text, newBrands: picksFor(picks, unknown) }));
+      if (res.error !== null) return setError(res.error);
+      if (res.versionId) admin.noteVersion(res.versionId);
+      // The server's own count ("Pasted 3 sites"): it parsed the text again.
+      toast.success(res.summary ?? `${n} billboard ${plural(n, "site", "sites")} added.`);
+      router.refresh();
+      onClose();
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -132,7 +137,7 @@ export function PasteDialog({ onClose }: { onClose(): void }) {
         </div>
         <PastePreview result={result} />
         <BrandPicks names={unknown} businesses={admin.businesses} picks={picks} onChange={setPicks} disabled={busy} />
-        <SaveError error={error} />
+        <SaveError error={error} onReload={() => setError(null)} />
         <DialogFooter>
           <DialogClose render={<Button type="button" variant="outline" disabled={busy} />}>Cancel</DialogClose>
           <Button type="button" onClick={save} disabled={n === 0 || busy}>{busy ? "Adding…" : n ? addLabel(n) : "Add sites"}</Button>

@@ -3,7 +3,7 @@ import { currentFyStart, fyMonths, fyName } from "../fy";
 import { DEFAULT_BILL_STATUSES, billboardLabel, businessGroup, type BillboardData, type BillboardRow } from "../ingest/readers/billboard";
 import { channelLabel, channelSummary, type ChannelData, type ChannelSheet } from "../ingest/readers/channel";
 import type { FyRow } from "../ingest/readers/fy";
-import { ValidationError } from "../../server/errors";
+import { ValidationError } from "../errors";
 
 // Manual Entry's save rules (design 3.1 to 3.3). Pure: no store, no clock of its own, safe for the browser.
 

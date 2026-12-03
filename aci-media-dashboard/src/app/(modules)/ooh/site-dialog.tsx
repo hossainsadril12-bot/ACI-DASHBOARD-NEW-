@@ -22,7 +22,7 @@ export function SiteDialog({ site, onClose }: { site: OohSiteView | null; onClos
   return (
     <Dialog open={site !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent showCloseButton={false} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
-        {shown && <Body key={shown.id} site={shown} onClose={onClose} />}
+        {shown && <SiteDetails key={shown.id} site={shown} onClose={onClose} />}
       </DialogContent>
     </Dialog>
   );
@@ -30,7 +30,8 @@ export function SiteDialog({ site, onClose }: { site: OohSiteView | null; onClos
 
 const NUMERIC = new Set(["Start", "End", "Cost (BDT)", "Latitude", "Longitude"]);
 
-function Body({ site, onClose }: { site: OohSiteView; onClose(): void }) {
+/** The pop-up's content: photos, every field, Close, and Edit for the admin only. */
+export function SiteDetails({ site, onClose }: { site: OohSiteView; onClose(): void }) {
   const admin = useOohAdmin();
   const fields: [string, ReactNode][] = [
     ["Brand", orDash(site.brand)],

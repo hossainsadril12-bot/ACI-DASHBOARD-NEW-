@@ -58,6 +58,32 @@ export function fieldOfMessage(message: string): FieldKey | null {
   return BY_MESSAGE.get(message) ?? BY_PREFIX.find(([p]) => message.startsWith(p))?.[1] ?? null;
 }
 
+/** The boxes in the form's order: a failed save puts the cursor in the first one with an error. */
+const ORDER: FieldKey[] = ["sl", "brand", "location", "city", "size", "vendor", "start", "end", "cost", "lat", "lng"];
+export const firstInvalid = (errors: FieldErrors): FieldKey | null => ORDER.find((k) => errors[k]) ?? null;
+
+/** The errors once box `k` changes: its own, and the one it shares (latitude/longitude show one message under
+ *  Latitude; End's message is about Start too). */
+export function clearedErrors(errors: FieldErrors, k: FieldKey): FieldErrors {
+  const gone = new Set<FieldKey>([k, ...(k === "lng" ? ["lat" as const] : []), ...(k === "start" ? ["end" as const] : [])]);
+  return Object.fromEntries(Object.entries(errors).filter(([key]) => !gone.has(key as FieldKey))) as FieldErrors;
+}
+
+/** After a stale refusal, Reload waits for the page's new version (`awaiting` is the version refused against); when it
+ *  arrives, a new generation remounts the form from the refreshed site. The same object back means no change. */
+export type ReloadState = { gen: number; awaiting: number | null };
+export function reloadStep(s: ReloadState, pageVersion: number | null): ReloadState {
+  return s.awaiting !== null && pageVersion !== s.awaiting ? { gen: s.gen + 1, awaiting: null } : s;
+}
+
+/** What the Add / Edit dialog shows: the form; "loading" while a site this page just added is not in the page yet
+ *  (the refresh brings `awaitVersion`); "gone" when the site is not in the page's version. Versions only go up. */
+export function formView(o: { siteId: string | null; found: boolean; pageVersion: number | null; awaitVersion: number | null }): "form" | "loading" | "gone" {
+  if (!o.siteId || o.found) return "form";
+  if (o.awaitVersion !== null && (o.pageVersion === null || o.pageVersion < o.awaitVersion)) return "loading";
+  return "gone";
+}
+
 /** "24.582612, 90.394811", as Google Maps copies a point, into the two boxes; anything else is null. */
 export function splitLatLng(text: string): { lat: string; lng: string } | null {
   const m = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(text);
