@@ -22,9 +22,9 @@ const CELL = "border-b";
 
 export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: string }) {
   const { focusSite, openSite, startPick, endPick } = useOohSites();
+  const admin = useOohAdmin();
   /** An admin dialog takes over from pick mode. */
   const edit = (siteId: string, photos?: boolean) => { endPick(); admin?.open({ kind: "edit", siteId, ...(photos ? { photos } : {}) }); };
-  const admin = useOohAdmin();
   const heads = ["SL", "Photo", "Location", "Division", "Brand", "Size / format", "Vendor", "Business", "Period"];
   const money = ["Contract cost (BDT)", "Per month", `FY ${fyShort} (BDT)`];
   return (

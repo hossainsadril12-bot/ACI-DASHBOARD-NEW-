@@ -10,7 +10,7 @@ import { SaveError } from "./save-error";
 // The admin's pick-mode banner over the map (Set on map / Move pin): which site the next click places, the zoom hint,
 // Cancel (or Esc), and a refusal: outside Bangladesh, or the server's (stale with Reload). Takes keyboard focus when it
 // opens, without scrolling, so Esc and Tab start here. On a narrow map (under 18rem, as at an 800 px window or a phone)
-// it drops the icon and the hint and sets the title smaller, so it covers less of the map.
+// it drops the icon, tightens the padding and sets the title smaller, so it covers less of the map. The hint stays, except while an error shows.
 
 export function PickBanner({ location, error, saving, onCancel, onDismiss }: {
   location: string; error: string | null; saving: boolean; onCancel(): void;
@@ -37,7 +37,7 @@ export function PickBanner({ location, error, saving, onCancel, onDismiss }: {
             <p className="text-xs font-medium break-words text-foreground @2xs:text-sm">{`Click on the map to place '${location}'`}</p>
             {saving
               ? <p className="text-xs text-muted-foreground">Saving the pin…</p>
-              : <p className="hidden text-xs text-muted-foreground @2xs:block">Zoom in with + / − or scroll for an exact spot.</p>}
+              : !error && <p className="text-xs text-muted-foreground">Zoom in with + / − or scroll for an exact spot.</p>}
           </div>
           <Button type="button" size="xs" variant="outline" onClick={onCancel} disabled={saving}>Cancel</Button>
         </div>

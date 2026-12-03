@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { OohPin } from "@/lib/pages/ooh";
-import { Pin } from "./map-pin";
+import { Pin, pinLabel } from "./map-pin";
 
 // The focused (amber) pin keeps 3:1 against its white dot in light mode (amber-600) and against a dark dot and edge in
 // dark mode (amber-400); the navy pin is unchanged.
@@ -12,6 +12,18 @@ const PIN: OohPin = {
 const draw = (focused: boolean) => renderToStaticMarkup(
   <svg><Pin pin={PIN} s={1} focused={focused} label={false} refOf={() => {}} onOpen={() => {}} onTip={() => {}} onTipEnd={() => {}} /></svg>,
 );
+
+describe("pin label", () => {
+  it("is the location and brand", () => expect(pinLabel({ location: "Gulshan Circle", brand: "Savlon Soap" })).toBe("Gulshan Circle, Savlon Soap"));
+  it("leaves out an empty brand, with no trailing comma", () => {
+    expect(pinLabel({ location: "Gulshan Circle", brand: "" })).toBe("Gulshan Circle");
+    expect(pinLabel({ location: "Gulshan Circle", brand: "  " })).toBe("Gulshan Circle");
+  });
+  it("is what the pin announces", () => {
+    const html = renderToStaticMarkup(<svg><Pin pin={{ ...PIN, brand: "" }} s={1} focused={false} label={false} refOf={() => {}} onOpen={() => {}} onTip={() => {}} onTipEnd={() => {}} /></svg>);
+    expect(html).toContain('aria-label="Gulshan"');
+  });
+});
 
 describe("map pin", () => {
   it("focused: amber-600 with a white edge and dot; in dark mode amber-400 with a dark edge and dot", () => {

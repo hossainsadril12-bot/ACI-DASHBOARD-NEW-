@@ -25,14 +25,17 @@ describe("pick banner", () => {
     expect(panel).toMatch(/\bborder-l-amber-600\b/);
     expect(panel).toMatch(/\bdark:border-l-amber-400\b/);
   });
-  it("on a narrow map (under 18rem, e.g. 236 px at an 800 px window) drops the icon and the hint, and keeps the exact title", () => {
+  it("on a narrow map (under 18rem, e.g. 236 px at an 800 px window) drops only the icon, keeps the hint and the exact title", () => {
     const html = banner();
     expect(html).toMatch(/class="@container\b/);
     const hint = html.match(/<p[^>]*>Zoom in with[^<]*<\/p>/)![0];
-    expect(hint).toMatch(/\bhidden\b/);
-    expect(hint).toMatch(/@2xs:block\b/);
+    expect(hint).not.toMatch(/\bhidden\b/);
+    expect(hint).not.toMatch(/@2xs:block\b/);
     expect(html.match(/<svg[^>]*>/)![0]).toMatch(/\bhidden\b[^"]*@2xs:block|@2xs:block[^"]*\bhidden\b/);
     expect(html.match(/<p[^>]*>Click on the map[^<]*<\/p>/)![0]).toMatch(/\btext-xs\b[^"]*@2xs:text-sm|@2xs:text-sm[^"]*\btext-xs\b/);
+  });
+  it("drops the hint while an error shows", () => {
+    expect(text(banner({ error: OUTSIDE_MAP }))).not.toContain("Zoom in with");
   });
   it("shows the outside message and stays open", () => {
     const html = banner({ error: OUTSIDE_MAP });

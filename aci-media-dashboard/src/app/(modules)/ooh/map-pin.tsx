@@ -11,6 +11,8 @@ const PIN = "M0 0C-1.6-5-8-9.5-8-15.5A8 8 0 1 1 8-15.5C8-9.5 1.6-5 0 0Z";
 /** The focused pin: amber-600 keeps 3:1 against its white dot and edge; in dark mode amber-400 with a near-black dot and
  *  edge (amber-400 is under 2:1 against white). */
 const FOCUSED = "fill-amber-600 stroke-white dark:fill-amber-400 dark:stroke-slate-950";
+/** What a pin announces: the location and the brand, leaving out an empty one. */
+export const pinLabel = (p: { location: string; brand: string }) => [p.location, p.brand].map((x) => x.trim()).filter(Boolean).join(", ");
 export const pressed = (e: KeyboardEvent) => e.key === "Enter" || e.key === " ";
 
 export function Pin({ pin, s, focused, label, refOf, onOpen, onTip, onTipEnd }: {
@@ -19,7 +21,7 @@ export function Pin({ pin, s, focused, label, refOf, onOpen, onTip, onTipEnd }: 
 }) {
   const size = s * (focused ? 1.35 : 1);
   return (
-    <g ref={refOf} data-pin={pin.id} data-testid="ooh-pin" role="button" tabIndex={0} aria-label={`${pin.location}, ${pin.brand}`}
+    <g ref={refOf} data-pin={pin.id} data-testid="ooh-pin" role="button" tabIndex={0} aria-label={pinLabel(pin)}
       transform={`translate(${pin.x} ${pin.y})`} className="cursor-pointer outline-none [&:focus-visible>g>path]:stroke-amber-300"
       onPointerEnter={(e) => onTip(null, e.clientX, e.clientY)} onPointerLeave={onTipEnd}
       onFocus={(e) => onTip(e.currentTarget)} onBlur={onTipEnd}
