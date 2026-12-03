@@ -222,7 +222,8 @@ export function SiteForm({ admin, site, focusPhotos, onClose, onReload }: {
       <SaveError error={error} onReload={reloadNow} />
       <DialogFooter className="sm:items-center">
         {site && (
-          <Button type="button" variant="destructive" className="sm:mr-auto" disabled={!!busy} onClick={() => setConfirming(true)}>Delete site</Button>
+          // red-300 in dark mode: the variant's red-400-like text is 4.3:1 on its tint, under 4.5:1.
+          <Button type="button" variant="destructive" className="sm:mr-auto dark:text-red-300" disabled={!!busy} onClick={() => setConfirming(true)}>Delete site</Button>
         )}
         <DialogClose render={<Button type="button" variant="outline" disabled={!!busy} />}>Cancel</DialogClose>
         <Button type="submit" form="ooh-site-form" disabled={!!busy}>{busy === "save" ? "Saving…" : "Save"}</Button>
