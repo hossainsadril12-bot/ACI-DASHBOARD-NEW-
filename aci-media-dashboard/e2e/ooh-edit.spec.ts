@@ -229,7 +229,7 @@ test("3. Add billboard: a site with no coordinates shows as Not on map, and Tota
   const row = rowOf(page, SITE);
   await expect(row).toHaveCount(1);
   await expect(row.getByText("Not on map", { exact: true }).first()).toBeVisible();
-  await expect(row.locator("td").nth(9)).toHaveText("1,20,000");
+  await expect(row.locator("td").nth(10)).toHaveText("1,20,000");
   await expect.poll(() => kpiSites(page)).toBe(total + 1);
   const stored = (await activeSites())!.data.find((s) => s.location === SITE)!;
   expect(stored.id).toMatch(/^[0-9a-f]{32}$/);
@@ -250,7 +250,7 @@ test("3. Add billboard: a site with no coordinates shows as Not on map, and Tota
     await open(vp);
     const viewerRow = rowOf(vp, SITE);
     await expect(viewerRow).toHaveCount(1);
-    await expect(viewerRow.locator("td").nth(12), "the Map pin cell: the pill and nothing else").toHaveText("Not on map");
+    await expect(viewerRow.locator("td").nth(13), "the Map pin cell: the pill and nothing else").toHaveText("Not on map");
     await expect(viewerRow.getByRole("button", { name: pickButtons })).toHaveCount(0);
     await expect(vp.getByRole("button", { name: `Set on map: ${SITE}`, exact: true })).toHaveCount(0);
     const popup = await openDialog(vp, viewerRow.getByRole("button", { name: SITE, exact: true }));
@@ -419,7 +419,7 @@ test("6. Edit: the cost changes to 1,50,000 and the photo is kept", async () => 
   await expect(toast(page, `Saved ${SITE}.`)).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const row = rowOf(page, SITE);
-  await expect(row.locator("td").nth(9)).toHaveText("1,50,000");
+  await expect(row.locator("td").nth(10)).toHaveText("1,50,000");
   await expect(row.getByRole("button", { name: `Photos of ${SITE}`, exact: true })).toBeVisible();
   const stored = (await activeSites())!.data.find((s) => s.location === SITE)!;
   expect(stored.cost).toBe(150000);

@@ -1,3 +1,4 @@
+import type { SiteStatus } from "@/lib/ooh/cost";
 import type { DivisionName } from "@/lib/ooh/divisions";
 import { DIVISIONS } from "@/lib/ooh/divisions";
 import { DASH } from "@/lib/pages/ooh-texts";
@@ -11,6 +12,22 @@ const COLOR = new Map(DIVISIONS.map((d) => [d.name, d.color]));
 /** Green: the period covers today. Same green as the bar list notes. */
 export function LivePill() {
   return <span className={cn(PILL, "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-800")}>Live</span>;
+}
+
+export function UpcomingPill() {
+  return <span className={cn(PILL, "bg-sky-50 text-sky-700 ring-1 ring-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:ring-sky-800")}>Upcoming</span>;
+}
+
+export function EndedPill() {
+  return <span className={cn(PILL, "bg-gray-100 text-gray-600 ring-1 ring-gray-200 dark:bg-muted dark:text-muted-foreground dark:ring-border")}>Ended</span>;
+}
+
+/** The sites table's Status cell. */
+export function StatusPill({ status }: { status: SiteStatus }) {
+  if (status === "live") return <LivePill />;
+  if (status === "upcoming") return <UpcomingPill />;
+  if (status === "ended") return <EndedPill />;
+  return <span className="text-muted-foreground">No dates</span>;
 }
 
 export function NotOnMapPill() {

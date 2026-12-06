@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const SITE: OohSiteView = {
   id: "a".repeat(32), sl: "12", location: "Trishal Bus Stand", city: "Mymensingh", brand: "ACI Pure Salt", size: "20x10 ft", vendor: "Ad Media",
-  business: "Salt", division: "Mymensingh", start: "2026-05-04", end: "2027-05-03", period: "2026-05-04 → 2027-05-03", live: true,
+  business: "Salt", division: "Mymensingh", start: "2026-05-04", end: "2027-05-03", period: "2026-05-04 → 2027-05-03", live: true, status: "live",
   costText: "3,26,094", perMonthText: "27,175", fyText: "2,74,282", pin: { lat: 24.5826, lng: 90.3948 }, pinText: "24.5826, 90.3948",
   latText: "24.5826", lngText: "90.3948", photos: [],
 };

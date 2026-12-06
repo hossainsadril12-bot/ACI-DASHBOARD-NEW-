@@ -115,6 +115,19 @@ describe("oohView (hand-made sites)", () => {
   });
 });
 
+describe("oohView site status", () => {
+  it("is live, upcoming, ended or nodates by the period against today", () => {
+    const v = oohView(base([
+      site({ id: "l", start: "2026-05-04", end: "2027-05-03" }),
+      site({ id: "u", start: "2027-01-01", end: "2027-06-30" }),
+      site({ id: "e", start: "2026-01-01", end: "2026-06-30" }),
+      site({ id: "n" }),
+    ]));
+    const by = Object.fromEntries(v.sites.map((s) => [s.id, s.status]));
+    expect(by).toEqual({ l: "live", u: "upcoming", e: "ended", n: "nodates" });
+  });
+});
+
 describe("oohView texts and rules (hand-made)", () => {
   const dec = { start: "2026-12-01", end: "2026-12-31" };
   const DHAKA = { lat: 23.79, lng: 90.41 };

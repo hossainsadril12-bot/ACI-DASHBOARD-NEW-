@@ -228,21 +228,33 @@ describe("OohBody sites card", () => {
     expect(table).toMatch(/role="region"[^>]*aria-label="All billboard sites"|aria-label="All billboard sites"[^>]*role="region"/);
     const [head, ...rows] = rowsOf(table);
     expect(cells(head)).toEqual([
-      "SL", "Photo", "Location", "Division", "Brand", "Size / format", "Vendor", "Business", "Period",
+      "SL", "Photo", "Location", "Division", "Brand", "Size / format", "Vendor", "Business", "Status", "Period",
       "Contract cost (BDT)", "Per month", "FY 2026-27 (BDT)", "Map pin",
     ]);
     expect(rows).toHaveLength(3);
     const [b, a, c] = rows.map(cells);
     // a: 326094 / 365 × 365 / 12 = 27174.5 → 27,175 a month; its FY share 326094 / 365 × 307 = 274276.3.
     expect(a).toEqual([
-      "2", "–", "Trishal", "Mymensingh", "ACI Pure Salt", "–", "–", "Salt", "2026-05-04 → 2027-05-03Live",
+      "2", "–", "Trishal", "Mymensingh", "ACI Pure Salt", "–", "–", "Salt", "Live", "2026-05-04 → 2027-05-03",
       "3,26,094", "27,175", "2,74,276", "View24.5826, 90.3948",
     ]);
     expect(b[2]).toBe("Gulshan");
+    expect(b[8]).toBe("Live"); // 2026-12-01 to 2026-12-31 covers 2 Dec
     // Empty text shows a dash.
-    expect(c).toEqual(["–", "–", "No pin", "Not on map", "Mystery", "–", "–", "–", "–", "5,000", "no dates", "–", "Not on map"]);
+    expect(c).toEqual(["–", "–", "No pin", "Not on map", "Mystery", "–", "–", "–", "No dates", "–", "5,000", "no dates", "–", "Not on map"]);
     expect(rows[1]).toMatch(/>Live</);
     expect(rows[2]).not.toMatch(/>Live</);
+  });
+
+  it("shows Upcoming and Ended pills and No dates text in the Status cell; Period never says Live", () => {
+    const U = site({ id: "u", location: "Soon", start: "2027-01-01", end: "2027-06-30" });
+    const E = site({ id: "e", location: "Past", start: "2026-01-01", end: "2026-06-30" });
+    const rows = rowsOf(block(render(view({}, [A, U, E, C])), "ooh-sites-table")!).slice(1);
+    const by = (loc: string) => rows.find((r) => cells(r)[2].startsWith(loc))!;
+    expect(by("Soon")).toMatch(/<span[^>]*>Upcoming<\/span>/);
+    expect(by("Past")).toMatch(/<span[^>]*>Ended<\/span>/);
+    expect(cells(by("No pin"))[8]).toBe("No dates");
+    for (const r of rows) expect(cells(r)[9]).not.toContain("Live");
   });
 
   it("division pills take white text; map labels use the text colour that reads on the division colour", () => {
@@ -345,7 +357,7 @@ describe("OohBody for viewers and the admin", () => {
   it("the admin gets Set on map for the site with no pin and Move pin for the pinned ones, in the Map pin column", () => {
     const table = block(render(v, true), "ooh-sites-table")!;
     const rows = [...table.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((m) => cells(m[0]));
-    const pinCell = (loc: string) => rows.find((r) => r[2] === loc)![12];
+    const pinCell = (loc: string) => rows.find((r) => r[2] === loc)![13];
     expect(pinCell("No pin")).toBe("Not on mapSet on map");
     expect(pinCell("Trishal")).toBe("View24.5826, 90.3948Move pin");
     expect(pinCell("Gulshan")).toBe("View23.7900, 90.4100Move pin");

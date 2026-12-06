@@ -178,8 +178,8 @@ test("a viewer sees his 40 sites: KPI, division total, the sites table with SL 1
   await expect(first.locator("td").first()).toHaveText("1");
   await expect(first.getByRole("button", { name: SL1, exact: true })).toBeVisible();
   await expect(first.locator("td").nth(3)).toHaveText("Mymensingh");
-  await expect(first.locator("td").nth(9)).toHaveText(taka(his.sl1.cost as number));
-  await expect(first.locator("td").nth(9)).toHaveText("3,26,094");
+  await expect(first.locator("td").nth(10)).toHaveText(taka(his.sl1.cost as number));
+  await expect(first.locator("td").nth(10)).toHaveText("3,26,094");
 
   for (const name of ["Upload master sheet", "Add billboard", "Edit"]) {
     await expect(page.getByRole("button", { name, exact: true }), name).toHaveCount(0);

@@ -5,7 +5,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import type { OohSiteView } from "@/lib/pages/ooh";
 import { DASH, NO_DATES } from "@/lib/pages/ooh-texts";
 import { cn } from "@/lib/utils";
-import { DivisionPill, LivePill, NotOnMapPill, orDash } from "./ooh-pills";
+import { DivisionPill, NotOnMapPill, orDash, StatusPill } from "./ooh-pills";
 import { useOohAdmin } from "./admin/admin-context";
 import { useOohSites } from "./ooh-sites-context";
 import { photoUrl } from "./site-dialog";
@@ -25,7 +25,7 @@ export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: 
   const admin = useOohAdmin();
   /** An admin dialog takes over from pick mode. */
   const edit = (siteId: string, photos?: boolean) => { endPick(); admin?.open({ kind: "edit", siteId, ...(photos ? { photos } : {}) }); };
-  const heads = ["SL", "Photo", "Location", "Division", "Brand", "Size / format", "Vendor", "Business", "Period"];
+  const heads = ["SL", "Photo", "Location", "Division", "Brand", "Size / format", "Vendor", "Business", "Status", "Period"];
   const money = ["Contract cost (BDT)", "Per month", `FY ${fyShort} (BDT)`];
   return (
     // A focusable region, so a keyboard can scroll the wide table on a phone; the page itself never scrolls sideways.
@@ -66,12 +66,8 @@ export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: 
               <TableCell className={CELL}>{orDash(s.size)}</TableCell>
               <TableCell className={CELL}>{orDash(s.vendor)}</TableCell>
               <TableCell className={cn(CELL, s.business === DASH && MUTED)}>{s.business}</TableCell>
-              <TableCell className={CELL}>
-                <span className="flex items-center gap-2">
-                  <span className={cn(s.period === DASH && MUTED)}>{s.period}</span>
-                  {s.live && <LivePill />}
-                </span>
-              </TableCell>
+              <TableCell className={CELL}><StatusPill status={s.status} /></TableCell>
+              <TableCell className={cn(CELL, s.period === DASH && MUTED)}>{s.period}</TableCell>
               <TableCell className={cn(CELL, RIGHT)}>{orDash(s.costText)}</TableCell>
               <TableCell className={cn(CELL, RIGHT, s.perMonthText === NO_DATES && MUTED)}>{orDash(s.perMonthText)}</TableCell>
               <TableCell className={cn(CELL, RIGHT)}>{orDash(s.fyText)}</TableCell>

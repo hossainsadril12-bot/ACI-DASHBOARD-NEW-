@@ -3,7 +3,7 @@ import { fyMonthLabels, fyMonths, fyName, fyStartOfDate } from "@/lib/fy";
 import { formatTaka } from "@/lib/money";
 import { isIsoDate } from "@/lib/month";
 import { brandParts, siteBusiness } from "@/lib/ooh/business";
-import { canSpread, fyCost, fyStartsOf, isLive, monthCost, perMonth } from "@/lib/ooh/cost";
+import { canSpread, fyCost, fyStartsOf, isLive, monthCost, perMonth, siteStatus, type SiteStatus } from "@/lib/ooh/cost";
 import { DIVISIONS, divisionOf, type DivisionName } from "@/lib/ooh/divisions";
 import { normName } from "@/lib/names-normal";
 import { project } from "@/lib/ooh/map-geometry";
@@ -48,6 +48,7 @@ export type OohSiteView = {
   /** period: "2026-05-04 → 2027-05-03", or "–". */
   start: string; end: string; period: string;
   live: boolean;
+  status: SiteStatus;
   /** Whole BDT ("3,26,094"), or "" when no cost. */
   costText: string;
   /** Whole BDT, NO_DATES (cost without valid dates), or "". */
@@ -303,6 +304,7 @@ function siteRows(placed: Placed[], fyStart: number, today: string): OohSiteView
       division,
       start: s.start, end: s.end, period: period(s),
       live: isLive(s, today),
+      status: siteStatus(s, today),
       costText: costText(s),
       perMonthText: spreads ? formatTaka(Math.round(perMonth(s)!)) : (s.cost ?? 0) > 0 ? NO_DATES : "",
       fyText: spreads ? formatTaka(Math.round(fyCost(s, fyStart))) : "",
