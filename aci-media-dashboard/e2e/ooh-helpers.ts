@@ -32,9 +32,10 @@ export const plural = (n: number, one: string, many: string) => (n === 1 ? one :
 
 // --- Page helpers -------------------------------------------------------------------------------------------------
 export const themeToggle = (page: Page, name: "Dark mode" | "Light mode") => page.getByTestId("topbar-actions").getByRole("button", { name, exact: true });
-/** The streamed body is in, and at desktop width the page has hydrated (a click before that is lost). */
+/** The streamed body is in, and at desktop width the page has hydrated (a click before that is lost). Visible only: while
+ *  the page streams in, Next can hold a hidden copy of its body, so the table's test id can be there twice. */
 export const ready = async (page: Page) => {
-  await expect(page.getByTestId("ooh-sites-table")).toBeVisible();
+  await expect(page.getByTestId("ooh-sites-table").filter({ visible: true })).toBeVisible();
   await expect(page.getByRole("status", { name: /^Loading/ })).toHaveCount(0);
   if ((page.viewportSize()?.width ?? 0) >= 768) await expect(themeToggle(page, "Dark mode").or(themeToggle(page, "Light mode"))).toBeVisible();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
