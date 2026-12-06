@@ -12,7 +12,7 @@ Today the pop-up (`src/app/(modules)/ooh/site-dialog.tsx`) is `sm:max-w-2xl`: ph
 ## Scope
 
 In scope:
-- The site pop-up on the OOH Media Performance page (2.3). It opens as it does today: a site row's name button, or a
+- The site pop-up on the OOH Media Performance page (2.3). It opens as it does today: a site row's "Photos of <site>" button, or a
   map pin.
 - Layout, photo viewer, Google map with link, empty states, phone and dark mode.
 - Tests: unit (static render, URL helpers) and the e2e checks that touch the pop-up.

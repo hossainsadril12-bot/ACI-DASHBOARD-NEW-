@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- The pop-up opens as today (a site row's name button, or a map pin). Admin-only buttons (Move pin / Set on map, Edit) stay admin-only; a viewer gets Close only.
+- The pop-up opens as today (a site row's "Photos of <site>" button, or a map pin). Admin-only buttons (Move pin / Set on map, Edit) stay admin-only; a viewer gets Close only.
 - Size: `sm:max-w-6xl`, `max-h-[calc(100dvh-2rem)]`, scrolls inside.
 - At `lg` and up: grid `lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]`; photo left; right column = map on top, details below. Below `lg`: one column: photo, map, details.
 - Photo: `aspect-[4/3]`, `object-contain` on `bg-muted`; alt `Billboard at <location>`. More than one photo: Previous / Next icon buttons (`aria-label` "Previous photo" / "Next photo", wrapping round) and the thumbnail strip (`aria-label` "Photo n of m", `aria-pressed`). No photo: dashed box "No billboard photo yet".
