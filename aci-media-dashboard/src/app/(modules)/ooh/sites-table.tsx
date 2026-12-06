@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { DivisionPill, NotOnMapPill, orDash, StatusPill } from "./ooh-pills";
 import { useOohAdmin } from "./admin/admin-context";
 import { useOohSites } from "./ooh-sites-context";
+import { OohColumnsScope } from "./sites-columns";
 import { photoUrl } from "./site-dialog";
 
 // All billboard sites, in the builder's order (SL, blank last, then location). Money is whole BDT in en-IN grouping,
@@ -31,6 +32,7 @@ export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: 
     // A focusable region, so a keyboard can scroll the wide table on a phone; the page itself never scrolls sideways.
     <div data-testid="ooh-sites-table" tabIndex={0} role="region" aria-label="All billboard sites"
       className="min-w-0 overflow-x-auto rounded-md focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none">
+      <OohColumnsScope>
       <table className="w-full border-separate border-spacing-0 text-sm">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
@@ -95,6 +97,7 @@ export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: 
           ))}
         </TableBody>
       </table>
+      </OohColumnsScope>
     </div>
   );
 }

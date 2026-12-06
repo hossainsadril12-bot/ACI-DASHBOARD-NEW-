@@ -223,6 +223,18 @@ describe("OohBody sites card", () => {
     expect(card).toContain('data-testid="ooh-sites-table"');
   });
 
+  it("has a Columns button, and the table scope starts on the default hidden set while every column is still drawn", () => {
+    const html = render();
+    const card = block(html, "ooh-sites")!;
+    expect(card).toMatch(/<button[^>]*data-testid="ooh-columns"[^>]*>Columns<\/button>/);
+    const scope = card.match(/<div[^>]*data-testid="ooh-columns-scope"[^>]*>/)![0];
+    expect(scope).toContain("oc-hide-sl oc-hide-size oc-hide-vendor oc-hide-period oc-hide-perMonth");
+    const active = scope.match(/class="([^"]*)"/)![1].split(/\s+/).filter((c) => c.startsWith("oc-hide-"));
+    expect(active).toEqual(["oc-hide-sl", "oc-hide-size", "oc-hide-vendor", "oc-hide-period", "oc-hide-perMonth"]);
+    expect(active).not.toContain("oc-hide-status");
+    expect(cells(rowsOf(block(html, "ooh-sites-table")!)[0])).toHaveLength(14);
+  });
+
   it("has one row per site by SL, with Not on map for c and the Live pill for a", () => {
     const table = block(render(), "ooh-sites-table")!;
     expect(table).toMatch(/role="region"[^>]*aria-label="All billboard sites"|aria-label="All billboard sites"[^>]*role="region"/);
