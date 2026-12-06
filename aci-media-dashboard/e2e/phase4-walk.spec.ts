@@ -76,7 +76,7 @@ const homeValues = async (page: Page) => {
   return Promise.all((await figs.all()).map(async (f) => ((await f.locator("dd").first().textContent()) ?? "").replace(/\s*BDT Mn$/, "").trim()));
 };
 /** 2.3's "Billboard cost FY" card: the figure and its unit, as ooh-page.spec.ts reads it. */
-const fyCostCard = (page: Page) => page.getByTestId("ooh-kpi-fycost").locator(":scope > div > p > span").first();
+const fyCostCard = (page: Page) => page.getByTestId("ooh-kpi-fycost").filter({ visible: true }).locator(":scope > div > p > span").first();
 const noSideScroll = async (page: Page, width: number, what: string) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth), what).toBeLessThanOrEqual(width);
 const shot = (page: Page, name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage: true });
