@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Dialog } from "@/components/ui/dialog";
 import type { OohSiteView } from "@/lib/pages/ooh";
+import { googleMapEmbedUrl, googleMapsLink } from "@/lib/ooh/google-map";
 import { OohAdminProvider } from "./admin/admin-context";
 import { SiteDetails } from "./site-dialog";
 
@@ -48,6 +49,59 @@ describe("site pop-up", () => {
       expect(b).toContain("Close");
       expect(b).not.toContain("Set on map");
       expect(b).not.toContain("Move pin");
+    }
+  });
+});
+
+const PIN = { lat: 24.5826, lng: 90.3948 };
+const amp = (s: string) => s.replaceAll("&", "&amp;");
+const ONE_PHOTO: OohSiteView = { ...SITE, photos: ["b".repeat(32)] };
+const TWO_PHOTOS: OohSiteView = { ...SITE, photos: ["b".repeat(32), "c".repeat(32)] };
+
+describe("site viewer layout", () => {
+  it("a pinned site gets Google's embed at the pin and an Open in Google Maps link in a new tab", () => {
+    for (const admin of [false, true]) {
+      const html = popup(admin);
+      expect(html).toContain(`src="${amp(googleMapEmbedUrl(PIN))}"`);
+      expect(html).toContain('title="Google map of Trishal Bus Stand"');
+      expect(html).toContain(`href="${amp(googleMapsLink(PIN))}"`);
+      expect(html).toMatch(/<a [^>]*target="_blank"/);
+      expect(html).toMatch(/<a [^>]*rel="noopener noreferrer"/);
+      expect(html).toContain("Open in Google Maps");
+      expect(html).not.toContain("Location not set yet");
+    }
+  });
+  it("a site with no pin says Location not set yet, with no map and no link", () => {
+    const html = popup(false, NO_PIN);
+    expect(html).toContain("Location not set yet");
+    expect(html).not.toContain("<iframe");
+    expect(html).not.toContain("Open in Google Maps");
+  });
+  it("photo first, then the map, then the details", () => {
+    const html = popup(false);
+    const at = (id: string) => html.indexOf(`data-testid="${id}"`);
+    expect(at("ooh-site-photo")).toBeGreaterThan(-1);
+    expect(at("ooh-site-photo")).toBeLessThan(at("ooh-site-map"));
+    expect(at("ooh-site-map")).toBeLessThan(at("ooh-site-details"));
+  });
+  it("no photo shows the empty box; one photo has no Previous or Next", () => {
+    expect(popup(false)).toContain("No billboard photo yet");
+    const one = popup(false, ONE_PHOTO);
+    expect(one).toContain('alt="Billboard at Trishal Bus Stand"');
+    expect(one).not.toContain('aria-label="Previous photo"');
+    expect(one).not.toContain('aria-label="Next photo"');
+  });
+  it("two photos get Previous, Next and a thumbnail each", () => {
+    const two = popup(false, TWO_PHOTOS);
+    expect(two).toContain('aria-label="Previous photo"');
+    expect(two).toContain('aria-label="Next photo"');
+    expect(two).toContain('aria-label="Photo 1 of 2"');
+    expect(two).toContain('aria-label="Photo 2 of 2"');
+  });
+  it("every field is still listed", () => {
+    const html = popup(false);
+    for (const label of ["Brand", "Location", "City / district", "Size / format", "Vendor", "Business", "Division", "Start", "End", "Cost (BDT)", "Latitude", "Longitude"]) {
+      expect(html).toContain(`>${label}</dt>`);
     }
   });
 });
