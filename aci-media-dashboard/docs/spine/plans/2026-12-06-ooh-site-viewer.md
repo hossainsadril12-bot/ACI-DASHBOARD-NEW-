@@ -502,3 +502,136 @@ git commit -m "feat(ooh): large site viewer, photo left, Google map above the de
 
 1. Browser check on a scratch store (never `D:/media-mind-data`): 1440 light and dark, 375, a site with 2 photos, a site with no pin, a site with no photo. Screenshots to Sadril.
 2. Final whole-branch review, release checks (`npm ci`, `npm audit --omit=dev`, `npx vitest run`, `npx next build`, full `npx playwright test`), merge `--no-ff` into main, push main and `ooh-site-viewer` to `personal`.
+
+---
+
+## Task 3: Empty fields in words, white division pill text (spec "Change 2")
+
+**Files:**
+- Modify: `src/app/(modules)/ooh/ooh-pills.tsx` (DivisionPill)
+- Modify: `src/app/(modules)/ooh/site-dialog.tsx` (the `fields` list in `SiteDetails`)
+- Test: `src/app/(modules)/ooh/site-dialog.test.tsx`, `src/app/(modules)/ooh/ooh-body.test.tsx`
+
+**Interfaces:**
+- Consumes: `OohSiteView` (`business` is the business name or `DASH` "–" when none), `DASH` from `@/lib/pages/ooh-texts`.
+- Produces: no new exports. `DivisionPill` keeps its signature; its inline style becomes
+  `{ backgroundColor: <division colour>, color: "#ffffff" }`.
+
+- [ ] **Step 1: Write the failing tests** (append to `site-dialog.test.tsx`)
+
+```tsx
+const details = (html: string) => html.match(/data-testid="ooh-site-details"[\s\S]*?<\/dl>/)![0];
+
+describe("site pop-up empty fields and division pill", () => {
+  it("an empty field says Not given, never a bare dash", () => {
+    const d = details(popup(false, { ...SITE, vendor: "", size: "  " }));
+    expect(d).toContain("Not given");
+    expect(d).not.toMatch(/>–</);
+  });
+  it("brand text with no business says No business and why", () => {
+    const d = details(popup(false, { ...SITE, brand: "Savlon All Brand", business: "–" }));
+    expect(d).toContain("No business");
+    expect(d).toContain("Brand not on the Brands list");
+  });
+  it("no brand text and no business says Not given, with no hint", () => {
+    const d = details(popup(false, { ...SITE, brand: "", business: "–" }));
+    expect(d).not.toContain("No business");
+    expect(d).not.toContain("Brand not on the Brands list");
+    expect(d).toContain("Not given");
+  });
+  it("a site with no pin shows the Not on map pill for Division", () => {
+    const d = details(popup(false, NO_PIN));
+    expect(d).toContain("Not on map");
+    expect(d).not.toMatch(/>–</);
+  });
+  it("the division pill has white text on the division colour", () => {
+    expect(details(popup(false))).toMatch(/background-color:#118a83;color:#ffffff/i);
+  });
+});
+```
+
+In `ooh-body.test.tsx`, test "division pills and map labels use the text colour that reads on the division colour",
+replace the comment and the two pill lines with:
+
+```tsx
+    // Division pills always take white text (Sadril, 6 Dec 2026). Map labels keep the best-reading colour.
+    expect(rows[2]).toMatch(/background-color:\s*#118a83;\s*color:\s*#ffffff/i);
+    expect(rows[1]).toMatch(/background-color:\s*#e08a1e;\s*color:\s*#ffffff/i);
+```
+
+Rename that test to "division pills take white text; map labels use the text colour that reads on the division colour".
+Leave its map assertions as they are.
+
+- [ ] **Step 2: Run them to see them fail**
+
+Run: `npx vitest run "src/app/(modules)/ooh/site-dialog.test.tsx" "src/app/(modules)/ooh/ooh-body.test.tsx"`
+Expected: the 5 new tests and the pill test FAIL.
+
+- [ ] **Step 3: Implement**
+
+`ooh-pills.tsx`, replace DivisionPill and its comment (drop the `textOn` import if nothing else in the file uses it):
+
+```tsx
+/** The division's own colour with white text (Sadril, 6 Dec 2026); a site with no division shows Not on map. */
+export function DivisionPill({ name }: { name: DivisionName | null }) {
+  if (!name) return <NotOnMapPill />;
+  return <span className={cn(PILL, "font-semibold")} style={{ backgroundColor: COLOR.get(name)!, color: "#ffffff" }}>{name}</span>;
+}
+```
+
+`site-dialog.tsx`, above `SiteDetails`:
+
+```tsx
+/** An empty field says so in words, in muted text, instead of a bare dash. */
+const given = (s: string): ReactNode => (s.trim() && s !== DASH ? s : <span className="text-muted-foreground">Not given</span>);
+
+/** The business; brand text that matched nothing on the Brands list says so. */
+function businessValue(site: OohSiteView): ReactNode {
+  if (site.business.trim() && site.business !== DASH) return site.business;
+  if (!site.brand.trim()) return given("");
+  return (
+    <>
+      No business
+      <span className="mt-0.5 block text-xs text-muted-foreground">Brand not on the Brands list</span>
+    </>
+  );
+}
+```
+
+and the `fields` list becomes:
+
+```tsx
+  const fields: [string, ReactNode][] = [
+    ["Brand", given(site.brand)],
+    ["Location", given(site.location)],
+    ["City / district", given(site.city)],
+    ["Size / format", given(site.size)],
+    ["Vendor", given(site.vendor)],
+    ["Business", businessValue(site)],
+    ["Division", <DivisionPill key="d" name={site.division} />],
+    ["Start", given(site.start)],
+    ["End", given(site.end)],
+    ["Cost (BDT)", given(site.costText)],
+    ["Latitude", given(site.latText)],
+    ["Longitude", given(site.lngText)],
+  ];
+```
+
+Keep `orDash` for the title. Remove the `DASH` import only if nothing uses it (`given` does).
+
+- [ ] **Step 4: Run the tests to see them pass**
+
+Run: `npx vitest run "src/app/(modules)/ooh/"`
+Expected: PASS.
+
+- [ ] **Step 5: Lint and types**
+
+Run: `npx tsc --noEmit` and `npx eslint "src/app/(modules)/ooh/site-dialog.tsx" "src/app/(modules)/ooh/ooh-pills.tsx"`
+Expected: no errors.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add "src/app/(modules)/ooh/ooh-pills.tsx" "src/app/(modules)/ooh/site-dialog.tsx" "src/app/(modules)/ooh/site-dialog.test.tsx" "src/app/(modules)/ooh/ooh-body.test.tsx"
+git commit -m "fix(ooh): empty pop-up fields say Not given or No business; division pills take white text"
+```

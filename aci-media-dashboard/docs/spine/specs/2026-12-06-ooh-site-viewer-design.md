@@ -85,3 +85,28 @@ No em-dashes in any new visible text.
 - Road map, not satellite.
 - Esc does not close the pop-up while keyboard focus is inside the Google map (the frame keeps the key). The X and
   Close still work. Accepted.
+
+## Change 2: empty fields in words, white division pill text
+
+Date: 6 Dec 2026. Asked by Sadril in chat after testing the viewer ("Why this is empty", "why business is empty",
+"Text color must be white").
+
+Why the fields were empty: the data has no value. 3 sites have no vendor saved. A site's business comes from matching
+its brand to the Brands list (Phase 4 rule); "Savlon All Brand" is not on that list, so those sites have no business.
+The pop-up showed a bare "–", which reads as broken.
+
+In the pop-up's details:
+- An empty field shows "Not given" in muted text instead of "–".
+- Business, when the site has brand text but no business: "No business", with a muted line below:
+  "Brand not on the Brands list". When the brand text is empty too: "Not given".
+- Division with no pin: the "Not on map" pill (the same pill the sites table uses) instead of "–".
+- The title keeps its current text.
+
+Division pills (pop-up and sites table, one shared pill): the text is always white (`#ffffff`) on the division's
+colour. Map labels keep their current colours. Known: white on Dhaka's orange (`#e08a1e`) is about 2.7:1 contrast,
+below the 4.5:1 guide for small text. Sadril asked for white.
+
+Out of scope: the sites table's empty cells, the data itself, the Brands list.
+
+Tests: unit tests on the pop-up's static render for "Not given", "No business" with its hint, no hint when the brand
+is empty, "Not on map" for no pin, and white pill text; the sites table colour test updated to white.
