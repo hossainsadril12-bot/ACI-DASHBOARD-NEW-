@@ -37,22 +37,37 @@ export function SiteDialog({ site, onClose, onPick }: { site: OohSiteView | null
 
 const NUMERIC = new Set(["Start", "End", "Cost (BDT)", "Latitude", "Longitude"]);
 
+/** An empty field says so in words, in muted text, instead of a bare dash. */
+const given = (s: string): ReactNode => (s.trim() && s !== DASH ? s : <span className="text-muted-foreground">Not given</span>);
+
+/** The business; brand text that matched nothing on the Brands list says so. */
+function businessValue(site: OohSiteView): ReactNode {
+  if (site.business.trim() && site.business !== DASH) return site.business;
+  if (!site.brand.trim()) return given("");
+  return (
+    <>
+      No business
+      <span className="mt-0.5 block text-xs text-muted-foreground">Brand not on the Brands list</span>
+    </>
+  );
+}
+
 /** The pop-up's content: photo, map, every field, Close, and for the admin only Set on map / Move pin and Edit. */
 export function SiteDetails({ site, onClose, onPick }: { site: OohSiteView; onClose(): void; onPick?: () => void }) {
   const admin = useOohAdmin();
   const fields: [string, ReactNode][] = [
-    ["Brand", orDash(site.brand)],
-    ["Location", orDash(site.location)],
-    ["City / district", orDash(site.city)],
-    ["Size / format", orDash(site.size)],
-    ["Vendor", orDash(site.vendor)],
-    ["Business", orDash(site.business)],
-    ["Division", site.division ? <DivisionPill name={site.division} /> : DASH],
-    ["Start", orDash(site.start)],
-    ["End", orDash(site.end)],
-    ["Cost (BDT)", orDash(site.costText)],
-    ["Latitude", orDash(site.latText)],
-    ["Longitude", orDash(site.lngText)],
+    ["Brand", given(site.brand)],
+    ["Location", given(site.location)],
+    ["City / district", given(site.city)],
+    ["Size / format", given(site.size)],
+    ["Vendor", given(site.vendor)],
+    ["Business", businessValue(site)],
+    ["Division", <DivisionPill key="d" name={site.division} />],
+    ["Start", given(site.start)],
+    ["End", given(site.end)],
+    ["Cost (BDT)", given(site.costText)],
+    ["Latitude", given(site.latText)],
+    ["Longitude", given(site.lngText)],
   ];
   return (
     <>

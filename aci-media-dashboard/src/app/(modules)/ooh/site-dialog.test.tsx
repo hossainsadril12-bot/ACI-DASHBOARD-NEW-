@@ -105,3 +105,32 @@ describe("site viewer layout", () => {
     }
   });
 });
+
+const details = (html: string) => html.match(/data-testid="ooh-site-details"[\s\S]*?<\/dl>/)![0];
+
+describe("site pop-up empty fields and division pill", () => {
+  it("an empty field says Not given, never a bare dash", () => {
+    const d = details(popup(false, { ...SITE, vendor: "", size: "  " }));
+    expect(d).toContain("Not given");
+    expect(d).not.toMatch(/>–</);
+  });
+  it("brand text with no business says No business and why", () => {
+    const d = details(popup(false, { ...SITE, brand: "Savlon All Brand", business: "–" }));
+    expect(d).toContain("No business");
+    expect(d).toContain("Brand not on the Brands list");
+  });
+  it("no brand text and no business says Not given, with no hint", () => {
+    const d = details(popup(false, { ...SITE, brand: "", business: "–" }));
+    expect(d).not.toContain("No business");
+    expect(d).not.toContain("Brand not on the Brands list");
+    expect(d).toContain("Not given");
+  });
+  it("a site with no pin shows the Not on map pill for Division", () => {
+    const d = details(popup(false, NO_PIN));
+    expect(d).toContain("Not on map");
+    expect(d).not.toMatch(/>–</);
+  });
+  it("the division pill has white text on the division colour", () => {
+    expect(details(popup(false))).toMatch(/background-color:#118a83;color:#ffffff/i);
+  });
+});

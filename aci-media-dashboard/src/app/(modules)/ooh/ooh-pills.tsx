@@ -1,6 +1,5 @@
 import type { DivisionName } from "@/lib/ooh/divisions";
 import { DIVISIONS } from "@/lib/ooh/divisions";
-import { textOn } from "@/lib/ooh/text-on";
 import { DASH } from "@/lib/pages/ooh-texts";
 import { cn } from "@/lib/utils";
 
@@ -18,11 +17,10 @@ export function NotOnMapPill() {
   return <span className={cn(PILL, "bg-amber-100 text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-800")}>Not on map</span>;
 }
 
-/** The division's own colour with the text colour that reads best on it (white or near-black); a site with no division shows Not on map. */
+/** The division's own colour with white text (Sadril, 6 Dec 2026); a site with no division shows Not on map. */
 export function DivisionPill({ name }: { name: DivisionName | null }) {
   if (!name) return <NotOnMapPill />;
-  const bg = COLOR.get(name)!;
-  return <span className={cn(PILL, "font-semibold")} style={{ backgroundColor: bg, color: textOn(bg) }}>{name}</span>;
+  return <span className={cn(PILL, "font-semibold")} style={{ backgroundColor: COLOR.get(name)!, color: "#ffffff" }}>{name}</span>;
 }
 
 /** Empty text shows a dash. */
