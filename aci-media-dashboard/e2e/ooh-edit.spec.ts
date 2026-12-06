@@ -3,6 +3,7 @@ import { clientFile, hasClientFiles } from "../src/lib/ingest/test-workbooks";
 import { openWorkbook } from "../src/lib/ingest/workbook";
 import { readOohSites, type OohSiteRow } from "../src/lib/ingest/readers/ooh-sites";
 import { sitesVersion } from "../src/lib/ooh/edits";
+import { googleMapEmbedUrl, googleMapsLink } from "../src/lib/ooh/google-map";
 import type { OohSite } from "../src/lib/ooh/site";
 import { getCatalog } from "../src/store/catalog";
 import { listHistory, publishVersion, restoreVersion } from "../src/store/datasets";
@@ -228,7 +229,7 @@ test("3. Add billboard: a site with no coordinates shows as Not on map, and Tota
   const row = rowOf(page, SITE);
   await expect(row).toHaveCount(1);
   await expect(row.getByText("Not on map", { exact: true }).first()).toBeVisible();
-  await expect(row.locator("td").nth(9)).toHaveText("1,20,000");
+  await expect(row.locator("td").nth(10)).toHaveText("1,20,000");
   await expect.poll(() => kpiSites(page)).toBe(total + 1);
   const stored = (await activeSites())!.data.find((s) => s.location === SITE)!;
   expect(stored.id).toMatch(/^[0-9a-f]{32}$/);
@@ -249,7 +250,7 @@ test("3. Add billboard: a site with no coordinates shows as Not on map, and Tota
     await open(vp);
     const viewerRow = rowOf(vp, SITE);
     await expect(viewerRow).toHaveCount(1);
-    await expect(viewerRow.locator("td").nth(12), "the Map pin cell: the pill and nothing else").toHaveText("Not on map");
+    await expect(viewerRow.locator("td").nth(13), "the Map pin cell: the pill and nothing else").toHaveText("Not on map");
     await expect(viewerRow.getByRole("button", { name: pickButtons })).toHaveCount(0);
     await expect(vp.getByRole("button", { name: `Set on map: ${SITE}`, exact: true })).toHaveCount(0);
     const popup = await openDialog(vp, viewerRow.getByRole("button", { name: SITE, exact: true }));
@@ -418,7 +419,7 @@ test("6. Edit: the cost changes to 1,50,000 and the photo is kept", async () => 
   await expect(toast(page, `Saved ${SITE}.`)).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const row = rowOf(page, SITE);
-  await expect(row.locator("td").nth(9)).toHaveText("1,50,000");
+  await expect(row.locator("td").nth(10)).toHaveText("1,50,000");
   await expect(row.getByRole("button", { name: `Photos of ${SITE}`, exact: true })).toBeVisible();
   const stored = (await activeSites())!.data.find((s) => s.location === SITE)!;
   expect(stored.cost).toBe(150000);
@@ -523,7 +524,7 @@ test("10. a stale save: two pages open Add; the second save gets the exact stale
 });
 
 /** The admin dialogs the phone and dark-mode checks open, each from its own button; `fill` brings up its preview. */
-const DIALOGS: { name: string; button: (p: Page) => Locator; fill?: (d: Locator) => Promise<void> }[] = [
+const DIALOGS: { name: string; heading?: string; button: (p: Page) => Locator; fill?: (d: Locator) => Promise<void> }[] = [
   { name: "Upload master sheet", button: (p) => toolbar(p).getByRole("button", { name: "Upload master sheet", exact: true }) },
   {
     name: "Upload master sheet", button: (p) => toolbar(p).getByRole("button", { name: "Upload master sheet", exact: true }),
@@ -546,12 +547,13 @@ const DIALOGS: { name: string; button: (p: Page) => Locator; fill?: (d: Locator)
   },
   { name: "Add billboard", button: (p) => toolbar(p).getByRole("button", { name: "Add billboard", exact: true }) },
   { name: "Edit billboard", button: (p) => p.getByRole("button", { name: `Edit ${SITE}`, exact: true }) },
+  { name: "Site pop-up", heading: SITE, button: (p) => p.getByRole("button", { name: `Photos of ${SITE}`, exact: true }) },
 ];
 const label = (d: (typeof DIALOGS)[number]) => `${d.name}${d.fill ? " with its preview" : ""}`;
 /** Opens one of DIALOGS, fills it, and waits until its open animation (and any other) has finished. */
 async function showDialog(page: Page, d: (typeof DIALOGS)[number]) {
   const dialog = await openDialog(page, d.button(page));
-  await expect(dialog.getByRole("heading", { name: d.name })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: d.heading ?? d.name })).toBeVisible();
   await d.fill?.(dialog);
   await expect.poll(() => dialog.evaluate((el) => el.getAnimations({ subtree: true }).length), { message: `${label(d)}: animations done` }).toBe(0);
   return dialog;
@@ -602,5 +604,69 @@ test("12. dark mode: the admin dialogs are readable; the theme is put back", asy
     for (let i = 0; i < 3 && (await page.getByRole("dialog").count()); i++) await page.keyboard.press("Escape");
     if (await themeToggle(page, "Light mode").isVisible()) await themeToggle(page, "Light mode").click();
     await expect.soft(html).not.toHaveClass(/(^|\s)dark(\s|$)/);
+  }
+});
+
+test("13. the site pop-up: photo left, Google map above the details, Previous and Next, one column at 375", async () => {
+  await open(page);
+  // A second photo, through Edit, so Previous and Next show.
+  const edit = await openDialog(page, page.getByRole("button", { name: `Edit ${SITE}`, exact: true }));
+  await expect(edit.getByRole("heading", { name: "Edit billboard" })).toBeVisible();
+  await edit.getByLabel("Choose a photo").setInputFiles({ name: "billboard-2.jpg", mimeType: "image/jpeg", buffer: jpeg });
+  await expect(edit.getByRole("img", { name: `Photo 2 of ${SITE}` })).toBeVisible({ timeout: 30_000 });
+  await edit.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(toast(page, `Saved ${SITE}.`)).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const stored = (await activeSites())!.data.find((s) => s.location === SITE)!;
+  expect(stored.photos).toHaveLength(2);
+  const [first, second] = stored.photos;
+  const pin = { lat: stored.lat!, lng: stored.lng! };
+
+  const openPopup = () => openDialog(page, page.getByRole("button", { name: `Photos of ${SITE}`, exact: true }));
+  let popup = await openPopup();
+  const big = () => popup.getByTestId("ooh-site-photo").getByRole("img", { name: `Billboard at ${SITE}` });
+  await expect(big()).toHaveAttribute("src", `/api/ooh/photos/${first}`);
+
+  // Google's embed at the site's pin, and the link. Only our own markup is checked, so this passes offline.
+  const map = popup.getByTestId("ooh-site-map");
+  await expect(map.locator("iframe")).toHaveAttribute("src", googleMapEmbedUrl(pin));
+  await expect(map.locator("iframe")).toHaveAttribute("title", `Google map of ${SITE}`);
+  const link = map.getByRole("link", { name: "Open in Google Maps" });
+  await expect(link).toHaveAttribute("href", googleMapsLink(pin));
+  await expect(link).toHaveAttribute("target", "_blank");
+
+  // Previous and Next go round.
+  await popup.getByRole("button", { name: "Next photo" }).click();
+  await expect(big()).toHaveAttribute("src", `/api/ooh/photos/${second}`);
+  await popup.getByRole("button", { name: "Next photo" }).click();
+  await expect(big()).toHaveAttribute("src", `/api/ooh/photos/${first}`);
+  await popup.getByRole("button", { name: "Previous photo" }).click();
+  await expect(big()).toHaveAttribute("src", `/api/ooh/photos/${second}`);
+
+  // At 1280 (lg and up): the photo is left of the map, and the map sits above the details in the same column.
+  const boxes = async () => Promise.all(["ooh-site-photo", "ooh-site-map", "ooh-site-details"].map(async (id) => (await popup.getByTestId(id).boundingBox())!));
+  let [ph, mp, dt] = await boxes();
+  expect(ph.x + ph.width, "photo left of the map").toBeLessThanOrEqual(mp.x);
+  expect(mp.y + mp.height, "map above the details").toBeLessThanOrEqual(dt.y);
+  expect(Math.abs(mp.x - dt.x), "map and details share a column").toBeLessThan(2);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // At 375: one column, photo then map then details, inside the screen.
+  await page.setViewportSize({ width: 375, height: 812 });
+  try {
+    await open(page);
+    popup = await openPopup();
+    [ph, mp, dt] = await boxes();
+    expect(ph.y + ph.height, "photo above the map").toBeLessThanOrEqual(mp.y);
+    expect(mp.y + mp.height, "map above the details").toBeLessThanOrEqual(dt.y);
+    const box = (await popup.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 900 });
   }
 });

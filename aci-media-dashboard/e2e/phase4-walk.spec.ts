@@ -170,9 +170,9 @@ test("2. way 1, Add billboard on the empty page: a live site ending in 20 days, 
   expect(await kpiSites(page)).toBe(1);
   const row = rowOf(page, SITE);
   await expect(row.getByText("Not on map", { exact: true }).first()).toBeVisible();
-  await expect(row.locator("td").nth(9)).toHaveText(taka(510000)); // 5,10,000
+  await expect(row.locator("td").nth(10)).toHaveText(taka(510000)); // 5,10,000
   expect(span(START, END)).toBe(51);
-  await expect(row.locator("td").nth(10)).toHaveText(taka(((510000 / 51) * 365) / 12)); // 3,04,167
+  await expect(row.locator("td").nth(11)).toHaveText(taka(((510000 / 51) * 365) / 12)); // 3,04,167
   await expect(row.getByText("Live", { exact: true })).toBeVisible();
 });
 
@@ -269,7 +269,7 @@ test("6. way 4, Paste from Excel: one row added, with a brand on the Brands list
 test("7. cost by day: the walk's site's FY cell and the FY cost card, worked out here", async () => {
   await open(page);
   const site = (await activeSites())!.data.find((s) => s.location === SITE)!;
-  await expect(rowOf(page, SITE).locator("td").nth(11)).toHaveText(taka(10000 * inside(site, FY_LO, FY_HI)));
+  await expect(rowOf(page, SITE).locator("td").nth(12)).toHaveText(taka(10000 * inside(site, FY_LO, FY_HI)));
   const all = (await activeSites())!.data;
   const fyMn = mn2(all.reduce((t, s) => t + perDay(s) * inside(s, FY_LO, FY_HI), 0));
   await expect(fyCostCard(page)).toHaveText(`${fyMn} BDT Mn`);
@@ -317,7 +317,7 @@ test("9. Edit the cost, Delete the site, then Restore it from Upload History wit
   await dialog.getByLabel("Cost (BDT)", { exact: true }).fill("612000");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(toast(page, `Saved ${SITE}.`)).toBeVisible();
-  await expect(rowOf(page, SITE).locator("td").nth(9)).toHaveText(taka(612000));
+  await expect(rowOf(page, SITE).locator("td").nth(10)).toHaveText(taka(612000));
 
   beforeDelete = (await activeSites())!.versionId;
   dialog = await openDialog(page, page.getByRole("button", { name: `Edit ${SITE}`, exact: true }));
@@ -341,7 +341,7 @@ test("9. Edit the cost, Delete the site, then Restore it from Upload History wit
   await expect(rowOf(page, SITE)).toHaveCount(1);
   await expect(page.getByRole("button", { name: `Photos of ${SITE}`, exact: true }).locator("img")).toHaveAttribute("src", `/api/ooh/photos/${photoId}`);
   // The version before the delete is the one after the edit: the cost is 6,12,000, not the first 5,10,000.
-  await expect(rowOf(page, SITE).locator("td").nth(9)).toHaveText(taka(612000));
+  await expect(rowOf(page, SITE).locator("td").nth(10)).toHaveText(taka(612000));
   expect((await activeSites())!.data.find((s) => s.location === SITE)!.cost).toBe(612000);
 });
 

@@ -41,6 +41,16 @@ export function perMonth(s: Dated): number | null {
   return days === null ? null : (s.cost! / days) * 365 / 12;
 }
 
+export type SiteStatus = "live" | "upcoming" | "ended" | "nodates";
+
+/** Live: a valid period covering today. Upcoming / Ended: a valid period after / before today. No dates: no valid period. */
+export function siteStatus(s: Pick<OohSite, "start" | "end">, today: string): SiteStatus {
+  if (!validPeriod(s)) return "nodates";
+  if (today < s.start) return "upcoming";
+  if (today > s.end) return "ended";
+  return "live";
+}
+
 export function isLive(s: Pick<OohSite, "start" | "end">, today: string): boolean {
   return validPeriod(s) && s.start <= today && today <= s.end;
 }

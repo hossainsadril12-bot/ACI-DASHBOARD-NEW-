@@ -178,8 +178,8 @@ test("a viewer sees his 40 sites: KPI, division total, the sites table with SL 1
   await expect(first.locator("td").first()).toHaveText("1");
   await expect(first.getByRole("button", { name: SL1, exact: true })).toBeVisible();
   await expect(first.locator("td").nth(3)).toHaveText("Mymensingh");
-  await expect(first.locator("td").nth(9)).toHaveText(taka(his.sl1.cost as number));
-  await expect(first.locator("td").nth(9)).toHaveText("3,26,094");
+  await expect(first.locator("td").nth(10)).toHaveText(taka(his.sl1.cost as number));
+  await expect(first.locator("td").nth(10)).toHaveText("3,26,094");
 
   for (const name of ["Upload master sheet", "Add billboard", "Edit"]) {
     await expect(page.getByRole("button", { name, exact: true }), name).toHaveCount(0);
@@ -440,5 +440,39 @@ test("dark mode: the map keeps its 8 divisions and the credit", async () => {
   } finally {
     if (await themeToggle(page, "Light mode").isVisible()) await themeToggle(page, "Light mode").click();
     await expect(html).not.toHaveClass(/(^|\s)dark(\s|$)/);
+  }
+});
+
+test("Columns button: common columns by default, ticks kept after a reload, and back to the default", async () => {
+  const KEY = "aci-ooh-sites-columns";
+  const DEFAULT = ["Photo", "Location", "Division", "Brand", "Business", "Status", "Contract cost (BDT)", "FY 2026-27 (BDT)", "Map pin"];
+  const heads = async () => (await page.getByTestId("ooh-sites-table").locator("thead th").filter({ visible: true }).allInnerTexts()).map((t) => t.trim()).filter(Boolean);
+  const head = (name: string) => page.getByTestId("ooh-sites-table").locator("thead th").filter({ hasText: new RegExp(`^${name}$`) });
+  const tick = async (name: string) => {
+    await page.getByTestId("ooh-columns").click();
+    await page.getByRole("menuitemcheckbox", { name, exact: true }).click();
+    await page.keyboard.press("Escape");
+  };
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(PAGE);
+  await page.evaluate((k) => localStorage.removeItem(k), KEY);
+  await page.reload();
+  await ready(page);
+  try {
+    await expect.poll(heads).toEqual(DEFAULT);
+    await tick("Brand");
+    await tick("Vendor");
+    await expect(head("Brand")).toBeHidden();
+    await expect(head("Vendor")).toBeVisible();
+    await page.reload();
+    await ready(page);
+    await expect(head("Brand")).toBeHidden();
+    await expect(head("Vendor")).toBeVisible();
+    await page.getByTestId("ooh-columns").click();
+    await page.getByRole("menuitem", { name: "Show default columns", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect.poll(heads).toEqual(DEFAULT);
+  } finally {
+    await page.evaluate((k) => localStorage.removeItem(k), KEY);
   }
 });

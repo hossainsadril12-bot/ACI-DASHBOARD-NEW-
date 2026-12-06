@@ -20,7 +20,7 @@ async function effectiveHeaders(pathname: string): Promise<Record<string, string
   return out;
 }
 
-const SITE_CSP = "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
+const SITE_CSP = "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; frame-src https://maps.google.com https://www.google.com";
 const PHOTO_CSP = "default-src 'none'; img-src 'self'";
 const ID = "0123456789abcdef0123456789abcdef";
 

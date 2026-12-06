@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSpread, fyCost, fyStartsOf, isLive, monthCost, perMonth, siteDays } from "./cost";
+import { canSpread, fyCost, fyStartsOf, isLive, monthCost, perMonth, siteDays, siteStatus } from "./cost";
 
 // His SL 1 (answer key sites.json): 2026-05-04 → 2027-05-03, BDT 326,094. Days worked out by hand:
 // May'26 28 (4..31), Jun 30 → FY 2025-26 = 58 days; Jul..Apr'27 = 31+31+30+31+30+31+31+28+31+30 = 304, May'27 3 → FY 2026-27 = 307 days.
@@ -66,5 +66,23 @@ describe("leap day and non-positive cost", () => {
       const s = { start: "2026-12-01", end: "2026-12-31", cost };
       expect([canSpread(s), siteDays(s), perMonth(s), monthCost(s, "2026-12"), fyCost(s, 2026)]).toEqual([false, null, null, 0, 0]);
     }
+  });
+});
+
+describe("siteStatus", () => {
+  const p = (start: string, end: string) => ({ start, end });
+  it("live from the start day to the end day", () => {
+    expect(siteStatus(p("2026-05-04", "2027-05-03"), "2026-12-02")).toBe("live");
+    expect(siteStatus(p("2026-12-02", "2027-05-03"), "2026-12-02")).toBe("live");
+    expect(siteStatus(p("2026-05-04", "2026-12-02"), "2026-12-02")).toBe("live");
+  });
+  it("upcoming before the start, ended after the end", () => {
+    expect(siteStatus(p("2026-12-03", "2027-05-03"), "2026-12-02")).toBe("upcoming");
+    expect(siteStatus(p("2026-01-01", "2026-12-01"), "2026-12-02")).toBe("ended");
+  });
+  it("no dates when a date is missing or the end is before the start", () => {
+    expect(siteStatus(p("", "2027-05-03"), "2026-12-02")).toBe("nodates");
+    expect(siteStatus(p("2026-05-04", ""), "2026-12-02")).toBe("nodates");
+    expect(siteStatus(p("2027-05-03", "2026-05-04"), "2026-12-02")).toBe("nodates");
   });
 });

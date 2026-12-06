@@ -1,6 +1,6 @@
 import { StackedColumns, type StackSeries } from "@/components/data/stacked-columns";
 import { StatCard, UnitValue } from "@/components/data/stat-card";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { mnText } from "@/lib/pages/mn-format";
 import { NONE, OTHER, type OohView } from "@/lib/pages/ooh";
@@ -9,6 +9,7 @@ import { BarsChart } from "../digital-performance/digital-charts";
 import { FyPicker } from "./ooh-controls";
 import { OohMapCard } from "./ooh-map";
 import { OohSitesProvider } from "./ooh-sites-context";
+import { OohColumnsMenu } from "./sites-columns";
 import { SitesTable } from "./sites-table";
 
 // The 2.3 body: five KPI cards, the division map, billboard cost by month, all sites, and the two FY-report cards.
@@ -111,6 +112,12 @@ function AllSites({ view }: { view: OohView }) {
       <CardHeader>
         <CardTitle>All billboard sites</CardTitle>
         <CardDescription>{`${n} ${n === 1 ? "site" : "sites"} · ${onMap} on the map · click a location to see it on the map`}</CardDescription>
+        <CardAction>
+          <OohColumnsMenu labels={{
+            sl: "SL", photo: "Photo", division: "Division", brand: "Brand", size: "Size / format", vendor: "Vendor", business: "Business",
+            status: "Status", period: "Period", cost: "Contract cost (BDT)", perMonth: "Per month", fy: `FY ${view.fyShort} (BDT)`, pin: "Map pin",
+          }} />
+        </CardAction>
       </CardHeader>
       <CardContent>
         <SitesTable sites={view.sites} fyShort={view.fyShort} />
