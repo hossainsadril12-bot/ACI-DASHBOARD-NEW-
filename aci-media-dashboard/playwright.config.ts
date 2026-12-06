@@ -34,11 +34,19 @@ export default defineConfig({
       testMatch: /phase2c-.*\.spec\.ts/,
       dependencies: ["admin-setup", "empty-store"],
     },
+    // Phase 4 walk: starts with no OOH sites, so it runs before the specs that seed them. At the end it seeds his 40
+    // sites, the baseline ooh-edit.spec.ts expects.
+    {
+      name: "ooh-walk",
+      use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/admin.json" },
+      testMatch: /phase4-walk\.spec\.ts/,
+      dependencies: ["admin-setup", "fresh-store"],
+    },
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/admin.json" },
-      dependencies: ["admin-setup", "fresh-store"],
-      testIgnore: [/phase1-.*\.spec\.ts/, /phase2c-.*\.spec\.ts/, /phase3-shell\.spec\.ts/],
+      dependencies: ["admin-setup", "fresh-store", "ooh-walk"],
+      testIgnore: [/phase1-.*\.spec\.ts/, /phase2c-.*\.spec\.ts/, /phase3-shell\.spec\.ts/, /phase4-walk\.spec\.ts/],
     },
     { name: "phase1-flow", use: { ...devices["Desktop Chrome"] }, testMatch: /phase1-.*\.spec\.ts/, dependencies: ["admin-setup"] },
   ],

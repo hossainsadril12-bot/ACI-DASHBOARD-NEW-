@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { HomeMedium, HomeSnapshot, HomeView } from "@/lib/pages/home";
 import { FigureValue, UnitValue } from "@/components/data/stat-card";
+import type { HomeOoh } from "@/lib/pages/home-ooh";
 import { HomeBody } from "./home-body";
 
 vi.mock("next/link", () => ({
@@ -64,8 +65,9 @@ const FY: NonNullable<HomeView["fy"]> = {
 const WITH_OTHER: HomeMedium[] = ["TV", "Digital", "Print", "OOH", "Other"];
 const VIEW: HomeView = { subline: "ACI Consumer Brands · all businesses · FY 2026-27, Jul'26 to Oct'26 reported · BDT Mn unless noted", fy: FY, atl: ATL, digital: DIGITAL };
 
+const NO_OOH: HomeOoh = { title: "OOH snapshot", sub: "Billboard sites", hasData: false, message: null, figures: null, ending: null, map: null };
 const render = (view: HomeView = VIEW, admin = true, business: string | null = null) =>
-  renderToStaticMarkup(<HomeBody view={view} admin={admin} business={business} />);
+  renderToStaticMarkup(<HomeBody view={view} ooh={NO_OOH} admin={admin} business={business} />);
 const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 const block = (html: string, id: string) => {
   const m = html.match(new RegExp(`<(\\w+)[^>]*data-testid="${id}"[^>]*>`));

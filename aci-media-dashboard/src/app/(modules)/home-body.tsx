@@ -8,10 +8,12 @@ import { ZERO } from "@/lib/pages/atl";
 import { barScale } from "@/lib/pages/channel";
 import { mnText } from "@/lib/pages/fy-spend";
 import type { HomeMedium, HomeSnapshot, HomeView } from "@/lib/pages/home";
+import type { HomeOoh } from "@/lib/pages/home-ooh";
 import { cn } from "@/lib/utils";
 import { BarsChart } from "./digital-performance/digital-charts";
+import { OohSnapshot } from "./home-ooh";
 
-// The 1 Home body: four cards, the monthly chart, the bars, the ATL and Digital snapshots and the brand table. Only maps
+// The 1 Home body: four cards, the monthly chart, the bars, the ATL, Digital and OOH snapshots and the brand table. Only maps
 // homeView to markup; every figure and text comes from the builder. Names from his files are React text.
 
 type Fy = NonNullable<HomeView["fy"]>;
@@ -163,7 +165,7 @@ function Brands({ fy, business }: { fy: Fy; business: string | null }) {
   );
 }
 
-export function HomeBody({ view, admin, business }: { view: HomeView; admin: boolean; business: string | null }) {
+export function HomeBody({ view, ooh, admin, business }: { view: HomeView; ooh: HomeOoh; admin: boolean; business: string | null }) {
   const { fy } = view;
   // Without FY data, a snapshot shows only when its own data exists.
   const atl = fy || view.atl.hasData;
@@ -205,6 +207,7 @@ export function HomeBody({ view, admin, business }: { view: HomeView; admin: boo
           {digital && <Snapshot testId="home-digital" snap={view.digital} href="/digital-performance" linkText="Open Digital Media Performance" />}
         </div>
       )}
+      {(fy || ooh.hasData) && <OohSnapshot snap={ooh} admin={admin} />}
       {fy && <Brands fy={fy} business={business} />}
     </div>
   );
