@@ -103,8 +103,10 @@ In the pop-up's details:
 - The title keeps its current text.
 
 Division pills (pop-up and sites table, one shared pill): the text is always white (`#ffffff`) on the division's
-colour. Map labels keep their current colours. Known: white on Dhaka's orange (`#e08a1e`) is about 2.7:1 contrast,
-below the 4.5:1 guide for small text. Sadril asked for white.
+colour. Map labels keep their current colours.
+- Update, same day: white on three division colours was under the 4.5:1 readability rule the app tests (Dhaka 2.7,
+  Chattogram 3.8, Mymensingh 4.2). Sadril chose deeper pill-only shades: Dhaka `#a66616`, Chattogram `#35843f`,
+  Mymensingh `#10837c`. The other five keep the division colour. Every pill reaches 4.5:1; the map is unchanged.
 
 Out of scope: the sites table's empty cells, the data itself, the Brands list.
 

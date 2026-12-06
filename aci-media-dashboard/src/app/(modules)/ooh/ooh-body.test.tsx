@@ -260,9 +260,9 @@ describe("OohBody sites card", () => {
   it("division pills take white text; map labels use the text colour that reads on the division colour", () => {
     const html = render();
     const rows = rowsOf(block(html, "ooh-sites-table")!);
-    // Division pills always take white text (Sadril, 6 Dec 2026). Map labels keep the best-reading colour.
-    expect(rows[2]).toMatch(/background-color:\s*#118a83;\s*color:\s*#ffffff/i);
-    expect(rows[1]).toMatch(/background-color:\s*#e08a1e;\s*color:\s*#ffffff/i);
+    // Division pills always take white text, on a deeper shade where the map colour is too light (Sadril, 6 Dec 2026). Map labels keep the best-reading colour.
+    expect(rows[2]).toMatch(/background-color:\s*#10837c;\s*color:\s*#ffffff/i);
+    expect(rows[1]).toMatch(/background-color:\s*#a66616;\s*color:\s*#ffffff/i);
     expect(block(html, "ooh-map")!).toMatch(/fill="#0f172a"[^>]*paint-order="stroke"|paint-order="stroke"[^>]*fill="#0f172a"/);
     // Barishal's dark navy takes white text, outlined in near-black.
     const barishal = block(html, "ooh-map")!.match(/<text\b[^>]*>Barishal<\/text>/)?.[0];

@@ -131,6 +131,6 @@ describe("site pop-up empty fields and division pill", () => {
     expect(d).not.toMatch(/>–</);
   });
   it("the division pill has white text on the division colour", () => {
-    expect(details(popup(false))).toMatch(/background-color:#118a83;color:#ffffff/i);
+    expect(details(popup(false))).toMatch(/background-color:#10837c;color:#ffffff/i);
   });
 });
