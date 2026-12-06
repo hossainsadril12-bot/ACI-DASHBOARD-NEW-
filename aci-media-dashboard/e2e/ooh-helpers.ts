@@ -44,9 +44,11 @@ export const open = async (page: Page) => {
   await page.goto(OOH_PAGE);
   await ready(page);
 };
+/** Not filtered to visible: a viewer's `toHaveCount(0)` on it must also fail on a toolbar that is there but hidden. */
 export const toolbar = (page: Page) => page.getByTestId("ooh-admin-toolbar");
-export const kpiSites = async (page: Page) => Number(await page.getByTestId("ooh-kpi-sites").locator(":scope > div > p > span").first().textContent());
-export const sitesRows = (page: Page) => page.getByTestId("ooh-sites-table").locator("tbody tr");
+/** The visible card and table only (a hidden streamed copy of the body can sit beside them for a moment). */
+export const kpiSites = async (page: Page) => Number(await page.getByTestId("ooh-kpi-sites").filter({ visible: true }).locator(":scope > div > p > span").first().textContent());
+export const sitesRows = (page: Page) => page.getByTestId("ooh-sites-table").filter({ visible: true }).locator("tbody tr");
 /** A site's row, by its Location button's text (not by role: behind an open modal dialog the table is hidden from the
  *  accessibility tree, and case 10 reads it there). */
 export const rowOf = (page: Page, location: string) => sitesRows(page).filter({ has: page.locator("button", { hasText: new RegExp(`^${esc(location)}$`) }) });

@@ -87,10 +87,15 @@ let page: Page;
 let jpeg: Buffer;
 let photoId: string;
 let beforeDelete: number;
+/** The brand the pasted row carries: one on the e2e store's Brands list that belongs to a business (test 6). */
+let pasteBrand: string;
+/** The start guard passed (client files present, no OOH sites dataset): only then does afterAll seed his 40 sites. */
+let started = false;
 
 test.beforeAll(async ({ browser }, testInfo) => {
   test.skip(!hasClientFiles, "client files not present");
   expect(await activeSites(), "the walk starts with no OOH sites dataset (run it through its own project)").toBeNull();
+  started = true;
   const { baseURL, storageState } = testInfo.project.use;
   admin = await browser.newContext({ baseURL, storageState, viewport: { width: 1440, height: 900 } });
   viewer = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] }, viewport: { width: 1440, height: 900 } });
@@ -111,8 +116,9 @@ test.beforeAll(async ({ browser }, testInfo) => {
 
 test.afterAll(async () => {
   try {
-    // His 40 sites with the seed's ids: the baseline the chromium project's OOH specs check for.
-    if (hasClientFiles) await seedOohSites();
+    // His 40 sites with the seed's ids: the baseline the chromium project's OOH specs check for. Not when the start guard
+    // refused the run: a store that already had OOH sites is left as it was.
+    if (started) await seedOohSites();
   } finally {
     await admin?.close();
     await viewer?.close();
@@ -235,10 +241,20 @@ test("5. way 3, his master sheet through Upload master sheet: 40 new, the walk's
   await expect(rowOf(page, SITE)).toHaveCount(1);
 });
 
-test("6. way 4, Paste from Excel: one row added", async () => {
+test("6. way 4, Paste from Excel: one row added, with a brand on the Brands list", async () => {
+  // A brand the fresh-store specs put on the Brands list (phase2c-names adds "Savlon Handwash"), shown, of a shown
+  // business, read from the e2e store's catalog: so test 10's Business filter has a site to narrow to. The walk adds no
+  // brand itself (home-settings.spec.ts later uploads one and expects it new).
+  const catalog = await withE2eStore((store) => getCatalog(store));
+  const shownBiz = new Map(catalog.businesses.filter((b) => !b.hidden).map((b) => [b.slug, b.name]));
+  const listed = catalog.brands.filter((b) => !b.hidden && shownBiz.has(b.businessSlug) && parts(b.name).length === 1)
+    .sort((a, b) => Number(b.name === "Savlon Handwash") - Number(a.name === "Savlon Handwash"));
+  expect(listed.length, `the e2e store's Brands list has a shown brand of a shown business (found ${catalog.brands.map((b) => b.name).join(", ") || "no brands"})`).toBeGreaterThan(0);
+  pasteBrand = listed[0].name;
+
   await open(page);
   const dialog = await openDialog(page, toolbar(page).getByRole("button", { name: "Paste from Excel", exact: true }));
-  const row = ["", PASTED, "ACI Pure Salt", "20x10 ft", START, END, "51,000", "E2E Vendor", "23.75", "90.4"];
+  const row = ["", PASTED, pasteBrand, "20x10 ft", START, END, "51,000", "E2E Vendor", "23.75", "90.4"];
   await dialog.getByLabel("Rows from Excel").fill(row.join("\t"));
   const preview = dialog.getByTestId("ooh-paste-preview");
   await expect(preview.getByRole("heading", { name: "1 row to add", exact: true })).toBeVisible();
@@ -246,6 +262,8 @@ test("6. way 4, Paste from Excel: one row added", async () => {
   await expect(toast(page, "Pasted 1 site")).toBeVisible();
   await expect.poll(() => kpiSites(page)).toBe(42);
   await expect(rowOf(page, PASTED)).toHaveCount(1);
+  // Its Business cell names the brand's business (the catalog's, read above).
+  await expect(rowOf(page, PASTED).locator("td").nth(7)).toHaveText(shownBiz.get(listed[0].businessSlug)!);
 });
 
 test("7. cost by day: the walk's site's FY cell and the FY cost card, worked out here", async () => {
@@ -322,6 +340,9 @@ test("9. Edit the cost, Delete the site, then Restore it from Upload History wit
   await open(page);
   await expect(rowOf(page, SITE)).toHaveCount(1);
   await expect(page.getByRole("button", { name: `Photos of ${SITE}`, exact: true }).locator("img")).toHaveAttribute("src", `/api/ooh/photos/${photoId}`);
+  // The version before the delete is the one after the edit: the cost is 6,12,000, not the first 5,10,000.
+  await expect(rowOf(page, SITE).locator("td").nth(9)).toHaveText(taka(612000));
+  expect((await activeSites())!.data.find((s) => s.location === SITE)!.cost).toBe(612000);
 });
 
 test("10. Home's OOH snapshot: the figures, the amber count, the ending table and the mini map, worked out here", async () => {
@@ -362,15 +383,20 @@ test("10. Home's OOH snapshot: the figures, the amber count, the ending table an
       .sort((a, b) => b.sites.length - a.sites.length)[0];
   });
   expect(pick, "the fresh-store specs leave at least one business").toBeDefined();
+  // A real narrowing: test 6's pasted site carries a listed brand, so the business has sites, and not all of them.
+  expect(pick.sites.length, `${pick.name} has billboard sites by the brand rule (test 6 pasted one with ${pasteBrand})`).toBeGreaterThan(0);
+  expect(pick.sites.length, `${pick.name} narrows the list`).toBeLessThan(sites.length);
+  const narrowed = homeByHand(pick.sites);
   await openHome(page);
   try {
     await chooseBusiness(page, pick.name);
-    if (pick.sites.length) {
-      await expect.poll(() => homeValues(page)).toEqual(homeByHand(pick.sites).values);
-    } else {
-      await expect(oohCard(page).getByText(`No billboard sites for ${pick.name}.`, { exact: true })).toBeVisible();
-    }
+    await expect.poll(() => homeValues(page)).toEqual(narrowed.values);
+    // 2.3 under the same filter: its Sites and FY cost cards equal the same hand figures.
+    await open(page);
+    await expect.poll(() => kpiSites(page)).toBe(pick.sites.length);
+    await expect(fyCostCard(page)).toHaveText(`${narrowed.values[1]} BDT Mn`);
   } finally {
+    await openHome(page);
     await chooseBusiness(page, "All businesses");
     await expect.poll(() => homeValues(page)).toEqual(want.values);
   }
@@ -393,13 +419,18 @@ test("11. the viewer's view: 2.3 has no edit control; Home's OOH figures equal t
 
 test("12. dark mode and phone width: Home and 2.3 at 1440 and 390, light and dark, readable and with no sideways scroll", async () => {
   const html = page.locator("html");
+  const DARK = /(^|\s)dark(\s|$)/;
+  /** The page is in the pass's theme: `html` has the dark class in a dark pass and lacks it in a light one. */
+  const inTheme = (dark: boolean, what: string) => (dark ? expect(html, what).toHaveClass(DARK) : expect(html, what).not.toHaveClass(DARK));
   const setTheme = async (dark: boolean) => {
     const to = dark ? "Dark mode" : "Light mode";
+    // Before the top bar has mounted neither toggle is there: wait for one, then a missing `to` means already in it.
+    await expect(themeToggle(page, "Dark mode").or(themeToggle(page, "Light mode"))).toBeVisible();
     if (!(await themeToggle(page, to).isVisible())) return; // already in that theme
     await expect(async () => {
       await themeToggle(page, to).click({ timeout: 2_000 });
-      if (dark) await expect(html).toHaveClass(/(^|\s)dark(\s|$)/, { timeout: 2_000 });
-      else await expect(html).not.toHaveClass(/(^|\s)dark(\s|$)/, { timeout: 2_000 });
+      if (dark) await expect(html).toHaveClass(DARK, { timeout: 2_000 });
+      else await expect(html).not.toHaveClass(DARK, { timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
   };
   try {
@@ -408,12 +439,16 @@ test("12. dark mode and phone width: Home and 2.3 at 1440 and 390, light and dar
         await page.setViewportSize({ width, height: 900 });
         await openHome(page);
         if (width >= 768) await setTheme(dark);
+        const pass = `${width}, ${dark ? "dark" : "light"}`;
+        await inTheme(dark, `Home at ${pass}`);
         await expect(oohCard(page)).toBeVisible();
         await noSideScroll(page, width, `Home at ${width}`);
         const { texts } = await readability(oohCard(page));
-        for (const t of texts) expect(t.ratio, `"${t.text}" (${t.tag}) at ${width}, ${dark ? "dark" : "light"}`).toBeGreaterThanOrEqual(4.5);
+        expect(texts.length, `the OOH card's text at ${pass}`).toBeGreaterThan(0);
+        for (const t of texts) expect(t.ratio, `"${t.text}" (${t.tag}) at ${pass}`).toBeGreaterThanOrEqual(4.5);
         await shot(page, `home-${width}-${dark ? "dark" : "light"}`);
         await open(page);
+        await inTheme(dark, `2.3 at ${pass}`);
         await noSideScroll(page, width, `2.3 at ${width}`);
         await shot(page, `ooh-${width}-${dark ? "dark" : "light"}`);
       }
@@ -422,6 +457,6 @@ test("12. dark mode and phone width: Home and 2.3 at 1440 and 390, light and dar
     await page.setViewportSize({ width: 1440, height: 900 });
     await openHome(page);
     await setTheme(false);
-    await expect(html).not.toHaveClass(/(^|\s)dark(\s|$)/);
+    await expect(html).not.toHaveClass(DARK);
   }
 });
