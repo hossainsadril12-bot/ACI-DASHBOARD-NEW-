@@ -21,5 +21,5 @@ export async function saveFile(db: Store | StoreTx, input: { name: string; bytes
 
 export async function getFile(store: Store, id: number): Promise<{ name: string; bytes: Buffer } | null> {
   const row = await store.query.uploadFile.findFirst({ where: eq(uploadFile.id, id), columns: { name: true, bytes: true } });
-  return row ? { name: row.name, bytes: Buffer.from(row.bytes) } : null;
+  return row ? { name: row.name, bytes: row.bytes } : null;
 }

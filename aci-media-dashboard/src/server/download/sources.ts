@@ -1,4 +1,5 @@
 import type { Store } from "@/store/client";
+import { getCatalog } from "@/store/catalog";
 import { listActiveVersions, sourceFileFor } from "@/store/datasets";
 
 export type SourceItem = { dataset: string; fileName: string | null; edited: boolean };
@@ -24,15 +25,19 @@ const SINGLE: Partial<Record<DownloadPageId, string>> = {
 export async function pageSources(store: Store, page: DownloadPageId, ctx: { atlFirst?: string | null; digitalBusinesses?: string[] | null }): Promise<SourceItem[]> {
   const active = (await listActiveVersions(store)).map((v) => v.datasetKey);
   const activeSet = new Set(active);
-  const atl = active.filter((k) => k.startsWith("atl:"));
-  const digital = active.filter((k) => k.startsWith("digital:"));
+  // The pages drop an ATL category or a Digital business that is hidden in the catalog (or not in it): so does the menu.
+  const catalog = await getCatalog(store);
+  const shownAtl = new Set(catalog.atl.filter((a) => !a.hidden).map((a) => a.slug));
+  const shownBiz = new Set(catalog.businesses.filter((b) => !b.hidden).map((b) => b.slug));
+  const atl = active.filter((k) => k.startsWith("atl:") && shownAtl.has(k.slice(4)));
+  const digital = active.filter((k) => k.startsWith("digital:") && shownBiz.has(k.slice(8)));
   let keys: string[];
   if (page === "home") keys = ["fy", "ooh-sites", ...atl, ...digital];
   else if (page === "atl") {
     const first = ctx.atlFirst ? `atl:${ctx.atlFirst}` : null;
     keys = first && atl.includes(first) ? [first, ...atl.filter((k) => k !== first)] : atl;
   } else if (page === "digital-performance" || page === "influencer") {
-    keys = ctx.digitalBusinesses ? ctx.digitalBusinesses.map((s) => `digital:${s}`) : digital;
+    keys = ctx.digitalBusinesses ? ctx.digitalBusinesses.map((s) => `digital:${s}`).filter((k) => digital.includes(k)) : digital;
   } else keys = [SINGLE[page]!];
   const out: SourceItem[] = [];
   for (const dataset of keys) {
@@ -41,4 +46,12 @@ export async function pageSources(store: Store, page: DownloadPageId, ctx: { atl
     out.push({ dataset, fileName: f?.fileName ?? null, edited: f?.edited ?? false });
   }
   return out;
+}
+
+/** True when the key's catalog entry exists and is hidden: the menu does not list it, so the route does not serve it. */
+export async function isHiddenSource(store: Store, key: string): Promise<boolean> {
+  const catalog = await getCatalog(store);
+  if (key.startsWith("atl:")) return catalog.atl.some((a) => a.slug === key.slice(4) && a.hidden);
+  if (key.startsWith("digital:")) return catalog.businesses.some((b) => b.slug === key.slice(8) && b.hidden);
+  return false;
 }

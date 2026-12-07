@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { test, expect, type BrowserContext, type Page } from "@playwright/test";
+import { test, expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import * as XLSX from "xlsx";
 import { clientFile, hasClientFiles } from "../src/lib/ingest/test-workbooks";
 import { seedDigitalIfMissing } from "./digital-seed";
@@ -39,6 +39,19 @@ async function openMenu(page: Page) {
     await expect(page.getByRole("menu")).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
   return page.getByRole("menu");
+}
+/** The menu's box once it has stopped zooming in (opacity 1 and two equal reads in a row). */
+async function stableBox(menu: Locator) {
+  let last = "";
+  await expect(async () => {
+    const opacity = await menu.evaluate((el) => getComputedStyle(el).opacity);
+    const b = await menu.boundingBox();
+    const now = JSON.stringify(b);
+    const same = now === last;
+    last = now;
+    expect(opacity === "1" && b !== null && same, `menu settled (opacity ${opacity})`).toBe(true);
+  }).toPass({ timeout: 10_000, intervals: [150] });
+  return (await menu.boundingBox())!;
 }
 async function download(page: Page, name: string | RegExp) {
   const menu = await openMenu(page);
@@ -317,7 +330,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.locator("html")).toHaveClass(theme === "dark" ? /(^|\s)dark(\s|$)/ : /^((?!\bdark\b).)*$/);
     const menu = await openMenu(page);
     await expect(menu.getByText("This page as shown", { exact: true })).toBeVisible();
-    const box = (await menu.boundingBox())!;
+    const box = await stableBox(menu);
     expect(box.x, "left edge on screen").toBeGreaterThanOrEqual(0);
     expect(box.x + box.width, "right edge on screen").toBeLessThanOrEqual(375);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no sideways page scroll").toBe(true);
@@ -427,7 +440,7 @@ test.describe("walk", () => {
     });
   }
 
-  test("an empty page has no Download menu: ATL for a business with no ATL category", async ({ page, context }) => {
+  test("an empty page has no Download menu: ATL for a business with no ATL category", async ({ page, context, baseURL }) => {
     test.skip(!hasClientFiles, "client files not present");
     // Positive control: with All businesses the same page has data and the menu.
     await loaded(page, "/atl");
@@ -435,14 +448,16 @@ test.describe("walk", () => {
       const cat = await getCatalog(store);
       const withAtl = new Set(cat.atl.map((a) => a.businessSlug));
       const free = cat.businesses.find((b) => !withAtl.has(b.slug));
-      if (free) return free.slug;
+      if (free) return { slug: free.slug, name: free.name };
       await store.transaction((tx) => applyCatalogChanges(tx, [{ op: "addBusiness" as const, name: "Download Walk Empty" }]));
-      return (await getCatalog(store)).businessOf("Download Walk Empty")!.slug;
+      const made = (await getCatalog(store)).businessOf("Download Walk Empty")!;
+      return { slug: made.slug, name: made.name };
     });
-    await context.addCookies([{ name: BUSINESS_COOKIE, value: empty, url: "http://localhost:3100" }]);
+    await context.addCookies([{ name: BUSINESS_COOKIE, value: empty.slug, url: baseURL! }]);
     await page.goto("/atl");
     await expect(page.locator("h1").first()).toBeVisible();
-    await expect(page.getByTestId("download-menu")).toHaveCount(0);
+    // The page's own empty state for this business: proves the cookie took effect and the page has finished streaming.
+    await expect(page.getByText(`No ATL data for ${empty.name} yet.`)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("download-menu")).toHaveCount(0);
     await context.clearCookies({ name: BUSINESS_COOKIE });
   });
@@ -483,7 +498,7 @@ test.describe("walk", () => {
         await expect(page.locator("html"), p.id).toHaveClass(theme === "dark" ? /(^|\s)dark(\s|$)/ : /^((?!\bdark\b).)*$/);
         const menu = await openMenu(page);
         await expect(menu.getByText("This page as shown", { exact: true })).toBeVisible();
-        const box = (await menu.boundingBox())!;
+        const box = await stableBox(menu);
         expect(box.x, `${p.id} left edge`).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width, `${p.id} right edge`).toBeLessThanOrEqual(375);
         expect(await page.evaluate(() => document.documentElement.scrollWidth), `${p.id} no sideways scroll`).toBeLessThanOrEqual(375);

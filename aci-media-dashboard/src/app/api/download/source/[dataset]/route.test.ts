@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Store } from "@/store/client";
 import { createTestStore } from "@/store/test-store";
 import { publishVersion } from "@/store/datasets";
+import { applyCatalogChanges, setAtlHidden } from "@/store/catalog";
 
 const h = vi.hoisted(() => ({ store: undefined as unknown as Store }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
@@ -47,6 +48,26 @@ describe("GET /api/download/source/:dataset", () => {
     await publishVersion(h.store, { datasetKey: "atl:100%25", kind: "atl", label: "L", source: "upload", summary: {}, data: {}, file: { name: "a.xlsx", bytes: Buffer.from("PK1") } });
     await publishVersion(h.store, { datasetKey: "atl:100%", kind: "atl", label: "L", source: "upload", summary: {}, data: {}, file: { name: "b.xlsx", bytes: Buffer.from("PK2") } });
     expect(Buffer.from(await (await call("atl:100%25")).arrayBuffer()).toString()).toBe("PK1");
+  });
+  it("404s \"Not found.\" for a key whose ATL category is hidden in the catalog, and serves it again once shown", async () => {
+    await h.store.transaction((tx) => applyCatalogChanges(tx, [{ op: "addBusiness", name: "Hygiene" }, { op: "addAtl", name: "Lux", businessSlug: "hygiene", ownBrands: ["Lux"] }]));
+    await publishVersion(h.store, { datasetKey: "atl:lux", kind: "atl", label: "L", source: "upload", summary: {}, data: {}, file: { name: "lux.xlsx", bytes: Buffer.from("PKlux") } });
+    expect((await call("atl:lux")).status).toBe(200);
+    await setAtlHidden(h.store, "lux", true);
+    const res = await call("atl:lux");
+    expect(res.status).toBe(404);
+    expect(await res.text()).toBe("Not found.");
+    await setAtlHidden(h.store, "lux", false);
+    expect((await call("atl:lux")).status).toBe(200);
+  });
+  it("500s with a plain message, no stack, when the store fails", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    h.store = { query: () => { throw new Error("db down at C:\secret"); } } as unknown as Store;
+    const res = await call("fy");
+    expect(res.status).toBe(500);
+    expect(await res.text()).toBe("Could not get this file.");
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
   });
   it("429s on the 121st call in a minute from one IP, not for another IP", async () => {
     for (let i = 0; i < 120; i++) expect((await call("fy")).status).toBe(404);

@@ -313,7 +313,10 @@ function tableOf(p: Platform, rows: { r: DigitalRawRow; biz: string; brand: stri
         if (i === 0) return brand;
         if (i === 1) return r.m ? monthLabel(r.m) : (r.r[i] as string | number | null);
         const v = r.r[i];
-        return i > 1 && kinds[i] !== "text" && typeof v === "string" ? xnum(v) ?? v : v;
+        if (!(i > 1 && kinds[i] !== "text" && typeof v === "string")) return v;
+        const n = xnum(v);
+        // A pct column holds fractions: his text "1.5%" is 0.015, not 1.5.
+        return n === null ? v : kinds[i] === "pct2" && /%\s*$/.test(v) ? r6(n / 100) : n;
       }),
       cells: columns.map((_, i): Cell => {
         if (i === 0) return { text: brand };

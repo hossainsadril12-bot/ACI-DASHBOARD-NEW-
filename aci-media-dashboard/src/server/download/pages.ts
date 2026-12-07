@@ -32,16 +32,13 @@ export function queryToSearchParams(q: URLSearchParams): Record<string, string |
   return Object.fromEntries([...new Set(q.keys())].map((k) => { const all = q.getAll(k); return [k, all.length === 1 ? all[0] : all]; }));
 }
 
-const notBuiltYet: ReportBuilder = async () => null;
-
 /**
- * One builder per page; a page not built yet gives null ("No data yet.").
+ * One builder per page; a page with no data gives null ("No data yet.").
  * Rule for every builder: the page shows the Download menu exactly when the builder returns a report (export the
  * builder's own null test, as oohHasReport, and use it in the page). Units and columns follow the page, the unit in the heading.
  */
 export function registerBuilders(): Record<DownloadPageId, ReportBuilder> {
-  const all = Object.fromEntries(DOWNLOAD_PAGE_IDS.map((id) => [id, notBuiltYet])) as Record<DownloadPageId, ReportBuilder>;
-  return { ...all, home: homeReport, atl: atlReport, "digital-performance": digitalReport, influencer: influencerReport, ooh: oohReport,
+  return { home: homeReport, atl: atlReport, "digital-performance": digitalReport, influencer: influencerReport, ooh: oohReport,
     calendar: calendarReport, "fy-spend": fySpendReport,
     "billing-overview": overviewReport, "billing-vendors": vendorReport, "billing-sheet": sheetReport, "billing-ooh": oohBillsReport,
     "channel-electronic": channelReport("elec"), "channel-digital": channelReport("dig"), "channel-press-radio": channelReport("press"),

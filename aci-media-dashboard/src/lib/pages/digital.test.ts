@@ -275,6 +275,19 @@ describe("digitalView: ad tables", () => {
     expect(v.cards.reach).toBe(35);
     expect(meta.rows[0].cells[DCOLS.Meta.indexOf("Spent (USD)")].text).toBe("1,234"); // the cell itself stays his text
   });
+  it("reads a text percent cell (\"1.5%\") as the fraction 0.015 in raw, and shows it as written", () => {
+    const head = ["Brand", "Month", "Content Type", "Content Link", "Bid Type", "Reach", "Impressions", "CTR", "Spent (USD)"];
+    const wb = openWorkbook(new Uint8Array(makeXlsx([
+      { name: "Meta", rows: [head, [], ["A", "Jul'26", "Video", "x", "CPV", 10, 1000, "1.5%", 5], ["A", "Jul'26", "Video", "x", "CPV", 10, 1000, "NA", 5]] },
+      { name: "YouTube", rows: [head] }, { name: "TikTok", rows: [head] },
+    ])));
+    const one = { slug: "salt", name: "Salt", data: readDigital(wb, { fileName: "d.xlsx", business: { slug: "salt", name: "Salt" }, now: NOW }).data };
+    const meta = table(digitalView({ sources: [one], brandOf, business: null, params: P() }), "Meta");
+    const ci = DCOLS.Meta.indexOf("CTR");
+    expect(meta.rows[0].raw[ci]).toBeCloseTo(0.015, 10);
+    expect(meta.rows[0].cells[ci].text).toBe("1.5%"); // the page shows his text
+    expect(meta.rows[1].raw[ci]).toBe("NA");
+  });
   it("carries each row's raw cells and each column's kind next to the text, for the downloads", () => {
     const meta = table(view(), "Meta");
     const si = DCOLS.Meta.indexOf("Spent (USD)");
