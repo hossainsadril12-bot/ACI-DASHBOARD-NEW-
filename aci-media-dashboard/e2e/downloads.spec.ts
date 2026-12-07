@@ -10,6 +10,10 @@ import { readBillboard } from "../src/lib/ingest/readers/billboard";
 import { readCalendar } from "../src/lib/ingest/readers/calendar";
 import { readChannel } from "../src/lib/ingest/readers/channel";
 import { openWorkbook } from "../src/lib/ingest/workbook";
+import { readAtl, atlBrands, readAtlTitle } from "../src/lib/ingest/readers/atl";
+import { readFy } from "../src/lib/ingest/readers/fy";
+import { applyCatalogChanges, getCatalog } from "../src/store/catalog";
+import { BUSINESS_COOKIE } from "../src/lib/business-filter";
 import { getActiveData, listActiveVersions, publishVersion } from "../src/store/datasets";
 
 // Downloads part A, end to end on the e2e temp store with his Billboard master sheet: the Download menu on 2.3, the
@@ -141,6 +145,8 @@ test("2.2 Digital Download menu: the Meta sheet has every row the page shows wit
 const CHANNEL_FILE = "Channel_Cost_26-27_Nov26_Updated_V5_11.11.26.xlsx";
 const CALENDAR_FILE = "All_Activity_Calender_FY_26-27.xlsx";
 const BILLING_FILE = "Dashboard_Media_Final_Fixed_26th_October_2026.xlsx";
+const FY_FILE = "CB_media_Spent_Report_2026-27_V4_-_Oct_26_Updated_27.10.26.xlsx";
+const ATL_FILE = "12._2026_Dash_Board_-_Salt_-_Oct26.xlsx";
 const BILLBOARD_FILE = "Billboard_Billing_Status_Updated_10th_Nov26.xlsx";
 async function seedPublished(datasetKey: "channel" | "calendar" | "billing" | "billboard", file: string) {
   await withE2eStore(async (store) => {
@@ -315,6 +321,8 @@ for (const theme of ["light", "dark"] as const) {
     expect(box.x, "left edge on screen").toBeGreaterThanOrEqual(0);
     expect(box.x + box.width, "right edge on screen").toBeLessThanOrEqual(375);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no sideways page scroll").toBe(true);
+    // The menu fades in: measure once its labels are fully opaque (text under an opacity below 1 is left out of the measure).
+    await expect.poll(async () => (await readability(menu)).texts.some((t) => t.text.startsWith("Source Excel"))).toBe(true);
     const texts = (await readability(menu)).texts;
     const wanted = ["Source Excel", "This page as shown"];
     if (await menu.getByText("Last uploaded file.", { exact: false }).count()) wanted.push("Last uploaded file.");
@@ -326,3 +334,161 @@ for (const theme of ["light", "dark"] as const) {
     for (const t of texts) expect(t.ratio, `${theme}: ${t.text}`).toBeGreaterThanOrEqual(4.5);
   });
 }
+
+// ---- The walk: every one of the 14 report pages, as admin, signed out, on a phone, in light and in dark. ----
+
+type WalkPage = { id: string; url: string; files: (string | RegExp)[] };
+const WALK: WalkPage[] = [
+  { id: "home", url: "/", files: [OOH_MASTER] },
+  { id: "atl", url: "/atl", files: [/^[^(]+\.xlsx$/] },
+  { id: "digital-performance", url: "/digital-performance", files: [] },
+  { id: "ooh", url: "/ooh", files: [OOH_MASTER] },
+  { id: "influencer", url: "/influencer", files: [] },
+  { id: "calendar", url: "/calendar", files: [CALENDAR_FILE] },
+  { id: "fy-spend", url: "/fy-spend", files: [FY_FILE] },
+  { id: "channel-electronic", url: "/channel/electronic", files: [CHANNEL_FILE] },
+  { id: "channel-digital", url: "/channel/digital", files: [CHANNEL_FILE] },
+  { id: "channel-press-radio", url: "/channel/press-radio", files: [CHANNEL_FILE] },
+  { id: "billing-overview", url: "/billing/overview", files: [BILLING_FILE] },
+  { id: "billing-vendors", url: "/billing/vendors", files: [BILLING_FILE] },
+  { id: "billing-sheet", url: "/billing/sheet", files: [BILLING_FILE] },
+  { id: "billing-ooh", url: "/billing/ooh", files: [BILLBOARD_FILE] },
+];
+
+/** His FY file and one ATL file, published straight into the e2e temp store when an earlier spec has not. */
+async function seedWalkData() {
+  await seedDigitalIfMissing();
+  await seedPublished("channel", CHANNEL_FILE);
+  await seedPublished("calendar", CALENDAR_FILE);
+  await seedPublished("billing", BILLING_FILE);
+  await seedPublished("billboard", BILLBOARD_FILE);
+  await withE2eStore(async (store) => {
+    const have = await listActiveVersions(store);
+    if (!have.some((v) => v.datasetKey === "fy")) {
+      const bytes = clientFile(FY_FILE);
+      const read = readFy(openWorkbook(new Uint8Array(bytes)));
+      await publishVersion(store, { datasetKey: "fy", kind: "fy", label: read.label, source: "upload", summary: {}, data: read.data, file: { name: FY_FILE, bytes } });
+    }
+    if (!have.some((v) => v.datasetKey.startsWith("atl:"))) {
+      const bytes = clientFile(`atl/${ATL_FILE}`);
+      const wb = openWorkbook(new Uint8Array(bytes));
+      const title = readAtlTitle(wb);
+      const brands = atlBrands(wb);
+      let cat = await getCatalog(store);
+      if (!cat.businesses.length) {
+        await store.transaction((tx) => applyCatalogChanges(tx, [{ op: "addBusiness" as const, name: "Salt" }]));
+        cat = await getCatalog(store);
+      }
+      const biz = cat.businesses.find((b) => b.slug === "salt") ?? cat.businesses[0];
+      await store.transaction((tx) => applyCatalogChanges(tx, [{ op: "addAtl" as const, name: title, businessSlug: biz.slug, ownBrands: brands.slice(0, 1) }]));
+      const slug = (await getCatalog(store)).atlOf(title)!.slug;
+      const read = readAtl(wb, { fileName: ATL_FILE, atlCategory: { slug, name: title, business: biz.slug, ownBrands: brands.slice(0, 1) } });
+      await publishVersion(store, { datasetKey: read.datasetKey, kind: "atl", label: read.label, source: "upload", summary: {}, data: read.data, file: { name: ATL_FILE, bytes } });
+    }
+  });
+}
+
+const h1Of = async (page: Page) => (await page.locator("h1").first().innerText()).trim().replace(/^\d+(\.\d+)?\s+/, ""); // the section number is not in the file title
+async function loaded(page: Page, url: string) {
+  await page.goto(url);
+  await expect(page.locator("h1").first()).toBeVisible();
+  // While the page streams in, a hidden copy of the button can exist for a moment: wait for the one.
+  await expect(page.getByTestId("download-menu"), url).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.getByTestId("download-menu").filter({ visible: true }), url).toHaveCount(1, { timeout: 30_000 });
+}
+
+test.describe("walk", () => {
+  test.beforeAll(async () => {
+    test.skip(!hasClientFiles, "client files not present");
+    test.setTimeout(300_000);
+    await seedWalkData();
+  });
+
+  for (const p of WALK) {
+    test(`walk ${p.id}: menu, Excel and CSV parse, Summary title is the page heading`, async ({ page }) => {
+      test.skip(!hasClientFiles, "client files not present");
+      test.setTimeout(180_000);
+      await loaded(page, p.url);
+      const title = await h1Of(page);
+      const menu = await openMenu(page);
+      await expect(menu.getByText("This page as shown", { exact: true })).toBeVisible();
+      for (const f of p.files) await expect(menu.getByRole("menuitem", { name: f }).first()).toBeVisible();
+      await page.keyboard.press("Escape");
+      const x = await download(page, "Excel (.xlsx)");
+      expect(x.name).toMatch(/^MediaMind_[A-Za-z0-9-]+_[A-Za-z0-9-]+_\d{4}-\d{2}-\d{2}\.xlsx$/);
+      const wb = XLSX.read(x.bytes);
+      expect(wb.SheetNames[0]).toBe("Summary");
+      expect(wb.SheetNames.length, "Summary and at least one table").toBeGreaterThan(1);
+      expect(wb.Sheets.Summary.A1.v).toBe(title);
+      const c = await download(page, "CSV (.csv)");
+      expect([...c.bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+      expect(c.bytes.toString("utf8").replace(/^﻿/, "").split("\r\n")[0]).toBe(title);
+      expect(c.bytes.toString("utf8")).not.toContain("—");
+    });
+  }
+
+  test("an empty page has no Download menu: ATL for a business with no ATL category", async ({ page, context }) => {
+    test.skip(!hasClientFiles, "client files not present");
+    // Positive control: with All businesses the same page has data and the menu.
+    await loaded(page, "/atl");
+    const empty = await withE2eStore(async (store) => {
+      const cat = await getCatalog(store);
+      const withAtl = new Set(cat.atl.map((a) => a.businessSlug));
+      const free = cat.businesses.find((b) => !withAtl.has(b.slug));
+      if (free) return free.slug;
+      await store.transaction((tx) => applyCatalogChanges(tx, [{ op: "addBusiness" as const, name: "Download Walk Empty" }]));
+      return (await getCatalog(store)).businessOf("Download Walk Empty")!.slug;
+    });
+    await context.addCookies([{ name: BUSINESS_COOKIE, value: empty, url: "http://localhost:3100" }]);
+    await page.goto("/atl");
+    await expect(page.locator("h1").first()).toBeVisible();
+    await expect(page.getByTestId("download-menu")).toHaveCount(0);
+    await expect(page.getByTestId("download-menu")).toHaveCount(0);
+    await context.clearCookies({ name: BUSINESS_COOKIE });
+  });
+
+  test("signed out: every page has the same menu, and Source Excel works", async () => {
+    test.skip(!hasClientFiles, "client files not present");
+    test.setTimeout(400_000);
+    const page = await viewer.newPage();
+    try {
+      for (const p of WALK) {
+        await loaded(page, p.url);
+        const menu = await openMenu(page);
+        await expect(menu.getByText("This page as shown", { exact: true }), p.id).toBeVisible();
+        for (const f of p.files) await expect(menu.getByRole("menuitem", { name: f }).first(), p.id).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("menu")).toHaveCount(0);
+      }
+      await loaded(page, "/fy-spend");
+      const s = await download(page, FY_FILE);
+      expect(s.name).toBe(FY_FILE);
+      expect(Buffer.compare(s.bytes, clientFile(FY_FILE))).toBe(0);
+      await loaded(page, "/channel/electronic");
+      const x = await download(page, "Excel (.xlsx)");
+      expect(XLSX.read(x.bytes).SheetNames[0]).toBe("Summary");
+    } finally {
+      await page.close();
+    }
+  });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`all 14 pages at 375 px in ${theme}: menu on screen, no sideways scroll`, async ({ page }) => {
+      test.skip(!hasClientFiles, "client files not present");
+      test.setTimeout(400_000);
+      await page.setViewportSize({ width: 375, height: 800 });
+      await page.addInitScript((t) => localStorage.setItem("aci-theme", t), theme);
+      for (const p of WALK) {
+        await loaded(page, p.url);
+        await expect(page.locator("html"), p.id).toHaveClass(theme === "dark" ? /(^|\s)dark(\s|$)/ : /^((?!\bdark\b).)*$/);
+        const menu = await openMenu(page);
+        await expect(menu.getByText("This page as shown", { exact: true })).toBeVisible();
+        const box = (await menu.boundingBox())!;
+        expect(box.x, `${p.id} left edge`).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, `${p.id} right edge`).toBeLessThanOrEqual(375);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), `${p.id} no sideways scroll`).toBeLessThanOrEqual(375);
+        await page.keyboard.press("Escape");
+      }
+    });
+  }
+});
