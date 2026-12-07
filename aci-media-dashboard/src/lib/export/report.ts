@@ -27,16 +27,16 @@ export function downloadedLine(iso: string): string {
   return `Downloaded ${d} ${MON[m - 1]} ${y}`;
 }
 
-/** "Summary" is reserved and taken first by the writer. */
+/** "Summary" and "History" are reserved and taken first by the writer. */
 export function sheetNames(titles: string[]): string[] {
-  const used = new Set(["summary"]);
+  const used = new Set(["summary", "history"]);
   return titles.map((t, i) => {
-    const base = t.replace(/[[\]:*?/\\]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 31).trim() || `Table ${i + 1}`;
+    const base = t.replace(/[[\]:*?/\\]+/g, " ").replace(/\s+/g, " ").trim().replace(/^'+|'+$/g, "").slice(0, 31).trim().replace(/^'+|'+$/g, "") || `Table ${i + 1}`;
     let name = base;
     let n = 2;
     while (used.has(name.toLowerCase())) {
       const suf = ` ${n++}`;
-      name = base.slice(0, 31 - suf.length).trim() + suf;
+      name = base.slice(0, 31 - suf.length).trim().replace(/^'+|'+$/g, "") + suf;
     }
     used.add(name.toLowerCase());
     return name;

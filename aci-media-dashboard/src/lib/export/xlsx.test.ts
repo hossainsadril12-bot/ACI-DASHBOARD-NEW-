@@ -50,4 +50,24 @@ describe("reportXlsx", () => {
     const w = XLSX.read(b, { type: "array" });
     expect(XLSX.utils.sheet_to_json<unknown[]>(w.Sheets.Summary, { header: 1 })[0][0]).toBe("A & B <c>");
   });
+  it("handles empty and zero-column tables without a cols element", () => {
+    const e: Report = { ...R, tables: [{ title: "Empty", columns: [{ heading: "A", kind: "text" }], rows: [] }, { title: "Zero", columns: [], rows: [] }] };
+    const b = reportXlsx(e);
+    const w = XLSX.read(b, { type: "array" });
+    expect(w.SheetNames).toEqual(["Summary", "Empty", "Zero"]);
+    const z = XLSX.CFB.read(Buffer.from(b), { type: "buffer" });
+    const i = z.FullPaths.findIndex((f: string) => f.endsWith("sheet3.xml"));
+    expect(Buffer.from(z.FileIndex[i].content as Uint8Array).toString("utf8")).not.toContain("<cols>");
+  });
+  it("writes an empty cell for NaN and Infinity", () => {
+    const e: Report = { ...R, keys: [{ label: "k", value: Number.NaN, unit: "u", kind: "dec" }], tables: [{ title: "T", columns: [{ heading: "N", kind: "int" }], rows: [{ cells: [Infinity] }] }] };
+    const w = XLSX.read(reportXlsx(e), { type: "array" });
+    expect(w.Sheets.T.A2).toBeUndefined();
+    expect(w.Sheets.Summary.B8).toBeUndefined();
+  });
+  it("strips control characters and lone surrogates but keeps emoji", () => {
+    const e: Report = { ...R, tables: [{ title: "T", columns: [{ heading: "A", kind: "text" }], rows: [{ cells: ["a\u0001b\uD800c\u{1F600}d"] }] }] };
+    const w = XLSX.read(reportXlsx(e), { type: "array" });
+    expect(w.Sheets.T.A2.v).toBe("abc\u{1F600}d");
+  });
 });

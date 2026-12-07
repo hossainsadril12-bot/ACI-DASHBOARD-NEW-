@@ -20,6 +20,10 @@ describe("sheetNames", () => {
     expect(out[2]).toBe("Spend BDT a b");
     expect(out[4]).toBe("Table 5");
   });
+  it("trims apostrophes and reserves History", () => {
+    const out = sheetNames(["'Quoted'", "History", "history", "''"]);
+    expect(out).toEqual(["Quoted", "History 2", "history 3", "Table 4"]);
+  });
 });
 
 describe("downloadedLine", () => {
