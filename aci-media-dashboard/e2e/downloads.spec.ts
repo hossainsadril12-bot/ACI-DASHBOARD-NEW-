@@ -5,7 +5,10 @@ import { clientFile, hasClientFiles } from "../src/lib/ingest/test-workbooks";
 import { seedDigitalIfMissing } from "./digital-seed";
 import { OOH_MASTER, seedOohSites } from "./ooh-seed";
 import { ready, readability, sitesRows, withE2eStore } from "./ooh-helpers";
-import { getActiveData } from "../src/store/datasets";
+import { readCalendar } from "../src/lib/ingest/readers/calendar";
+import { readChannel } from "../src/lib/ingest/readers/channel";
+import { openWorkbook } from "../src/lib/ingest/workbook";
+import { getActiveData, listActiveVersions, publishVersion } from "../src/store/datasets";
 
 // Downloads part A, end to end on the e2e temp store with his Billboard master sheet: the Download menu on 2.3, the
 // page as Excel and CSV (with the filters it is showing), and the Source Excel (his uploaded file, byte for byte), for
@@ -127,6 +130,75 @@ test("2.2 Digital Download menu: the Meta sheet has every row the page shows wit
   await expect(page.getByTestId("dg-row")).toHaveCount(50);
   const y = await download(page, "Excel (.xlsx)");
   expect(XLSX.utils.sheet_to_json(XLSX.read(y.bytes).Sheets.Meta).length).toBe(rows + 1);
+});
+
+// His Channel Cost and Activity Calendar files, published straight into the e2e temp store when an earlier spec has not.
+const CHANNEL_FILE = "Channel_Cost_26-27_Nov26_Updated_V5_11.11.26.xlsx";
+const CALENDAR_FILE = "All_Activity_Calender_FY_26-27.xlsx";
+async function seedPublished(datasetKey: "channel" | "calendar", file: string) {
+  await withE2eStore(async (store) => {
+    const bytes = clientFile(file);
+    const read = (datasetKey === "channel" ? readChannel : readCalendar)(openWorkbook(new Uint8Array(bytes)));
+    // An earlier spec may have left a small test file in its place: only his own file (same label) is left alone.
+    const have = await listActiveVersions(store);
+    if (have.some((v) => v.datasetKey === datasetKey && v.label === read.label)) return;
+    await publishVersion(store, { datasetKey, kind: datasetKey, label: read.label, source: "upload", summary: {}, data: read.data, file: { name: file, bytes } });
+  });
+}
+
+// 4.1 Channel: the table has a row per channel; the download's sheet has the same rows (plus the Total row), and the rows filter follows.
+test("4.1 Channel Download menu: the Excel sheet has every row the page shows, and follows the rows filter", async ({ page }) => {
+  test.skip(!hasClientFiles, "client files not present");
+  test.setTimeout(120_000);
+  await seedPublished("channel", CHANNEL_FILE);
+  await page.goto("/channel/electronic");
+  await expect(page.getByTestId("ch-table")).toBeVisible();
+  const rows = await page.getByTestId("ch-row").count();
+  expect(rows).toBeGreaterThan(5);
+  const menu = await openMenu(page);
+  await expect(menu.getByText("Source Excel", { exact: true })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: CHANNEL_FILE })).toBeVisible();
+  await page.keyboard.press("Escape");
+  const x = await download(page, "Excel (.xlsx)");
+  expect(x.name).toMatch(/^MediaMind_Electronic-Media_All_\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const wb = XLSX.read(x.bytes);
+  expect(wb.SheetNames[0]).toBe("Summary");
+  expect(wb.SheetNames).toContain("Electronic Media");
+  expect(XLSX.utils.sheet_to_json(wb.Sheets["Electronic Media"]).length).toBe(rows + 1);
+  expect(XLSX.utils.sheet_to_csv(wb.Sheets.Summary)).toContain("Rows: All");
+  await page.goto("/channel/electronic?rows=spend");
+  await expect(page.getByTestId("ch-table")).toBeVisible();
+  const spendRows = await page.getByTestId("ch-row").count();
+  expect(spendRows).toBeLessThan(rows);
+  const y = await download(page, "Excel (.xlsx)");
+  const wb2 = XLSX.read(y.bytes);
+  expect(XLSX.utils.sheet_to_json(wb2.Sheets["Electronic Media"]).length).toBe(spendRows + 1);
+  expect(XLSX.utils.sheet_to_csv(wb2.Sheets.Summary)).toContain("Rows: With spend");
+});
+
+// 3.1 Calendar: the Oct'26 sheet's Grand Total in the download is his answer key, 39.327 BDT Mn.
+test("3.1 Calendar Download menu: the Oct'26 sheet's Grand Total is 39.327 BDT Mn", async ({ page }) => {
+  test.skip(!hasClientFiles, "client files not present");
+  test.setTimeout(120_000);
+  await seedPublished("calendar", CALENDAR_FILE);
+  await page.goto("/calendar?view=sheet&sheet=2026-10");
+  await expect(page.getByTestId("sheet-grand-total")).toBeVisible();
+  const menu = await openMenu(page);
+  await expect(menu.getByText("Source Excel", { exact: true })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: CALENDAR_FILE })).toBeVisible();
+  await page.keyboard.press("Escape");
+  const x = await download(page, "Excel (.xlsx)");
+  expect(x.name).toMatch(/^MediaMind_Monthly-Activity-Calendar_All_\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const wb = XLSX.read(x.bytes);
+  expect(wb.SheetNames[0]).toBe("Summary");
+  expect(wb.SheetNames).toContain("Spend by month");
+  expect(wb.SheetNames).toContain("Notes");
+  const sheet = wb.SheetNames.find((n) => n.startsWith("Sheet Oct"))!;
+  expect(sheet).toBeTruthy();
+  const grand = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[sheet]).at(-1)!;
+  expect(grand.Business).toBe("Grand Total");
+  expect(grand["Total (BDT Mn)"] as number).toBeCloseTo(39.327, 3);
+  expect(XLSX.utils.sheet_to_csv(wb.Sheets.Summary)).toContain("Sheet: Oct'26");
 });
 
 test("Source Excel takes a key with a space, and refusals are plain 404s", async ({ request }) => {

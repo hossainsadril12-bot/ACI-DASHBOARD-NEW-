@@ -2,7 +2,10 @@ import type { Report } from "@/lib/export/report";
 import type { Store } from "@/store/client";
 import type { DownloadPageId } from "./sources";
 import { atlReport } from "./builders/atl";
+import { calendarReport } from "./builders/calendar";
+import { channelReport } from "./builders/channel";
 import { digitalReport } from "./builders/digital";
+import { fySpendReport } from "./builders/fy-spend";
 import { homeReport } from "./builders/home";
 import { influencerReport } from "./builders/influencer";
 import { oohReport } from "./builders/ooh";
@@ -36,7 +39,10 @@ const notBuiltYet: ReportBuilder = async () => null;
  */
 export function registerBuilders(): Record<DownloadPageId, ReportBuilder> {
   const all = Object.fromEntries(DOWNLOAD_PAGE_IDS.map((id) => [id, notBuiltYet])) as Record<DownloadPageId, ReportBuilder>;
-  return { ...all, home: homeReport, atl: atlReport, "digital-performance": digitalReport, influencer: influencerReport, ooh: oohReport };
+  return { ...all, home: homeReport, atl: atlReport, "digital-performance": digitalReport, influencer: influencerReport, ooh: oohReport,
+    calendar: calendarReport, "fy-spend": fySpendReport,
+    "channel-electronic": channelReport("elec"), "channel-digital": channelReport("dig"), "channel-press-radio": channelReport("press"),
+  };
 }
 
 export async function buildReport(page: DownloadPageId, ctx: BuildCtx): Promise<Report | null> {

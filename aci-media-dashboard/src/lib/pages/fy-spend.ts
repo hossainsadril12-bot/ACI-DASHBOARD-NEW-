@@ -99,6 +99,10 @@ export function fySpendView(input: FySpendInput): FySpendView {
   };
 }
 
+export const FY_NAME = "FY Media Spend";
+/** The page's subline: "BDT Mn by brand and month · FY 2026-27 vs FY 2025-26". */
+export const fySubtitle = (view: { fyLabel: string; lastFyLabel: string }): string => `BDT Mn by brand and month · FY ${view.fyLabel} vs FY ${view.lastFyLabel}`;
+
 /** The line under the table title: the not-reported hint only while some month is still missing. */
 export function tableNote(view: { reported: number; lastReportedLabel: string | null }): string {
   return view.reported > 0 && view.reported < 12 && view.lastReportedLabel

@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MEDIUM_BG, MEDIUM_EDGE } from "@/lib/channel-colors";
 import { FY_MEDIA } from "@/lib/manual/rules";
-import { calendarHref, formatSheet, type CalendarParams, type CalendarView } from "@/lib/pages/calendar";
+import { calendarHref, formatSheet, noteGroups, type CalendarParams, type CalendarView } from "@/lib/pages/calendar";
 import { cn } from "@/lib/utils";
 
 // The 3.1 Sheet view: his Excel sheet's layout. Only maps the view model to markup; every figure comes from calendarView.
@@ -28,11 +28,7 @@ function Numbers({ line, className }: { line: Line; className?: string }) {
 
 function Notes({ notes, label }: { notes: NonNullable<SheetModel["notes"]>; label: string }) {
   // Free text from the bottom of his sheet, rendered as React text only. A group shows only when it has entries.
-  const groups = [
-    { title: "TV channels used by brand", chips: notes.tvByBrand.map((x) => `${x.brand} · ${x.count} ${x.count === 1 ? "channel" : "channels"}`) },
-    { title: `TV channels on air (${notes.channels.length})`, chips: notes.channels },
-    { title: "Digital platforms", chips: notes.digital },
-  ].filter((g) => g.chips.length);
+  const groups = noteGroups(notes);
   if (!groups.length) return null;
   return (
     <Card data-testid="calendar-notes">
