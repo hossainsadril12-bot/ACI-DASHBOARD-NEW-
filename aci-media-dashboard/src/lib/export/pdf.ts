@@ -49,7 +49,7 @@ function newDoc(info?: Record<string, string>): Doc {
 }
 
 // Bengali block, ZWNJ/ZWJ (keep conjuncts shaped) and the dandas.
-const BANGLA = /([ঀ-৿‌‍।॥]+)/;
+const BANGLA = /([\u0980-\u09FF\u200C\u200D\u0964\u0965]+)/;
 const runsOf = (s: string) => s.split(BANGLA).filter((r) => r !== "").map((r) => ({ r, bn: BANGLA.test(r) }));
 const fontFor = (bn: boolean, bold: boolean): FontName => (bn ? (bold ? "bn-bold" : "bn") : bold ? "dm-bold" : "dm");
 
