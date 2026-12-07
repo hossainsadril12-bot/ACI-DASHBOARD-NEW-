@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { chartProblems, mainColumnIndexes } from "@/lib/export/report";
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
 import { readOohSites } from "@/lib/ingest/readers/ooh-sites";
@@ -118,6 +119,38 @@ describe.skipIf(!hasClientFiles)("oohReport on his Billboard master sheet", () =
     expect(t.columns[0].heading).toBe("Month");
     expect(t.columns.at(-1)!.heading).toBe("Total (BDT Mn)");
     expect(t.rows.length).toBeGreaterThanOrEqual(12);
+  });
+  it("declares the cost by month chart without an FY file, with the main columns of the sites table", async () => {
+    const r = (await build(""))!;
+    expect(chartProblems(r)).toEqual([]);
+    expect(r.charts!.map((c) => [c.title, c.unit, c.kind, r.tables[c.table].title])).toEqual([
+      ["Billboard cost by month · FY 2026-27", "BDT Mn", "columns", "Cost by month"],
+    ]);
+    const c = table(r, "Cost by month");
+    expect(r.charts![0].series.map((i) => c.columns[i].heading)).toEqual(c.columns.slice(1, -1).map((x) => x.heading)); // the businesses, never Total
+    const t = table(r, "All billboard sites");
+    expect(t.main).toEqual(["SL", "Location", "Division", "Brand", "Vendor", "Status", "Start", "End", "Contract cost (BDT)", "FY 2026-27 (BDT)"]);
+    expect(mainColumnIndexes(t)).toHaveLength(10);
+    expect(chartProblems((await build("", { slug: "salt", name: "Salt" }))!)).toEqual([]);
+  });
+  it("with the FY report, declares the monthly OOH spend and the spend by brand charts too", async () => {
+    const fy = await createTestStore();
+    await createBusiness(fy, "Salt");
+    await createBrand(fy, "salt", "ACI Pure Salt");
+    await publishVersion(fy, { datasetKey: OOH_SITES_KEY, kind: "ooh-sites", label: "sites", source: "upload", summary: {}, data: sites });
+    const m = (a: number, b: number) => [a, b, ...Array(10).fill(0)];
+    await publishVersion(fy, {
+      datasetKey: "fy", kind: "fy", label: "FY 2026-27", source: "upload", summary: {},
+      data: [{ biz: "Salt", b: "ACI Pure Salt", med: "OOH", m: m(1, 2), py: 5 }, { biz: "Salt", b: "ACI Pure Salt", med: "TV", m: m(3, 3), py: 5 }],
+    });
+    const r = (await oohReport({ store: fy, business: null, query: new URLSearchParams(), today: TODAY }))!;
+    expect(chartProblems(r)).toEqual([]);
+    expect(r.charts!.map((c) => [c.title, c.unit, c.kind, r.tables[c.table].title])).toEqual([
+      ["Billboard cost by month · FY 2026-27", "BDT Mn", "columns", "Cost by month"],
+      ["Monthly OOH spend · FY 2026-27", "BDT Mn", "columns", "FY spend by month"],
+      ["OOH spend by brand · FY 2026-27", "BDT Mn", "bars", "OOH spend by brand · FY 2026-27"],
+    ]);
+    expect(table(r, "OOH spend by brand · FY 2026-27").rows[0].cells.slice(0, 2)).toEqual(["ACI Pure Salt", 3]);
   });
   it("per month is empty (null) for a site with no valid period, and latitude and longitude are dec4", async () => {
     const t = table((await build(""))!, "All billboard sites");

@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { chartProblems } from "@/lib/export/report";
 import { ATL_CATEGORIES, atlBrands, readAtl, readAtlTitle, type AtlCategory, type AtlRow } from "@/lib/ingest/readers/atl";
 import { suggestAtlCategory, suggestOwnBrands } from "@/lib/ingest/suggestions";
 import { clientFiles, hasClientFiles } from "@/lib/ingest/test-workbooks";
@@ -123,6 +124,23 @@ describe("atlReport on synthetic categories", () => {
     expect(heads(sov)).toEqual(["Month", ...d.sovLines.map((l) => `${l.name} SOV`)]);
     expect(sov.rows).toHaveLength(d.sovLines[0].points.length);
   });
+  it("declares the page's two detail charts, drawable: GRP columns and the SOV lines", async () => {
+    const r = (await build(store, SOAP_Q))!;
+    expect(chartProblems(r)).toEqual([]);
+    expect(r.charts!.map((c) => [c.title, c.unit, c.kind, r.tables[c.table].title])).toEqual([
+      ["Savlon Soap · GRP by month", "GRP", "columns", "Savlon Soap GRP by month"],
+      ["Share of voice vs top spenders", "% of category NGRP", "lines", "Savlon Soap SOV by month"],
+    ]);
+    const sov = r.tables[r.charts![1].table];
+    expect(r.charts![1].series.map((i) => sov.columns[i].heading)).toEqual(sov.columns.slice(1).map((c) => c.heading));
+    const lux = (await build(store, `${SOAP_Q}&focus=Lux`))!;
+    expect(lux.charts![0].title).toBe("Lux · GRP by month");
+  });
+  it("with no category in view there is no report, so no ATL detail charts", async () => {
+    const empty = await createTestStore();
+    await empty.transaction((tx) => applyCatalogChanges(tx, [{ op: "addBusiness", name: "Hygiene" }]));
+    expect(await build(empty)).toBeNull();
+  });
   it("follows the category, detail month and focus the page was showing", async () => {
     const r = (await build(store, "cat=freedom"))!;
     expect(r.filters).toContain("Category: Freedom");
@@ -176,6 +194,15 @@ describe.skipIf(!hasClientFiles)("atlReport on his 13 TV category files", () => 
     const d = view.detail!;
     expect(table(r, `${d.title} competitive set`).rows).toHaveLength(d.set.length + 1);
     expect(table(r, `${d.title} ranking`).rows).toHaveLength(d.ranking.length);
+  });
+  it("declares the two detail charts of the open category, drawable", async () => {
+    const r = (await build(store))!;
+    const d = (await viewOf(store, sources)).detail!;
+    expect(chartProblems(r)).toEqual([]);
+    expect(r.charts!.map((c) => [c.title, c.kind, r.tables[c.table].title])).toEqual([
+      [`${d.focus.label} · GRP by month`, "columns", `${d.title} GRP by month`],
+      ["Share of voice vs top spenders", "lines", `${d.title} SOV by month`],
+    ]);
   });
   it("a business choice narrows to its categories", async () => {
     const all = (await build(store))!;

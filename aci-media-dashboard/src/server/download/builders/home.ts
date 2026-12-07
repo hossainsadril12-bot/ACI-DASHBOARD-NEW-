@@ -1,4 +1,4 @@
-import type { Report, ReportColumn, ReportKey, ReportRow, ReportTable } from "@/lib/export/report";
+import type { Report, ReportChart, ReportColumn, ReportKey, ReportRow, ReportTable } from "@/lib/export/report";
 import type { FyRow } from "@/lib/ingest/readers/fy";
 import { fyStartOf } from "@/lib/manual/rules";
 import { OOH_SITES_KEY, type OohSite } from "@/lib/ooh/site";
@@ -32,7 +32,16 @@ function monthly(fy: NonNullable<HomeView["fy"]>): ReportTable {
   };
 }
 
-function brands(fy: NonNullable<HomeView["fy"]>): ReportTable {
+/** The page's second chart: spend by business, or the top brands when one business is chosen (FY to date). */
+function barsTable(fy: NonNullable<HomeView["fy"]>): ReportTable {
+  return {
+    title: fy.bars.title,
+    columns: [col(fy.bars.title === "Top brands" ? "Brand" : "Business"), col("FY to date (BDT Mn)", "dec")],
+    rows: fy.bars.items.map((b) => ({ cells: [b.name, b.value] })),
+  };
+}
+
+function brands(fy:NonNullable<HomeView["fy"]>): ReportTable {
   return {
     title: "Spend by brand",
     columns: [
@@ -93,6 +102,19 @@ export const homeReport: ReportBuilder = async ({ store, business, today }) => {
   if (!homeHasReport(view, ooh)) return null;
 
   const f = view.fy;
+  const tables: ReportTable[] = [];
+  const charts: ReportChart[] = [];
+  if (f && f.monthly.length) {
+    // Stacked by medium: the media columns, never the Total column.
+    charts.push({ title: "Monthly spend by media", unit: "BDT Mn", kind: "columns", table: tables.length, label: 0, series: f.shownMedia.map((_, i) => i + 1) });
+    tables.push(monthly(f));
+  }
+  if (f && f.bars.items.length) {
+    charts.push({ title: f.bars.title, unit: "BDT Mn", kind: "bars", table: tables.length, label: 0, series: [1] });
+    tables.push(barsTable(f));
+  }
+  if (f && f.brands.length) tables.push(brands(f));
+  tables.push(...snapshots(view, ooh));
   const report: Report = {
     title: "Home",
     subtitle: view.subline,
@@ -100,7 +122,8 @@ export const homeReport: ReportBuilder = async ({ store, business, today }) => {
     filters: [`Business: ${business?.name ?? "All"}`, ...(f ? [`FY ${f.fyLabel}`] : [])],
     downloadedOn: today,
     keys: f ? keys(f) : [],
-    tables: [...(f && f.monthly.length ? [monthly(f)] : []), ...(f && f.brands.length ? [brands(f)] : []), ...snapshots(view, ooh)],
+    tables,
+    ...(charts.length ? { charts } : {}),
   };
   return report;
 };

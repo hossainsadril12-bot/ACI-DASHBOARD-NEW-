@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { chartProblems } from "@/lib/export/report";
 import { readDigital } from "@/lib/ingest/readers/digital";
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
@@ -117,6 +118,17 @@ describe.skipIf(!hasClientFiles)("influencerReport on his three Digital files", 
     expect(table(r, "Posts").rows).toHaveLength(view.posts.length);
     expect(r.keys.find((k) => k.label === "Spend")!.value).toBe(view.cards.spendMn);
     table(r, "Posts").rows.forEach((row, i) => expect(row.cells[4]).toBe(view.posts[i].spendMn));
+  });
+  it("declares the page's two charts, drawable, the platforms stacked and never the Total", async () => {
+    const r = (await build(store))!;
+    expect(chartProblems(r)).toEqual([]);
+    expect(r.charts!.map((c) => [c.title, c.unit, c.kind, r.tables[c.table].title])).toEqual([
+      ["Spend by month and platform", "BDT Mn", "columns", "Spend by month"],
+      ["Spend by brand", "BDT Mn", "bars", "Spend by brand"],
+    ]);
+    const m = r.tables[r.charts![0].table];
+    expect(r.charts![0].series.map((i) => m.columns[i].heading)).toEqual(["Meta (BDT Mn)", "YouTube (BDT Mn)", "TikTok (BDT Mn)"]);
+    for (const [, slug, name] of HIS) expect(chartProblems((await build(store, "", { slug, name }))!)).toEqual([]);
   });
   it("a business choice gives that business's posts, and the businesses add up to All", async () => {
     const all = await viewOf(store, files);
