@@ -17,10 +17,10 @@ const ATL: HomeSnapshot = {
   title: "ATL snapshot · Savlon Soap, Oct'26",
   sub: "Soap category, TG Female 25+",
   figures: [
-    { label: "GRP", value: "120" },
-    { label: "SOV", value: "30.0%", sub: "rank 2 of 3" },
-    { label: "1+ reach", value: "50%" },
-    { label: "CPRP", value: "20,000" },
+    { label: "GRP", value: "120", raw: 0 },
+    { label: "SOV", value: "30.0%", sub: "rank 2 of 3", raw: 0 },
+    { label: "1+ reach", value: "50%", raw: 0 },
+    { label: "CPRP", value: "20,000", raw: 0 },
   ],
   message: null,
   hasData: true,
@@ -29,10 +29,10 @@ const DIGITAL: HomeSnapshot = {
   title: "Digital snapshot · Toiletries and Hygiene, Sep'26",
   sub: "Meta, YouTube, TikTok · spend in BDT Mn (at BDT 110 per USD)",
   figures: [
-    { label: "Spend", value: "0.33", unit: "BDT Mn" },
-    { label: "Impressions", value: "9.0K" },
-    { label: "Views", value: "4.5K" },
-    { label: "Ads live", value: "1" },
+    { label: "Spend", value: "0.33", unit: "BDT Mn", raw: 0 },
+    { label: "Impressions", value: "9.0K", raw: 0 },
+    { label: "Views", value: "4.5K", raw: 0 },
+    { label: "Ads live", value: "1", raw: 0 },
   ],
   message: null,
   hasData: true,
@@ -46,10 +46,10 @@ const FY: NonNullable<HomeView["fy"]> = {
   spendToDate: 15.5,
   media: { TV: 9, Digital: 1.5, Print: 4, OOH: 1 },
   cards: [
-    { id: "spend", label: "Spend to date", value: "15.50", unit: "BDT Mn", sub: "Jul'26 to Oct'26 · 4 of 12 months of FY 2026-27" },
-    { id: "month", label: "Oct'26 spend", value: "4.00", unit: "BDT Mn", sub: "▲ 33% vs Sep'26" },
-    { id: "lastfy", label: "FY 2025-26 full year", value: "1,215.00", unit: "BDT Mn", sub: "103% spent so far" },
-    { id: "tv", label: "TV share of spend", value: "58%", unit: null, sub: "Digital 10% · Print 26% · OOH 6%" },
+    { id: "spend", label: "Spend to date", value: "15.50", unit: "BDT Mn", sub: "Jul'26 to Oct'26 · 4 of 12 months of FY 2026-27", raw: 0 },
+    { id: "month", label: "Oct'26 spend", value: "4.00", unit: "BDT Mn", sub: "▲ 33% vs Sep'26", raw: 0 },
+    { id: "lastfy", label: "FY 2025-26 full year", value: "1,215.00", unit: "BDT Mn", sub: "103% spent so far", raw: 0 },
+    { id: "tv", label: "TV share of spend", value: "58%", unit: null, sub: "Digital 10% · Print 26% · OOH 6%", raw: 0 },
   ],
   shownMedia: ["TV", "Digital", "Print", "OOH"],
   monthly: [
@@ -58,14 +58,14 @@ const FY: NonNullable<HomeView["fy"]> = {
   ],
   bars: { title: "Spend by business", sub: "FY to date, BDT Mn", items: [{ name: "Toiletries", value: 13.8 }, { name: "Hygiene", value: 1.7 }] },
   brands: [
-    { brand: "Savlon Handwash", business: "Toiletries", TV: "8.30", Digital: "1.50", Print: "–", OOH: "–", fytd: "9.80", py: "10.00", pct: "98%", isNew: false },
-    { brand: "Lux", business: "Toiletries", TV: "–", Digital: "–", Print: "4.00", OOH: "–", fytd: "4.00", py: "–", pct: null, isNew: true },
+    { brand: "Savlon Handwash", business: "Toiletries", TV: "8.30", Digital: "1.50", Print: "–", OOH: "–", fytd: "9.80", py: "10.00", pct: "98%", isNew: false, raw: { media: { TV: 8.3, Digital: 1.5, Print: 0, OOH: 0 }, fytd: 9.8, py: 10, pct: 0.98 } },
+    { brand: "Lux", business: "Toiletries", TV: "–", Digital: "–", Print: "4.00", OOH: "–", fytd: "4.00", py: "–", pct: null, isNew: true, raw: { media: { TV: 0, Digital: 0, Print: 4, OOH: 0 }, fytd: 4, py: 0, pct: null } },
   ],
 };
 const WITH_OTHER: HomeMedium[] = ["TV", "Digital", "Print", "OOH", "Other"];
 const VIEW: HomeView = { subline: "ACI Consumer Brands · all businesses · FY 2026-27, Jul'26 to Oct'26 reported · BDT Mn unless noted", fy: FY, atl: ATL, digital: DIGITAL };
 
-const NO_OOH: HomeOoh = { title: "OOH snapshot", sub: "Billboard sites", hasData: false, message: null, figures: null, ending: null, map: null };
+const NO_OOH: HomeOoh = { title: "OOH snapshot", sub: "Billboard sites", hasData: false, message: null, figures: null, ending: null, endingAll: [], map: null };
 const render = (view: HomeView = VIEW, admin = true, business: string | null = null) =>
   renderToStaticMarkup(<HomeBody view={view} ooh={NO_OOH} admin={admin} business={business} />);
 const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");

@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { isAdmin } from "@/auth/admin";
 import { EmptyState } from "@/components/data/empty-state";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
 import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { DigitalData } from "@/lib/ingest/readers/digital";
-import { digitalSources, emptyTitle, parsePlatform, type PlatformChoice } from "@/lib/pages/digital";
+import { digitalSources, emptyTitle, parsePlatform, sourcesInView, type PlatformChoice } from "@/lib/pages/digital";
 import { influencerSubline, influencerView } from "@/lib/pages/influencer";
+import { influencerHasReport } from "@/server/download/builders/influencer";
+import { pageSources } from "@/server/download/sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData, listActiveVersions } from "@/store/datasets";
@@ -34,13 +37,14 @@ export default function Page({ searchParams }: { searchParams: Search }) {
   );
 }
 
-function Header({ subtitle, platform }: { subtitle?: string; platform?: PlatformChoice }) {
+function Header({ subtitle, platform, menu }: { subtitle?: string; platform?: PlatformChoice; menu?: ReactNode }) {
   return (
     <PageHeader title={TITLE} subtitle={subtitle}>
       <Suspense fallback={null}>
         <BusinessFilter />
       </Suspense>
       {platform && <PlatformLinks platform={platform} />}
+      {menu}
     </PageHeader>
   );
 }
@@ -79,7 +83,11 @@ async function Influencer({ searchParams }: { searchParams: Search }) {
 
   return (
     <>
-      <Header subtitle={influencerSubline(view.businesses, view.rate)} platform={platform} />
+      <Header
+        subtitle={influencerSubline(view.businesses, view.rate)}
+        platform={platform}
+        menu={influencerHasReport(view) ? <DownloadMenu page="influencer" sources={await pageSources(store, "influencer", { digitalBusinesses: sourcesInView(sources, choice, files.length).sources.map((s) => s.slug) })} /> : undefined}
+      />
       <InfluencerPage view={view} />
     </>
   );

@@ -144,7 +144,7 @@ export function safeLink(url: unknown): string | null {
 
 // ---- Column formats ------------------------------------------------------------------------------------------------
 
-type Kind = "text" | "count" | "usd2" | "usd3" | "usd4" | "pct2" | "dec1" | "dec2" | "spend";
+export type Kind = "text" | "count" | "usd2" | "usd3" | "usd4" | "pct2" | "dec1" | "dec2" | "spend";
 const VP = (n: number, k: Kind): Kind[] => Array<Kind>(n).fill(k);
 /** One kind per DCOLS heading, as his DFMT (template.html 467) formats them. */
 const KINDS: Record<Platform, Kind[]> = {
@@ -210,7 +210,9 @@ export type Cell = { text: string; href?: string | null; title?: string };
 export type DigitalTable = {
   platform: Platform; title: string; columns: string[];
   /** Rows after Brand and Month, in file order; the first 50 unless all=1. */
-  rows: { business: string; cells: Cell[] }[];
+  rows: { business: string; cells: Cell[]; /** The same cells as raw values (counts, USD and fractions as numbers), for the downloads. */ raw: (string | number | null)[] }[];
+  /** One format kind per column, as the page formats it. */
+  kinds: Kind[];
   /** Added counts and spend over every row (not only those shown); null where the column is a rate or text. */
   total: (number | null)[];
   totalCells: string[];
@@ -303,8 +305,16 @@ function tableOf(p: Platform, rows: { r: DigitalRawRow; biz: string; brand: stri
     platform: p,
     title: TITLES[p],
     columns,
+    kinds,
     rows: (cut ? rows.slice(0, PAGE_ROWS) : rows).map(({ r, biz, brand }) => ({
       business: biz,
+      // A numeric column's cell is read as the cards and the Total row read it (text "1,234" is 1234); text stays text.
+      raw: columns.map((_, i): string | number | null => {
+        if (i === 0) return brand;
+        if (i === 1) return r.m ? monthLabel(r.m) : (r.r[i] as string | number | null);
+        const v = r.r[i];
+        return i > 1 && kinds[i] !== "text" && typeof v === "string" ? xnum(v) ?? v : v;
+      }),
       cells: columns.map((_, i): Cell => {
         if (i === 0) return { text: brand };
         if (i === 1) return { text: r.m ? monthLabel(r.m) : cellFormat(p, i, r.r[i]) };

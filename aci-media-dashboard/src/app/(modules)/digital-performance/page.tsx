@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { isAdmin } from "@/auth/admin";
 import { EmptyState } from "@/components/data/empty-state";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
 import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { DigitalData } from "@/lib/ingest/readers/digital";
-import { digitalSources, digitalSubline, digitalView, emptyTitle, parseDigitalParams, type DigitalView } from "@/lib/pages/digital";
+import { digitalSources, digitalSubline, digitalView, emptyTitle, parseDigitalParams, sourcesInView, type DigitalView } from "@/lib/pages/digital";
+import { digitalHasReport } from "@/server/download/builders/digital";
+import { pageSources } from "@/server/download/sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData, listActiveVersions } from "@/store/datasets";
@@ -33,13 +36,14 @@ export default function Page({ searchParams }: { searchParams: Search }) {
   );
 }
 
-function Header({ view }: { view?: DigitalView }) {
+function Header({ view, menu }: { view?: DigitalView; menu?: ReactNode }) {
   return (
     <PageHeader title={TITLE} subtitle={view ? digitalSubline(view.businesses) : undefined}>
       <Suspense fallback={null}>
         <BusinessFilter />
       </Suspense>
       {view && <DigitalControls view={view} />}
+      {menu}
     </PageHeader>
   );
 }
@@ -75,7 +79,7 @@ async function Digital({ searchParams }: { searchParams: Search }) {
 
   return (
     <>
-      <Header view={view} />
+      <Header view={view} menu={digitalHasReport(view) ? <DownloadMenu page="digital-performance" sources={await pageSources(store, "digital-performance", { digitalBusinesses: sourcesInView(sources, choice, files.length).sources.map((s) => s.slug) })} /> : undefined} />
       <DigitalPage view={view} />
     </>
   );

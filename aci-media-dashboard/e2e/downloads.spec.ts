@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import * as XLSX from "xlsx";
 import { clientFile, hasClientFiles } from "../src/lib/ingest/test-workbooks";
+import { seedDigitalIfMissing } from "./digital-seed";
 import { OOH_MASTER, seedOohSites } from "./ooh-seed";
 import { ready, readability, sitesRows, withE2eStore } from "./ooh-helpers";
 import { getActiveData } from "../src/store/datasets";
@@ -77,6 +78,56 @@ for (const who of ["admin", "signed out"] as const) {
     if (who === "signed out") await page.close();
   });
 }
+
+// Home: the Download menu is in the header; the page as Excel has the OOH snapshot the page shows.
+test("1 Home Download menu: Excel carries the page's OOH snapshot and the menu lists the Source Excel", async ({ page }) => {
+  test.skip(!hasClientFiles, "client files not present");
+  await page.goto("/");
+  await expect(page.getByTestId("home-ooh")).toBeVisible();
+  const sites = Number((await page.getByTestId("home-ooh-figure").first().locator("dd").first().innerText()).replace(/\D/g, ""));
+  expect(sites).toBe(40);
+  const menu = await openMenu(page);
+  await expect(menu.getByText("This page as shown", { exact: true })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: OOH_MASTER })).toBeVisible();
+  await page.keyboard.press("Escape");
+  const x = await download(page, "Excel (.xlsx)");
+  expect(x.name).toMatch(/^MediaMind_Home_All_\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const wb = XLSX.read(x.bytes);
+  expect(wb.SheetNames[0]).toBe("Summary");
+  expect(wb.SheetNames).toContain("OOH snapshot");
+  const first = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets["OOH snapshot"])[0];
+  expect(first.Figure).toBe("Sites");
+  expect(first.Count).toBe(sites);
+  const c = await download(page, "CSV (.csv)");
+  expect([...c.bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+});
+
+// 2.2 Digital: with Show all the page lists every Meta row; the download's Meta sheet has the same rows (plus the Total row).
+test("2.2 Digital Download menu: the Meta sheet has every row the page shows with Show all", async ({ page }) => {
+  test.skip(!hasClientFiles, "client files not present");
+  test.setTimeout(120_000);
+  await seedDigitalIfMissing();
+  await page.goto("/digital-performance?platform=Meta&all=1");
+  await expect(page.getByTestId("dg-table")).toBeVisible();
+  const rows = await page.getByTestId("dg-row").count();
+  expect(rows).toBeGreaterThan(50); // positive control: the page would cut at 50 without Show all
+  const menu = await openMenu(page);
+  await expect(menu.getByText("Source Excel", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  const x = await download(page, "Excel (.xlsx)");
+  expect(x.name).toMatch(/^MediaMind_Digital-Media-Performance_All_\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const wb = XLSX.read(x.bytes);
+  expect(wb.SheetNames[0]).toBe("Summary");
+  expect(wb.SheetNames).toContain("Meta");
+  expect(wb.SheetNames).not.toContain("YouTube"); // the page was showing the Meta platform only
+  expect(XLSX.utils.sheet_to_json(wb.Sheets.Meta).length).toBe(rows + 1); // every row, then the Total row
+  expect(XLSX.utils.sheet_to_csv(wb.Sheets.Summary)).toContain("Platform: Meta");
+  // Without Show all the page cuts at 50 rows, the download does not.
+  await page.goto("/digital-performance?platform=Meta");
+  await expect(page.getByTestId("dg-row")).toHaveCount(50);
+  const y = await download(page, "Excel (.xlsx)");
+  expect(XLSX.utils.sheet_to_json(XLSX.read(y.bytes).Sheets.Meta).length).toBe(rows + 1);
+});
 
 test("Source Excel takes a key with a space, and refusals are plain 404s", async ({ request }) => {
   // A key with a space reaches the key check (a known family): no file yet, not "Not found."

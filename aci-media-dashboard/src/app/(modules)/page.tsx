@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { isAdmin } from "@/auth/admin";
 import { PageSkeleton } from "@/components/data/page-skeleton";
 import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { AtlCategory } from "@/lib/ingest/readers/atl";
 import type { DigitalData } from "@/lib/ingest/readers/digital";
@@ -15,6 +16,8 @@ import type { AtlSource } from "@/lib/pages/atl";
 import { digitalSources } from "@/lib/pages/digital";
 import { homeView } from "@/lib/pages/home";
 import { oohSnapshot } from "@/lib/pages/home-ooh";
+import { homeHasReport } from "@/server/download/builders/home";
+import { pageSources } from "@/server/download/sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData, listActiveVersions } from "@/store/datasets";
@@ -37,12 +40,13 @@ export default function Page() {
   );
 }
 
-function Header({ subtitle }: { subtitle: string }) {
+function Header({ subtitle, menu }: { subtitle: string; menu?: ReactNode }) {
   return (
     <PageHeader title={TITLE} subtitle={subtitle}>
       <Suspense fallback={null}>
         <BusinessFilter />
       </Suspense>
+      {menu}
     </PageHeader>
   );
 }
@@ -77,7 +81,7 @@ async function Home() {
 
   return (
     <>
-      <Header subtitle={view.subline} />
+      <Header subtitle={view.subline} menu={homeHasReport(view, ooh) ? <DownloadMenu page="home" sources={await pageSources(store, "home", {})} /> : undefined} />
       <HomeBody view={view} ooh={ooh} admin={admin} business={choice?.name ?? null} />
     </>
   );

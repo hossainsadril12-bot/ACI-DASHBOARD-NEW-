@@ -275,6 +275,19 @@ describe("digitalView: ad tables", () => {
     expect(v.cards.reach).toBe(35);
     expect(meta.rows[0].cells[DCOLS.Meta.indexOf("Spent (USD)")].text).toBe("1,234"); // the cell itself stays his text
   });
+  it("carries each row's raw cells and each column's kind next to the text, for the downloads", () => {
+    const meta = table(view(), "Meta");
+    const si = DCOLS.Meta.indexOf("Spent (USD)");
+    expect(meta.kinds).toHaveLength(23);
+    expect(meta.kinds[si]).toBe("spend");
+    expect(meta.rows[0].raw).toHaveLength(23);
+    expect(meta.rows[0].raw[si]).toBe(10_000); // the number, where the text is "$10,000.00"
+    expect(meta.rows[0].raw[DCOLS.Meta.indexOf("Reach")]).toBe(1000);
+    expect(meta.rows[0].raw[DCOLS.Meta.indexOf("CPM")]).toBeNull();
+    expect(meta.rows[0].raw[0]).toBe("SkinZen Shower Gel");
+    expect(meta.rows[0].raw[1]).toBe("Jul'26");
+    expect(meta.rows[0].raw[DCOLS.Meta.indexOf("Content Link")]).toBe("https://www.facebook.com/reel/1"); // the whole address
+  });
   it("shows the first 50 rows until all=1", () => {
     const many = (n: number) => [{ slug: "t", name: "T", data: data(Array.from({ length: n }, (_, i) => ad("Meta", T, { b: "A", m: "2026-07", spend: i + 1 }))) }];
     const cut = table(digitalView({ sources: many(51), brandOf, business: null, params: P() }), "Meta");

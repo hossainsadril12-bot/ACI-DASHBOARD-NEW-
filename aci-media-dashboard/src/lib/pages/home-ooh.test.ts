@@ -43,7 +43,7 @@ describe("oohSnapshot (hand-made sites)", () => {
   it("no OOH sites dataset: no data, nothing else", () => {
     expect(oohSnapshot(input(null))).toEqual({
       title: "OOH snapshot · FY 2026-27", sub: "Billboard sites · contracts spread by day, BDT Mn",
-      hasData: false, message: null, figures: null, ending: null, map: null,
+      hasData: false, message: null, figures: null, ending: null, endingAll: [], map: null,
     });
   });
   it("a dataset with no sites, and a business with none, give a message in place of the figures", () => {
@@ -55,12 +55,12 @@ describe("oohSnapshot (hand-made sites)", () => {
     const s = oohSnapshot(input(ALL));
     expect(s.message).toBeNull();
     expect(s.figures).toEqual([
-      { label: "Sites", value: "7", sub: "3 on the map" },
+      { label: "Sites", value: "7", sub: "3 on the map", raw: 7 },
       // a 5,00,000 + b 3,07,000 + d 1,55,000 + e 1,000 = 9,63,000.
-      { label: "FY 2026-27 cost", value: "0.96", unit: "BDT Mn", sub: "contracts spread by day" },
+      { label: "FY 2026-27 cost", value: "0.96", unit: "BDT Mn", sub: "contracts spread by day", raw: 0.963 },
       // Live a, b, c, e: 2,30,000 + 31,000 + 0 + 1,000 = 2,62,000.
-      { label: "Running cost per month", value: "0.26", unit: "BDT Mn", sub: "Dec'26 share, 4 live sites" },
-      { label: "Ending in 60 days", value: "4", sub: "sites", warn: true },
+      { label: "Running cost per month", value: "0.26", unit: "BDT Mn", sub: "Dec'26 share, 4 live sites", raw: 0.262 },
+      { label: "Ending in 60 days", value: "4", sub: "sites", warn: true, raw: 4 },
     ]);
   });
   it("ending: by end date, today as 'today', 60 days counted, 61 not", () => {
@@ -80,11 +80,13 @@ describe("oohSnapshot (hand-made sites)", () => {
     expect(s.ending!.rows.map((r) => r.location)).toEqual(["Site A", "Site B", "Site C", "Site D", "Site E", "Site F"]);
     expect(s.ending!.rows[0].ends).toBe("in 1 day");
     expect(s.ending!.more).toBe("+2 more on the OOH page");
-    expect(s.figures![3]).toEqual({ label: "Ending in 60 days", value: "8", sub: "sites", warn: true });
+    expect(s.endingAll).toHaveLength(8); // the card shows 6, the download lists them all
+    expect(s.endingAll[0]).toEqual({ location: "Site A", brand: expect.any(String), end: "2026-12-04" });
+    expect(s.figures![3]).toEqual({ label: "Ending in 60 days", value: "8", sub: "sites", warn: true, raw: 8 });
   });
   it("nothing ending: count 0, not amber, no table; one live site is singular", () => {
     const s = oohSnapshot(input([b]));
-    expect(s.figures![3]).toEqual({ label: "Ending in 60 days", value: "0", sub: "sites", warn: false });
+    expect(s.figures![3]).toEqual({ label: "Ending in 60 days", value: "0", sub: "sites", warn: false, raw: 0 });
     expect(s.figures![2].sub).toBe("Dec'26 share, 1 live site");
     expect(s.ending).toBeNull();
   });
