@@ -4,6 +4,11 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // pdfkit reads its own data files from its folder at run time, so it must not be bundled.
+  serverExternalPackages: ["pdfkit"],
+  // The PDF fonts are read with fs; make sure a standalone build copies them. Keys are picomatch route globs,
+  // so the brackets of the dynamic segments are escaped.
+  outputFileTracingIncludes: { "/api/download/\\[page\\]/\\[format\\]": ["./assets/fonts/**"] },
   async headers() {
     return [
       {
