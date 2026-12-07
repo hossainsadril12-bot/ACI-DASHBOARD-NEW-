@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { isAdmin } from "@/auth/admin";
 import { EmptyState } from "@/components/data/empty-state";
@@ -8,6 +8,7 @@ import { PageSkeleton } from "@/components/data/page-skeleton";
 import { SegmentedLinks } from "@/components/data/segmented";
 import { StatCard, StatGrid } from "@/components/data/stat-card";
 import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { CalendarData } from "@/lib/ingest/readers/calendar";
 import { MEDIUM_TEXT } from "@/lib/channel-colors";
@@ -15,6 +16,8 @@ import { dhakaDate, fyStartOf } from "@/lib/manual/rules";
 import { calendarHref, calendarView, carriedParams, changeNote, monthsNote, parseCalendarParams, type CalendarParams, type CalendarView } from "@/lib/pages/calendar";
 import { formatMn } from "@/lib/pages/fy-spend";
 import { cn } from "@/lib/utils";
+import { calendarHasReport } from "@/server/download/builders/calendar";
+import { pageSources } from "@/server/download/sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData } from "@/store/datasets";
@@ -37,7 +40,7 @@ export default function Page({ searchParams }: { searchParams: Search }) {
   );
 }
 
-function Header({ params }: { params?: CalendarParams }) {
+function Header({ params, menu }: { params?: CalendarParams; menu?: ReactNode }) {
   return (
     <PageHeader title={TITLE} subtitle={SUBTITLE}>
       <Suspense fallback={null}>
@@ -56,6 +59,7 @@ function Header({ params }: { params?: CalendarParams }) {
           />
         </div>
       )}
+      {menu}
     </PageHeader>
   );
 }
@@ -94,7 +98,7 @@ async function Calendar({ searchParams }: { searchParams: Search }) {
 
   return (
     <>
-      <Header params={carriedParams(params, view)} />
+      <Header params={carriedParams(params, view)} menu={calendarHasReport(view) ? <DownloadMenu page="calendar" sources={await pageSources(store, "calendar", {})} /> : undefined} />
       <div className="space-y-6">
         {view.cards && <Cards view={view} cards={view.cards} />}
         {view.empty && choice ? (

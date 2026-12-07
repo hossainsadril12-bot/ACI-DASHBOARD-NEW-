@@ -6,6 +6,7 @@ import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
 import { SegmentedLinks } from "@/components/data/segmented";
 import { StatCard, StatGrid } from "@/components/data/stat-card";
+import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { ChannelData } from "@/lib/ingest/readers/channel";
 import { fyStartOf } from "@/lib/manual/rules";
@@ -13,6 +14,8 @@ import {
   CHANNEL_PAGES, changeNote, channelSubline, channelView, parseRowsParam, spanNote, topNote, ZERO, type ChannelKey, type ChannelView,
 } from "@/lib/pages/channel";
 import { formatMn } from "@/lib/pages/fy-spend";
+import { CHANNEL_PAGE_ID, channelHasReport } from "@/server/download/builders/channel";
+import { pageSources } from "@/server/download/sources";
 import { getStore } from "@/store/client";
 import { getActiveData } from "@/store/datasets";
 import { ChannelCharts } from "./channel-charts";
@@ -53,6 +56,7 @@ async function Channel({ sheetKey, searchParams }: { sheetKey: ChannelKey; searc
     <>
       <PageHeader title={titleOf(sheetKey)} subtitle={channelSubline(sheetKey, view.fyLabel, active.createdAt)}>
         {!view.empty && <RowsSwitch sheetKey={sheetKey} view={view} rows={rows} />}
+        {channelHasReport(view) && <DownloadMenu page={CHANNEL_PAGE_ID[sheetKey]} sources={await pageSources(store, CHANNEL_PAGE_ID[sheetKey], {})} />}
       </PageHeader>
       <ChannelBody sheetKey={sheetKey} view={view} />
     </>

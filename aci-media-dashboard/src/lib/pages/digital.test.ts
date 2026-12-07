@@ -275,6 +275,32 @@ describe("digitalView: ad tables", () => {
     expect(v.cards.reach).toBe(35);
     expect(meta.rows[0].cells[DCOLS.Meta.indexOf("Spent (USD)")].text).toBe("1,234"); // the cell itself stays his text
   });
+  it("reads a text percent cell (\"1.5%\") as the fraction 0.015 in raw, and shows it as written", () => {
+    const head = ["Brand", "Month", "Content Type", "Content Link", "Bid Type", "Reach", "Impressions", "CTR", "Spent (USD)"];
+    const wb = openWorkbook(new Uint8Array(makeXlsx([
+      { name: "Meta", rows: [head, [], ["A", "Jul'26", "Video", "x", "CPV", 10, 1000, "1.5%", 5], ["A", "Jul'26", "Video", "x", "CPV", 10, 1000, "NA", 5]] },
+      { name: "YouTube", rows: [head] }, { name: "TikTok", rows: [head] },
+    ])));
+    const one = { slug: "salt", name: "Salt", data: readDigital(wb, { fileName: "d.xlsx", business: { slug: "salt", name: "Salt" }, now: NOW }).data };
+    const meta = table(digitalView({ sources: [one], brandOf, business: null, params: P() }), "Meta");
+    const ci = DCOLS.Meta.indexOf("CTR");
+    expect(meta.rows[0].raw[ci]).toBeCloseTo(0.015, 10);
+    expect(meta.rows[0].cells[ci].text).toBe("1.5%"); // the page shows his text
+    expect(meta.rows[1].raw[ci]).toBe("NA");
+  });
+  it("carries each row's raw cells and each column's kind next to the text, for the downloads", () => {
+    const meta = table(view(), "Meta");
+    const si = DCOLS.Meta.indexOf("Spent (USD)");
+    expect(meta.kinds).toHaveLength(23);
+    expect(meta.kinds[si]).toBe("spend");
+    expect(meta.rows[0].raw).toHaveLength(23);
+    expect(meta.rows[0].raw[si]).toBe(10_000); // the number, where the text is "$10,000.00"
+    expect(meta.rows[0].raw[DCOLS.Meta.indexOf("Reach")]).toBe(1000);
+    expect(meta.rows[0].raw[DCOLS.Meta.indexOf("CPM")]).toBeNull();
+    expect(meta.rows[0].raw[0]).toBe("SkinZen Shower Gel");
+    expect(meta.rows[0].raw[1]).toBe("Jul'26");
+    expect(meta.rows[0].raw[DCOLS.Meta.indexOf("Content Link")]).toBe("https://www.facebook.com/reel/1"); // the whole address
+  });
   it("shows the first 50 rows until all=1", () => {
     const many = (n: number) => [{ slug: "t", name: "T", data: data(Array.from({ length: n }, (_, i) => ad("Meta", T, { b: "A", m: "2026-07", spend: i + 1 }))) }];
     const cut = table(digitalView({ sources: many(51), brandOf, business: null, params: P() }), "Meta");

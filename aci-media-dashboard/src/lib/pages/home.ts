@@ -27,13 +27,15 @@ export type HomeInput = {
 };
 
 /** A card's figure and its unit apart ("15.50" and "BDT Mn"; a share has no unit), so the page sets the unit apart. */
-export type HomeCard = { id: "spend" | "month" | "lastfy" | "tv"; label: string; value: string; unit: "BDT Mn" | null; sub: string };
+export type HomeCard = { id: "spend" | "month" | "lastfy" | "tv"; label: string; value: string; unit: "BDT Mn" | null; sub: string; /** The number behind `value`: BDT Mn unrounded, the share a fraction. For the downloads. */ raw: number };
 /** The four media, then "Other" for any medium outside them (3.2 shows it as an "Other" card). */
 export type HomeMedium = FyMedium | "Other";
 export type MediaValues = Record<FyMedium, number> & { Other?: number };
 /** "Other" is there only when the view has a medium outside the four. */
-export type HomeBrandRow = Record<FyMedium, string> & { Other?: string; brand: string; business: string; fytd: string; py: string; pct: string | null; isNew: boolean };
-export type HomeFigure = { label: string; value: string; unit?: "BDT Mn"; sub?: string };
+export type HomeBrandRow = Record<FyMedium, string> & { Other?: string; brand: string; business: string; fytd: string; py: string; pct: string | null; isNew: boolean;
+  /** The numbers behind the text, BDT Mn unrounded; `pct` is the fraction of last FY, null when last FY is 0. For the downloads. */
+  raw: { media: Record<FyMedium, number> & { Other?: number }; fytd: number; py: number; pct: number | null } };
+export type HomeFigure = { label: string; value: string; unit?: "BDT Mn"; sub?: string; /** The number behind `value` (BDT Mn unrounded, a share a fraction). For the downloads. */ raw: number };
 /** A snapshot card: its figures, or a message in their place. `hasData`: its data is in view (a category or businesses
  *  to name), even when that month has no activity; without FY data, Home shows only the snapshots that have data. */
 export type HomeSnapshot = { title: string; sub: string; figures: HomeFigure[] | null; message: string | null; hasData: boolean };
@@ -96,12 +98,12 @@ function fyPart(input: HomeInput, fy: NonNullable<HomeInput["fy"]>) {
   const change = prev ? Math.round((last / prev - 1) * 100) : null;
   const monthSub = change === null ? "Latest month" : `${change > 0 ? "▲ " : change < 0 ? "▼ " : ""}${Math.abs(change)}% vs ${monthLabels[reported - 2]}`;
   const share = (m: FyMedium) => (gt.fytd ? pct(media[m], gt.fytd) : ZERO);
-  const mn = (n: number) => ({ value: mnText(n), unit: "BDT Mn" as const });
+  const mn = (n: number) => ({ value: mnText(n), unit: "BDT Mn" as const, raw: n });
   const cards: HomeCard[] = [
     { id: "spend", label: "Spend to date", ...mn(gt.fytd), sub: range ? `${range} · ${reported} of 12 months of FY ${view.fyLabel}` : NO_MONTHS },
     { id: "month", label: `${view.lastReportedLabel ?? "Latest month"} spend`, ...mn(last), sub: reported ? monthSub : NO_MONTHS },
     { id: "lastfy", label: `FY ${view.lastFyLabel} full year`, ...mn(gt.py), sub: gt.pct === null ? ZERO : `${gt.pct}% spent so far` },
-    { id: "tv", label: "TV share of spend", value: share("TV"), unit: null, sub: (["Digital", "Print", "OOH"] as const).map((m) => `${m} ${share(m)}`).join(" · ") },
+    { id: "tv", label: "TV share of spend", value: share("TV"), unit: null, raw: gt.fytd ? media.TV / gt.fytd : 0, sub: (["Digital", "Print", "OOH"] as const).map((m) => `${m} ${share(m)}`).join(" · ") },
   ];
 
   // Other is what the four media leave of a total, so stacks and brand cells add up to the totals.
@@ -137,6 +139,7 @@ function fyPart(input: HomeInput, fy: NonNullable<HomeInput["fy"]>) {
       py: cell(l.py),
       pct: l.pct === null ? null : `${l.pct}%`,
       isNew: l.pct === null,
+      raw: { media: { ...(Object.fromEntries(FY_MEDIA.map((m, i) => [m, four[i]])) as Record<FyMedium, number>), ...(hasOther ? { Other: rest(l.fytd, four) } : {}) }, fytd: l.fytd, py: l.py, pct: l.py ? r6(l.fytd / l.py) : null },
     };
   });
 
@@ -160,10 +163,10 @@ function atlSnapshot(input: HomeInput): HomeSnapshot {
     title,
     sub,
     figures: [
-      { label: "GRP", value: grpText(c.grp) },
-      { label: "SOV", value: pctText(c.sov), sub: `rank ${c.rank} of ${c.onAir}` },
-      { label: "1+ reach", value: c.reach > 0 ? wholePct(c.reach) : ZERO },
-      { label: "CPRP", value: c.cprp > 0 ? bdtText(c.cprp) : ZERO },
+      { label: "GRP", value: grpText(c.grp), raw: c.grp },
+      { label: "SOV", value: pctText(c.sov), sub: `rank ${c.rank} of ${c.onAir}`, raw: c.sov },
+      { label: "1+ reach", value: c.reach > 0 ? wholePct(c.reach) : ZERO, raw: c.reach },
+      { label: "CPRP", value: c.cprp > 0 ? bdtText(c.cprp) : ZERO, raw: c.cprp },
     ],
     message: null,
     hasData: true,
@@ -191,10 +194,10 @@ function digitalSnapshot(input: HomeInput): HomeSnapshot {
     title: `Digital snapshot · ${listNames(all.businesses)}, ${monthLabel(month)}`,
     sub: `Meta, YouTube, TikTok · spend in BDT Mn (at BDT ${rateText(rate)} per USD)`,
     figures: [
-      { label: "Spend", value: mnText((c.spend * rate) / 1e6), unit: "BDT Mn" },
-      { label: "Impressions", value: shortCount(c.imp) },
-      { label: "Views", value: shortCount(c.views) },
-      { label: "Ads live", value: live.toLocaleString("en-US") },
+      { label: "Spend", value: mnText((c.spend * rate) / 1e6), unit: "BDT Mn", raw: (c.spend * rate) / 1e6 },
+      { label: "Impressions", value: shortCount(c.imp), raw: c.imp },
+      { label: "Views", value: shortCount(c.views), raw: c.views },
+      { label: "Ads live", value: live.toLocaleString("en-US"), raw: live },
     ],
     message: null,
     hasData: true,

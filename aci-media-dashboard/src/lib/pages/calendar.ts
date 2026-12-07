@@ -44,6 +44,18 @@ export function parseNotes(notes: { tvCount?: string; channels?: string; digital
   return { tvByBrand, channels: list(notes.channels?.split(/\r?\n/)[0]), digital: list(notes.digital) };
 }
 
+export const CALENDAR_NAME = "Monthly Activity Calendar";
+export const CALENDAR_SUBTITLE = "Brand × media activity and spend (BDT Mn), month on month";
+
+/** The month notes as the page prints them: a titled group of chips, only groups with entries. */
+export function noteGroups(notes: NonNullable<CalendarView["sheet"]["notes"]>): { title: string; chips: string[] }[] {
+  return [
+    { title: "TV channels used by brand", chips: notes.tvByBrand.map((x) => `${x.brand} · ${x.count} ${x.count === 1 ? "channel" : "channels"}`) },
+    { title: `TV channels on air (${notes.channels.length})`, chips: notes.channels },
+    { title: "Digital platforms", chips: notes.digital },
+  ].filter((g) => g.chips.length);
+}
+
 export type CalendarInput = {
   data: CalendarData;
   fyStart: number;

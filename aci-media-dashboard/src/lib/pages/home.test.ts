@@ -97,10 +97,10 @@ describe("homeView subline", () => {
 describe("homeView cards", () => {
   it("shows spend to date, the latest month, last FY and the TV share, in page order", () => {
     expect(fyOf(ROWS).cards).toEqual([
-      { id: "spend", label: "Spend to date", value: "15.50", unit: "BDT Mn", sub: "Jul'26 to Oct'26 · 4 of 12 months of FY 2026-27" },
-      { id: "month", label: "Oct'26 spend", value: "4.00", unit: "BDT Mn", sub: "▲ 33% vs Sep'26" },
-      { id: "lastfy", label: "FY 2025-26 full year", value: "15.00", unit: "BDT Mn", sub: "103% spent so far" },
-      { id: "tv", label: "TV share of spend", value: "58%", unit: null, sub: "Digital 10% · Print 26% · OOH 6%" },
+      { id: "spend", label: "Spend to date", value: "15.50", unit: "BDT Mn", raw: 15.5, sub: "Jul'26 to Oct'26 · 4 of 12 months of FY 2026-27" },
+      { id: "month", label: "Oct'26 spend", value: "4.00", unit: "BDT Mn", raw: 4, sub: "▲ 33% vs Sep'26" },
+      { id: "lastfy", label: "FY 2025-26 full year", value: "15.00", unit: "BDT Mn", raw: 15, sub: "103% spent so far" },
+      { id: "tv", label: "TV share of spend", value: "58%", unit: null, raw: 9 / 15.5, sub: "Digital 10% · Print 26% · OOH 6%" },
     ]);
   });
 
@@ -108,6 +108,11 @@ describe("homeView cards", () => {
     const [spend, , , tv] = fyOf([{ biz: "Toiletries", b: "Lux", med: "TV", m: z(1234.5), py: 0 }]).cards;
     expect([spend.value, spend.unit]).toEqual(["1,234.50", "BDT Mn"]);
     expect([tv.value, tv.unit]).toEqual(["100%", null]);
+    expect([spend.raw, tv.raw]).toEqual([1234.5, 1]); // the number behind the text, the share a fraction
+  });
+
+  it("keeps the unrounded number behind a rounded card", () => {
+    expect(card([{ biz: "Toiletries", b: "Lux", med: "TV", m: z(1.23456), py: 0 }], "spend")).toMatchObject({ value: "1.23", raw: 1.23456 });
   });
 
   it("shows a fall with a down arrow and the whole percent", () => {
@@ -115,14 +120,14 @@ describe("homeView cards", () => {
   });
 
   it("says Latest month when only one month is reported, or the month before had no spend", () => {
-    expect(card([{ biz: "Toiletries", b: "Lux", med: "TV", m: z(3), py: 0 }], "month")).toEqual({ id: "month", label: "Jul'26 spend", value: "3.00", unit: "BDT Mn", sub: "Latest month" });
+    expect(card([{ biz: "Toiletries", b: "Lux", med: "TV", m: z(3), py: 0 }], "month")).toEqual({ id: "month", label: "Jul'26 spend", value: "3.00", unit: "BDT Mn", raw: 3, sub: "Latest month" });
     expect(card([{ biz: "Toiletries", b: "Lux", med: "TV", m: z(1, 0, 0, 2), py: 0 }], "month").sub).toBe("Latest month");
   });
 
   it("says No months reported yet on the spend and month cards when no month is reported", () => {
     const rows: FyRow[] = [{ biz: "Toiletries", b: "Lux", med: "TV", m: z(), py: 1 }];
-    expect(card(rows, "spend")).toEqual({ id: "spend", label: "Spend to date", value: "0.00", unit: "BDT Mn", sub: "No months reported yet" });
-    expect(card(rows, "month")).toEqual({ id: "month", label: "Latest month spend", value: "0.00", unit: "BDT Mn", sub: "No months reported yet" });
+    expect(card(rows, "spend")).toEqual({ id: "spend", label: "Spend to date", value: "0.00", unit: "BDT Mn", raw: 0, sub: "No months reported yet" });
+    expect(card(rows, "month")).toEqual({ id: "month", label: "Latest month spend", value: "0.00", unit: "BDT Mn", raw: 0, sub: "No months reported yet" });
   });
 
   it("shows no change as 0%, without an arrow", () => {
@@ -134,12 +139,12 @@ describe("homeView cards", () => {
   });
 
   it("shows a dash for the share of last FY when last FY is 0", () => {
-    expect(card([{ biz: "Toiletries", b: "Lux", med: "TV", m: z(3), py: 0 }], "lastfy")).toEqual({ id: "lastfy", label: "FY 2025-26 full year", value: "0.00", unit: "BDT Mn", sub: "–" });
+    expect(card([{ biz: "Toiletries", b: "Lux", med: "TV", m: z(3), py: 0 }], "lastfy")).toEqual({ id: "lastfy", label: "FY 2025-26 full year", value: "0.00", unit: "BDT Mn", raw: 0, sub: "–" });
   });
 
   it("shows a dash for every share when the total is 0", () => {
     // Food & Beverage has no rows: its total is 0.
-    expect(card(ROWS, "tv", { business: OTHERS })).toEqual({ id: "tv", label: "TV share of spend", value: "–", unit: null, sub: "Digital – · Print – · OOH –" });
+    expect(card(ROWS, "tv", { business: OTHERS })).toEqual({ id: "tv", label: "TV share of spend", value: "–", unit: null, raw: 0, sub: "Digital – · Print – · OOH –" });
   });
 
   it("follows the chosen business, months still counted over the whole file as 3.2 does", () => {
@@ -240,9 +245,9 @@ describe("homeView bars", () => {
 describe("homeView brand table", () => {
   it("lists brands by FY to date, zero cells as a dash, a new tag without a last-year figure", () => {
     expect(fyOf(ROWS).brands).toEqual([
-      { brand: "Savlon Handwash", business: "Toiletries", TV: "8.30", Digital: "1.50", Print: "–", OOH: "–", fytd: "9.80", py: "10.00", pct: "98%", isNew: false },
-      { brand: "Lux", business: "Toiletries", TV: "–", Digital: "–", Print: "4.00", OOH: "–", fytd: "4.00", py: "–", pct: null, isNew: true },
-      { brand: "Angel", business: "Hygiene", TV: "0.70", Digital: "–", Print: "–", OOH: "1.00", fytd: "1.70", py: "5.00", pct: "34%", isNew: false },
+      { brand: "Savlon Handwash", business: "Toiletries", TV: "8.30", Digital: "1.50", Print: "–", OOH: "–", fytd: "9.80", py: "10.00", pct: "98%", isNew: false, raw: { media: { TV: 8.3, Digital: 1.5, Print: 0, OOH: 0 }, fytd: 9.8, py: 10, pct: 0.98 } },
+      { brand: "Lux", business: "Toiletries", TV: "–", Digital: "–", Print: "4.00", OOH: "–", fytd: "4.00", py: "–", pct: null, isNew: true, raw: { media: { TV: 0, Digital: 0, Print: 4, OOH: 0 }, fytd: 4, py: 0, pct: null } },
+      { brand: "Angel", business: "Hygiene", TV: "0.70", Digital: "–", Print: "–", OOH: "1.00", fytd: "1.70", py: "5.00", pct: "34%", isNew: false, raw: { media: { TV: 0.7, Digital: 0, Print: 0, OOH: 1 }, fytd: 1.7, py: 5, pct: 0.34 } },
     ]);
   });
   it("keeps a brand with only a last-year figure, and follows the business", () => {
@@ -260,10 +265,10 @@ describe("homeView ATL snapshot", () => {
       title: "ATL snapshot · Savlon Soap, Oct'26",
       sub: "Soap category, TG Female 25+",
       figures: [
-        { label: "GRP", value: "120" },
-        { label: "SOV", value: "30.0%", sub: "rank 2 of 3" },
-        { label: "1+ reach", value: "50%" },
-        { label: "CPRP", value: "20,000" },
+        { label: "GRP", value: "120", raw: 120 },
+        { label: "SOV", value: "30.0%", sub: "rank 2 of 3", raw: 0.3 },
+        { label: "1+ reach", value: "50%", raw: 0.5 },
+        { label: "CPRP", value: "20,000", raw: 20000 },
       ],
       message: null,
       hasData: true,
@@ -277,10 +282,10 @@ describe("homeView ATL snapshot", () => {
     expect(v.title).toBe("ATL snapshot · Septex Bar, Nov'26");
     expect(v.sub).toBe("");
     expect(v.figures).toEqual([
-      { label: "GRP", value: "10" },
-      { label: "SOV", value: "100.0%", sub: "rank 1 of 1" },
-      { label: "1+ reach", value: "–" },
-      { label: "CPRP", value: "10,000" },
+      { label: "GRP", value: "10", raw: 10 },
+      { label: "SOV", value: "100.0%", sub: "rank 1 of 1", raw: 1 },
+      { label: "1+ reach", value: "–", raw: 0 },
+      { label: "CPRP", value: "10,000", raw: 10000 },
     ]);
   });
   it("names the category alone, and says No activity yet, when the category has no month on air", () => {
@@ -307,10 +312,10 @@ describe("homeView digital snapshot", () => {
       title: "Digital snapshot · Toiletries and Hygiene, Sep'26",
       sub: "Meta, YouTube, TikTok · spend in BDT Mn (at BDT 110 per USD)",
       figures: [
-        { label: "Spend", value: "0.33", unit: "BDT Mn" },
-        { label: "Impressions", value: "9.0K" },
-        { label: "Views", value: "4.5K" },
-        { label: "Ads live", value: "1" },
+        { label: "Spend", value: "0.33", unit: "BDT Mn", raw: 0.33 },
+        { label: "Impressions", value: "9.0K", raw: 9000 },
+        { label: "Views", value: "4.5K", raw: 4500 },
+        { label: "Ads live", value: "1", raw: 1 },
       ],
       message: null,
       hasData: true,
@@ -321,10 +326,10 @@ describe("homeView digital snapshot", () => {
     expect(v.title).toBe("Digital snapshot · Hygiene, Jul'26");
     // $20,000 at BDT 123 = 2.46 BDT Mn.
     expect(v.figures).toEqual([
-      { label: "Spend", value: "2.46", unit: "BDT Mn" },
-      { label: "Impressions", value: "2.0K" },
-      { label: "Views", value: "500" },
-      { label: "Ads live", value: "1" },
+      { label: "Spend", value: "2.46", unit: "BDT Mn", raw: 2.46 },
+      { label: "Impressions", value: "2.0K", raw: 2000 },
+      { label: "Views", value: "500", raw: 500 },
+      { label: "Ads live", value: "1", raw: 1 },
     ]);
   });
   it("counts ads live as that month's ad rows with spend above 0", () => {

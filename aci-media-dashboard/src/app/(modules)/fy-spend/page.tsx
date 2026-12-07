@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { isAdmin } from "@/auth/admin";
 import { EmptyState } from "@/components/data/empty-state";
@@ -8,11 +8,14 @@ import { PageSkeleton } from "@/components/data/page-skeleton";
 import { SegmentedLinks } from "@/components/data/segmented";
 import { StatCard, StatGrid } from "@/components/data/stat-card";
 import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { FyRow } from "@/lib/ingest/readers/fy";
 import { FY_MEDIA, fyStartOf } from "@/lib/manual/rules";
 import { formatMn, fySpendView, parseMedia, tableNote, type MediaChoice } from "@/lib/pages/fy-spend";
+import { fySpendHasReport } from "@/server/download/builders/fy-spend";
+import { pageSources } from "@/server/download/sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData } from "@/store/datasets";
@@ -37,7 +40,7 @@ export default function Page({ searchParams }: { searchParams: Search }) {
   );
 }
 
-function Header({ subtitle, media }: { subtitle?: string; media?: MediaChoice }) {
+function Header({ subtitle, media, menu }: { subtitle?: string; media?: MediaChoice; menu?: ReactNode }) {
   return (
     <PageHeader title={TITLE} subtitle={subtitle}>
       <Suspense fallback={null}>
@@ -49,6 +52,7 @@ function Header({ subtitle, media }: { subtitle?: string; media?: MediaChoice })
           <SegmentedLinks label="Media" items={MEDIA_ITEMS} value={media} />
         </div>
       )}
+      {menu}
     </PageHeader>
   );
 }
@@ -85,7 +89,7 @@ async function FySpend({ searchParams }: { searchParams: Search }) {
 
   return (
     <>
-      <Header subtitle={`BDT Mn by brand and month · FY ${view.fyLabel} vs FY ${view.lastFyLabel}`} media={media} />
+      <Header subtitle={`BDT Mn by brand and month · FY ${view.fyLabel} vs FY ${view.lastFyLabel}`} media={media} menu={fySpendHasReport(view) ? <DownloadMenu page="fy-spend" sources={await pageSources(store, "fy-spend", {})} /> : undefined} />
       <div className="space-y-6">
         <StatGrid>
           {view.cards.map((c) => (

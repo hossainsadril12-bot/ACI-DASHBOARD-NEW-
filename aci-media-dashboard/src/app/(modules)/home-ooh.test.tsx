@@ -13,12 +13,13 @@ const BASE = { title: "OOH snapshot · FY 2026-27", sub: "Billboard sites · con
 const FULL: HomeOoh = {
   ...BASE, hasData: true, message: null,
   figures: [
-    { label: "Sites", value: "7", sub: "3 on the map" },
-    { label: "FY 2026-27 cost", value: "0.96", unit: "BDT Mn", sub: "contracts spread by day" },
-    { label: "Running cost per month", value: "0.26", unit: "BDT Mn", sub: "Dec'26 share, 4 live sites" },
-    { label: "Ending in 60 days", value: "4", sub: "sites", warn: true },
+    { label: "Sites", value: "7", sub: "3 on the map", raw: 0 },
+    { label: "FY 2026-27 cost", value: "0.96", unit: "BDT Mn", sub: "contracts spread by day", raw: 0 },
+    { label: "Running cost per month", value: "0.26", unit: "BDT Mn", sub: "Dec'26 share, 4 live sites", raw: 0 },
+    { label: "Ending in 60 days", value: "4", sub: "sites", warn: true, raw: 0 },
   ],
   ending: { rows: [{ id: "e", location: "Mirpur <10>", brand: "ACI Pure Salt", ends: "today" }], more: "+3 more on the OOH page" },
+  endingAll: [],
   map: { pins: [{ id: "a", x: 500, y: 400, label: "Gulshan 1, ACI Pure Salt" }], label: "Map of 1 billboard site by division. Opens OOH Media Performance." },
 };
 const html = (snap: HomeOoh, admin = false) => renderToStaticMarkup(<OohSnapshot snap={snap} admin={admin} />);
@@ -50,14 +51,14 @@ describe("OohSnapshot", () => {
     expect(h).not.toContain("<button");
   });
   it("a message shows in place of the figures and the map", () => {
-    const h = html({ ...BASE, hasData: true, message: "No billboard sites for Hygiene.", figures: null, ending: null, map: null });
+    const h = html({ ...BASE, hasData: true, message: "No billboard sites for Hygiene.", figures: null, ending: null, endingAll: [], map: null });
     expect(h).toContain("No billboard sites for Hygiene.");
     expect(h).not.toContain("home-ooh-figure");
     expect(h).not.toContain("home-ooh-map");
     expect(h).toContain("Open OOH Media Performance");
   });
   it("no dataset: the shared empty state, with the note for a viewer and for the admin", () => {
-    const empty: HomeOoh = { ...BASE, hasData: false, message: null, figures: null, ending: null, map: null };
+    const empty: HomeOoh = { ...BASE, hasData: false, message: null, figures: null, ending: null, endingAll: [], map: null };
     expect(html(empty)).toContain("This page needs the Billboard master sheet file.");
     expect(html(empty)).toContain("Not uploaded yet. The admin uploads it on the OOH page.");
     expect(html(empty, true)).toContain("Upload it on the OOH page.");

@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { isAdmin } from "@/auth/admin";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
 import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { BillingData } from "@/lib/ingest/readers/billing";
 import { billingOverview, parseBillingParams, type OverviewView } from "@/lib/pages/billing";
+import { billingHasReport, OVERVIEW_SUBLINE } from "@/server/download/builders/billing";
+import { pageSources } from "@/server/download/sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData } from "@/store/datasets";
@@ -22,7 +25,7 @@ export const metadata: Metadata = { title: "Billing Overview" };
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
 const TITLE = "5.1 Billing Overview";
-const SUBLINE = "Purchase orders, vendor bills and unbilled balance · BDT Mn, incl. VAT";
+const SUBLINE = OVERVIEW_SUBLINE;
 
 // The FY picker lists the FYs in the data, so the whole header streams with the body.
 export default function Page({ searchParams }: { searchParams: Search }) {
@@ -33,13 +36,14 @@ export default function Page({ searchParams }: { searchParams: Search }) {
   );
 }
 
-function Header({ view }: { view?: OverviewView }) {
+function Header({ view, menu }: { view?: OverviewView; menu?: ReactNode }) {
   return (
     <PageHeader title={TITLE} subtitle={SUBLINE}>
       <Suspense fallback={null}>
         <BusinessFilter />
       </Suspense>
       {view && <BillingControls path="/billing/overview" fy={view.fy} fyOptions={view.fyOptions} />}
+      {menu}
     </PageHeader>
   );
 }
@@ -65,7 +69,7 @@ async function Overview({ searchParams }: { searchParams: Search }) {
   });
   return (
     <>
-      <Header view={view} />
+      <Header menu={billingHasReport(active) ? <DownloadMenu page="billing-overview" sources={await pageSources(store, "billing-overview", {})} /> : undefined} view={view} />
       <OverviewBody view={view} />
     </>
   );

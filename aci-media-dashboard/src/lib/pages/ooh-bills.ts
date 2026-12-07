@@ -31,7 +31,8 @@ export function oohHref(p: { fy: FyChoice; q?: string | null; status?: string | 
 }
 
 /** A date as "1 Jan 2025"; his original text (shown grey) when it could not be read; blank when there is none. */
-export type OohDate = { text: string; unread: boolean };
+/** `iso` is the readable date as "YYYY-MM-DD" (for the download); null for his text or a blank. */
+export type OohDate = { text: string; unread: boolean; iso: string | null };
 export type OohRow = {
   sl: number; vendor: string; po: string; bill: string; poAmount: number; billAmount: number; diff: number;
   start: OohDate; end: OohDate; check: boolean; business: string; brand: string; submit: OohDate; payReq: OohDate;
@@ -88,8 +89,8 @@ function statusColor(status: string, colors: Record<string, string> | undefined)
   return status === "Unmarked" ? UNMARKED_COLOR : OTHER_STATUS_COLOR;
 }
 function shownDate(iso: string | null, raw: string | null): OohDate {
-  if (iso) return { text: dayLabel(new Date(`${iso}T00:00:00Z`)), unread: false };
-  return raw ? { text: raw, unread: true } : { text: "", unread: false };
+  if (iso) return { text: dayLabel(new Date(`${iso}T00:00:00Z`)), unread: false, iso };
+  return raw ? { text: raw, unread: true, iso: null } : { text: "", unread: false, iso: null };
 }
 
 export function oohBills(input: OohInput): OohView {

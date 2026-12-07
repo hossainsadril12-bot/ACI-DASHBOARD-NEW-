@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { createTestStore } from "@/store/test-store";
+import { publishVersion } from "@/store/datasets";
+import { applyCatalogChanges, getCatalog, setAtlHidden, setBusinessHidden } from "@/store/catalog";
+import { isHiddenSource, isSourceKey, pageSources } from "./sources";
+
+const pub = (datasetKey: string, file?: string) =>
+  ({ datasetKey, kind: datasetKey.split(":")[0], label: "L", source: file ? "upload" : "manual", summary: {}, data: {}, file: file ? { name: file, bytes: Buffer.from("PK") } : undefined }) as const;
+
+describe("isSourceKey", () => {
+  it("accepts the known families", () => {
+    for (const k of ["fy", "calendar", "channel", "billing", "billboard", "ooh-sites", "atl:Savlon Soap", "digital:salt"]) expect(isSourceKey(k)).toBe(true);
+  });
+  it("refuses anything else", () => {
+    for (const k of ["../fy", "atl:", "x:y", "atl:" + "a".repeat(101), "atl:a\u0001b", "atl:a/b", "atl:a\\b", "fy ", "FY", "spend"]) expect(isSourceKey(k)).toBe(false);
+  });
+  it("refuses keys longer than 200 characters", () => {
+    expect(isSourceKey("atl:" + "a".repeat(100))).toBe(true);
+    expect(isSourceKey("x".repeat(201))).toBe(false);
+  });
+});
+
+async function seeded() {
+  const store = await createTestStore();
+  await publishVersion(store, pub("fy", "fy.xlsx"));
+  await publishVersion(store, pub("channel"));
+  await store.transaction((tx) => applyCatalogChanges(tx, [{ op: "addBusiness", name: "Hygiene" }, { op: "addBusiness", name: "Salt" }]));
+  for (const n of ["Savlon Soap", "Lux"]) await store.transaction((tx) => applyCatalogChanges(tx, [{ op: "addAtl", name: n, businessSlug: "hygiene", ownBrands: [n] }]));
+  const cat = await getCatalog(store);
+  await publishVersion(store, pub(`atl:${cat.atlOf("Savlon Soap")!.slug}`, "savlon.xlsx"));
+  await publishVersion(store, pub(`atl:${cat.atlOf("Lux")!.slug}`, "lux.xlsx"));
+  return store;
+}
+
+describe("pageSources", () => {
+  it("home lists fy and the atl keys", async () => {
+    const r = await pageSources(await seeded(), "home", {});
+    expect(r.map((x) => x.dataset)).toEqual(["fy", "atl:lux", "atl:savlon-soap"]);
+    expect(r[0]).toEqual({ dataset: "fy", fileName: "fy.xlsx", edited: false });
+  });
+  it("channel pages give a greyed channel item", async () => {
+    expect(await pageSources(await seeded(), "channel-digital", {})).toEqual([{ dataset: "channel", fileName: null, edited: false }]);
+  });
+  it("atl puts atlFirst first", async () => {
+    const r = await pageSources(await seeded(), "atl", { atlFirst: "savlon-soap" });
+    expect(r.map((x) => x.dataset)).toEqual(["atl:savlon-soap", "atl:lux"]);
+  });
+  it("ooh with no ooh-sites dataset is empty", async () => {
+    expect(await pageSources(await seeded(), "ooh", {})).toEqual([]);
+  });
+  it("digital pages follow the given slugs and skip inactive ones", async () => {
+    const store = await seeded();
+    await publishVersion(store, pub("digital:salt", "salt.xlsx"));
+    expect((await pageSources(store, "influencer", { digitalBusinesses: ["salt", "none"] })).map((x) => x.dataset)).toEqual(["digital:salt"]);
+    expect((await pageSources(store, "digital-performance", { digitalBusinesses: null })).map((x) => x.dataset)).toEqual(["digital:salt"]);
+  });
+  it("leaves out an ATL category and a Digital business that are hidden in the catalog, on home, atl and digital pages", async () => {
+    const store = await seeded();
+    await publishVersion(store, pub("digital:salt", "salt.xlsx"));
+    await publishVersion(store, pub("digital:hygiene", "hyg.xlsx"));
+    await setAtlHidden(store, "lux", true);
+    await setBusinessHidden(store, "salt", true);
+    expect((await pageSources(store, "home", {})).map((x) => x.dataset)).toEqual(["fy", "atl:savlon-soap", "digital:hygiene"]);
+    expect((await pageSources(store, "atl", {})).map((x) => x.dataset)).toEqual(["atl:savlon-soap"]);
+    expect((await pageSources(store, "digital-performance", { digitalBusinesses: null })).map((x) => x.dataset)).toEqual(["digital:hygiene"]);
+    expect((await pageSources(store, "influencer", { digitalBusinesses: ["salt", "hygiene"] })).map((x) => x.dataset)).toEqual(["digital:hygiene"]);
+  });
+});
+
+describe("isHiddenSource", () => {
+  it("is true only for a key whose catalog entry is hidden", async () => {
+    const store = await seeded();
+    expect(await isHiddenSource(store, "atl:lux")).toBe(false);
+    expect(await isHiddenSource(store, "atl:no-such")).toBe(false); // unknown: the route's no-file answer
+    expect(await isHiddenSource(store, "fy")).toBe(false);
+    await setAtlHidden(store, "lux", true);
+    await setBusinessHidden(store, "salt", true);
+    expect(await isHiddenSource(store, "atl:lux")).toBe(true);
+    expect(await isHiddenSource(store, "digital:salt")).toBe(true);
+    expect(await isHiddenSource(store, "digital:hygiene")).toBe(false);
+  });
+});

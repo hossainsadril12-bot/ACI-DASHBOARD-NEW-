@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { FileSpreadsheet } from "lucide-react";
 import { isAdmin } from "@/auth/admin";
@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/data/empty-state";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
 import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { FyRow } from "@/lib/ingest/readers/fy";
 import { fyStartOf } from "@/lib/manual/rules";
@@ -14,6 +15,9 @@ import { todayDhaka } from "@/lib/month";
 import { brandBusinessPairs } from "@/lib/ooh/business";
 import { OOH_SITES_KEY, type OohSite } from "@/lib/ooh/site";
 import { oohView, parseOohParams } from "@/lib/pages/ooh";
+import { OOH_NAME, OOH_SUBTITLE } from "@/lib/pages/ooh-texts";
+import { oohHasReport } from "@/server/download/builders/ooh";
+import { pageSources } from "@/server/download/sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData } from "@/store/datasets";
@@ -25,10 +29,10 @@ import { OohBody } from "./ooh-body";
 // 2.3 OOH Media Performance: billboard sites on the division map, cost spread by day, and OOH spend from the FY report.
 // Every figure comes from oohView. The admin edits the sites here (upload, paste, add, edit, delete, photos).
 
-export const metadata: Metadata = { title: "OOH Media Performance" };
+export const metadata: Metadata = { title: OOH_NAME };
 type Search = Promise<Record<string, string | string[] | undefined>>;
-const TITLE = "2.3 OOH Media Performance";
-const SUB = "Billboard sites, map and out-of-home spend · BDT Mn";
+const TITLE = "2.3 " + OOH_NAME;
+const SUB = OOH_SUBTITLE;
 
 export default function Page({ searchParams }: { searchParams: Search }) {
   return (
@@ -38,10 +42,11 @@ export default function Page({ searchParams }: { searchParams: Search }) {
   );
 }
 
-function Header() {
+function Header({ menu }: { menu?: ReactNode }) {
   return (
     <PageHeader title={TITLE} subtitle={SUB}>
       <Suspense fallback={null}><BusinessFilter /></Suspense>
+      {menu}
     </PageHeader>
   );
 }
@@ -78,7 +83,7 @@ async function Ooh({ searchParams }: { searchParams: Search }) {
   // first Add swaps the body but keeps the open dialog, so Add still turns into Edit for the new site.
   return (
     <>
-      <Header />
+      <Header menu={oohHasReport(sites) ? <DownloadMenu page="ooh" sources={await pageSources(store, "ooh", {})} /> : undefined} />
       <OohAdminProvider data={edit ?? null}>
         {body}
         <OohAdminDialogs />

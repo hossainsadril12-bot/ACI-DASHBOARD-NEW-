@@ -344,6 +344,8 @@ export type SheetView = {
   columns: { heading: string; kind: SheetKind }[];
   /** The lines shown, 22 cell texts each, in the sheet's order. */
   rows: string[][];
+  /** The same lines' 22 cells before formatting (numbers stay numbers; business and brand as shown), for the download. */
+  raw: RawCell[][];
   /** One per column: the sum of the numeric cells of every matching line under the 9 amount columns, else null. BDT. */
   totals: (number | null)[];
   shown: number;
@@ -391,6 +393,7 @@ export function billingSheet(input: SheetInput): SheetView {
     all: params.all,
     columns,
     rows: page.map((r) => r.map((c, i) => sheetCell(c, columns[i].kind))),
+    raw: page,
     totals,
     shown: page.length,
     matched: matched.length,

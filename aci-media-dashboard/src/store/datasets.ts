@@ -1,4 +1,4 @@
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, lt } from "drizzle-orm";
 import { STALE_MESSAGE } from "@/lib/messages";
 import { ValidationError } from "@/server/errors";
 import { dataset, datasetVersion, uploadFile } from "./schema";
@@ -157,6 +157,32 @@ export async function listHistory(store: Store, opts: { datasetKey?: string; lim
     .orderBy(desc(datasetVersion.id))
     .limit(Math.min(Math.max(opts.limit ?? 200, 1), 1000));
   return rows.map(({ activeVersionId, ...r }) => ({ ...r, isActive: activeVersionId === r.versionId }));
+}
+
+export type SourceFile = { fileId: number; fileName: string; edited: boolean };
+
+/**
+ * The active version's own file (edited false); else the newest earlier version (id below the active one) that has a
+ * file (edited true); null when the dataset has no active version or no version with a file. Only this dataset's key.
+ */
+export async function sourceFileFor(store: Store, datasetKey: string): Promise<SourceFile | null> {
+  const [d] = await store.select({ activeVersionId: dataset.activeVersionId }).from(dataset).where(eq(dataset.key, datasetKey)).limit(1);
+  if (!d?.activeVersionId) return null;
+  const [own] = await store
+    .select({ fileId: datasetVersion.fileId, fileName: uploadFile.name })
+    .from(datasetVersion)
+    .innerJoin(uploadFile, eq(datasetVersion.fileId, uploadFile.id))
+    .where(and(eq(datasetVersion.id, d.activeVersionId), eq(datasetVersion.datasetKey, datasetKey)))
+    .limit(1);
+  if (own?.fileId != null) return { fileId: own.fileId, fileName: own.fileName, edited: false };
+  const [earlier] = await store
+    .select({ fileId: datasetVersion.fileId, fileName: uploadFile.name })
+    .from(datasetVersion)
+    .innerJoin(uploadFile, eq(datasetVersion.fileId, uploadFile.id))
+    .where(and(eq(datasetVersion.datasetKey, datasetKey), isNotNull(datasetVersion.fileId), lt(datasetVersion.id, d.activeVersionId)))
+    .orderBy(desc(datasetVersion.id))
+    .limit(1);
+  return earlier?.fileId != null ? { fileId: earlier.fileId, fileName: earlier.fileName, edited: true } : null;
 }
 
 /** Points that dataset (only that one) back at an older version. History is never rewritten. */

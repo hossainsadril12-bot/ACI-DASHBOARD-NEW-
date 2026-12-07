@@ -24,7 +24,7 @@ export type HomeOohInput = {
   /** "YYYY-MM-DD", Dhaka. */
   today: string;
 };
-export type HomeOohFigure = { label: string; value: string; unit?: "BDT Mn"; sub: string; warn?: boolean };
+export type HomeOohFigure = { label: string; value: string; unit?: "BDT Mn"; sub: string; warn?: boolean; /** The number behind `value` (BDT Mn unrounded). For the downloads. */ raw: number };
 export type HomeOohEnding = { id: string; location: string; brand: string; ends: string };
 export type HomeOohPin = { id: string; x: number; y: number; label: string };
 export type HomeOoh = {
@@ -38,6 +38,8 @@ export type HomeOoh = {
   figures: HomeOohFigure[] | null;
   /** The first ENDING_ROWS sites ending in ENDING_DAYS days; null when none is ending (or no figures). */
   ending: { rows: HomeOohEnding[]; more: string | null } | null;
+  /** Every site ending in ENDING_DAYS days (the card shows the first ENDING_ROWS), end date "YYYY-MM-DD". For the downloads. */
+  endingAll: { location: string; brand: string; end: string }[];
   /** The mini map's pins and its accessible name; null with a message or without a dataset. */
   map: { pins: HomeOohPin[]; label: string } | null;
 };
@@ -55,7 +57,7 @@ export function oohSnapshot(input: HomeOohInput): HomeOoh {
   const { sites, catalog, business, today } = input;
   const fyStart = fyStartOfDate(today);
   const fyShort = fyName(fyStart);
-  const none = { title: `OOH snapshot · FY ${fyShort}`, sub: SUB, figures: null, ending: null, map: null };
+  const none = { title: `OOH snapshot · FY ${fyShort}`, sub: SUB, figures: null, ending: null, endingAll: [], map: null };
   if (!sites) return { ...none, hasData: false, message: null };
 
   // 2.3's own builder decides which sites the Business filter keeps, the FY cost and the pins.
@@ -81,10 +83,10 @@ export function oohSnapshot(input: HomeOohInput): HomeOoh {
     hasData: true,
     message: null,
     figures: [
-      { label: "Sites", value: String(shown.length), sub: `${pins.length} on the map` },
-      { label: `FY ${fyShort} cost`, value: mnText(view.total.fyMn), unit: "BDT Mn", sub: "contracts spread by day" },
-      { label: "Running cost per month", value: mnText(running), unit: "BDT Mn", sub: `${monthLabel(month)} share, ${live.length} live ${plural(live.length, "site", "sites")}` },
-      { label: `Ending in ${ENDING_DAYS} days`, value: String(ending.length), sub: plural(ending.length, "site", "sites"), warn: ending.length > 0 },
+      { label: "Sites", value: String(shown.length), sub: `${pins.length} on the map`, raw: shown.length },
+      { label: `FY ${fyShort} cost`, value: mnText(view.total.fyMn), unit: "BDT Mn", sub: "contracts spread by day", raw: view.total.fyMn },
+      { label: "Running cost per month", value: mnText(running), unit: "BDT Mn", sub: `${monthLabel(month)} share, ${live.length} live ${plural(live.length, "site", "sites")}`, raw: running },
+      { label: `Ending in ${ENDING_DAYS} days`, value: String(ending.length), sub: plural(ending.length, "site", "sites"), warn: ending.length > 0, raw: ending.length },
     ],
     ending: ending.length
       ? {
@@ -92,6 +94,7 @@ export function oohSnapshot(input: HomeOohInput): HomeOoh {
           more: ending.length > ENDING_ROWS ? `+${ending.length - ENDING_ROWS} more on the OOH page` : null,
         }
       : null,
+    endingAll: ending.map(({ s }) => ({ location: s.location, brand: s.brand, end: s.end })),
     map: { pins, label: `Map of ${pins.length} billboard ${plural(pins.length, "site", "sites")} by division. Opens OOH Media Performance.` },
   };
 }

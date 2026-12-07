@@ -39,7 +39,8 @@ export type OohInput = {
   today: string;
 };
 
-export type OohKpi = { id: "sites" | "live" | "fycost" | "spend" | "share"; label: string; value: string; unit: "BDT Mn" | null; note: string };
+/** `raw` is the figure the text shows, unrounded: a count, BDT Mn, or a fraction for the share; null when the text is a dash. */
+export type OohKpi = { id: "sites" | "live" | "fycost" | "spend" | "share"; label: string; value: string; raw: number | null; unit: "BDT Mn" | null; note: string };
 export type OohSiteView = {
   id: string; sl: string; location: string; city: string; brand: string; size: string; vendor: string;
   /** Business name, or "–". */
@@ -187,13 +188,13 @@ export function oohView(input: OohInput): OohView {
   const spendPart = input.fy ? spend(input, input.fy) : null;
   const pinned = placed.length - noPin.count;
   const kpis: OohKpi[] = [
-    { id: "sites", label: "Billboard sites", value: String(total.sites), unit: null, note: `${pinned} on the map` },
-    { id: "live", label: "Live today", value: String(total.live), unit: null, note: "period covers today" },
-    { id: "fycost", label: `Billboard cost FY ${fyShort}`, value: mnText(total.fyMn), unit: "BDT Mn", note: "contracts spread by day" },
+    { id: "sites", label: "Billboard sites", value: String(total.sites), raw: total.sites, unit: null, note: `${pinned} on the map` },
+    { id: "live", label: "Live today", value: String(total.live), raw: total.live, unit: null, note: "period covers today" },
+    { id: "fycost", label: `Billboard cost FY ${fyShort}`, value: mnText(total.fyMn), raw: total.fyMn, unit: "BDT Mn", note: "contracts spread by day" },
     // Without an FY report both FY-report cards show a dash and the same note.
     ...(spendPart?.kpis ?? [
-      { id: "spend" as const, label: "OOH spend to date", value: DASH, unit: "BDT Mn" as const, note: "No FY spend report yet" },
-      { id: "share" as const, label: "Share of total spend", value: DASH, unit: null, note: "No FY spend report yet" },
+      { id: "spend" as const, label: "OOH spend to date", value: DASH, raw: null, unit: "BDT Mn" as const, note: "No FY spend report yet" },
+      { id: "share" as const, label: "Share of total spend", value: DASH, raw: null, unit: null, note: "No FY spend report yet" },
     ]),
   ];
 
@@ -350,9 +351,9 @@ function spend(input: OohInput, fy: NonNullable<OohInput["fy"]>): { kpis: OohKpi
   const creditText = mnText(-credits);
   const creditNote = creditText === mnText(0) ? "" : `Includes credits of ${creditText} Mn not shown as bars.`;
   const kpis: OohKpi[] = [
-    { id: "spend", label: "OOH spend to date", value: mnText(toDate), unit: "BDT Mn", note: `${months} · FY media spend report` },
+    { id: "spend", label: "OOH spend to date", value: mnText(toDate), raw: toDate, unit: "BDT Mn", note: `${months} · FY media spend report` },
     {
-      id: "share", label: "Share of total spend", value: allToDate ? `${((toDate / allToDate) * 100).toFixed(1)}%` : DASH, unit: null,
+      id: "share", label: "Share of total spend", value: allToDate ? `${((toDate / allToDate) * 100).toFixed(1)}%` : DASH, raw: allToDate ? toDate / allToDate : null, unit: null,
       note: `FY ${all.lastFyLabel} OOH: ${mnText(py)} Mn`,
     },
   ];
