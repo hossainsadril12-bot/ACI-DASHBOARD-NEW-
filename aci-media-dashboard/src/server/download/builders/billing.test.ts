@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { readBilling, type BillingData } from "@/lib/ingest/readers/billing";
+import { chartProblems, mainColumnIndexes } from "@/lib/export/report";
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
 import {
@@ -104,6 +105,19 @@ describe.skipIf(!hasClientFiles)("billing reports on his Dashboard Media Final f
     const all = table((await overviewReport(ctx(store, "fy=all")))!, "Billed vs unbilled");
     expect(all.rows.length).toBe((await ov("fy=all")).chart.columns.length);
   });
+  it("5.1: declares the page's two charts, all drawable; billed and unbilled are the stacked parts, never the sum", async () => {
+    const r = (await overviewReport(ctx(store, "fy=2026")))!;
+    const v = await ov("fy=2026");
+    expect(chartProblems(r)).toEqual([]);
+    expect(r.charts!.map((c) => [c.title, c.unit, c.kind, r.tables[c.table].title])).toEqual([
+      [v.chart.title, "BDT Mn", "columns", "Billed vs unbilled"],
+      ["Unbilled balance by media", "BDT Mn", "bars", "Unbilled by media"],
+    ]);
+    const a = r.tables[r.charts![0].table];
+    expect(r.charts![0].series.map((i) => a.columns[i].heading)).toEqual(["Billed (BDT Mn)", "Unbilled (BDT Mn)"]);
+    const b = r.tables[r.charts![1].table];
+    expect(r.charts![1].series.map((i) => b.columns[i].heading)).toEqual(["Unbilled (BDT Mn)"]);
+  });
   it("5.1: the FY filter changes the numbers and is named in words (an unknown FY falls back as the page does)", async () => {
     const all = (await overviewReport(ctx(store, "fy=all")))!;
     const one = (await overviewReport(ctx(store, "fy=2026")))!;
@@ -202,6 +216,15 @@ describe.skipIf(!hasClientFiles)("billing reports on his Dashboard Media Final f
   const sh = async (q: string, business: Biz | null = null) =>
     billingSheet({ br: data.br, ...(await input(business)), params: { ...parseSheetParams(Object.fromEntries(new URLSearchParams(q))), all: true } });
 
+  it("5.3: names the 10 main columns of the master sheet and declares no chart", async () => {
+    const r = (await sheetReport(ctx(store, "fy=all")))!;
+    const t = table(r, "Master sheet");
+    expect(t.main).toEqual([
+      "SL", "Media/ Vendor", "Business", "Brand", "Month", "Media", "PO Number", "PO Amount (incl. VAT) (BDT)", "Bill Amount (BDT)", "Unbilled Amount (BDT)",
+    ]);
+    expect(mainColumnIndexes(t)).toHaveLength(10);
+    expect(r.charts ?? []).toEqual([]);
+  });
   it("5.3: every matched line (not the page's 100), all 22 columns, money columns numeric, Bill qty a fraction", async () => {
     const r = (await sheetReport(ctx(store, "fy=all")))!;
     const v = await sh("fy=all");

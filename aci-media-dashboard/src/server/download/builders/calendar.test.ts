@@ -2,6 +2,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { readCalendar } from "@/lib/ingest/readers/calendar";
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
+import { chartProblems } from "@/lib/export/report";
+import { FY_MEDIA } from "@/lib/manual/rules";
 import { calendarView, parseCalendarParams } from "@/lib/pages/calendar";
 import { createBusiness, getCatalog } from "@/store/catalog";
 import type { Store } from "@/store/client";
@@ -61,6 +63,17 @@ describe.skipIf(!hasClientFiles)("calendarReport on his Activity Calendar", () =
     const tv = r.keys.find((k) => k.label === "Media mix Oct'26: TV")!;
     expect(tv.kind).toBe("pct");
     expect(tv.value as number).toBeCloseTo(c.mix[0].pct / 100, 2);
+  });
+  it("declares the page's one chart, stacked by media from Spend by month, all drawable", async () => {
+    const r = (await build())!;
+    expect(chartProblems(r)).toEqual([]);
+    expect(r.charts!.map((c) => [c.title, c.unit, c.kind, r.tables[c.table].title])).toEqual([
+      ["Month-on-month spend by media", "BDT Mn", "columns", "Spend by month"],
+    ]);
+    const t = r.tables[r.charts![0].table];
+    expect(r.charts![0].series.map((i) => t.columns[i].heading)).toEqual(FY_MEDIA.map((m) => `${m} (BDT Mn)`));
+    expect(r.charts![0].colors).toBeUndefined();
+    expect(t.rows.length).toBeGreaterThan(0);
   });
   it("Oct'26 grand total is 39.327 BDT Mn (his answer key)", async () => {
     const t = table((await build("sheet=2026-10"))!, "Sheet Oct'26");

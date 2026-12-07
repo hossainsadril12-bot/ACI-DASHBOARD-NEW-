@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { readBillboard, type BillboardData } from "@/lib/ingest/readers/billboard";
-import type { ReportTable } from "@/lib/export/report";
+import { chartProblems, mainColumnIndexes, type ReportTable } from "@/lib/export/report";
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
 import { OOH_HEADINGS, OOH_ROWS, oohBills, parseOohParams, type OohView } from "@/lib/pages/ooh-bills";
@@ -77,6 +77,28 @@ describe.skipIf(!hasClientFiles)("oohBillsReport on his Billboard Billing Status
     expect(vd.columns.map((c) => c.heading)).toEqual(["Vendor", "Paid (BDT Mn)", "Awaiting payment (BDT Mn)", "Total (BDT Mn)"]);
     expect(vd.rows.map((x) => x.cells)).toEqual(v.byVendor.map((x) => [x.name, x.paid, x.awaiting, x.total]));
     expect(v.byVendor.length).toBeGreaterThan(3);
+  });
+  it("declares the page's charts, all drawable; status bars take the page's status colours", async () => {
+    const r = (await oohBillsReport(ctx(store, "fy=all")))!;
+    const v = await view("fy=all");
+    expect(chartProblems(r)).toEqual([]);
+    expect(r.charts!.map((c) => [c.title, c.unit, c.kind, r.tables[c.table].title])).toEqual([
+      ["Bill amount by status", "BDT Mn", "bars", "By status"],
+      ["Bill amount by vendor", "BDT Mn", "bars", "By vendor"],
+    ]);
+    const status = r.charts![0];
+    expect(status.labelColors).toEqual(v.byStatus.map((s) => s.color));
+    for (const c of status.labelColors!) expect(c).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(status.labelColors).toHaveLength(r.tables[status.table].rows.filter((x) => !x.total).length);
+    const vendor = r.charts![1];
+    const vt = r.tables[vendor.table];
+    expect(vendor.series.map((i) => vt.columns[i].heading)).toEqual(["Paid (BDT Mn)", "Awaiting payment (BDT Mn)"]);
+    expect(vt.rows.length).toBeGreaterThan(0);
+  });
+  it("names the 10 main columns of the bills table", async () => {
+    const bills = (await oohBillsReport(ctx(store)))!.tables.find((t) => t.title === "Bills")!;
+    expect(bills.main).toEqual(["SL", "Name of the Media/ Vendor", "Business", "Brand", "Location", "Start Date", "End Date", "PO Amount (BDT)", "Bill Amount (BDT)", "Status"]);
+    expect(mainColumnIndexes(bills)).toHaveLength(10);
   });
   it("Bills: every bill (not 60), the 18 headings, amounts numeric, dates as dates and his text for unread ones, total row", async () => {
     const r = (await oohBillsReport(ctx(store, "fy=all")))!;
