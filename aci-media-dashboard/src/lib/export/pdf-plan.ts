@@ -57,7 +57,7 @@ export function wrapText(text: string, width: number, size: number, bold: boolea
     if (fits(joined)) { line = joined; continue; }
     if (line) push(line);
     let rest = word;
-    while (!fits(rest)) {
+    while (rest.length > 0 && !fits(rest)) {
       let n = 1;
       while (n < rest.length && fits(rest.slice(0, n + 1))) n++;
       push(rest.slice(0, n));
@@ -167,7 +167,7 @@ function planTable(r: Report, ti: number, cur: ReturnType<typeof makeCursor>, m:
   const totals = rows.map((row) => !!row.total);
   const { size, widths } = fitColumns(heads, text, totals, m);
   const align = columns.map((c) => (NUMERIC_KINDS.has(t.columns[c].kind) ? "right" as const : "left" as const));
-  const wrap = (s: string, c: number, bold: boolean) => wrapText(s, widths[c] - PAD, size, bold, m);
+  const wrap = (s: string, c: number, bold: boolean) => wrapText(s, Math.max(1, widths[c] - PAD), size, bold, m);
   const header = heads.map((h, c) => wrap(h, c, true));
   const headerHeight = rowHeight(Math.max(1, ...header.map((l) => l.length)), size);
   const planned: PlannedRow[] = text.map((row, r2) => {
@@ -181,11 +181,13 @@ function planTable(r: Report, ti: number, cur: ReturnType<typeof makeCursor>, m:
   const titleY = cur.reserve(need, GAP);
   cur.place({ kind: "tableTitle", y: titleY, height: TITLE_HEIGHT, title: t.title });
 
+  // A title alone on its page (the first row is taller than a page): keep the rows with it.
+  const titleOnly = () => cur.pages[cur.pages.length - 1].blocks.length === 1;
   let next = 0;
   let gap = TIGHT_GAP;
   while (next < planned.length) {
     const avail = () => CONTENT_BOTTOM - cur.startFor(gap);
-    if (!cur.fresh() && headerHeight + planned[next].height > avail() + 0.001) { cur.newPage(); }
+    if (!titleOnly() && !cur.fresh() && headerHeight + planned[next].height > avail() + 0.001) { cur.newPage(); }
     const y = cur.startFor(gap);
     const room = CONTENT_BOTTOM - y;
     const part: PlannedRow[] = [];

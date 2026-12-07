@@ -29,6 +29,10 @@ describe("wrapText", () => {
     expect(wrapText("abcdefgh", 3 * 8 * 0.5, 8, false, m)).toEqual(["abc", "def", "gh"]);
     expect(wrapText("", 50, 8, false, m)).toEqual([""]);
   });
+  it("is safe for a zero or negative width: one character per line", () => {
+    expect(wrapText("abc", 0, 8, false, m)).toEqual(["a", "b", "c"]);
+    expect(wrapText("abc", -5, 8, false, m)).toEqual(["a", "b", "c"]);
+  });
 });
 
 describe("planPdf", () => {
@@ -99,5 +103,40 @@ describe("planPdf", () => {
       expect(last?.kind).not.toBe("tableTitle");
     }
     expect(PAGE.margin).toBe(36);
+  });
+  it("plans a 150-column table without throwing, filling the width", () => {
+    const columns = Array.from({ length: 150 }, (_, i) => ({ heading: `C${i}`, kind: "text" as const }));
+    const t: ReportTable = { title: "Huge", columns, rows: [{ cells: columns.map(() => "ab") }] };
+    const p = planPdf(rep({ tables: [t] }), m);
+    for (const b of of(p, "tableRows")) expect(b.widths.reduce((a, w) => a + w, 0)).toBeCloseTo(CONTENT_WIDTH, 3);
+  });
+  const tallText = Array.from({ length: 3000 }, () => "wordword").join(" ");
+  it("keeps a table title with its rows when the first row is taller than a page", () => {
+    const r = rep({ tables: [tbl(rowsOf(30)), tbl([{ cells: [tallText, 1] }], { title: "Tall" })] });
+    const p = planPdf(r, m);
+    const pg = p.pages.find((g) => g.blocks.some((b) => b.kind === "tableTitle" && b.title === "Tall"))!;
+    expect(pg.blocks.map((b) => b.kind)).toEqual(["tableTitle", "tableRows"]);
+    expect(pg.blocks[0].y).toBe(PAGE.margin);
+  });
+  it("places a row taller than a whole page alone on its page, the next row on the next page", () => {
+    const t = tbl([{ cells: ["Small", 1] }, { cells: [tallText, 2] }, { cells: ["After", 3] }]);
+    const p = planPdf(rep({ tables: [t] }), m);
+    const parts = of(p, "tableRows");
+    expect(parts.map((b) => b.rows.length)).toEqual([1, 1, 1]);
+    const pageOf = (b: PdfBlock) => p.pages.findIndex((g) => g.blocks.includes(b));
+    expect(pageOf(parts[1])).toBe(pageOf(parts[0]) + 1);
+    expect(pageOf(parts[2])).toBe(pageOf(parts[1]) + 1);
+    expect(parts[1].y).toBe(PAGE.margin);
+  });
+  it("moves a note that does not fit under the last rows to the next page at the top margin", () => {
+    let moved = 0;
+    for (let n = 20; n <= 60; n++) {
+      const p = planPdf(rep({ tables: [tbl(rowsOf(n), { main: ["Name"] })] }), m);
+      for (const pg of p.pages) {
+        if (pg.blocks[0].kind === "note") { moved++; expect(pg.blocks[0].y).toBe(PAGE.margin); }
+      }
+      for (const nb of of(p, "note")) expect(nb.y + nb.height).toBeLessThanOrEqual(CONTENT_BOTTOM + 0.001);
+    }
+    expect(moved).toBeGreaterThan(0);
   });
 });
