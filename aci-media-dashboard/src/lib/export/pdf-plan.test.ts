@@ -43,6 +43,33 @@ describe("planPdf", () => {
     expect(p.footerLeft).toBe("Media Mind · OOH Bill Details · Salt");
     expect(planPdf(rep(), m).footerLeft).toBe("Media Mind · OOH Bill Details · All businesses");
   });
+  it("lays filter chips out in the plan: one row is 84 high, each extra row adds 18, keys start below", () => {
+    const one = of(planPdf(rep({ filters: ["A", "B"] }), m), "header")[0];
+    expect(one.height).toBe(84);
+    expect(one.chips).toHaveLength(1);
+    expect(one.chips[0].map((c) => c.text)).toEqual(["A", "B"]);
+    expect(one.chips[0][0].x).toBe(0);
+    expect(one.chips[0][1].x).toBeCloseTo(one.chips[0][0].width + 6);
+    expect(of(planPdf(rep({ filters: [] }), m), "header")[0]).toMatchObject({ height: 62, chips: [] });
+
+    const filters = Array.from({ length: 30 }, (_, i) => `Filter number ${i + 1}: a rather long value`);
+    const keys = [{ label: "K", value: 1, unit: "", kind: "dec" as const }];
+    const p = planPdf(rep({ filters, keys }), m);
+    const h = of(p, "header")[0];
+    expect(h.chips.length).toBeGreaterThan(2);
+    expect(h.height).toBe(84 + 18 * (h.chips.length - 1));
+    expect(of(p, "keys")[0].y).toBeGreaterThanOrEqual(h.y + h.height);
+    for (const row of h.chips) {
+      const last = row[row.length - 1];
+      expect(last.x + last.width).toBeLessThanOrEqual(CONTENT_WIDTH + 0.001);
+    }
+    expect(h.chips.flat().map((c) => c.text)).toEqual(filters);
+  });
+  it("cuts a single filter wider than the page with an ellipsis", () => {
+    const h = of(planPdf(rep({ filters: ["x".repeat(500)] }), m), "header")[0];
+    expect(h.chips[0][0].text.endsWith("…")).toBe(true);
+    expect(h.chips[0][0].width).toBeLessThanOrEqual(CONTENT_WIDTH + 0.001);
+  });
   it("puts key numbers in rows of up to 5", () => {
     const keys = Array.from({ length: 7 }, (_, i) => ({ label: `K${i}`, value: i, unit: "BDT Mn", kind: "dec" as const }));
     expect(of(planPdf(rep({ keys }), m), "keys").map((b) => b.keys.length)).toEqual([5, 2]);

@@ -8,7 +8,7 @@ import path from "node:path";
 import PDFDocument from "pdfkit";
 import { downloadedLine, type Report, type ReportChart, type ReportTable } from "./report";
 import { pdfCell } from "./pdf-format";
-import { CONTENT_WIDTH, PAGE, planPdf, type Measure, type PdfBlock } from "./pdf-plan";
+import { CHIP_ROW, CHIP_SIZE, CONTENT_WIDTH, PAGE, planPdf, type Measure, type PdfBlock } from "./pdf-plan";
 
 export const PDF_MIME = "application/pdf";
 
@@ -48,7 +48,8 @@ function newDoc(info?: Record<string, string>): Doc {
   return doc;
 }
 
-const BANGLA = /([ঀ-৿]+)/;
+// Bengali block, ZWNJ/ZWJ (keep conjuncts shaped) and the dandas.
+const BANGLA = /([ঀ-৿‌‍।॥]+)/;
 const runsOf = (s: string) => s.split(BANGLA).filter((r) => r !== "").map((r) => ({ r, bn: BANGLA.test(r) }));
 const fontFor = (bn: boolean, bold: boolean): FontName => (bn ? (bold ? "bn-bold" : "bn") : bold ? "dm-bold" : "dm");
 
@@ -115,22 +116,20 @@ const hline = (doc: Doc, x1: number, x2: number, y: number, w: number, color: st
 
 // ---- blocks ----
 
-function drawHeader(ctx: Ctx, r: Report, y: number) {
+function drawHeader(ctx: Ctx, r: Report, b: Extract<PdfBlock, { kind: "header" }>) {
   const x = PAGE.margin;
+  const y = b.y;
   text(ctx, "Media Mind · ACI Limited", x, y, { size: 8, color: C.muted });
   text(ctx, r.title, x, y + 12, { size: 18, bold: true, color: C.heading });
   text(ctx, downloadedLine(r.downloadedOn), x + CONTENT_WIDTH, y + 18, { size: 8, color: C.muted, align: "right" });
   text(ctx, r.subtitle, x, y + 36, { size: 9, color: C.text });
-  let cx = x;
-  let cy = y + 50;
-  for (const f of r.filters) {
-    const label = cut(ctx, f, CONTENT_WIDTH - 12, 7.5);
-    const w = width(ctx, label, 7.5) + 12;
-    if (cx > x && cx + w > x + CONTENT_WIDTH) { cx = x; cy += 18; }
-    ctx.doc.roundedRect(cx, cy, w, 16, 8).lineWidth(0.5).strokeColor(C.chip).stroke();
-    text(ctx, label, cx + 6, cy + 4.5, { size: 7.5, color: C.text });
-    cx += w + 6;
-  }
+  b.chips.forEach((row, ri) => {
+    const cy = y + 50 + ri * CHIP_ROW;
+    for (const c of row) {
+      ctx.doc.roundedRect(x + c.x, cy, c.width, 16, 8).lineWidth(0.5).strokeColor(C.chip).stroke();
+      text(ctx, c.text, x + c.x + 6, cy + 4.5, { size: CHIP_SIZE, color: C.text });
+    }
+  });
 }
 
 function drawKeys(ctx: Ctx, b: Extract<PdfBlock, { kind: "keys" }>) {
@@ -289,7 +288,7 @@ function drawRows(ctx: Ctx, b: Extract<PdfBlock, { kind: "tableRows" }>) {
 
 function drawBlock(ctx: Ctx, r: Report, b: PdfBlock) {
   switch (b.kind) {
-    case "header": return drawHeader(ctx, r, b.y);
+    case "header": return drawHeader(ctx, r, b);
     case "keys": return drawKeys(ctx, b);
     case "charts": return drawCharts(ctx, r, b);
     case "tableTitle": return void text(ctx, b.title, PAGE.margin, b.y + 2, { size: 10, bold: true, color: C.heading });

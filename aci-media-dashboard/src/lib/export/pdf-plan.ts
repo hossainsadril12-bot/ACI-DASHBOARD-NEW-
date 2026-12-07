@@ -14,9 +14,11 @@ export const CONTENT_BOTTOM = PAGE.height - PAGE.margin - PAGE.footer;
 export const TABLE_SIZES = [8, 7.5, 7, 6.5] as const;
 export const ROW_CAP = 200;
 
+/** A filter chip: its text (cut with an ellipsis if wider than the page), x from the content left, and outer width. */
+export type PlannedChip = { text: string; x: number; width: number };
 export type PlannedRow = { cells: string[][]; total: boolean; height: number };
 export type PdfBlock =
-  | { kind: "header"; y: number; height: number }
+  | { kind: "header"; y: number; height: number; chips: PlannedChip[][] }
   | { kind: "keys"; y: number; height: number; keys: ReportKey[] }
   | { kind: "charts"; y: number; height: number; charts: ReportChart[] }
   | { kind: "tableTitle"; y: number; height: number; title: string }
@@ -25,6 +27,12 @@ export type PdfBlock =
   | { kind: "note"; y: number; height: number; text: string };
 export type PdfPlan = { pages: { blocks: PdfBlock[] }[]; footerLeft: string };
 
+export const CHIP_SIZE = 7.5;
+export const CHIP_PAD = 12; // 6 left + 6 right
+export const CHIP_GAP = 6;
+export const CHIP_ROW = 18; // chip height 16 + 2
+const HEADER_BASE = 62;
+const HEADER_WITH_CHIPS = 84; // base plus the first chip row
 const GAP = 14;
 const TIGHT_GAP = 4;
 const PAD = 8; // 4 left + 4 right
@@ -208,10 +216,30 @@ function planTable(r: Report, ti: number, cur: ReturnType<typeof makeCursor>, m:
   if (note) cur.place({ kind: "note", y: cur.reserve(NOTE_HEIGHT, TIGHT_GAP), height: NOTE_HEIGHT, text: note });
 }
 
+/** Filter chips in rows that wrap at the content width; one chip never exceeds the page. */
+function planChips(filters: string[], m: Measure): PlannedChip[][] {
+  const rows: PlannedChip[][] = [];
+  let cx = 0;
+  for (const f of filters) {
+    let label = f;
+    const maxLabel = CONTENT_WIDTH - CHIP_PAD;
+    if (m.width(label, CHIP_SIZE, false) > maxLabel) {
+      while (label.length > 0 && m.width(`${label}…`, CHIP_SIZE, false) > maxLabel) label = label.slice(0, -1);
+      label = label ? `${label}…` : "";
+    }
+    const width = m.width(label, CHIP_SIZE, false) + CHIP_PAD;
+    if (rows.length === 0 || (cx > 0 && cx + width > CONTENT_WIDTH)) { rows.push([]); cx = 0; }
+    rows[rows.length - 1].push({ text: label, x: cx, width });
+    cx += width + CHIP_GAP;
+  }
+  return rows;
+}
+
 export function planPdf(r: Report, m: Measure): PdfPlan {
   const cur = makeCursor();
-  const headerHeight = r.filters.length > 0 ? 84 : 62;
-  cur.place({ kind: "header", y: PAGE.margin, height: headerHeight });
+  const chips = planChips(r.filters, m);
+  const headerHeight = chips.length === 0 ? HEADER_BASE : HEADER_WITH_CHIPS + CHIP_ROW * (chips.length - 1);
+  cur.place({ kind: "header", y: PAGE.margin, height: headerHeight, chips });
   for (let i = 0; i < r.keys.length; i += KEYS_PER_ROW) {
     cur.place({ kind: "keys", y: cur.reserve(KEY_HEIGHT, GAP), height: KEY_HEIGHT, keys: r.keys.slice(i, i + KEYS_PER_ROW) });
   }

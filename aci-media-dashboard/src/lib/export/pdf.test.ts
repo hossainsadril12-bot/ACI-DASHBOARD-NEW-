@@ -37,6 +37,11 @@ describe("reportPdf", () => {
     const plain = text(await reportPdf(rep()));
     expect(plain).toMatch(/\/BaseFont \/[A-Z]{6}\+DMSans/);
     expect(plain).not.toMatch(/NotoSansBengali/);
+    expect(plain).not.toMatch(/Helvetica/);
+    const danda = text(await reportPdf(rep({ business: "লবণ।" })));
+    expect(danda).toMatch(/\/BaseFont \/[A-Z]{6}\+NotoSansBengali/);
+    const onlyDanda = text(await reportPdf(rep({ subtitle: "a।b" })));
+    expect(onlyDanda).toMatch(/\/BaseFont \/[A-Z]{6}\+NotoSansBengali/);
     const bangla = text(await reportPdf(rep({ business: "লবণ", filters: ["Business: লবণ"] })));
     expect(bangla).toMatch(/\/BaseFont \/[A-Z]{6}\+NotoSansBengali/);
   });
