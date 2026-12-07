@@ -25,7 +25,7 @@ PRD v2.1, section 7 "Downloads":
 ## Scope of part A
 
 In scope:
-- A "Download" menu on the 15 report pages: Home, 2.1 ATL, 2.2 Digital, 2.3 OOH, 2.4 Influencer, 3.1 Calendar,
+- A "Download" menu on the 14 report pages: Home, 2.1 ATL, 2.2 Digital, 2.3 OOH, 2.4 Influencer, 3.1 Calendar,
   3.2 FY Media Spend, 4.1 to 4.3 Channel, 5.1 to 5.4 Billing.
 - Three formats in the menu: Source Excel, Excel, CSV.
 - Unit tests per page's export content, route tests, and one e2e per format.
@@ -148,7 +148,7 @@ No em-dashes in any new visible text. Plain words: "Download", "Source Excel", "
 
 ## Tests
 
-- Unit: the report shape for each of the 15 pages, built from his real files where the page tests already use them
+- Unit: the report shape for each of the 14 pages, built from his real files where the page tests already use them
   (title, filters, key numbers, table headings, row counts, a few exact values that match the page); the Excel writer
   (sheet names, number cells, percent format, bold header and totals, frozen row); the CSV writer (BOM, quoting,
   plain numbers, blank line between tables); the file-name rule; the Source Excel choice (uploaded, edited after
