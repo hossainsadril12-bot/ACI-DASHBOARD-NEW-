@@ -1,0 +1,39 @@
+import { isAdmin } from "@/auth/admin";
+import { can } from "@/auth/policy";
+import { contentDisposition } from "@/lib/http/content-disposition";
+import { clientKey, namedRateLimiter } from "@/server/rate-limit";
+import { isSourceKey } from "@/server/download/sources";
+import { getStore } from "@/store/client";
+import { sourceFileFor } from "@/store/datasets";
+import { getFile } from "@/store/files";
+
+const text = (body: string, status: number, extra: Record<string, string> = {}) =>
+  new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...extra } });
+
+const limiter = () => namedRateLimiter("download-get", { limit: 120, windowMs: 60_000 });
+
+/**
+ * The original uploaded file behind a dataset (the last uploaded one when the data was edited since). Public read,
+ * like the pages. Takes a dataset key from the known families, never a file id.
+ */
+export async function GET(req: Request, ctx: RouteContext<"/api/download/source/[dataset]">): Promise<Response> {
+  const limit = limiter().hit(clientKey(req));
+  if (!limit.ok) return text("Too many downloads. Try again in a minute.", 429, { "Retry-After": String(limit.retryAfterSec) });
+  if (!can({ kind: (await isAdmin()) ? "admin" : "viewer" }, "read")) return text("You do not have access to this page.", 403);
+  let key: string;
+  try { key = decodeURIComponent((await ctx.params).dataset); } catch { return text("Not found.", 404); }
+  if (!isSourceKey(key)) return text("Not found.", 404);
+  const store = await getStore();
+  const src = await sourceFileFor(store, key);
+  if (!src) return text("No uploaded file for this data yet.", 404);
+  const f = await getFile(store, src.fileId);
+  if (!f) return text("No uploaded file for this data yet.", 404);
+  return new Response(new Uint8Array(f.bytes), {
+    headers: {
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": contentDisposition(f.name),
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}

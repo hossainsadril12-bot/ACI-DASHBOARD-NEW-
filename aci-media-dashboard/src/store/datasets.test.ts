@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { dataset, uploadFile, datasetVersion } from "./schema";
 import { createTestStore } from "./test-store";
 import { getFile } from "./files";
-import { STALE_MESSAGE, activeIfCurrentTx, getActiveData, getActiveFileHashes, listActiveVersions, listHistory, publishVersion, publishVersions, restoreVersion, type DatasetSource, type PublishInput } from "./datasets";
+import { STALE_MESSAGE, activeIfCurrentTx, getActiveData, getActiveFileHashes, sourceFileFor, listActiveVersions, listHistory, publishVersion, publishVersions, restoreVersion, type DatasetSource, type PublishInput } from "./datasets";
 
 const input = (over: Partial<PublishInput> = {}): PublishInput => ({
   datasetKey: "billing",
@@ -232,5 +232,39 @@ describe("activeIfCurrentTx", () => {
     await expect(check(store, a.versionId)).rejects.toThrow(STALE_MESSAGE);
     await restoreVersion(store, a.versionId);
     await expect(check(store, b.versionId)).rejects.toThrow(STALE_MESSAGE);
+  });
+});
+
+describe("sourceFileFor", () => {
+  const up = (key: string, name: string) => input({ datasetKey: key, kind: key, file: { name, bytes: Buffer.from(name) } });
+  const manual = (key: string) => input({ datasetKey: key, kind: key, source: "manual" });
+
+  it("gives the active upload's file, then the earlier file once edited, and the upload again on restore", async () => {
+    const store = await createTestStore();
+    const { versionId: first } = await publishVersion(store, up("fy", "fy.xlsx"));
+    expect(await sourceFileFor(store, "fy")).toEqual({ fileId: 1, fileName: "fy.xlsx", edited: false });
+    await publishVersion(store, manual("fy"));
+    expect(await sourceFileFor(store, "fy")).toEqual({ fileId: 1, fileName: "fy.xlsx", edited: true });
+    await restoreVersion(store, first);
+    expect(await sourceFileFor(store, "fy")).toEqual({ fileId: 1, fileName: "fy.xlsx", edited: false });
+  });
+  it("is null for a manual-only dataset and an unknown key", async () => {
+    const store = await createTestStore();
+    await publishVersion(store, manual("channel"));
+    expect(await sourceFileFor(store, "channel")).toBeNull();
+    expect(await sourceFileFor(store, "nope")).toBeNull();
+  });
+  it("never leaks an earlier upload on another key", async () => {
+    const store = await createTestStore();
+    await publishVersion(store, up("fy", "fy.xlsx"));
+    await publishVersion(store, manual("channel"));
+    expect(await sourceFileFor(store, "channel")).toBeNull();
+  });
+  it("does not use a version newer than the active one", async () => {
+    const store = await createTestStore();
+    const { versionId: m } = await publishVersion(store, manual("fy"));
+    await publishVersion(store, up("fy", "later.xlsx"));
+    await restoreVersion(store, m);
+    expect(await sourceFileFor(store, "fy")).toBeNull();
   });
 });

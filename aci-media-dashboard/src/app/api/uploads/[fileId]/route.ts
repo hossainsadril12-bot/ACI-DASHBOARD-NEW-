@@ -1,14 +1,9 @@
 import { isAdmin } from "@/auth/admin";
 import { getStore } from "@/store/client";
 import { getFile } from "@/store/files";
+import { contentDisposition } from "@/lib/http/content-disposition";
 
 const text = (body: string, status: number) => new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
-
-/** filename= is plain ASCII with quotes, backslashes and control characters replaced; filename*= keeps the real name. */
-function contentDisposition(name: string): string {
-  const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, "_");
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
-}
 
 /** The original uploaded file, unchanged. Admin only (viewers get Source Excel downloads in Phase 5). */
 export async function GET(_req: Request, ctx: RouteContext<"/api/uploads/[fileId]">): Promise<Response> {
