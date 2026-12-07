@@ -1,0 +1,96 @@
+import fs from "node:fs";
+import { test, expect, type BrowserContext, type Page } from "@playwright/test";
+import * as XLSX from "xlsx";
+import { clientFile, hasClientFiles } from "../src/lib/ingest/test-workbooks";
+import { OOH_MASTER, seedOohSites } from "./ooh-seed";
+import { ready, readability, sitesRows, withE2eStore } from "./ooh-helpers";
+import { getActiveData } from "../src/store/datasets";
+
+// Downloads part A, end to end on the e2e temp store with his Billboard master sheet: the Download menu on 2.3, the
+// page as Excel and CSV (with the filters it is showing), and the Source Excel (his uploaded file, byte for byte), for
+// the admin and for a signed-out viewer.
+test.describe.configure({ mode: "serial" });
+test.use({ actionTimeout: 20_000, navigationTimeout: 60_000 });
+
+const PAGE = "/ooh?fy=2027";
+let viewer: BrowserContext;
+
+test.beforeAll(async ({ browser }, testInfo) => {
+  test.skip(!hasClientFiles, "client files not present");
+  if (!(await withE2eStore((store) => getActiveData(store, "ooh-sites")))) await seedOohSites();
+  viewer = await browser.newContext({ baseURL: testInfo.project.use.baseURL, storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 900 } });
+});
+test.afterAll(async () => { await viewer?.close(); });
+
+/** Opens the menu: a click before the page has hydrated is lost, so it is repeated until the menu shows. */
+async function openMenu(page: Page) {
+  await expect(async () => {
+    await page.getByTestId("download-menu").click({ timeout: 2_000 });
+    await expect(page.getByRole("menu")).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  return page.getByRole("menu");
+}
+async function download(page: Page, name: string | RegExp) {
+  const menu = await openMenu(page);
+  const [dl] = await Promise.all([page.waitForEvent("download"), menu.getByRole("menuitem", { name }).click()]);
+  const bytes = fs.readFileSync((await dl.path())!);
+  return { name: dl.suggestedFilename(), bytes };
+}
+
+for (const who of ["admin", "signed out"] as const) {
+  test(`2.3 OOH Download menu as ${who}: Excel, CSV and Source Excel`, async ({ page: adminPage }) => {
+    test.skip(!hasClientFiles, "client files not present");
+    const page = who === "admin" ? adminPage : await viewer.newPage();
+    await page.goto(PAGE);
+    await ready(page);
+    const rowCount = await sitesRows(page).count();
+    expect(rowCount).toBe(40);
+
+    const menu = await openMenu(page);
+    await expect(menu.getByText("Source Excel", { exact: true })).toBeVisible();
+    await expect(menu.getByText("This page as shown", { exact: true })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: OOH_MASTER })).toBeVisible();
+    // Every piece of text in the menu is readable.
+    for (const t of (await readability(menu)).texts) expect(t.ratio, t.text).toBeGreaterThanOrEqual(4.5);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+
+    // This page as shown, Excel: Summary first, the sites sheet with one row per site, the page's FY filter.
+    const x = await download(page, "Excel (.xlsx)");
+    expect(x.name).toMatch(/^MediaMind_OOH-Media-Performance_All_\d{4}-\d{2}-\d{2}\.xlsx$/);
+    const wb = XLSX.read(x.bytes);
+    expect(wb.SheetNames[0]).toBe("Summary");
+    expect(wb.SheetNames).toContain("All billboard sites");
+    expect(XLSX.utils.sheet_to_json(wb.Sheets["All billboard sites"]).length).toBe(rowCount);
+    expect(XLSX.utils.sheet_to_csv(wb.Sheets.Summary)).toContain("FY 2027-28");
+
+    // CSV: starts with the byte order mark and carries the same filters.
+    const c = await download(page, "CSV (.csv)");
+    expect(c.name).toMatch(/\.csv$/);
+    expect([...c.bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    expect(c.bytes.toString("utf8")).toContain("FY 2027-28");
+
+    // Source Excel: his uploaded file, byte for byte.
+    const s = await download(page, OOH_MASTER);
+    expect(s.name).toBe(OOH_MASTER);
+    expect(Buffer.compare(s.bytes, clientFile(OOH_MASTER))).toBe(0);
+    if (who === "signed out") await page.close();
+  });
+}
+
+test("Source Excel takes a key with a space, and refusals are plain 404s", async ({ request }) => {
+  // A key with a space reaches the key check (a known family): no file yet, not "Not found."
+  const spaced = await request.get(`/api/download/source/${encodeURIComponent("atl:No Such Category")}`);
+  expect(spaced.status()).toBe(404);
+  expect(await spaced.text()).toBe("No uploaded file for this data yet.");
+  // Not decoded twice: "%2525" is the key "atl:100%25" (valid shape, no file), never "atl:100%".
+  const pct = await request.get(`/api/download/source/${encodeURIComponent("atl:100%25")}`);
+  expect(pct.status()).toBe(404);
+  expect(await pct.text()).toBe("No uploaded file for this data yet.");
+  const traversal = await request.get("/api/download/source/..%2Fetc");
+  expect(traversal.status()).toBe(404);
+  expect(await traversal.text()).toBe("Not found.");
+  const unknown = await request.get("/api/download/nope/xlsx");
+  expect(unknown.status()).toBe(404);
+  expect(await unknown.text()).toBe("Not found.");
+});

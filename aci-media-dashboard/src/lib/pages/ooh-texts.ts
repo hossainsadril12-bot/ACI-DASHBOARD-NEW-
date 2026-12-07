@@ -5,3 +5,7 @@
 export const DASH = "–";
 /** The per-month text of a site with a cost but no valid dates. */
 export const NO_DATES = "no dates";
+
+/** The page title (the h1 adds the "2.3 " number) and its help line, shared with the Excel and CSV download. */
+export const OOH_NAME = "OOH Media Performance";
+export const OOH_SUBTITLE = "Billboard sites, map and out-of-home spend · BDT Mn";

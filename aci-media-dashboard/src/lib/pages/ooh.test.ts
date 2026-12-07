@@ -50,6 +50,12 @@ describe("oohView (hand-made sites)", () => {
     expect(k.spend.value).toBe("–");
     expect(k.spend.note).toBe("No FY spend report yet");
   });
+  it("every KPI carries the figure its text shows, unrounded (null for a dash)", () => {
+    const k = Object.fromEntries(v.kpis.map((x) => [x.id, x]));
+    expect([k.sites.raw, k.live.raw]).toEqual([3, 2]);
+    expect(k.fycost.raw).toBeCloseTo(((326094 / 365) * 307 + 31000) / 1e6, 6);
+    expect([k.spend.raw, k.share.raw]).toEqual([null, null]);
+  });
   it("divisions: pins counted where they are; the site without a pin only in the total", () => {
     const mym = v.divisions.find((d) => d.name === "Mymensingh")!;
     const dhk = v.divisions.find((d) => d.name === "Dhaka")!;

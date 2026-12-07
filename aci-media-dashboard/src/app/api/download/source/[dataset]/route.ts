@@ -20,8 +20,8 @@ export async function GET(req: Request, ctx: RouteContext<"/api/download/source/
   const limit = limiter().hit(clientKey(req));
   if (!limit.ok) return text("Too many downloads. Try again in a minute.", 429, { "Retry-After": String(limit.retryAfterSec) });
   if (!can({ kind: (await isAdmin()) ? "admin" : "viewer" }, "read")) return text("You do not have access to this page.", 403);
-  let key: string;
-  try { key = decodeURIComponent((await ctx.params).dataset); } catch { return text("Not found.", 404); }
+  // Next has already percent-decoded the segment (proved in e2e); decoding again would turn "%25" into "%".
+  const key = (await ctx.params).dataset;
   if (!isSourceKey(key)) return text("Not found.", 404);
   const store = await getStore();
   const src = await sourceFileFor(store, key);

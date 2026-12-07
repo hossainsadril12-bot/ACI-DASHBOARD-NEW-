@@ -10,7 +10,7 @@ vi.mock("@/store/client", async (o) => ({ ...(await o<typeof import("@/store/cli
 const { GET } = await import("./route");
 const { resetNamedRateLimiters } = await import("@/server/rate-limit");
 const call = (dataset: string, ip = "1.1.1.1") =>
-  GET(new Request("http://x/api/download/source/x", { headers: { "x-forwarded-for": ip } }), { params: Promise.resolve({ dataset: encodeURIComponent(dataset) }) });
+  GET(new Request("http://x/api/download/source/x", { headers: { "x-forwarded-for": ip } }), { params: Promise.resolve({ dataset }) });
 
 beforeEach(async () => { h.store = await createTestStore(); resetNamedRateLimiters(); });
 
@@ -43,9 +43,10 @@ describe("GET /api/download/source/:dataset", () => {
     expect(res.status).toBe(404);
     expect(await res.text()).toBe("No uploaded file for this data yet.");
   });
-  it("404s on a malformed percent escape", async () => {
-    const res = await GET(new Request("http://x/"), { params: Promise.resolve({ dataset: "%E0%A4%A" }) });
-    expect(res.status).toBe(404);
+  it("does not decode the segment a second time", async () => {
+    await publishVersion(h.store, { datasetKey: "atl:100%25", kind: "atl", label: "L", source: "upload", summary: {}, data: {}, file: { name: "a.xlsx", bytes: Buffer.from("PK1") } });
+    await publishVersion(h.store, { datasetKey: "atl:100%", kind: "atl", label: "L", source: "upload", summary: {}, data: {}, file: { name: "b.xlsx", bytes: Buffer.from("PK2") } });
+    expect(Buffer.from(await (await call("atl:100%25")).arrayBuffer()).toString()).toBe("PK1");
   });
   it("429s on the 121st call in a minute from one IP, not for another IP", async () => {
     for (let i = 0; i < 120; i++) expect((await call("fy")).status).toBe(404);
