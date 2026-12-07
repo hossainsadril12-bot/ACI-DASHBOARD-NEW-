@@ -487,6 +487,82 @@ test.describe("walk", () => {
     }
   });
 
+  // ---- PDF: one page per section, signed out. ----
+  /** pdfkit 0.21 writes the info title as an indirect object: "/Title 14 0 R" and "14 0 obj (Home) endobj". */
+  const pdfTitle = (b: Buffer) => {
+    const t = b.toString("latin1");
+    const ref = t.match(/\/Title (\d+) 0 R/);
+    return ref ? t.match(new RegExp(`\\n${ref[1]} 0 obj\\n\\((.*)\\)\\nendobj`))?.[1] : undefined;
+  };
+  const PDF_PAGES = ["home", "atl", "digital-performance", "ooh", "calendar", "fy-spend", "channel-electronic", "billing-sheet", "billing-ooh"];
+  test("PDF on one page per section, signed out: item after CSV, file name, %PDF- and the title", async () => {
+    test.skip(!hasClientFiles, "client files not present");
+    test.setTimeout(400_000);
+    const page = await viewer.newPage();
+    try {
+      for (const id of PDF_PAGES) {
+        const p = WALK.find((w) => w.id === id)!;
+        await loaded(page, p.url);
+        const title = await h1Of(page);
+        const menu = await openMenu(page);
+        const names = (await menu.getByRole("menuitem").allInnerTexts()).map((n) => n.trim());
+        const csv = names.findIndex((n) => n.startsWith("CSV (.csv)"));
+        expect(csv, `${id} has CSV`).toBeGreaterThanOrEqual(0);
+        expect(names[csv + 1], `${id} PDF is right after CSV`).toMatch(/^PDF \(\.pdf\)/);
+        await page.keyboard.press("Escape");
+        const f = await download(page, "PDF (.pdf)");
+        expect(f.name, id).toMatch(/^MediaMind_[A-Za-z0-9-]+_All_\d{4}-\d{2}-\d{2}\.pdf$/);
+        expect(f.name, id).toContain(`MediaMind_${title.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "")}_`);
+        expect(f.bytes.subarray(0, 5).toString("latin1"), id).toBe("%PDF-");
+        expect(pdfTitle(f.bytes), `${id} info title is the page heading`).toBe(title);
+      }
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("PDF with the Business filter on one business carries it in the file name", async ({ page, context, baseURL }) => {
+    test.skip(!hasClientFiles, "client files not present");
+    test.setTimeout(180_000);
+    await loaded(page, "/atl");
+    const own = await withE2eStore(async (store) => {
+      const cat = await getCatalog(store);
+      const a = cat.atl[0];
+      return cat.businesses.find((b) => b.slug === a.businessSlug)!;
+    });
+    await context.addCookies([{ name: BUSINESS_COOKIE, value: own.slug, url: baseURL! }]);
+    try {
+      await loaded(page, "/atl");
+      const f = await download(page, "PDF (.pdf)");
+      const word = own.name.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      expect(f.name).toMatch(new RegExp(`^MediaMind_[A-Za-z0-9-]+_${word}_\\d{4}-\\d{2}-\\d{2}\\.pdf$`));
+      expect(f.name).not.toContain("_All_"); // positive control: unfiltered it says All
+      expect(f.bytes.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+    } finally {
+      await context.clearCookies({ name: BUSINESS_COOKIE });
+    }
+  });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`PDF menu at 375 px in ${theme}: three items inside the viewport`, async ({ page }) => {
+      test.skip(!hasClientFiles, "client files not present");
+      await page.setViewportSize({ width: 375, height: 800 });
+      await page.addInitScript((t) => localStorage.setItem("aci-theme", t), theme);
+      await loaded(page, "/");
+      const menu = await openMenu(page);
+      for (const n of ["Excel (.xlsx)", "CSV (.csv)", "PDF (.pdf)"]) await expect(menu.getByRole("menuitem", { name: n })).toBeVisible();
+      const box = await stableBox(menu);
+      expect(box.x, "left edge").toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, "right edge").toBeLessThanOrEqual(375);
+      for (const n of ["Excel (.xlsx)", "CSV (.csv)", "PDF (.pdf)"]) {
+        const b = (await menu.getByRole("menuitem", { name: n }).boundingBox())!;
+        expect(b.x, n).toBeGreaterThanOrEqual(0);
+        expect(b.x + b.width, n).toBeLessThanOrEqual(375);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    });
+  }
+
   for (const theme of ["light", "dark"] as const) {
     test(`all 14 pages at 375 px in ${theme}: menu on screen, no sideways scroll`, async ({ page }) => {
       test.skip(!hasClientFiles, "client files not present");
