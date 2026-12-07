@@ -135,20 +135,35 @@ describe("homeReport", () => {
     const r = (await build(store))!;
     const { view, ooh } = await views();
     const atl = table(r, "ATL snapshot");
-    expect(atl.rows.map((x) => x.cells)).toEqual([
+    const ctx = (s: { title: string; sub: string }) => (s.sub ? `${s.title} · ${s.sub}` : s.title);
+    expect(atl.rows[0].cells).toEqual(["Shows", ctx(view.atl), null, null]);
+    expect(String(atl.rows[0].cells[1])).toContain("Savlon Soap");
+    expect(table(r, "Digital snapshot").rows[0].cells).toEqual(["Shows", ctx(view.digital), null, null]);
+    expect(table(r, "OOH snapshot").rows[0].cells).toEqual(["Shows", ctx(ooh), null, null]);
+    expect(String(table(r, "OOH snapshot").rows[0].cells[1])).toContain("FY 2026-27");
+    expect(atl.rows.slice(1).map((x) => x.cells)).toEqual([
       ["GRP", null, 120, null], ["SOV", null, null, 0.3], ["1+ reach", null, null, 0.5], ["CPRP (BDT)", null, 20000, null],
     ]);
     expect(view.atl.figures!.map((f) => f.value)).toEqual(["120", "30.0%", "50%", "20,000"]);
     const dig = table(r, "Digital snapshot");
-    expect(dig.rows[0].cells[0]).toBe("Spend (BDT Mn)");
-    expect(dig.rows[0].cells[2]).toBe(view.digital.figures![0].raw);
+    expect(dig.rows[1].cells[0]).toBe("Spend (BDT Mn)");
+    expect(dig.rows[1].cells[2]).toBe(view.digital.figures![0].raw);
     expect(view.digital.figures![0].value).toBe("0.33");
     const o = table(r, "OOH snapshot");
-    expect(o.rows.map((x) => x.cells[0])).toEqual(ooh.figures!.map((f) => (f.unit ? `${f.label} (${f.unit})` : f.label)));
-    expect(o.rows[0].cells).toEqual(["Sites", 3, null, null]);
+    expect(o.rows.slice(1).map((x) => x.cells[0])).toEqual(ooh.figures!.map((f) => (f.unit ? `${f.label} (${f.unit})` : f.label)));
+    expect(o.rows[1].cells).toEqual(["Sites", 3, null, null]);
     const ending = table(r, "Sites ending soon");
     expect(ending.rows.map((x) => x.cells)).toEqual(ooh.endingAll.map((s) => [s.location, s.brand, s.end]));
     expect(ending.rows[0].cells).toEqual(["Mirpur 10", "ACI Pure Salt", "2026-12-03"]);
+  });
+  it("ATL reach and CPRP are empty cells where the page shows a dash", async () => {
+    const s = await createTestStore();
+    await s.transaction((tx) => applyCatalogChanges(tx, [{ op: "addBusiness", name: "Toiletries" }]));
+    const bare: AtlCategory = { ...SOAP, months: { "2026-10": [row("Savlon Soap", { grp: 120, ngrp: 120, sp: 0, sov: 0.3 })] } };
+    await publish(s, "atl:savlon-soap", "atl", bare, "Soap");
+    await s.transaction((tx) => applyCatalogChanges(tx, [{ op: "addAtl", name: "Savlon Soap", businessSlug: "toiletries", ownBrands: ["Savlon Soap"] }]));
+    const t = table((await build(s))!, "ATL snapshot");
+    expect(t.rows.slice(1).map((x) => x.cells)).toEqual([["GRP", null, 120, null], ["SOV", null, null, 0.3], ["1+ reach", null, null, null], ["CPRP (BDT)", null, null, null]]);
   });
   it("a business choice narrows every part", async () => {
     const hyg = { slug: "hygiene", name: "Hygiene" };

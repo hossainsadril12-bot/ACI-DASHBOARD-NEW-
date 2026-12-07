@@ -43,27 +43,31 @@ function brands(fy: NonNullable<HomeView["fy"]>): ReportTable {
   };
 }
 
-type Fig = { label: string; unit?: string; raw: number };
+type Fig = { label: string; unit?: string; raw: number | null };
 /** Figure and Value, the value in the column of its kind: a count, an amount (the unit in the label) or a share. */
-function figures(title: string, rows: Fig[], kinds: ("int" | "dec" | "pct")[]): ReportTable {
+function figures(title: string, shows: string, rows: Fig[], kinds: ("int" | "dec" | "pct")[]): ReportTable {
   return {
     title,
     columns: [col("Figure"), col("Count", "int"), col("Value", "dec"), col("Share", "pct")],
-    rows: rows.map((f, i): ReportRow => {
+    // The first row says what the figures are of: the card's own title and sub, as the page shows them.
+    rows: [{ cells: ["Shows", shows, null, null] }, ...rows.map((f, i): ReportRow => {
       const k = kinds[i];
       return { cells: [f.unit ? `${f.label} (${f.unit})` : f.label, k === "int" ? f.raw : null, k === "dec" ? f.raw : null, k === "pct" ? f.raw : null] };
-    }),
+    })],
   };
 }
 
+const shows = (s: { title: string; sub: string }): string => (s.sub ? `${s.title} · ${s.sub}` : s.title);
 const named = (fs: HomeFigure[], units: string[]): Fig[] => fs.map((f, i) => ({ label: f.label, unit: units[i] || f.unit, raw: f.raw }));
+/** The page shows a dash for reach and CPRP when there is none; the file leaves the cell empty. */
+const dashed = (fs: Fig[]): Fig[] => fs.map((f) => ((f.label === "1+ reach" || f.label === "CPRP") && !((f.raw ?? 0) > 0) ? { ...f, raw: null } : f));
 
 function snapshots(view: HomeView, ooh: HomeOoh): ReportTable[] {
   const out: ReportTable[] = [];
-  if (view.atl.figures) out.push(figures("ATL snapshot", named(view.atl.figures, ["", "", "", "BDT"]), ["dec", "pct", "pct", "dec"]));
-  if (view.digital.figures) out.push(figures("Digital snapshot", named(view.digital.figures, ["", "", "", ""]), ["dec", "int", "int", "int"]));
+  if (view.atl.figures) out.push(figures("ATL snapshot", shows(view.atl), dashed(named(view.atl.figures, ["", "", "", "BDT"])), ["dec", "pct", "pct", "dec"]));
+  if (view.digital.figures) out.push(figures("Digital snapshot", shows(view.digital), named(view.digital.figures, ["", "", "", ""]), ["dec", "int", "int", "int"]));
   if (ooh.figures) {
-    out.push(figures("OOH snapshot", ooh.figures.map((f) => ({ label: f.label, unit: f.unit, raw: f.raw })), ["int", "dec", "dec", "int"]));
+    out.push(figures("OOH snapshot", shows(ooh), ooh.figures.map((f) => ({ label: f.label, unit: f.unit, raw: f.raw })), ["int", "dec", "dec", "int"]));
     if (ooh.endingAll.length) {
       out.push({
         title: "Sites ending soon",
