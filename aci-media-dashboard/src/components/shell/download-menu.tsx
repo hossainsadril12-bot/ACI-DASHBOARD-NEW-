@@ -10,7 +10,7 @@ import type { DownloadPageId, SourceItem } from "@/server/download/sources";
 import { cn } from "@/lib/utils";
 
 // The page-header Download menu: the original uploaded Excel behind the page (Source Excel), and this page as shown
-// (Excel or CSV, with the filters it is showing). Items are real links, so a download is a plain request to the
+// (Excel, CSV or PDF, with the filters it is showing). Items are real links, so a download is a plain request to the
 // server. The server render and the first client render have no search string; it is read from the address when the menu opens and
 // put in the page links, so middle-click and copy link carry the filters too.
 
@@ -31,7 +31,7 @@ export const searchOnOpen = (open: boolean, previous: string, read: () => string
 
 export function DownloadMenuItems({ page, sources, search, parts = REAL }: { page: DownloadPageId; sources: SourceItem[]; search: string; parts?: MenuParts }) {
   const { Group, Label, Item, Separator } = parts;
-  const formats = [{ ext: "xlsx", label: "Excel (.xlsx)" }, { ext: "csv", label: "CSV (.csv)" }] as const;
+  const formats = [{ ext: "xlsx", label: "Excel (.xlsx)" }, { ext: "csv", label: "CSV (.csv)" }, { ext: "pdf", label: "PDF (.pdf)" }] as const;
   return (
     <>
       {sources.length > 0 && (
