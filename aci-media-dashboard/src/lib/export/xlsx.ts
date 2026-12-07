@@ -8,19 +8,19 @@ const REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationsh
 const PKG_REL = "http://schemas.openxmlformats.org/package/2006/relationships";
 const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 
-// cellXfs index: 0 normal; 1 bold text; 2 int; 3 bold int; 4 dec; 5 bold dec; 6 pct; 7 bold pct; 8 date; 9 bold date
-const STYLE_OF: Record<ColumnKind, number> = { text: 0, int: 2, dec: 4, pct: 6, date: 8 };
+// cellXfs index: 0 normal; 1 bold text; 2 int; 3 bold int; 4 dec; 5 bold dec; 6 pct; 7 bold pct; 8 date; 9 bold date; 10 dec4; 11 bold dec4
+const STYLE_OF: Record<ColumnKind, number> = { text: 0, int: 2, dec: 4, pct: 6, date: 8, dec4: 10 };
 
 const STYLES =
   HEAD +
   `<styleSheet xmlns="${NS}">` +
-  '<numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="0.0%"/><numFmt numFmtId="166" formatCode="d mmm yyyy"/></numFmts>' +
+  '<numFmts count="4"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="0.0%"/><numFmt numFmtId="166" formatCode="d mmm yyyy"/><numFmt numFmtId="167" formatCode="0.0000"/></numFmts>' +
   '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
   '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
   '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-  '<cellXfs count="10">' +
-  [0, 0, 3, 3, 164, 164, 165, 165, 166, 166]
+  '<cellXfs count="12">' +
+  [0, 0, 3, 3, 164, 164, 165, 165, 166, 166, 167, 167]
     .map((f, i) => `<xf numFmtId="${f}" fontId="${i % 2}" fillId="0" borderId="0" xfId="0"${f ? ' applyNumberFormat="1"' : ""}${i % 2 ? ' applyFont="1"' : ""}/>`)
     .join("") +
   "</cellXfs>" +

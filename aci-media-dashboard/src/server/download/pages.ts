@@ -17,9 +17,19 @@ export function isDownloadPage(s: string): s is DownloadPageId {
   return (DOWNLOAD_PAGE_IDS as readonly string[]).includes(s);
 }
 
+/** The query as Next gives it to a page's searchParams: a single value is a string, only a repeated key is an array. */
+export function queryToSearchParams(q: URLSearchParams): Record<string, string | string[]> {
+  // fromEntries defines own properties, so a key such as "__proto__" is only a key.
+  return Object.fromEntries([...new Set(q.keys())].map((k) => { const all = q.getAll(k); return [k, all.length === 1 ? all[0] : all]; }));
+}
+
 const notBuiltYet: ReportBuilder = async () => null;
 
-/** One builder per page; a page not built yet gives null ("No data yet."). */
+/**
+ * One builder per page; a page not built yet gives null ("No data yet.").
+ * Rule for every builder: the page shows the Download menu exactly when the builder returns a report (export the
+ * builder's own null test, as oohHasReport, and use it in the page). Units and columns follow the page, the unit in the heading.
+ */
 export function registerBuilders(): Record<DownloadPageId, ReportBuilder> {
   const all = Object.fromEntries(DOWNLOAD_PAGE_IDS.map((id) => [id, notBuiltYet])) as Record<DownloadPageId, ReportBuilder>;
   return { ...all, ooh: oohReport };

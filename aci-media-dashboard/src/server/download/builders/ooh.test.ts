@@ -8,10 +8,24 @@ import { createBrand, createBusiness, getCatalog } from "@/store/catalog";
 import type { Store } from "@/store/client";
 import { publishVersion } from "@/store/datasets";
 import { createTestStore } from "@/store/test-store";
-import { oohReport } from "./ooh";
+import { oohHasReport, oohReport } from "./ooh";
 
 const MASTER = "ACI_CB_Media_Billboard_Master_Sheet_02_Nov_Updated_2026.xlsx";
 const TODAY = "2026-12-07";
+
+describe("oohHasReport", () => {
+  it("is true only with at least one site, as the builder's null rule", () => {
+    expect(oohHasReport(null)).toBe(false);
+    expect(oohHasReport(undefined)).toBe(false);
+    expect(oohHasReport({ data: [] })).toBe(false);
+    expect(oohHasReport({ data: [{}] })).toBe(true);
+  });
+  it("matches the builder: a version with no sites gives no report", async () => {
+    const store = await createTestStore();
+    await publishVersion(store, { datasetKey: OOH_SITES_KEY, kind: "ooh-sites", label: "empty", source: "upload", summary: {}, data: [] });
+    expect(await oohReport({ store, business: null, query: new URLSearchParams(), today: TODAY })).toBeNull();
+  });
+});
 
 describe("oohReport on an empty store", () => {
   it("is null when there are no sites", async () => {
@@ -75,7 +89,9 @@ describe.skipIf(!hasClientFiles)("oohReport on his Billboard master sheet", () =
   it("division total equals the KPI site count and the key numbers are raw", async () => {
     const r = (await build(""))!;
     const div = table(r, "Sites by division");
-    expect(div.columns.map((c) => c.heading)).toEqual(["Division", "Sites", "Cost (BDT)", "Share"]);
+    expect(div.columns.map((c) => c.heading)).toEqual([
+      "Division", "Sites", "Live", "Contract (BDT Mn)", "FY 2026-27 (BDT Mn)", "Share", "Brands",
+    ]);
     const total = div.rows.find((x) => x.total)!;
     expect(total.cells[0]).toBe("Total");
     expect(r.keys.find((k) => k.label === "Billboard sites")!.value).toBe(40);
@@ -83,11 +99,31 @@ describe.skipIf(!hasClientFiles)("oohReport on his Billboard master sheet", () =
     expect(div.rows.filter((x) => !x.total).reduce((a, x) => a + (x.cells[1] as number), 0)).toBe(40);
     for (const k of r.keys) expect(typeof k.value === "number" || k.value === null).toBe(true);
   });
+  it("the division table has the page's values in BDT Mn, and the cost by month table the page chart's", async () => {
+    const r = (await build(""))!;
+    const view = oohView({ sites, catalog: await getCatalog(store), business: null, fy: null, params: parseOohParams({}), today: TODAY });
+    const div = table(r, "Sites by division");
+    view.divisions.forEach((d, i) => expect(div.rows[i].cells).toEqual([d.name, d.sites, d.live, d.contractMn, d.fyMn, d.fyMn && view.total.fyMn ? d.fyMn / view.total.fyMn : null, d.brands]));
+    const total = div.rows.at(-1)!;
+    expect(total.cells.slice(0, 5)).toEqual(["Total", view.total.sites, view.total.live, view.total.contractMn, view.total.fyMn]);
+    expect(div.rows).toHaveLength(view.divisions.length + (view.notOnMap ? 1 : 0) + 1);
+    const c = table(r, "Cost by month");
+    const cm = view.costByMonth;
+    expect(c.columns.map((x) => x.heading)).toEqual(["Month", ...cm.series.map((s) => `${s.label} (BDT Mn)`), "Total (BDT Mn)"]);
+    cm.columns.forEach((m, i) => expect(c.rows[i].cells).toEqual([m.label, ...cm.series.map((s) => m.values[s.key] ?? 0), m.total]));
+    expect(c.rows.at(-1)!.cells.at(-1)).toBe(cm.totalMn);
+  });
   it("has the cost by month table with a Total column", async () => {
     const t = table((await build(""))!, "Cost by month");
     expect(t.columns[0].heading).toBe("Month");
-    expect(t.columns.at(-1)!.heading).toBe("Total (BDT)");
+    expect(t.columns.at(-1)!.heading).toBe("Total (BDT Mn)");
     expect(t.rows.length).toBeGreaterThanOrEqual(12);
+  });
+  it("per month is empty (null) for a site with no valid period, and latitude and longitude are dec4", async () => {
+    const t = table((await build(""))!, "All billboard sites");
+    const pi = t.columns.findIndex((c) => c.heading === "Per month (BDT)");
+    for (const row of t.rows) expect(row.cells[pi] === null || typeof row.cells[pi] === "number").toBe(true);
+    expect(t.columns.filter((c) => c.kind === "dec4").map((c) => c.heading)).toEqual(["Latitude", "Longitude"]);
   });
   it("with a business chosen, only that business's sites", async () => {
     const r = (await build("", { slug: "salt", name: "Salt" }))!;

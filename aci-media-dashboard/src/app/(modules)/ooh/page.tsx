@@ -15,7 +15,8 @@ import { todayDhaka } from "@/lib/month";
 import { brandBusinessPairs } from "@/lib/ooh/business";
 import { OOH_SITES_KEY, type OohSite } from "@/lib/ooh/site";
 import { oohView, parseOohParams } from "@/lib/pages/ooh";
-import { OOH_SUBTITLE } from "@/lib/pages/ooh-texts";
+import { OOH_NAME, OOH_SUBTITLE } from "@/lib/pages/ooh-texts";
+import { oohHasReport } from "@/server/download/builders/ooh";
 import { pageSources } from "@/server/download/sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
@@ -28,9 +29,9 @@ import { OohBody } from "./ooh-body";
 // 2.3 OOH Media Performance: billboard sites on the division map, cost spread by day, and OOH spend from the FY report.
 // Every figure comes from oohView. The admin edits the sites here (upload, paste, add, edit, delete, photos).
 
-export const metadata: Metadata = { title: "OOH Media Performance" };
+export const metadata: Metadata = { title: OOH_NAME };
 type Search = Promise<Record<string, string | string[] | undefined>>;
-const TITLE = "2.3 OOH Media Performance";
+const TITLE = "2.3 " + OOH_NAME;
 const SUB = OOH_SUBTITLE;
 
 export default function Page({ searchParams }: { searchParams: Search }) {
@@ -82,7 +83,7 @@ async function Ooh({ searchParams }: { searchParams: Search }) {
   // first Add swaps the body but keeps the open dialog, so Add still turns into Edit for the new site.
   return (
     <>
-      <Header menu={sites ? <DownloadMenu page="ooh" sources={await pageSources(store, "ooh", {})} /> : undefined} />
+      <Header menu={oohHasReport(sites) ? <DownloadMenu page="ooh" sources={await pageSources(store, "ooh", {})} /> : undefined} />
       <OohAdminProvider data={edit ?? null}>
         {body}
         <OohAdminDialogs />

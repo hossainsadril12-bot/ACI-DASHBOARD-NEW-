@@ -94,3 +94,31 @@ test("Source Excel takes a key with a space, and refusals are plain 404s", async
   expect(unknown.status()).toBe(404);
   expect(await unknown.text()).toBe("Not found.");
 });
+
+// The menu on a phone, in light and in dark: it stays on screen, the page does not scroll sideways, and the group labels
+// (and the note under an edited source, when there is one) are readable against the menu's own background.
+for (const theme of ["light", "dark"] as const) {
+  test(`2.3 OOH Download menu at 375 px in ${theme}: on screen, no sideways scroll, readable`, async ({ page }) => {
+    test.skip(!hasClientFiles, "client files not present");
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.addInitScript((t) => localStorage.setItem("aci-theme", t), theme);
+    await page.goto(PAGE);
+    await ready(page);
+    await expect(page.locator("html")).toHaveClass(theme === "dark" ? /(^|\s)dark(\s|$)/ : /^((?!\bdark\b).)*$/);
+    const menu = await openMenu(page);
+    await expect(menu.getByText("This page as shown", { exact: true })).toBeVisible();
+    const box = (await menu.boundingBox())!;
+    expect(box.x, "left edge on screen").toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, "right edge on screen").toBeLessThanOrEqual(375);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no sideways page scroll").toBe(true);
+    const texts = (await readability(menu)).texts;
+    const wanted = ["Source Excel", "This page as shown"];
+    if (await menu.getByText("Last uploaded file.", { exact: false }).count()) wanted.push("Last uploaded file.");
+    for (const w of wanted) {
+      const hit = texts.filter((t) => t.text.startsWith(w));
+      expect(hit.length, `${w} is measured`).toBeGreaterThan(0);
+      for (const t of hit) expect(t.ratio, `${theme}: ${t.text}`).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const t of texts) expect(t.ratio, `${theme}: ${t.text}`).toBeGreaterThanOrEqual(4.5);
+  });
+}

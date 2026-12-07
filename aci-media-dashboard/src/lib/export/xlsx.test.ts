@@ -1,5 +1,6 @@
 import * as XLSX from "xlsx";
 import { describe, expect, it } from "vitest";
+import { reportCsv } from "./csv";
 import { reportXlsx } from "./xlsx";
 import type { Report } from "./report";
 
@@ -36,6 +37,13 @@ describe("reportXlsx", () => {
     expect(s.B2.t).toBe("n"); expect(s.B2.v).toBe(326094);
     expect(s.C2.v).toBe(0.25); expect(s.C2.z).toBe("0.0%");
     expect(s.D2.t).toBe("n"); expect(XLSX.SSF.format("yyyy-mm-dd", s.D2.v)).toBe("2026-07-01");
+  });
+  it("writes dec4 with four decimals in Excel and the raw number in CSV", () => {
+    const e: Report = { ...R, tables: [{ title: "T", columns: [{ heading: "Latitude", kind: "dec4" }], rows: [{ cells: [23.81234567] }] }] };
+    const w = XLSX.read(reportXlsx(e), { type: "array", cellNF: true });
+    expect(w.Sheets.T.A2.v).toBe(23.81234567);
+    expect(w.Sheets.T.A2.z).toBe("0.0000");
+    expect(reportCsv(e)).toContain("23.812346");
   });
   it("bolds the heading and total rows and freezes the heading row", () => {
     const sheet = xml("xl/worksheets/sheet2.xml");

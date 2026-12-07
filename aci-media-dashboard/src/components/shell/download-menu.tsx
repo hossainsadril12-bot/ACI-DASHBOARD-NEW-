@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentType, MouseEvent, ReactElement, ReactNode } from "react";
+import { useState, type ComponentType, type ReactElement, type ReactNode } from "react";
 import { Download } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -11,7 +11,8 @@ import { cn } from "@/lib/utils";
 
 // The page-header Download menu: the original uploaded Excel behind the page (Source Excel), and this page as shown
 // (Excel or CSV, with the filters it is showing). Items are real links, so a download is a plain request to the
-// server. The server render has no search string; the page links pick up the current one when they are clicked.
+// server. The server render and the first client render have no search string; it is read from the address when the menu opens and
+// put in the page links, so middle-click and copy link carry the filters too.
 
 const ITEM = "min-h-10";
 
@@ -25,10 +26,8 @@ export type MenuParts = {
 };
 const REAL: MenuParts = { Group: DropdownMenuGroup, Label: DropdownMenuLabel, Item: DropdownMenuItem as MenuParts["Item"], Separator: DropdownMenuSeparator };
 
-/** Brings the filters the page is showing along, read when the link is used. */
-const withCurrentSearch = (base: string) => (e: MouseEvent<HTMLAnchorElement>) => {
-  e.currentTarget.href = `${base}${window.location.search}`;
-};
+/** The search string the page links carry: read from the address when the menu opens, kept as it was when it closes. */
+export const searchOnOpen = (open: boolean, previous: string, read: () => string): string => (open ? read() : previous);
 
 export function DownloadMenuItems({ page, sources, search, parts = REAL }: { page: DownloadPageId; sources: SourceItem[]; search: string; parts?: MenuParts }) {
   const { Group, Label, Item, Separator } = parts;
@@ -61,7 +60,7 @@ export function DownloadMenuItems({ page, sources, search, parts = REAL }: { pag
         {formats.map((f) => {
           const base = `/api/download/${page}/${f.ext}`;
           return (
-            <Item key={f.ext} className={ITEM} render={<a href={`${base}${search}`} download onClick={withCurrentSearch(base)} />}>
+            <Item key={f.ext} className={ITEM} render={<a href={`${base}${search}`} download />}>
               {f.label}
             </Item>
           );
@@ -72,14 +71,16 @@ export function DownloadMenuItems({ page, sources, search, parts = REAL }: { pag
 }
 
 export function DownloadMenu({ page, sources }: { page: DownloadPageId; sources: SourceItem[] }) {
+  // Empty on the server and on the first client render (no hydration mismatch); read from the address on open.
+  const [search, setSearch] = useState("");
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={(open) => setSearch((prev) => searchOnOpen(open, prev, () => window.location.search))}>
       <DropdownMenuTrigger data-testid="download-menu" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
         <Download aria-hidden />
         Download
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-64 max-w-[calc(100vw-2rem)]">
-        <DownloadMenuItems page={page} sources={sources} search="" />
+        <DownloadMenuItems page={page} sources={sources} search={search} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

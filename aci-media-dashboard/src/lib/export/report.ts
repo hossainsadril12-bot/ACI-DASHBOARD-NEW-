@@ -1,4 +1,4 @@
-export type ColumnKind = "text" | "int" | "dec" | "pct" | "date";
+export type ColumnKind = "text" | "int" | "dec" | "dec4" | "pct" | "date";
 export type ReportColumn = { heading: string; kind: ColumnKind };
 /** Numbers are raw (BDT, BDT Mn, counts as the heading says); pct is a fraction (0.25 = 25%); date is "YYYY-MM-DD". */
 export type ReportValue = string | number | null;
