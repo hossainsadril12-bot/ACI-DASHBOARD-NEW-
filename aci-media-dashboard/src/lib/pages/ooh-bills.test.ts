@@ -171,20 +171,28 @@ describe("oohBills: rows", () => {
   });
   it("show dates as 1 Jan 2025, his text when a date could not be read, and blank when there is none", () => {
     const [r5, , , r2, r1] = ooh().rows;
-    expect(r1.start).toEqual({ text: "1 Aug 2026", unread: false });
-    expect(r1.end).toEqual({ text: "31 Aug 2026", unread: false });
-    expect(r1.submit).toEqual({ text: "5 Sep 2026", unread: false });
-    expect(r1.payReq).toEqual({ text: "", unread: false });
-    expect(r2.start).toEqual({ text: "Aug'25", unread: true });
-    expect(r5.submit).toEqual({ text: "1 Jul 2026", unread: false });
+    expect(r1.start).toMatchObject({ text: "1 Aug 2026", unread: false });
+    expect(r1.end).toMatchObject({ text: "31 Aug 2026", unread: false });
+    expect(r1.submit).toMatchObject({ text: "5 Sep 2026", unread: false });
+    expect(r1.payReq).toMatchObject({ text: "", unread: false });
+    expect(r2.start).toMatchObject({ text: "Aug'25", unread: true });
+    expect(r5.submit).toMatchObject({ text: "1 Jul 2026", unread: false });
+  });
+  it("carry the ISO date of a readable date for the download, and null for his text or a blank", () => {
+    const [r5, , , r2, r1] = ooh().rows;
+    expect(r1.start.iso).toBe("2026-08-01");
+    expect(r1.end.iso).toBe("2026-08-31");
+    expect(r5.submit.iso).toBe("2026-07-01");
+    expect(r1.payReq.iso).toBeNull();
+    expect(r2.start.iso).toBeNull();
   });
   it("show his text for a Submit or Payment Request date he could not read; a bill stored before that text was kept still shows blank", () => {
     const rows = [B({ sl: 1, sb: null, sbR: "Sometime", pr: null, prR: "Amborkhana, Sylhet" }), B({ sl: 2, pr: null })];
     const [old, kept] = ooh({ fy: "all" }, { data: { legend: LEGEND, rows } }).rows;
-    expect(kept.submit).toEqual({ text: "Sometime", unread: true });
-    expect(kept.payReq).toEqual({ text: "Amborkhana, Sylhet", unread: true });
+    expect(kept.submit).toMatchObject({ text: "Sometime", unread: true });
+    expect(kept.payReq).toMatchObject({ text: "Amborkhana, Sylhet", unread: true });
     expect("prR" in rows[1]).toBe(false); // positive control: B() leaves the new fields out, as an old stored version does
-    expect(old.payReq).toEqual({ text: "", unread: false });
+    expect(old.payReq).toMatchObject({ text: "", unread: false });
   });
   it("flag End before Start with the check tag", () => {
     const v = ooh();

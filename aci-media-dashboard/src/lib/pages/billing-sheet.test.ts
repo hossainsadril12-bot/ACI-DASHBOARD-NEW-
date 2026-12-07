@@ -46,6 +46,26 @@ const sheet = (p: Partial<SheetParams> = {}, more: { r?: Cell[][]; business?: { 
   billingSheet({ br: { h: HEADINGS, r: more.r ?? ROWS }, businessOf, brandOf, business: more.business ?? null, params: P(p) });
 const sl = (v: { rows: string[][] }) => v.rows.map((r) => r[RAW.SL]);
 
+describe("5.3 raw cells for the download", () => {
+  it("raw holds the shown lines' cells unformatted, in step with rows (business and brand as shown)", () => {
+    const v = sheet({ fy: 2026 });
+    expect(v.raw).toHaveLength(v.rows.length);
+    const r0 = v.raw[0];
+    expect(r0).toHaveLength(22);
+    expect(r0[RAW.PO_AMOUNT]).toBe(1150.25); // a number, not "1,150.25"
+    expect(v.rows[0][RAW.PO_AMOUNT]).toBe("1,150.25");
+    expect(r0[RAW.BIZ]).toBe("Toiletries");
+    expect(r0[RAW.BRAND]).toBe("Savlon Liquid Antiseptic");
+    expect(v.raw[2][RAW.UNBILLED]).toBe("-"); // his text in an amount column stays text
+    expect(v.raw[1][RAW.BILL_QTY]).toBe(0.3549);
+  });
+  it("raw follows the same page cut as rows", () => {
+    const many = Array.from({ length: 150 }, (_, i) => R({ SL: i + 1 }));
+    expect(sheet({}, { r: many }).raw).toHaveLength(100);
+    expect(sheet({ all: true }, { r: many }).raw).toHaveLength(150);
+  });
+});
+
 describe("parseSheetParams", () => {
   it("keeps fy, a trimmed search of up to 100 characters, unbilled=1 and all=1", () => {
     expect(parseSheetParams({ fy: "2026", q: "  Savlon ", unbilled: "1", all: "1" })).toEqual({ fy: 2026, q: "Savlon", unbilled: true, all: true });

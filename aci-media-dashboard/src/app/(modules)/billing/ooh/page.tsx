@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { isAdmin } from "@/auth/admin";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
 import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { BillboardData } from "@/lib/ingest/readers/billboard";
 import { oohBills, oohSubline, parseOohParams, type OohView } from "@/lib/pages/ooh-bills";
+import { oohBillsHasReport } from "@/server/download/builders/ooh-bills";
+import { pageSources } from "@/server/download/sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData } from "@/store/datasets";
@@ -33,7 +36,7 @@ export default function Page({ searchParams }: { searchParams: Search }) {
   );
 }
 
-function Header({ view, asOf }: { view?: OohView; asOf?: Date }) {
+function Header({ view, asOf, menu }: { view?: OohView; asOf?: Date; menu?: ReactNode }) {
   return (
     <PageHeader title={TITLE} subtitle={oohSubline(asOf ?? null)}>
       <Suspense fallback={null}>
@@ -43,6 +46,7 @@ function Header({ view, asOf }: { view?: OohView; asOf?: Date }) {
         <BillingControls path="/billing/ooh" fy={view.fy} fyOptions={view.fyOptions} fyLabel="Financial year (by submit date)"
           keep={[["q", view.q], ["status", view.status === "all" ? "" : view.status]]} />
       )}
+      {menu}
     </PageHeader>
   );
 }
@@ -68,7 +72,7 @@ async function Ooh({ searchParams }: { searchParams: Search }) {
   });
   return (
     <>
-      <Header view={view} asOf={active.createdAt} />
+      <Header menu={oohBillsHasReport(active) ? <DownloadMenu page="billing-ooh" sources={await pageSources(store, "billing-ooh", {})} /> : undefined} view={view} asOf={active.createdAt} />
       <OohBody view={view} />
     </>
   );

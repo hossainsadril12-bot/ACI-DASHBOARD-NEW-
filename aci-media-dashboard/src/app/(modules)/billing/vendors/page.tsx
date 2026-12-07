@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { isAdmin } from "@/auth/admin";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
 import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { BillingData } from "@/lib/ingest/readers/billing";
 import { parseBillingParams, vendorStatement, type VendorView } from "@/lib/pages/billing";
+import { billingHasReport, VENDOR_SUBLINE } from "@/server/download/builders/billing";
+import { pageSources } from "@/server/download/sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData } from "@/store/datasets";
@@ -22,7 +25,7 @@ export const metadata: Metadata = { title: "Vendor Statement" };
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
 const TITLE = "5.2 Vendor Statement";
-const SUBLINE = "Statement of POs and bills for one vendor · BDT";
+const SUBLINE = VENDOR_SUBLINE;
 
 // The FY and Vendor pickers list what is in the data, so the whole header streams with the body.
 export default function Page({ searchParams }: { searchParams: Search }) {
@@ -33,7 +36,7 @@ export default function Page({ searchParams }: { searchParams: Search }) {
   );
 }
 
-function Header({ view }: { view?: VendorView }) {
+function Header({ view, menu }: { view?: VendorView; menu?: ReactNode }) {
   return (
     <PageHeader title={TITLE} subtitle={SUBLINE}>
       <Suspense fallback={null}>
@@ -42,6 +45,7 @@ function Header({ view }: { view?: VendorView }) {
       {view && (
         <BillingControls path="/billing/vendors" fy={view.fy} fyOptions={view.fyOptions} vendors={view.vendors.map((v) => v.name)} vendor={view.vendor} />
       )}
+      {menu}
     </PageHeader>
   );
 }
@@ -67,7 +71,7 @@ async function Vendors({ searchParams }: { searchParams: Search }) {
   });
   return (
     <>
-      <Header view={view} />
+      <Header menu={billingHasReport(active) ? <DownloadMenu page="billing-vendors" sources={await pageSources(store, "billing-vendors", {})} /> : undefined} view={view} />
       <VendorBody view={view} />
     </>
   );

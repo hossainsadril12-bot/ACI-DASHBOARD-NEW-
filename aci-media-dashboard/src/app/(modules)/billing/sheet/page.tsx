@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { isAdmin } from "@/auth/admin";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
 import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { BillingData } from "@/lib/ingest/readers/billing";
 import { billingSheet, parseSheetParams, type SheetView } from "@/lib/pages/billing";
+import { sheetHasReport, SHEET_SUBLINE } from "@/server/download/builders/billing";
+import { pageSources } from "@/server/download/sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData } from "@/store/datasets";
@@ -22,7 +25,7 @@ export const metadata: Metadata = { title: "Media Billing Data Sheet" };
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
 const TITLE = "5.3 Media Billing Data Sheet";
-const SUBLINE = "Every line and every column of the Dashboard Media Final sheet · BDT";
+const SUBLINE = SHEET_SUBLINE;
 
 // The FY picker lists the FYs in the data, so the whole header streams with the body.
 export default function Page({ searchParams }: { searchParams: Search }) {
@@ -33,7 +36,7 @@ export default function Page({ searchParams }: { searchParams: Search }) {
   );
 }
 
-function Header({ view }: { view?: SheetView }) {
+function Header({ view, menu }: { view?: SheetView; menu?: ReactNode }) {
   return (
     <PageHeader title={TITLE} subtitle={SUBLINE}>
       <Suspense fallback={null}>
@@ -42,6 +45,7 @@ function Header({ view }: { view?: SheetView }) {
       {view && (
         <BillingControls path="/billing/sheet" fy={view.fy} fyOptions={view.fyOptions} keep={[["q", view.q], ["unbilled", view.unbilled ? "1" : ""]]} />
       )}
+      {menu}
     </PageHeader>
   );
 }
@@ -67,7 +71,7 @@ async function Sheet({ searchParams }: { searchParams: Search }) {
   });
   return (
     <>
-      <Header view={view} />
+      <Header menu={sheetHasReport(active) ? <DownloadMenu page="billing-sheet" sources={await pageSources(store, "billing-sheet", {})} /> : undefined} view={view} />
       <SheetBody view={view} />
     </>
   );

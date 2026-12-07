@@ -5,6 +5,8 @@ import { clientFile, hasClientFiles } from "../src/lib/ingest/test-workbooks";
 import { seedDigitalIfMissing } from "./digital-seed";
 import { OOH_MASTER, seedOohSites } from "./ooh-seed";
 import { ready, readability, sitesRows, withE2eStore } from "./ooh-helpers";
+import { readBilling } from "../src/lib/ingest/readers/billing";
+import { readBillboard } from "../src/lib/ingest/readers/billboard";
 import { readCalendar } from "../src/lib/ingest/readers/calendar";
 import { readChannel } from "../src/lib/ingest/readers/channel";
 import { openWorkbook } from "../src/lib/ingest/workbook";
@@ -98,9 +100,12 @@ test("1 Home Download menu: Excel carries the page's OOH snapshot and the menu l
   const wb = XLSX.read(x.bytes);
   expect(wb.SheetNames[0]).toBe("Summary");
   expect(wb.SheetNames).toContain("OOH snapshot");
-  const first = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets["OOH snapshot"])[0];
-  expect(first.Figure).toBe("Sites");
-  expect(first.Count).toBe(sites);
+  // Each Home snapshot table starts with a context row ("Shows" and the card's title and sub), then the figures.
+  const snapshot = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets["OOH snapshot"]);
+  expect(snapshot[0].Figure).toBe("Shows");
+  expect(typeof snapshot[0].Count).toBe("string");
+  expect(snapshot[1].Figure).toBe("Sites");
+  expect(snapshot[1].Count).toBe(sites);
   const c = await download(page, "CSV (.csv)");
   expect([...c.bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
 });
@@ -135,10 +140,13 @@ test("2.2 Digital Download menu: the Meta sheet has every row the page shows wit
 // His Channel Cost and Activity Calendar files, published straight into the e2e temp store when an earlier spec has not.
 const CHANNEL_FILE = "Channel_Cost_26-27_Nov26_Updated_V5_11.11.26.xlsx";
 const CALENDAR_FILE = "All_Activity_Calender_FY_26-27.xlsx";
-async function seedPublished(datasetKey: "channel" | "calendar", file: string) {
+const BILLING_FILE = "Dashboard_Media_Final_Fixed_26th_October_2026.xlsx";
+const BILLBOARD_FILE = "Billboard_Billing_Status_Updated_10th_Nov26.xlsx";
+async function seedPublished(datasetKey: "channel" | "calendar" | "billing" | "billboard", file: string) {
   await withE2eStore(async (store) => {
     const bytes = clientFile(file);
-    const read = (datasetKey === "channel" ? readChannel : readCalendar)(openWorkbook(new Uint8Array(bytes)));
+    const book = openWorkbook(new Uint8Array(bytes), datasetKey === "billboard" ? { styles: true } : undefined);
+    const read = { channel: readChannel, calendar: readCalendar, billing: readBilling, billboard: readBillboard }[datasetKey](book);
     // An earlier spec may have left a small test file in its place: only his own file (same label) is left alone.
     const have = await listActiveVersions(store);
     if (have.some((v) => v.datasetKey === datasetKey && v.label === read.label)) return;
@@ -199,6 +207,79 @@ test("3.1 Calendar Download menu: the Oct'26 sheet's Grand Total is 39.327 BDT M
   expect(grand.Business).toBe("Grand Total");
   expect(grand["Total (BDT Mn)"] as number).toBeCloseTo(39.327, 3);
   expect(XLSX.utils.sheet_to_csv(wb.Sheets.Summary)).toContain("Sheet: Oct'26");
+});
+
+// 5.3 Billing sheet: the page cuts at 100 lines; the download has every matched line (plus the totals row), all 22 headings,
+// and every amount is a number in Excel.
+test("5.3 Media Billing Data Sheet Download menu: every matched line, all 22 headings, money cells are numbers", async ({ page }) => {
+  test.skip(!hasClientFiles, "client files not present");
+  test.setTimeout(180_000);
+  await seedPublished("billing", BILLING_FILE);
+  await page.goto("/billing/sheet?fy=all");
+  const table = page.getByTestId("bs-table");
+  await expect(table).toBeVisible();
+  const caption = (await table.innerText()).match(/(\d+) of (\d+) lines shown/)!;
+  const matched = Number(caption[2]);
+  expect(Number(caption[1])).toBe(100); // positive control: the page cuts here
+  expect(matched).toBeGreaterThan(100);
+  const headings = (await table.locator("thead th").allInnerTexts()).map((h) => h.trim());
+  expect(headings).toHaveLength(22);
+  const menu = await openMenu(page);
+  await expect(menu.getByRole("menuitem", { name: BILLING_FILE })).toBeVisible();
+  await page.keyboard.press("Escape");
+  const x = await download(page, "Excel (.xlsx)");
+  expect(x.name).toMatch(/^MediaMind_Media-Billing-Data-Sheet_All_\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const wb = XLSX.read(x.bytes);
+  expect(wb.SheetNames[0]).toBe("Summary");
+  const grid = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets["Master sheet"], { header: 1 });
+  expect(grid.length).toBe(1 + matched + 1); // heading, every line, the totals row
+  expect((grid[0] as string[]).map((h) => h.replace(/ \(BDT\)$/, ""))).toEqual(headings);
+  const money = (grid[0] as string[]).map((h, i) => (h.endsWith(" (BDT)") ? i : -1)).filter((i) => i >= 0);
+  expect(money).toHaveLength(9);
+  let numbers = 0;
+  for (const row of grid.slice(1, -1) as unknown[][]) for (const i of money) {
+    if (typeof row[i] === "number") numbers++;
+    else expect(String(row[i] ?? ""), "a money cell is a number, his text, or empty").not.toMatch(/^[\d,.]+$/);
+  }
+  expect(numbers).toBeGreaterThan(3000);
+  expect(XLSX.utils.sheet_to_csv(wb.Sheets.Summary)).toContain("All years");
+});
+
+// 5.4 OOH bills: the page cuts at 60 bills; the download has every bill the filters match (plus the total row), follows the
+// status chip, and writes readable dates as dates.
+test("5.4 OOH Media Bill Details Download menu: every bill, follows the status filter, dates are dates", async ({ page }) => {
+  test.skip(!hasClientFiles, "client files not present");
+  test.setTimeout(180_000);
+  await seedPublished("billboard", BILLBOARD_FILE);
+  const matchedOf = async (url: string) => {
+    await page.goto(url);
+    const table = page.getByTestId("ob-table");
+    await expect(table).toBeVisible();
+    const m = (await table.innerText()).match(/(\d+) of (\d+) bills/)!;
+    return { shown: Number(m[1]), matched: Number(m[2]) };
+  };
+  const all = await matchedOf("/billing/ooh?fy=all");
+  expect(all.shown).toBe(60); // positive control: the page cuts here
+  expect(all.matched).toBeGreaterThan(60);
+  const menu = await openMenu(page);
+  await expect(menu.getByRole("menuitem", { name: BILLBOARD_FILE })).toBeVisible();
+  await page.keyboard.press("Escape");
+  const x = await download(page, "Excel (.xlsx)");
+  expect(x.name).toMatch(/^MediaMind_OOH-Media-Bill-Details_All_\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const wb = XLSX.read(x.bytes, { cellDates: true });
+  expect(wb.SheetNames[0]).toBe("Summary");
+  expect(wb.SheetNames).toEqual(expect.arrayContaining(["By status", "By vendor", "Bills"]));
+  const bills = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets.Bills);
+  expect(bills.length).toBe(all.matched + 1);
+  expect(bills.slice(0, -1).some((b) => b["Start Date"] instanceof Date)).toBe(true);
+  expect(bills.slice(0, -1).every((b) => typeof b["Bill Amount (BDT)"] === "number")).toBe(true);
+  expect(XLSX.utils.sheet_to_csv(wb.Sheets.Summary)).toContain("Status: All");
+  const open = await matchedOf("/billing/ooh?fy=all&status=open");
+  expect(open.matched).toBeLessThan(all.matched);
+  const y = await download(page, "Excel (.xlsx)");
+  const wb2 = XLSX.read(y.bytes);
+  expect(XLSX.utils.sheet_to_json(wb2.Sheets.Bills).length).toBe(open.matched + 1);
+  expect(XLSX.utils.sheet_to_csv(wb2.Sheets.Summary)).toContain("Status: Not yet paid");
 });
 
 test("Source Excel takes a key with a space, and refusals are plain 404s", async ({ request }) => {
