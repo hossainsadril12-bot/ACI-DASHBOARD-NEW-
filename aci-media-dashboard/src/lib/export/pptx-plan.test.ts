@@ -78,6 +78,18 @@ describe("planPptx", () => {
     expect(s.note).toBe("2 of 3 columns. All columns in the Excel download.");
   });
 
+  it("left-aligns a serial column and shows it without a comma", () => {
+    const t: ReportTable = {
+      title: "Sheet",
+      columns: [{ heading: "SL", kind: "serial" }, { heading: "Lines", kind: "int" }],
+      rows: [{ cells: [2718, 2718] }],
+    };
+    const s = planPptx(report({ tables: [t] }), m).slides[1];
+    if (s.kind !== "table") throw new Error("table slide");
+    expect(s.columns.map((c) => [c.heading, c.align])).toEqual([["SL", "left"], ["Lines", "right"]]);
+    expect(s.rows[0].cells).toEqual(["2718", "2,718"]);
+  });
+
   it("fills the content width and steps the size down for a wide table, never under 8", () => {
     const narrow = planPptx(report({ tables: [table(3)] }), m).slides[1];
     if (narrow.kind !== "table") throw new Error("table slide");

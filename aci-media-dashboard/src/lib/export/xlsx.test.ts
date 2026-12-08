@@ -45,6 +45,18 @@ describe("reportXlsx", () => {
     expect(w.Sheets.T.A2.z).toBe("0.0000");
     expect(reportCsv(e)).toContain("23.812346");
   });
+  it("writes a serial as a number with no thousands comma in Excel and CSV", () => {
+    const e: Report = {
+      ...R,
+      tables: [{ title: "T", columns: [{ heading: "SL", kind: "serial" }], rows: [{ cells: [2718] }, { cells: [2719], total: true }] }],
+    };
+    const w = XLSX.read(reportXlsx(e), { type: "array", cellNF: true });
+    expect(w.Sheets.T.A2.v).toBe(2718);
+    expect(w.Sheets.T.A2.t).toBe("n");
+    expect(w.Sheets.T.A2.z).toBe("0");
+    expect(w.Sheets.T.A3.z).toBe("0");
+    expect(reportCsv(e)).toContain("\r\n2718\r\n");
+  });
   it("bolds the heading and total rows and freezes the heading row", () => {
     const sheet = xml("xl/worksheets/sheet2.xml");
     expect(sheet).toContain('<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>');
