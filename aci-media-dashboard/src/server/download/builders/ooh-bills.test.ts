@@ -108,7 +108,7 @@ describe.skipIf(!hasClientFiles)("oohBillsReport on his Billboard Billing Status
     const t = bills(r);
     expect(t.columns.map((c) => c.heading)).toEqual(OOH_HEADINGS.map((h, i) => ([4, 5, 6].includes(i) ? `${h} (BDT)` : h)));
     expect(t.columns.map((c) => c.kind)).toEqual([
-      "int", "text", "text", "text", "dec", "dec", "dec", "date", "date", "text", "text", "date", "date", "text", "text", "text", "text", "text",
+      "serial", "text", "text", "text", "dec", "dec", "dec", "date", "date", "text", "text", "date", "date", "text", "text", "text", "text", "text",
     ]);
     expect(v.matched).toBeGreaterThan(OOH_ROWS);
     expect(t.rows).toHaveLength(v.matched + 1);

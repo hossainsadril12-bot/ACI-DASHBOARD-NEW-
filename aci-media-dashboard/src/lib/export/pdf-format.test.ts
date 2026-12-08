@@ -15,6 +15,13 @@ describe("pdfCell", () => {
     expect(pdfCell("Savlon", "text")).toBe("Savlon");
     expect(pdfCell(12, "text")).toBe("12");
   });
+  it("shows a serial number with no comma, and keeps the comma for int", () => {
+    expect(pdfCell(2718, "serial")).toBe("2718");
+    expect(pdfCell(1200000.6, "serial")).toBe("1200001");
+    expect(pdfCell(2718, "int")).toBe("2,718");
+    expect(pdfCell(null, "serial")).toBe("");
+    expect(pdfCell("A-12", "serial")).toBe("A-12");
+  });
   it("leaves empty and broken values empty, and shows a string in a number column as it is", () => {
     expect(pdfCell(null, "dec")).toBe("");
     expect(pdfCell(Number.NaN, "int")).toBe("");

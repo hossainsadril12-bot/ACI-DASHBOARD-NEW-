@@ -241,7 +241,7 @@ describe.skipIf(!hasClientFiles)("billing reports on his Dashboard Media Final f
     t.columns.forEach((c, i) => {
       const money = SHEET_NUMBER_COLUMNS.includes(i);
       expect(c.heading).toBe(money ? `${data.br.h[i]} (BDT)` : data.br.h[i]);
-      expect(c.kind).toBe(money ? "dec" : i === 0 ? "int" : i === 18 ? "pct" : "text");
+      expect(c.kind).toBe(money ? "dec" : i === 0 ? "serial" : i === 18 ? "pct" : "text");
     });
     // Cell by cell: the formatted text of the page's cell equals the report's value formatted the same way.
     const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });

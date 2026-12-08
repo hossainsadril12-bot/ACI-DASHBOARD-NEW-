@@ -89,6 +89,13 @@ describe("planPdf", () => {
     expect(of(p, "tableRows")[0].align).toEqual(["right"]);
     expect(of(p, "note")[0].text).toBe("Showing 1 of 2 columns. The Excel download has them all.");
   });
+  it("left-aligns a serial column and shows it without a comma", () => {
+    const t = { title: "Sheet", columns: [{ heading: "SL", kind: "serial" as const }], rows: [{ cells: [2718] }] };
+    const p = planPdf(rep({ tables: [t] }), m);
+    expect(of(p, "tableRows")[0].align).toEqual(["left"]);
+    expect(JSON.stringify(of(p, "tableRows")[0])).toContain('"2718"');
+    expect(JSON.stringify(of(p, "tableRows")[0])).not.toContain("2,718");
+  });
   it("formats cells with pdfCell", () => {
     const p = planPdf(rep({ tables: [tbl([{ cells: ["A", 1234.5] }])] }), m);
     expect(of(p, "tableRows")[0].rows[0].cells).toEqual([["A"], ["1,234.50"]]);

@@ -9,8 +9,8 @@ const REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationsh
 const PKG_REL = "http://schemas.openxmlformats.org/package/2006/relationships";
 const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 
-// cellXfs index: 0 normal; 1 bold text; 2 int; 3 bold int; 4 dec; 5 bold dec; 6 pct; 7 bold pct; 8 date; 9 bold date; 10 dec4; 11 bold dec4
-const STYLE_OF: Record<ColumnKind, number> = { text: 0, int: 2, dec: 4, pct: 6, date: 8, dec4: 10 };
+// cellXfs index: 0 normal; 1 bold text; 2 int; 3 bold int; 4 dec; 5 bold dec; 6 pct; 7 bold pct; 8 date; 9 bold date; 10 dec4; 11 bold dec4; 12 serial; 13 bold serial
+const STYLE_OF: Record<ColumnKind, number> = { text: 0, int: 2, dec: 4, pct: 6, date: 8, dec4: 10, serial: 12 };
 
 const STYLES =
   HEAD +
@@ -20,8 +20,8 @@ const STYLES =
   '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
   '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-  '<cellXfs count="12">' +
-  [0, 0, 3, 3, 164, 164, 165, 165, 166, 166, 167, 167]
+  '<cellXfs count="14">' +
+  [0, 0, 3, 3, 164, 164, 165, 165, 166, 166, 167, 167, 1, 1]
     .map((f, i) => `<xf numFmtId="${f}" fontId="${i % 2}" fillId="0" borderId="0" xfId="0"${f ? ' applyNumberFormat="1"' : ""}${i % 2 ? ' applyFont="1"' : ""}/>`)
     .join("") +
   "</cellXfs>" +

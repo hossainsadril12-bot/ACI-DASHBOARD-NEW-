@@ -37,7 +37,7 @@ export type PptxSlide =
 export type PptxPlan = { slides: PptxSlide[]; footerLeft: string };
 
 const NUMERIC: ReadonlySet<ColumnKind> = new Set(["int", "dec", "dec4", "pct"]);
-const FORMAT: Record<ColumnKind, string> = { int: "#,##0", dec: "#,##0.00", dec4: "0.0000", pct: "0%", text: "General", date: "General" };
+const FORMAT: Record<ColumnKind, string> = { int: "#,##0", dec: "#,##0.00", dec4: "0.0000", pct: "0%", text: "General", date: "General", serial: "0" };
 const x = xmlSafe;
 const commas = (n: number) => n.toLocaleString("en-US");
 const CONTENT = SLIDE.width - 2 * SLIDE.margin;

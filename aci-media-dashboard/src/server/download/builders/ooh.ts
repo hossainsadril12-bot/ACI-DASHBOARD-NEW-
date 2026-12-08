@@ -72,7 +72,7 @@ function sitesTable(view: OohView, byId: Map<string, OohSite>): ReportTable {
     title: "All billboard sites",
     main: ["SL", "Location", "Division", "Brand", "Vendor", "Status", "Start", "End", "Contract cost (BDT)", `FY ${view.fyShort} (BDT)`],
     columns: [
-      col("SL", "int"), col("Location"), col("City"), col("Division"), col("Brand"), col("Size / format"), col("Vendor"), col("Business"), col("Status"),
+      col("SL", "serial"), col("Location"), col("City"), col("Division"), col("Brand"), col("Size / format"), col("Vendor"), col("Business"), col("Status"),
       col("Start", "date"), col("End", "date"), col("Contract cost (BDT)", "int"), col("Per month (BDT)", "int"), col(`FY ${view.fyShort} (BDT)`, "int"),
       col("Latitude", "dec4"), col("Longitude", "dec4"),
     ],
