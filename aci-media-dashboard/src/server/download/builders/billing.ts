@@ -158,7 +158,7 @@ const SHEET_MAIN = [
 
 function sheetTable(v: SheetView): ReportTable {
   const columns = v.columns.map((c, i): ReportColumn =>
-    AMOUNT.has(i) ? col(`${c.heading} (BDT)`, "dec") : i === RAW.SL ? col(c.heading, "int") : i === RAW.BILL_QTY ? col(c.heading, "pct") : col(c.heading));
+    AMOUNT.has(i) ? col(`${c.heading} (BDT)`, "dec") : i === RAW.SL ? col(c.heading, "serial") : i === RAW.BILL_QTY ? col(c.heading, "pct") : col(c.heading));
   // His cell as it is: an amount stays a number (his text in an amount column, such as "-", stays text), Bill qty is a
   // fraction, every other column is his text.
   const rows: ReportRow[] = v.raw.map((r) => ({

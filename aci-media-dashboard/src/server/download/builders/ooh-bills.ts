@@ -34,7 +34,7 @@ const BILLS_MAIN = ["SL", "Name of the Media/ Vendor", "Business", "Brand", "Loc
 function billsTable(v: OohView): ReportTable {
   // SL, then the three BDT columns (PO Amount, Bill Amount, Bill Difference) carry the unit in the heading.
   const money = new Set([4, 5, 6]);
-  const kinds: ReportColumn["kind"][] = ["int", "text", "text", "text", "dec", "dec", "dec", "date", "date", "text", "text", "date", "date", "text", "text", "text", "text", "text"];
+  const kinds: ReportColumn["kind"][] = ["serial", "text", "text", "text", "dec", "dec", "dec", "date", "date", "text", "text", "date", "date", "text", "text", "text", "text", "text"];
   const columns = OOH_HEADINGS.map((h, i) => col(money.has(i) ? `${h} (BDT)` : h, kinds[i]));
   const rows: ReportRow[] = v.rows.map((r) => ({
     cells: [

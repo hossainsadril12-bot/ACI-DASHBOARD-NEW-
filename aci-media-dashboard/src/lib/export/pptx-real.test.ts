@@ -96,6 +96,13 @@ describe.skipIf(!hasClientFiles)("PowerPoint on his real files, all 14 pages", (
         for (const ser of s.series) expect(ser.values.length, `${id} ${s.title} ${ser.name}`).toBe(s.labels.length);
       }
     }
+    if (id === "billing-sheet" || id === "billing-ooh") {
+      const sl = plan.slides.flatMap((s) => (s.kind === "table" ? [s] : [])).filter((s) => s.columns.some((c) => c.heading === "SL"));
+      expect(sl.length, `${id} has a table with an SL column`).toBeGreaterThan(0);
+      const rows = sl.flatMap((s) => s.rows.filter((r) => !r.total).map((r) => r.cells[s.columns.findIndex((c) => c.heading === "SL")]));
+      expect(rows.length, `${id} SL rows`).toBeGreaterThan(0);
+      for (const cell of rows) expect(cell, `${id} SL cell`).toMatch(/^\d+$/);
+    }
     const t0 = performance.now();
     const buf = await reportPptx(report!);
     const ms = Math.round(performance.now() - t0);
