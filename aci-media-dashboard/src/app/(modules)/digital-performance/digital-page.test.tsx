@@ -145,7 +145,7 @@ describe("DigitalPage: ad table", () => {
       ["/digital-performance?brand=Savlon%20Soap&tab=TikTok#dg-ads", "TikTok (1)"],
     ]);
     expect(nav).toMatch(/aria-current="page"[^>]*>TikTok \(1\)/);
-    expect(html).toMatch(/<div class="[^"]*\[&amp;_a\]:h-10[^"]*"><nav aria-label="Ads table"/);
+    expect(html).toMatch(/<div class="[^"]*overflow-x-auto"><nav aria-label="Ads table"/);
     expect(byTestId(html, "dg-table")).toMatch(/data-platform="TikTok"/);
     // one platform chosen: no tabs, that platform's table
     const meta = render(view({ platform: "YouTube" }));

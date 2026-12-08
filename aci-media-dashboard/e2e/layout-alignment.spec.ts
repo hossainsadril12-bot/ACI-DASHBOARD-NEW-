@@ -18,22 +18,23 @@ const PAGES: Floors[] = [
   { path: "/digital-performance", controls: 1, grids: 0, labels: 0, phoneGrids: 0 },
   { path: "/ooh", controls: 2, grids: 1, labels: 0, phoneGrids: 1 },
   { path: "/influencer", controls: 1, grids: 0, labels: 0, phoneGrids: 0 },
-  { path: "/calendar", controls: 4, grids: 1, labels: 0, phoneGrids: 1 },
+  { path: "/calendar", controls: 3, grids: 1, labels: 0, phoneGrids: 1 },
   { path: "/fy-spend", controls: 1, grids: 0, labels: 0, phoneGrids: 0 },
   // The channel pages need his Channel Cost file, which beforeAll publishes when the store has none.
-  { path: "/channel/electronic", controls: 3, grids: 1, labels: 0, phoneGrids: 1 },
-  { path: "/channel/digital", controls: 3, grids: 1, labels: 0, phoneGrids: 1 },
-  { path: "/channel/press-radio", controls: 3, grids: 1, labels: 0, phoneGrids: 1 },
+  { path: "/channel/electronic", controls: 2, grids: 1, labels: 0, phoneGrids: 1 },
+  { path: "/channel/digital", controls: 2, grids: 1, labels: 0, phoneGrids: 1 },
+  { path: "/channel/press-radio", controls: 2, grids: 1, labels: 0, phoneGrids: 1 },
   { path: "/billing/overview", controls: 4, grids: 1, labels: 1, phoneGrids: 1 },
   { path: "/billing/vendors", controls: 5, grids: 1, labels: 2, phoneGrids: 1 },
   { path: "/billing/sheet", controls: 4, grids: 0, labels: 1, phoneGrids: 0 },
   { path: "/billing/ooh", controls: 1, grids: 0, labels: 0, phoneGrids: 0 },
-  { path: "/data-entry", controls: 3, grids: 1, labels: 0, phoneGrids: 0 },
+  { path: "/data-entry", controls: 1, grids: 1, labels: 0, phoneGrids: 0 },
   { path: "/businesses", controls: 1, grids: 0, labels: 0, phoneGrids: 0 },
 ];
 
 const CHANNEL_FILE = "Channel_Cost_26-27_Nov26_Updated_V5_11.11.26.xlsx";
 
+// A segmented control counts once (its track), so floors are per control, not per item.
 // The channel pages show their header controls only with data, so his Channel Cost file is published through the
 // Channel card when the e2e temp store has none. Without the client files the guard cannot reach its floors, so it fails.
 test.beforeAll(async ({ browser }, testInfo) => {
@@ -58,8 +59,11 @@ async function headerControls(page: Page) {
     rows.flatMap((row) =>
       [...row.querySelectorAll<HTMLElement>("button, select, input:not([type=hidden]), a")]
         .filter((el) => el.offsetParent !== null && !el.closest("[role=menu]"))
-        // A segmented group's items are measured, not the group; a control inside another measured control is skipped.
+        // A control inside another measured control is skipped.
         .filter((el) => !el.parentElement?.closest("button, a"))
+        // A segmented control is 40px as a whole (3px padded track, 32px items), so its track is measured.
+        .map((el) => (el.parentElement?.matches("nav, [role=group]") ? el.parentElement : el))
+        .filter((el, i, all) => all.indexOf(el) === i)
         .map((el) => {
           const r = el.getBoundingClientRect();
           return { name: (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 30), top: r.top, bottom: r.bottom, height: r.height };

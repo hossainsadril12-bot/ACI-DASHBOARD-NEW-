@@ -16,7 +16,7 @@ import { BarsChart, MonthlyChart } from "../digital-performance/digital-charts";
 export function PlatformLinks({ platform }: { platform: PlatformChoice }) {
   return (
     // 40px touch targets; the links scroll on their own on a phone.
-    <div className="max-w-full overflow-x-auto [&_a]:h-10">
+    <div className="max-w-full overflow-x-auto">
       <SegmentedLinks
         label="Platform"
         value={platform}

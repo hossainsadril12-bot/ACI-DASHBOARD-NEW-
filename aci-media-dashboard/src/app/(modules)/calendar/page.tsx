@@ -48,7 +48,7 @@ function Header({ params, menu }: { params?: CalendarParams; menu?: ReactNode })
       </Suspense>
       {params && (
         // 40px touch targets, and the buttons scroll on their own on a phone, as the Business filter does.
-        <div className="max-w-full overflow-x-auto [&_a]:h-10">
+        <div className="max-w-full overflow-x-auto">
           <SegmentedLinks
             label="Calendar view"
             value={params.view}

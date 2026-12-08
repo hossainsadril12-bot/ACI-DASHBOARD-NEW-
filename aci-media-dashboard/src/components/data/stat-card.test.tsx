@@ -60,6 +60,13 @@ describe("StatCard", () => {
   });
 });
 
+describe("StatCard edge", () => {
+  it("has a green top edge only for the accent tone", () => {
+    expect(renderToStaticMarkup(<StatCard label="A" value="1" tone="accent" />)).toContain("shadow-[inset_0_3px_0_#00A55D]");
+    expect(renderToStaticMarkup(<StatCard label="A" value="1" />)).not.toContain("inset_0_3px_0");
+  });
+});
+
 describe("card grid", () => {
   it("is 12px on a phone and 24px from md, the same as the gap between sections", () => {
     expect(CARD_GRID).toBe("gap-3 md:gap-6");

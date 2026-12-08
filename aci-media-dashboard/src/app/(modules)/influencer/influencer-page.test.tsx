@@ -34,7 +34,7 @@ const block = (html: string, id: string) => {
 describe("PlatformLinks", () => {
   it("is a segmented control of 40px links with platform=", () => {
     const html = renderToStaticMarkup(<PlatformLinks platform="YouTube" />);
-    expect(html).toMatch(/^<div class="[^"]*\[&amp;_a\]:h-10[^"]*"><nav aria-label="Platform"/);
+    expect(html).toMatch(/^<div class="[^"]*overflow-x-auto"><nav aria-label="Platform"/);
     expect([...html.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]])).toEqual([
       ["/influencer", "All platforms"], ["/influencer?platform=Meta", "Meta"], ["/influencer?platform=YouTube", "YouTube"], ["/influencer?platform=TikTok", "TikTok"],
     ]);
