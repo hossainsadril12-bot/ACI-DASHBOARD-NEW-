@@ -33,7 +33,7 @@ beforeEach(async () => { h.store = await createTestStore(); h.cookie = undefined
 
 describe("GET /api/download/:page/:format", () => {
   it("404s for an unknown page or format, with a plain message", async () => {
-    for (const [p, f] of [["nope", "xlsx"], ["ooh", "docx"], ["OOH", "xlsx"], ["ooh/../x", "csv"], ["__proto__", "csv"], ["ooh", "XLSX"], ["ooh", "PDF"]]) {
+    for (const [p, f] of [["nope", "xlsx"], ["ooh", "docx"], ["OOH", "xlsx"], ["ooh/../x", "csv"], ["__proto__", "csv"], ["ooh", "XLSX"], ["ooh", "PDF"], ["ooh", "PPTX"], ["ooh", "ppt"]]) {
       const res = await call(p, f);
       expect(res.status, `${p}/${f}`).toBe(404);
       expect(await res.text()).toBe("Not found.");
@@ -83,6 +83,15 @@ describe("GET /api/download/:page/:format", () => {
       expect(res.headers.get("cache-control")).toBe("no-store");
       expect(res.headers.get("x-content-type-options")).toBe("nosniff");
       expect(Buffer.from(await res.arrayBuffer()).subarray(0, 5).toString("latin1")).toBe("%PDF-");
+    });
+    it("gives a pptx with the PowerPoint headers and the .pptx file name", async () => {
+      const res = await call("ooh", "pptx");
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toBe("application/vnd.openxmlformats-officedocument.presentationml.presentation");
+      expect(res.headers.get("content-disposition")).toMatch(/attachment; filename="MediaMind_OOH-Media-Performance_All_\d{4}-\d{2}-\d{2}\.pptx"/);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(Buffer.from(await res.arrayBuffer()).subarray(0, 2).toString("latin1")).toBe("PK");
     });
     it("takes the filters from the query string", async () => {
       const a = await (await call("ooh", "csv", "?fy=2027")).text();

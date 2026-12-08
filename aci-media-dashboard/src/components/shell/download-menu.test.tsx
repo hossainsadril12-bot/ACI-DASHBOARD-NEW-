@@ -27,7 +27,7 @@ describe("DownloadMenuItems", () => {
     expect(out).toContain('href="/api/download/source/fy"');
     expect(out).toContain("break-all");
     const anchors = out.match(/<a [^>]*>/g) ?? [];
-    expect(anchors).toHaveLength(5);
+    expect(anchors).toHaveLength(6);
     for (const a of anchors) expect(a).toContain('download=""');
   });
   it("notes an edited source once and not on an untouched one", () => {
@@ -45,19 +45,22 @@ describe("DownloadMenuItems", () => {
     expect(out.indexOf("This page as shown")).toBeLessThan(out.indexOf('href="/api/download/ooh/xlsx"'));
     expect(out.indexOf('href="/api/download/ooh/xlsx"')).toBeLessThan(out.indexOf('href="/api/download/ooh/csv"'));
     expect(out.indexOf('href="/api/download/ooh/csv"')).toBeLessThan(out.indexOf('href="/api/download/ooh/pdf"'));
+    expect(out.indexOf('href="/api/download/ooh/pdf"')).toBeLessThan(out.indexOf('href="/api/download/ooh/pptx"'));
     expect(out).toContain("Excel (.xlsx)");
     expect(out).toContain("CSV (.csv)");
     expect(out).toContain("PDF (.pdf)");
+    expect(out).toContain("PowerPoint (.pptx)");
   });
-  it("lists exactly the three page formats, in order", () => {
+  it("lists exactly the four page formats, in order", () => {
     const labels = [...out.matchAll(/<a href="\/api\/download\/ooh\/(\w+)"[^>]*>([^<]*)<\/a>/g)].map((m) => `${m[1]}|${m[2]}`);
-    expect(labels).toEqual(["xlsx|Excel (.xlsx)", "csv|CSV (.csv)", "pdf|PDF (.pdf)"]);
+    expect(labels).toEqual(["xlsx|Excel (.xlsx)", "csv|CSV (.csv)", "pdf|PDF (.pdf)", "pptx|PowerPoint (.pptx)"]);
   });
   it("carries the current filters on the page links only", () => {
     const o = html([{ dataset: "fy", fileName: "a.xlsx", edited: false }], "?fy=2027&metric=cost");
     expect(o).toContain('href="/api/download/ooh/xlsx?fy=2027&amp;metric=cost"');
     expect(o).toContain('href="/api/download/ooh/csv?fy=2027&amp;metric=cost"');
     expect(o).toContain('href="/api/download/ooh/pdf?fy=2027&amp;metric=cost"');
+    expect(o).toContain('href="/api/download/ooh/pptx?fy=2027&amp;metric=cost"');
     expect(o).toContain('href="/api/download/source/fy"');
   });
   it("leaves out the Source Excel group with no sources", () => {
