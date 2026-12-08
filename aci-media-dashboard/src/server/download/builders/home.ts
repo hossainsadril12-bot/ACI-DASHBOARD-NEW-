@@ -41,7 +41,7 @@ function barsTable(fy: NonNullable<HomeView["fy"]>): ReportTable {
   };
 }
 
-function brands(fy:NonNullable<HomeView["fy"]>): ReportTable {
+function brands(fy: NonNullable<HomeView["fy"]>): ReportTable {
   return {
     title: "Spend by brand",
     columns: [

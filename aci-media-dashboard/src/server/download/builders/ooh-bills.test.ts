@@ -94,6 +94,8 @@ describe.skipIf(!hasClientFiles)("oohBillsReport on his Billboard Billing Status
     const vt = r.tables[vendor.table];
     expect(vendor.series.map((i) => vt.columns[i].heading)).toEqual(["Paid (BDT Mn)", "Awaiting payment (BDT Mn)"]);
     expect(vt.rows.length).toBeGreaterThan(0);
+    // Page colours: paid amber-600, awaiting amber-200.
+    expect(vendor.colors).toEqual(["#d97706", "#fde68a"]);
   });
   it("names the 10 main columns of the bills table", async () => {
     const bills = (await oohBillsReport(ctx(store)))!.tables.find((t) => t.title === "Bills")!;

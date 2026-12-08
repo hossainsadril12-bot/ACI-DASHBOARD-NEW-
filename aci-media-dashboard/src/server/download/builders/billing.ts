@@ -1,4 +1,6 @@
 import type { Report, ReportChart, ReportColumn, ReportKey, ReportRow, ReportTable } from "@/lib/export/report";
+// Page colours: UNBILLED_BG is bg-amber-500; BILLED_BG is bg-primary = chart-1, which is the writer's own purple (null).
+const AMBER_500 = "#f59e0b";
 import type { BillingData } from "@/lib/ingest/readers/billing";
 import {
   RAW, SHEET_NUMBER_COLUMNS, SHEET_TOTALS_LABEL, billingOverview, billingSheet, parseBillingParams, parseSheetParams, vendorStatement,
@@ -63,8 +65,8 @@ export const overviewReport: ReportBuilder = async ({ store, business, query, to
   const billed = v.chart.columns.length > 0, unbilled = v.unbilledByMedia.length > 0;
   // The page's two cards: billed and unbilled stacked per period (never the sum), and unbilled balance by media.
   const charts: ReportChart[] = [
-    ...(billed ? [{ title: v.chart.title, unit: "BDT Mn", kind: "columns" as const, table: 3, label: 0, series: [2, 3] }] : []),
-    ...(unbilled ? [{ title: "Unbilled balance by media", unit: "BDT Mn", kind: "bars" as const, table: 2, label: 0, series: [1] }] : []),
+    ...(billed ? [{ title: v.chart.title, unit: "BDT Mn", kind: "columns" as const, table: 3, label: 0, series: [2, 3], colors: [null, AMBER_500] }] : []),
+    ...(unbilled ? [{ title: "Unbilled balance by media", unit: "BDT Mn", kind: "bars" as const, table: 2, label: 0, series: [1], colors: [AMBER_500] }] : []),
   ];
   const report: Report = {
     title: OVERVIEW_TITLE,

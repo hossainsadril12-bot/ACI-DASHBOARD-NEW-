@@ -117,6 +117,9 @@ describe.skipIf(!hasClientFiles)("billing reports on his Dashboard Media Final f
     expect(r.charts![0].series.map((i) => a.columns[i].heading)).toEqual(["Billed (BDT Mn)", "Unbilled (BDT Mn)"]);
     const b = r.tables[r.charts![1].table];
     expect(r.charts![1].series.map((i) => b.columns[i].heading)).toEqual(["Unbilled (BDT Mn)"]);
+    // Page colours: billed is bg-primary (the writer's chart-1 purple, null), unbilled is amber-500.
+    expect(r.charts![0].colors).toEqual([null, "#f59e0b"]);
+    expect(r.charts![1].colors).toEqual(["#f59e0b"]);
   });
   it("5.1: the FY filter changes the numbers and is named in words (an unknown FY falls back as the page does)", async () => {
     const all = (await overviewReport(ctx(store, "fy=all")))!;

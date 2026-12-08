@@ -1,4 +1,6 @@
 import type { Report, ReportChart, ReportColumn, ReportKey, ReportRow, ReportTable } from "@/lib/export/report";
+// Page colours (ooh-body.tsx): PAID_BG is bg-amber-600, AWAITING_BG is bg-amber-200.
+const PAID = "#d97706", AWAITING = "#fde68a";
 import type { BillboardData } from "@/lib/ingest/readers/billboard";
 import { OOH_HEADINGS, OOH_VENDOR_ALL, oohBills, oohSubline, oohTotalLabel, parseOohParams, vendorBars, type OohDate, type OohView } from "@/lib/pages/ooh-bills";
 import { getCatalog } from "@/store/catalog";
@@ -72,7 +74,7 @@ export const oohBillsReport: ReportBuilder = async ({ store, business, query, to
     charts.push({ title: "Bill amount by status", unit: "BDT Mn", kind: "bars", table: 0, label: 0, series: [1], labelColors: v.byStatus.map((x) => x.color) });
   }
   if ((vendorCard ?? byVendor).rows.length) {
-    charts.push({ title: "Bill amount by vendor", unit: "BDT Mn", kind: "bars", table: vendorCard ? 2 : 1, label: 0, series: [1, 2] });
+    charts.push({ title: "Bill amount by vendor", unit: "BDT Mn", kind: "bars", table: vendorCard ? 2 : 1, label: 0, series: [1, 2], colors: [PAID, AWAITING] });
   }
   const report: Report = {
     title: OOH_BILLS_TITLE,
