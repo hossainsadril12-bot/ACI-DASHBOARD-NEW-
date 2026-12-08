@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { readChannel, type ChannelData } from "@/lib/ingest/readers/channel";
+import { chartProblems } from "@/lib/export/report";
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
 import { CHANNEL_PAGES, channelView, type ChannelKey } from "@/lib/pages/channel";
@@ -98,6 +99,24 @@ describe.skipIf(!hasClientFiles)("channelReport on his Channel Cost file", () =>
         expect(t.rows[i].cells.slice(0, 2)).toEqual([s.name, s.value]);
         expect(t.rows[i].cells[2] as number).toBeCloseTo(s.pct / 100, 2);
       });
+    });
+  }
+  for (const key of KEYS) {
+    const page = CHANNEL_PAGES[key];
+    it(`${page.code}: declares the two page charts, all drawable, monthly spend in BDT Mn and the share list`, async () => {
+      const r = (await build(key))!;
+      const view = viewOf(key);
+      expect(chartProblems(r)).toEqual([]);
+      expect(r.charts!.map((c) => [c.title, c.unit, c.kind, r.tables[c.table].title])).toEqual([
+        ["Monthly spend", "BDT Mn", "columns", "Monthly spend"],
+        [`Share by ${page.noun.toLowerCase()}`, "BDT Mn", "bars", `Share by ${page.noun.toLowerCase()}`],
+      ]);
+      const m = r.tables[r.charts![0].table];
+      expect(m.columns.map((c) => c.heading)).toEqual(["Month", "Spend (BDT Mn)"]);
+      expect(m.rows.map((x) => x.cells)).toEqual(view.chart.map((c) => [c.label, c.value]));
+      expect(m.rows.length).toBeGreaterThan(0);
+      const s = r.tables[r.charts![1].table];
+      expect(r.charts![1].series.map((i) => s.columns[i].heading)).toEqual(["Spend (BDT Mn)"]);
     });
   }
   it("the rows filter 'With spend' drops rows without spend; All keeps them", async () => {

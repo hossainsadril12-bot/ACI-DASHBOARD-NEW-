@@ -1,4 +1,4 @@
-import type { Report, ReportColumn, ReportKey, ReportRow, ReportTable } from "@/lib/export/report";
+import type { Report, ReportChart, ReportColumn, ReportKey, ReportRow, ReportTable } from "@/lib/export/report";
 import type { ChannelData } from "@/lib/ingest/readers/channel";
 import { fyStartOf } from "@/lib/manual/rules";
 import { CHANNEL_PAGES, channelSubline, channelView, parseRowsParam, type ChannelKey, type ChannelView } from "@/lib/pages/channel";
@@ -41,6 +41,11 @@ function mainTable(view: ChannelView, key: ChannelKey): ReportTable {
   };
 }
 
+/** The page's monthly chart: BDT Mn per month with data (the Contribution table holds shares, not these amounts). */
+function monthlyTable(view: ChannelView): ReportTable {
+  return { title: "Monthly spend", columns: [col("Month"), col("Spend (BDT Mn)", "dec")], rows: view.chart.map((c) => ({ cells: [c.label, c.value] })) };
+}
+
 function contributionTable(view: ChannelView): ReportTable {
   const t = view.totals;
   return {
@@ -66,6 +71,14 @@ export const channelReport = (key: ChannelKey): ReportBuilder => async ({ store,
   const rows = parseRowsParam(queryToSearchParams(query).rows);
   const view = channelView({ sheet: active.data[key] ?? { rows: [], notes: [] }, fyStart: fyStartOf(active, new Date()), rows });
   if (!channelHasReport(view)) return null;
+  const noun = CHANNEL_PAGES[key].noun.toLowerCase();
+  // The page's two cards, none while no month has spend: monthly columns, then the share bars.
+  const charts: ReportChart[] = view.chart.length
+    ? [
+        { title: "Monthly spend", unit: "BDT Mn", kind: "columns", table: 1, label: 0, series: [1] },
+        { title: `Share by ${noun}`, unit: "BDT Mn", kind: "bars", table: 3, label: 0, series: [1] },
+      ]
+    : [];
   const report: Report = {
     title: CHANNEL_PAGES[key].title,
     subtitle: channelSubline(key, view.fyLabel, active.createdAt),
@@ -73,7 +86,8 @@ export const channelReport = (key: ChannelKey): ReportBuilder => async ({ store,
     filters: [`Rows: ${rows === "spend" ? "With spend" : "All"}`, `FY ${view.fyLabel}`],
     downloadedOn: today,
     keys: keys(view, key),
-    tables: [mainTable(view, key), contributionTable(view), shareTable(view, key)],
+    tables: [mainTable(view, key), monthlyTable(view), contributionTable(view), shareTable(view, key)],
+    charts,
   };
   return report;
 };

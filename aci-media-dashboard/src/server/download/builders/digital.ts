@@ -1,5 +1,5 @@
 import { monthLabel } from "@/lib/ingest/cells";
-import type { ColumnKind, Report, ReportColumn, ReportKey, ReportRow, ReportTable } from "@/lib/export/report";
+import type { ColumnKind, Report, ReportChart, ReportColumn, ReportKey, ReportRow, ReportTable } from "@/lib/export/report";
 import { digitalSources, digitalSubline, digitalView, parseDigitalParams, PLATFORMS, type DigitalTable, type DigitalView, type Kind } from "@/lib/pages/digital";
 import { getCatalog } from "@/store/catalog";
 import { listActiveVersions } from "@/store/datasets";
@@ -32,6 +32,13 @@ function keys(c: DigitalView["cards"]): ReportKey[] {
   ];
 }
 
+/** The columns the PDF shows of each platform's wide table (the Excel download has them all). */
+const MAIN: Record<string, string[]> = {
+  Meta: ["Brand", "Business", "Month", "Content Type", "Reach", "Impressions", "CPM (USD)", "Clicks", "CTR", "Spent (USD)"],
+  YouTube: ["Brand", "Business", "Month", "Content Type", "Impressions", "CPM (USD)", "TrueView", "Clicks", "CTR", "Spent (USD)"],
+  TikTok: ["Brand", "Business", "Month", "Content Type", "Reach", "Impressions", "CPM (USD)", "Clicks", "CTR", "Cost (USD)"],
+};
+
 /** One platform's ad table: his headings (the unit added where his heading has none), every row, then the Total row. */
 function platformTable(t: DigitalTable, showBusiness: boolean): ReportTable {
   const head = (h: string, k: Kind) => (IS_USD.has(k) && !/USD/i.test(h) ? `${h} (USD)` : h);
@@ -42,7 +49,7 @@ function platformTable(t: DigitalTable, showBusiness: boolean): ReportTable {
   ];
   const rows: ReportRow[] = t.rows.map((r) => ({ cells: [r.raw[0], ...(showBusiness ? [r.business] : []), ...r.raw.slice(1)] }));
   rows.push({ cells: ["Total", ...(showBusiness ? [""] : []), ...t.total.slice(1)], total: true });
-  return { title: t.platform, columns, rows };
+  return { title: t.platform, columns, rows, main: MAIN[t.platform] };
 }
 
 export const digitalReport: ReportBuilder = async ({ store, business, query, today }) => {
@@ -66,6 +73,11 @@ export const digitalReport: ReportBuilder = async ({ store, business, query, tod
     rows: view.bars.items.map((b) => ({ cells: [b.name, b.value] })),
   };
   const adTables = view.tables.filter((t) => t.count > 0 && (p.platform === "all" || t.platform === p.platform)).map((t) => platformTable(t, view.showBusiness));
+  // The page's two charts: the platforms stacked by month (never the Total column), and spend by business or brand.
+  const tables = [...(monthly.rows.length ? [monthly] : []), ...(bars.rows.length ? [bars] : []), ...adTables];
+  const charts: ReportChart[] = [];
+  if (monthly.rows.length) charts.push({ title: "Spend by month and platform", unit: "USD", kind: "columns", table: tables.indexOf(monthly), label: 0, series: PLATFORMS.map((_, i) => i + 1) });
+  if (bars.rows.length) charts.push({ title: view.bars.title, unit: "USD", kind: "bars", table: tables.indexOf(bars), label: 0, series: [1] });
   const report: Report = {
     title: "Digital Media Performance",
     subtitle: digitalSubline(view.businesses),
@@ -76,7 +88,8 @@ export const digitalReport: ReportBuilder = async ({ store, business, query, tod
     ],
     downloadedOn: today,
     keys: keys(view.cards),
-    tables: [...(monthly.rows.length ? [monthly] : []), ...(bars.rows.length ? [bars] : []), ...adTables],
+    tables,
+    ...(charts.length ? { charts } : {}),
   };
   return report;
 };

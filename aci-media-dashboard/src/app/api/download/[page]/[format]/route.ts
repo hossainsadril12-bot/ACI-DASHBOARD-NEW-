@@ -3,6 +3,7 @@ import { can } from "@/auth/policy";
 import { getBusinessChoice } from "@/components/shell/business-filter";
 import { CSV_TYPE, reportCsv } from "@/lib/export/csv";
 import { reportFileName } from "@/lib/export/report";
+import { PDF_MIME, reportPdf } from "@/lib/export/pdf";
 import { XLSX_MIME, reportXlsx } from "@/lib/export/xlsx";
 import { contentDisposition } from "@/lib/http/content-disposition";
 import { todayDhaka } from "@/lib/month";
@@ -14,10 +15,10 @@ const text = (body: string, status: number, extra: Record<string, string> = {}) 
   new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...extra } });
 
 const limiter = () => namedRateLimiter("download-get", { limit: 120, windowMs: 60_000 });
-const FORMATS = ["xlsx", "csv"] as const;
+const FORMATS = ["xlsx", "csv", "pdf"] as const;
 
 /**
- * A page as shown, as Excel or CSV: the page's own builder with the filters from the query string and the Business
+ * A page as shown, as Excel, CSV or PDF: the page's own builder with the filters from the query string and the Business
  * filter cookie. Public read, like the pages. Page and format are checked against allowlists.
  */
 export async function GET(req: Request, ctx: RouteContext<"/api/download/[page]/[format]">): Promise<Response> {
@@ -32,10 +33,14 @@ export async function GET(req: Request, ctx: RouteContext<"/api/download/[page]/
       store: await getStore(), business: await getBusinessChoice(), query: new URL(req.url).searchParams, today: todayDhaka(),
     });
     if (!report) return text("No data yet.", 404);
-    const body = ext === "xlsx" ? new Uint8Array(reportXlsx(report)) : reportCsv(report);
+    const body =
+      ext === "xlsx" ? new Uint8Array(reportXlsx(report))
+      : ext === "csv" ? reportCsv(report)
+      : new Uint8Array(await reportPdf(report));
+    const type = ext === "xlsx" ? XLSX_MIME : ext === "csv" ? CSV_TYPE : PDF_MIME;
     return new Response(body, {
       headers: {
-        "Content-Type": ext === "xlsx" ? XLSX_MIME : CSV_TYPE,
+        "Content-Type": type,
         "Content-Disposition": contentDisposition(reportFileName(report, ext)),
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",

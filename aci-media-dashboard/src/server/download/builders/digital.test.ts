@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { chartProblems, mainColumnIndexes } from "@/lib/export/report";
 import { readDigital } from "@/lib/ingest/readers/digital";
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
@@ -32,6 +33,12 @@ async function viewOf(store: Store, query: string, business: { slug: string; nam
     params: { ...parseDigitalParams(Object.fromEntries(new URLSearchParams(query))), all: true },
   });
 }
+
+const MAIN: [string, string[]][] = [
+  ["Meta", ["Brand", "Business", "Month", "Content Type", "Reach", "Impressions", "CPM (USD)", "Clicks", "CTR", "Spent (USD)"]],
+  ["YouTube", ["Brand", "Business", "Month", "Content Type", "Impressions", "CPM (USD)", "TrueView", "Clicks", "CTR", "Spent (USD)"]],
+  ["TikTok", ["Brand", "Business", "Month", "Content Type", "Reach", "Impressions", "CPM (USD)", "Clicks", "CTR", "Cost (USD)"]],
+];
 
 describe("digitalHasReport", () => {
   it("is true only when the view is not empty, as the builder's null rule", async () => {
@@ -79,6 +86,24 @@ describe("digitalReport on synthetic files", () => {
     expect(meta.columns[h("Spent (USD)")].kind).toBe("dec");
     expect(meta.columns[h("CTR")].kind).toBe("pct");
     expect(meta.columns[h("Reach")].kind).toBe("int");
+  });
+  it("declares the page's two charts, drawable, and the main columns of the platform tables", async () => {
+    const r = (await build(store))!;
+    expect(chartProblems(r)).toEqual([]);
+    expect(r.charts!.map((c) => [c.title, c.unit, c.kind, r.tables[c.table].title])).toEqual([
+      ["Spend by month and platform", "USD", "columns", "Spend by month"],
+      ["Spend by business", "USD", "bars", "Spend by business"],
+    ]);
+    const m = r.tables[r.charts![0].table];
+    expect(r.charts![0].series.map((i) => m.columns[i].heading)).toEqual(["Meta (USD)", "YouTube (USD)", "TikTok (USD)"]);
+    const toi = (await build(store, "", TOI))!;
+    expect(toi.charts!.map((c) => [c.title, toi.tables[c.table].title])).toEqual([["Spend by month and platform", "Spend by month"], ["Spend by brand", "Spend by brand"]]);
+    expect(chartProblems(toi)).toEqual([]);
+    for (const [name, main] of MAIN) {
+      const t = table(r, name);
+      expect(t.main).toEqual(main);
+      expect(mainColumnIndexes(t)).toHaveLength(10);
+    }
   });
   it("two values equal what the page shows: the first Meta row's spend and the Total row", async () => {
     const r = (await build(store))!;
@@ -173,6 +198,26 @@ describe.skipIf(!hasClientFiles)("digitalReport on his three Digital files", () 
     const si = mv.columns.indexOf("Spent (USD)");
     expect(meta.rows.at(-1)!.cells.find((_, i) => meta.columns[i].heading === "Spent (USD)")).toBe(mv.total[si]);
     expect(r.keys.find((k) => k.label === "Spend")!.value).toBe(view.cards.spend);
+  });
+  it("declares the page's charts and the main columns, all of which exist in his tables", async () => {
+    const r = (await build(store))!;
+    expect(chartProblems(r)).toEqual([]);
+    expect(r.charts!.map((c) => [c.title, c.kind, r.tables[c.table].title])).toEqual([
+      ["Spend by month and platform", "columns", "Spend by month"],
+      ["Spend by business", "bars", "Spend by business"],
+    ]);
+    for (const [name, main] of MAIN) {
+      const t = table(r, name);
+      expect(t.main).toEqual(main);
+      expect(mainColumnIndexes(t)).toHaveLength(10);
+    }
+    const salt = (await build(store, "", { slug: "salt", name: "Salt" }))!;
+    expect(chartProblems(salt)).toEqual([]);
+    expect(salt.charts![1].title).toBe("Spend by brand");
+    for (const [name, main] of MAIN) {
+      const t = salt.tables.find((x) => x.title === name);
+      if (t) expect(mainColumnIndexes(t).map((i) => t.columns[i].heading)).toEqual(main.filter((h) => h !== "Business"));
+    }
   });
   it("a business choice narrows the rows", async () => {
     const all = (await build(store))!;

@@ -1,4 +1,4 @@
-import type { Report, ReportColumn, ReportKey, ReportTable } from "@/lib/export/report";
+import type { Report, ReportChart, ReportColumn, ReportKey, ReportTable } from "@/lib/export/report";
 import { atlSubtitle, atlView, parseAtlParams, type AtlView } from "@/lib/pages/atl";
 import { getCatalog } from "@/store/catalog";
 import { listActiveVersions } from "@/store/datasets";
@@ -85,12 +85,24 @@ function detailTables(d: Detail): ReportTable[] {
   return out;
 }
 
+/** The page's two detail charts, over the GRP and SOV by month tables (tables 1 and 2). A chart with no months is left out. */
+function charts(d: Detail, tables: ReportTable[]): ReportChart[] {
+  const out: ReportChart[] = [];
+  if (tables[1]?.rows.length) out.push({ title: `${d.focus.label} · GRP by month`, unit: "GRP", kind: "columns", table: 1, label: 0, series: [1] });
+  if (tables[2]?.rows.length && d.sovLines.length) {
+    out.push({ title: "Share of voice vs top spenders", unit: "% of category NGRP", kind: "lines", table: 2, label: 0, series: d.sovLines.map((_, i) => i + 1) });
+  }
+  return out;
+}
+
 export const atlReport: ReportBuilder = async ({ store, business, query, today }) => {
   const [versions, catalog] = await Promise.all([listActiveVersions(store), getCatalog(store)]);
   const sources = await loadAtlSources(store, versions);
   const view = atlView({ sources, catalog, business, params: parseAtlParams(queryToSearchParams(query)) });
   if (!atlHasReport(view) || !view.detail) return null;
   const d = view.detail;
+  const tables = [categories(view), ...detailTables(d)];
+  const chartList = charts(d, tables);
   const report: Report = {
     title: "ATL Media Performance",
     subtitle: atlSubtitle(view.categoryCount),
@@ -101,7 +113,8 @@ export const atlReport: ReportBuilder = async ({ store, business, query, today }
     ],
     downloadedOn: today,
     keys: keys(d),
-    tables: [categories(view), ...detailTables(d)],
+    tables,
+    ...(chartList.length ? { charts: chartList } : {}),
   };
   return report;
 };

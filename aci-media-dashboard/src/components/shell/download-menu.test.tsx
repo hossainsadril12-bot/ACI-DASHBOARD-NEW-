@@ -27,7 +27,7 @@ describe("DownloadMenuItems", () => {
     expect(out).toContain('href="/api/download/source/fy"');
     expect(out).toContain("break-all");
     const anchors = out.match(/<a [^>]*>/g) ?? [];
-    expect(anchors).toHaveLength(4);
+    expect(anchors).toHaveLength(5);
     for (const a of anchors) expect(a).toContain('download=""');
   });
   it("notes an edited source once and not on an untouched one", () => {
@@ -44,13 +44,20 @@ describe("DownloadMenuItems", () => {
     expect(out.indexOf("<hr/>")).toBeLessThan(out.indexOf("This page as shown"));
     expect(out.indexOf("This page as shown")).toBeLessThan(out.indexOf('href="/api/download/ooh/xlsx"'));
     expect(out.indexOf('href="/api/download/ooh/xlsx"')).toBeLessThan(out.indexOf('href="/api/download/ooh/csv"'));
+    expect(out.indexOf('href="/api/download/ooh/csv"')).toBeLessThan(out.indexOf('href="/api/download/ooh/pdf"'));
     expect(out).toContain("Excel (.xlsx)");
     expect(out).toContain("CSV (.csv)");
+    expect(out).toContain("PDF (.pdf)");
+  });
+  it("lists exactly the three page formats, in order", () => {
+    const labels = [...out.matchAll(/<a href="\/api\/download\/ooh\/(\w+)"[^>]*>([^<]*)<\/a>/g)].map((m) => `${m[1]}|${m[2]}`);
+    expect(labels).toEqual(["xlsx|Excel (.xlsx)", "csv|CSV (.csv)", "pdf|PDF (.pdf)"]);
   });
   it("carries the current filters on the page links only", () => {
     const o = html([{ dataset: "fy", fileName: "a.xlsx", edited: false }], "?fy=2027&metric=cost");
     expect(o).toContain('href="/api/download/ooh/xlsx?fy=2027&amp;metric=cost"');
     expect(o).toContain('href="/api/download/ooh/csv?fy=2027&amp;metric=cost"');
+    expect(o).toContain('href="/api/download/ooh/pdf?fy=2027&amp;metric=cost"');
     expect(o).toContain('href="/api/download/source/fy"');
   });
   it("leaves out the Source Excel group with no sources", () => {

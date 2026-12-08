@@ -33,7 +33,7 @@ beforeEach(async () => { h.store = await createTestStore(); h.cookie = undefined
 
 describe("GET /api/download/:page/:format", () => {
   it("404s for an unknown page or format, with a plain message", async () => {
-    for (const [p, f] of [["nope", "xlsx"], ["ooh", "pdf"], ["OOH", "xlsx"], ["ooh/../x", "csv"], ["__proto__", "csv"], ["ooh", "XLSX"]]) {
+    for (const [p, f] of [["nope", "xlsx"], ["ooh", "docx"], ["OOH", "xlsx"], ["ooh/../x", "csv"], ["__proto__", "csv"], ["ooh", "XLSX"], ["ooh", "PDF"]]) {
       const res = await call(p, f);
       expect(res.status, `${p}/${f}`).toBe(404);
       expect(await res.text()).toBe("Not found.");
@@ -74,6 +74,15 @@ describe("GET /api/download/:page/:format", () => {
       const bytes = Buffer.from(await res.arrayBuffer());
       expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
       expect(bytes.toString("utf8")).toContain("FY 2026-27");
+    });
+    it("gives a pdf with the PDF headers and the .pdf file name", async () => {
+      const res = await call("ooh", "pdf");
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toBe("application/pdf");
+      expect(res.headers.get("content-disposition")).toMatch(/attachment; filename="MediaMind_OOH-Media-Performance_All_\d{4}-\d{2}-\d{2}\.pdf"/);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(Buffer.from(await res.arrayBuffer()).subarray(0, 5).toString("latin1")).toBe("%PDF-");
     });
     it("takes the filters from the query string", async () => {
       const a = await (await call("ooh", "csv", "?fy=2027")).text();

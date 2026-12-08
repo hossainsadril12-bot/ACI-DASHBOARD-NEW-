@@ -1,6 +1,8 @@
-import type { Report, ReportColumn, ReportKey, ReportRow, ReportTable } from "@/lib/export/report";
+import type { Report, ReportChart, ReportColumn, ReportKey, ReportRow, ReportTable } from "@/lib/export/report";
+// Page colours (ooh-body.tsx): PAID_BG is bg-amber-600, AWAITING_BG is bg-amber-200.
+const PAID = "#d97706", AWAITING = "#fde68a";
 import type { BillboardData } from "@/lib/ingest/readers/billboard";
-import { OOH_HEADINGS, oohBills, oohSubline, oohTotalLabel, parseOohParams, type OohDate, type OohView } from "@/lib/pages/ooh-bills";
+import { OOH_HEADINGS, OOH_VENDOR_ALL, oohBills, oohSubline, oohTotalLabel, parseOohParams, vendorBars, type OohDate, type OohView } from "@/lib/pages/ooh-bills";
 import { getCatalog } from "@/store/catalog";
 import { getActiveData } from "@/store/datasets";
 import { queryToSearchParams, type ReportBuilder } from "../pages";
@@ -26,6 +28,9 @@ function keys(v: OohView): ReportKey[] {
   ];
 }
 
+/** The columns the PDF shows of the wide bills table (the Excel download has all 18). */
+const BILLS_MAIN = ["SL", "Name of the Media/ Vendor", "Business", "Brand", "Location", "Start Date", "End Date", "PO Amount (BDT)", "Bill Amount (BDT)", "Status"];
+
 function billsTable(v: OohView): ReportTable {
   // SL, then the three BDT columns (PO Amount, Bill Amount, Bill Difference) carry the unit in the heading.
   const money = new Set([4, 5, 6]);
@@ -39,7 +44,7 @@ function billsTable(v: OohView): ReportTable {
   }));
   const t = v.total;
   rows.push({ cells: [oohTotalLabel(t.bills), "", "", "", t.poAmount, t.billAmount, t.diff, ...Array<null>(11).fill(null)], total: true });
-  return { title: "Bills", columns, rows };
+  return { title: "Bills", columns, rows, main: BILLS_MAIN };
 }
 
 export const oohBillsReport: ReportBuilder = async ({ store, business, query, today }) => {
@@ -50,6 +55,27 @@ export const oohBillsReport: ReportBuilder = async ({ store, business, query, to
     data: active.data, businessOf: catalog.businessOf, brandOf: catalog.brandOf, business, params: { ...parseOohParams(queryToSearchParams(query)), all: true },
   });
   const status = v.chips.find((c) => c.active)?.label.replace(/ \(\d+\)$/, "") ?? "All";
+  const byStatus: ReportTable = {
+    title: "By status",
+    columns: [col("Status"), col("Bill amount (BDT Mn)", "dec"), col("Bills", "int")],
+    rows: v.byStatus.map((s) => ({ cells: [s.status, s.amount, s.count] })),
+  };
+  const vendorCols = [col("Vendor"), col("Paid (BDT Mn)", "dec"), col("Awaiting payment (BDT Mn)", "dec"), col("Total (BDT Mn)", "dec")];
+  const byVendor: ReportTable = { title: "By vendor", columns: vendorCols, rows: v.byVendor.map((x) => ({ cells: [x.name, x.paid, x.awaiting, x.total] })) };
+  // The vendor card shows every vendor up to 15, else the 12 largest and one "Other vendors" bar; past 15 it gets its own table.
+  const cut = v.byVendor.length > OOH_VENDOR_ALL;
+  const vendorCard: ReportTable | null = cut
+    ? { title: "Bill amount by vendor", columns: vendorCols, rows: vendorBars(v.byVendor).map((x) => ({ cells: [x.name, x.paid, x.awaiting, x.total] })) }
+    : null;
+  const tables: ReportTable[] = [byStatus, byVendor, ...(vendorCard ? [vendorCard] : []), billsTable(v)];
+  const charts: ReportChart[] = [];
+  // Status bars in the page's own status colours (already "#rrggbb"), one per row.
+  if (byStatus.rows.length) {
+    charts.push({ title: "Bill amount by status", unit: "BDT Mn", kind: "bars", table: 0, label: 0, series: [1], labelColors: v.byStatus.map((x) => x.color) });
+  }
+  if ((vendorCard ?? byVendor).rows.length) {
+    charts.push({ title: "Bill amount by vendor", unit: "BDT Mn", kind: "bars", table: vendorCard ? 2 : 1, label: 0, series: [1, 2], colors: [PAID, AWAITING] });
+  }
   const report: Report = {
     title: OOH_BILLS_TITLE,
     subtitle: oohSubline(active.createdAt),
@@ -57,19 +83,8 @@ export const oohBillsReport: ReportBuilder = async ({ store, business, query, to
     filters: [`Business: ${business?.name ?? "All"}`, v.fyLabel, `Status: ${status}`, `Search: ${v.q || "none"}`],
     downloadedOn: today,
     keys: keys(v),
-    tables: [
-      {
-        title: "By status",
-        columns: [col("Status"), col("Bill amount (BDT Mn)", "dec"), col("Bills", "int")],
-        rows: v.byStatus.map((s) => ({ cells: [s.status, s.amount, s.count] })),
-      },
-      {
-        title: "By vendor",
-        columns: [col("Vendor"), col("Paid (BDT Mn)", "dec"), col("Awaiting payment (BDT Mn)", "dec"), col("Total (BDT Mn)", "dec")],
-        rows: v.byVendor.map((x) => ({ cells: [x.name, x.paid, x.awaiting, x.total] })),
-      },
-      billsTable(v),
-    ],
+    tables,
+    ...(charts.length ? { charts } : {}),
   };
   return report;
 };

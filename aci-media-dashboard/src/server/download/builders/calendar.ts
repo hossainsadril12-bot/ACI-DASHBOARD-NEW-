@@ -1,4 +1,4 @@
-import type { Report, ReportColumn, ReportKey, ReportRow, ReportTable } from "@/lib/export/report";
+import type { Report, ReportChart, ReportColumn, ReportKey, ReportRow, ReportTable } from "@/lib/export/report";
 import type { CalendarData } from "@/lib/ingest/readers/calendar";
 import { FY_MEDIA, fyStartOf } from "@/lib/manual/rules";
 import { CALENDAR_NAME, CALENDAR_SUBTITLE, calendarView, noteGroups, parseCalendarParams, type CalendarView } from "@/lib/pages/calendar";
@@ -66,6 +66,9 @@ export const calendarReport: ReportBuilder = async ({ store, business, query, to
   });
   if (!calendarHasReport(view)) return null;
   const sheetChoice = view.sheet.choices.find((c) => c.key === view.sheet.choice);
+  const chart: ReportChart = {
+    title: "Month-on-month spend by media", unit: "BDT Mn", kind: "columns", table: 0, label: 0, series: FY_MEDIA.map((_, i) => i + 1),
+  };
   const report: Report = {
     title: CALENDAR_NAME,
     subtitle: CALENDAR_SUBTITLE,
@@ -80,6 +83,8 @@ export const calendarReport: ReportBuilder = async ({ store, business, query, to
     downloadedOn: today,
     keys: keys(view),
     tables: [spendByMonth(view), sheetTable(view), notesTable(view)].filter((t): t is ReportTable => t !== null),
+    // The page's one chart: the media stacked by month (never the Total column). Media names take the writer's colours.
+    charts: [chart],
   };
   return report;
 };

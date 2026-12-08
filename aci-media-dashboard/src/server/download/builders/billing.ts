@@ -1,4 +1,6 @@
-import type { Report, ReportColumn, ReportKey, ReportRow, ReportTable } from "@/lib/export/report";
+import type { Report, ReportChart, ReportColumn, ReportKey, ReportRow, ReportTable } from "@/lib/export/report";
+// Page colours: UNBILLED_BG is bg-amber-500; BILLED_BG is bg-primary = chart-1, which is the writer's own purple (null).
+const AMBER_500 = "#f59e0b";
 import type { BillingData } from "@/lib/ingest/readers/billing";
 import {
   RAW, SHEET_NUMBER_COLUMNS, SHEET_TOTALS_LABEL, billingOverview, billingSheet, parseBillingParams, parseSheetParams, vendorStatement,
@@ -60,6 +62,12 @@ export const overviewReport: ReportBuilder = async ({ store, business, query, to
   const { active, catalog } = await load(store);
   if (!active || !billingHasReport(active)) return null;
   const v = billingOverview({ bl: active.data.bl, businessOf: catalog.businessOf, brandOf: catalog.brandOf, business, params: parseBillingParams(queryToSearchParams(query)) });
+  const billed = v.chart.columns.length > 0, unbilled = v.unbilledByMedia.length > 0;
+  // The page's two cards: billed and unbilled stacked per period (never the sum), and unbilled balance by media.
+  const charts: ReportChart[] = [
+    ...(billed ? [{ title: v.chart.title, unit: "BDT Mn", kind: "columns" as const, table: 3, label: 0, series: [2, 3], colors: [null, AMBER_500] }] : []),
+    ...(unbilled ? [{ title: "Unbilled balance by media", unit: "BDT Mn", kind: "bars" as const, table: 2, label: 0, series: [1], colors: [AMBER_500] }] : []),
+  ];
   const report: Report = {
     title: OVERVIEW_TITLE,
     subtitle: OVERVIEW_SUBLINE,
@@ -81,6 +89,7 @@ export const overviewReport: ReportBuilder = async ({ store, business, query, to
         rows: v.chart.columns.map((c) => ({ cells: [c.label, c.po, c.billed, c.unbilled, c.total, c.lines] })),
       },
     ],
+    ...(charts.length ? { charts } : {}),
   };
   return report;
 };
@@ -142,6 +151,11 @@ export const vendorReport: ReportBuilder = async ({ store, business, query, toda
 
 const AMOUNT = new Set<number>(SHEET_NUMBER_COLUMNS);
 
+/** The columns the PDF shows of the wide master sheet (the Excel download has all 22). */
+const SHEET_MAIN = [
+  "SL", "Media/ Vendor", "Business", "Brand", "Month", "Media", "PO Number", "PO Amount (incl. VAT) (BDT)", "Bill Amount (BDT)", "Unbilled Amount (BDT)",
+];
+
 function sheetTable(v: SheetView): ReportTable {
   const columns = v.columns.map((c, i): ReportColumn =>
     AMOUNT.has(i) ? col(`${c.heading} (BDT)`, "dec") : i === RAW.SL ? col(c.heading, "int") : i === RAW.BILL_QTY ? col(c.heading, "pct") : col(c.heading));
@@ -156,7 +170,7 @@ function sheetTable(v: SheetView): ReportTable {
     }),
   }));
   rows.push({ cells: columns.map((c, i) => (AMOUNT.has(i) ? v.totals[i] : i === RAW.VENDOR ? SHEET_TOTALS_LABEL : null)), total: true });
-  return { title: "Master sheet", columns, rows };
+  return { title: "Master sheet", columns, rows, main: SHEET_MAIN };
 }
 
 export const sheetReport: ReportBuilder = async ({ store, business, query, today }) => {

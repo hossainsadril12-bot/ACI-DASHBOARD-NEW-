@@ -1,4 +1,4 @@
-import type { Report, ReportColumn, ReportKey, ReportTable } from "@/lib/export/report";
+import type { Report, ReportChart, ReportColumn, ReportKey, ReportTable } from "@/lib/export/report";
 import { monthLabel } from "@/lib/ingest/cells";
 import { digitalSources, parsePlatform, PLATFORMS } from "@/lib/pages/digital";
 import { influencerSubline, influencerView, type InfluencerView } from "@/lib/pages/influencer";
@@ -59,6 +59,10 @@ export const influencerReport: ReportBuilder = async ({ store, business, query, 
       cells: [p.brand, p.platform, p.month ? monthLabel(p.month) : "", p.content, p.spendMn, p.reach, p.views, p.cpv, p.ctr, p.href ?? ""],
     })),
   };
+  const tables = [monthly, brands, posts].filter((t) => t.rows.length > 0);
+  const charts: ReportChart[] = [];
+  if (monthly.rows.length) charts.push({ title: "Spend by month and platform", unit: "BDT Mn", kind: "columns", table: tables.indexOf(monthly), label: 0, series: PLATFORMS.map((_, i) => i + 1) });
+  if (brands.rows.length) charts.push({ title: "Spend by brand", unit: "BDT Mn", kind: "bars", table: tables.indexOf(brands), label: 0, series: [1] });
   const report: Report = {
     title: "Influencer Campaign Performance",
     subtitle: influencerSubline(view.businesses, view.rate),
@@ -66,7 +70,8 @@ export const influencerReport: ReportBuilder = async ({ store, business, query, 
     filters: [`Business: ${business?.name ?? "All"}`, `Platform: ${platform === "all" ? "All" : platform}`, `USD rate: BDT ${rateText(view.rate)} per USD`],
     downloadedOn: today,
     keys: keys(view.cards),
-    tables: [monthly, brands, posts].filter((t) => t.rows.length > 0),
+    tables,
+    ...(charts.length ? { charts } : {}),
   };
   return report;
 };

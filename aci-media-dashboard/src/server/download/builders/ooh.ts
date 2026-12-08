@@ -1,4 +1,4 @@
-import type { Report, ReportColumn, ReportKey, ReportRow, ReportTable } from "@/lib/export/report";
+import type { Report, ReportChart, ReportColumn, ReportKey, ReportRow, ReportTable } from "@/lib/export/report";
 import type { FyRow } from "@/lib/ingest/readers/fy";
 import { fyStartOf } from "@/lib/manual/rules";
 import { canSpread, fyCost, perMonth } from "@/lib/ooh/cost";
@@ -70,6 +70,7 @@ function sitesTable(view: OohView, byId: Map<string, OohSite>): ReportTable {
   });
   return {
     title: "All billboard sites",
+    main: ["SL", "Location", "Division", "Brand", "Vendor", "Status", "Start", "End", "Contract cost (BDT)", `FY ${view.fyShort} (BDT)`],
     columns: [
       col("SL", "int"), col("Location"), col("City"), col("Division"), col("Brand"), col("Size / format"), col("Vendor"), col("Business"), col("Status"),
       col("Start", "date"), col("End", "date"), col("Contract cost (BDT)", "int"), col("Per month (BDT)", "int"), col(`FY ${view.fyShort} (BDT)`, "int"),
@@ -89,6 +90,17 @@ function spendTable(view: OohView): ReportTable | null {
   };
 }
 
+/** The page's OOH spend by brand chart (FY to date); null without bars. */
+function brandTable(view: OohView): ReportTable | null {
+  const sp = view.spend;
+  if (!sp || !sp.bars.length) return null;
+  return {
+    title: `OOH spend by brand · ${sp.fyLabel}`,
+    columns: [col("Brand"), col("FY to date (BDT Mn)", "dec"), col(`${sp.lastFyLabel} full year (BDT Mn)`, "dec")],
+    rows: sp.bars.map((b) => ({ cells: [b.name, b.value, b.py] })),
+  };
+}
+
 export const oohReport: ReportBuilder = async ({ store, business, query, today }) => {
   const [sites, fy, catalog] = await Promise.all([getActiveData<OohSite[]>(store, OOH_SITES_KEY), getActiveData<FyRow[]>(store, "fy"), getCatalog(store)]);
   if (!sites || !oohHasReport(sites)) return null;
@@ -97,6 +109,20 @@ export const oohReport: ReportBuilder = async ({ store, business, query, today }
     params: parseOohParams(queryToSearchParams(query)), today,
   });
   const byId = new Map(sites.data.map((s) => [s.id, s]));
+  const cost = view.costByMonth.empty ? null : costByMonthTable(view);
+  const spend = spendTable(view);
+  const brand = brandTable(view);
+  const tables = [divisionTable(view), cost, sitesTable(view, byId), spend, brand].filter((t): t is ReportTable => t !== null);
+  // The page's charts: cost by month by business (the business columns, never Total), then with the FY report the
+  // monthly OOH spend and the spend by brand.
+  const charts: ReportChart[] = [];
+  if (cost && cost.rows.length > 1) {
+    charts.push({ title: `Billboard cost by month · ${view.fyLabel}`, unit: "BDT Mn", kind: "columns", table: tables.indexOf(cost), label: 0, series: cost.columns.slice(1, -1).map((_, i) => i + 1) });
+  }
+  if (spend && brand && view.spend && spend.rows.length) {
+    charts.push({ title: `Monthly OOH spend · ${view.spend.fyLabel}`, unit: "BDT Mn", kind: "columns", table: tables.indexOf(spend), label: 0, series: spend.columns.slice(1, -1).map((_, i) => i + 1) });
+    charts.push({ title: `OOH spend by brand · ${view.spend.fyLabel}`, unit: "BDT Mn", kind: "bars", table: tables.indexOf(brand), label: 0, series: [1] });
+  }
   const report: Report = {
     title: OOH_NAME,
     subtitle: OOH_SUBTITLE,
@@ -104,7 +130,8 @@ export const oohReport: ReportBuilder = async ({ store, business, query, today }
     filters: [`Business: ${business?.name ?? "All"}`, view.fyLabel],
     downloadedOn: today,
     keys: keys(view),
-    tables: [divisionTable(view), ...(view.costByMonth.empty ? [] : [costByMonthTable(view)]), sitesTable(view, byId), spendTable(view)].filter((t): t is ReportTable => t !== null),
+    tables,
+    ...(charts.length ? { charts } : {}),
   };
   return report;
 };

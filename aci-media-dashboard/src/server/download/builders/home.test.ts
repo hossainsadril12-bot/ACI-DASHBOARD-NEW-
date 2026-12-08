@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { chartProblems } from "@/lib/export/report";
 import type { AtlCategory, AtlRow } from "@/lib/ingest/readers/atl";
 import { readFy, type FyRow } from "@/lib/ingest/readers/fy";
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
@@ -111,12 +112,28 @@ describe("homeReport", () => {
   });
   it("has the tables in page order, with the unit in the heading", async () => {
     const r = (await build(store))!;
-    expect(r.tables.map((t) => t.title)).toEqual(["FY spend by month", "Spend by brand", "ATL snapshot", "Digital snapshot", "OOH snapshot", "Sites ending soon"]);
+    expect(r.tables.map((t) => t.title)).toEqual(["FY spend by month", "Spend by business", "Spend by brand", "ATL snapshot", "Digital snapshot", "OOH snapshot", "Sites ending soon"]);
     expect(heads(table(r, "FY spend by month"))).toEqual(["Month", "TV (BDT Mn)", "Digital (BDT Mn)", "Print (BDT Mn)", "OOH (BDT Mn)", "Total (BDT Mn)"]);
     expect(heads(table(r, "Spend by brand"))).toEqual([
       "Brand", "Business", "TV (BDT Mn)", "Digital (BDT Mn)", "Print (BDT Mn)", "OOH (BDT Mn)", "FY to date (BDT Mn)", "FY 2025-26 full year (BDT Mn)", "% of FY 2025-26",
     ]);
     expect(heads(table(r, "Sites ending soon"))).toEqual(["Location", "Brand", "End date"]);
+  });
+  it("declares the page's two charts, drawable: media by month, and spend by business or top brands", async () => {
+    const r = (await build(store))!;
+    expect(chartProblems(r)).toEqual([]);
+    expect(r.charts!.map((c) => [c.title, c.unit, c.kind, r.tables[c.table].title])).toEqual([
+      ["Monthly spend by media", "BDT Mn", "columns", "FY spend by month"],
+      ["Spend by business", "BDT Mn", "bars", "Spend by business"],
+    ]);
+    // stacked by medium: the series are the media columns, never the Total column
+    const m = r.tables[r.charts![0].table];
+    expect(r.charts![0].series.map((i) => m.columns[i].heading)).toEqual(["TV (BDT Mn)", "Digital (BDT Mn)", "Print (BDT Mn)", "OOH (BDT Mn)"]);
+    expect(table(r, "Spend by business").rows.map((x) => [x.cells[0], Math.round((x.cells[1] as number) * 100) / 100])).toEqual([["Toiletries", 13.8], ["Hygiene", 1.7]]);
+    const hyg = (await build(store, { slug: "hygiene", name: "Hygiene" }))!;
+    expect(chartProblems(hyg)).toEqual([]);
+    expect(hyg.charts!.map((c) => [c.title, hyg.tables[c.table].title])).toEqual([["Monthly spend by media", "FY spend by month"], ["Top brands", "Top brands"]]);
+    expect(table(hyg, "Top brands").rows.map((x) => [x.cells[0], Math.round((x.cells[1] as number) * 100) / 100])).toEqual([["Angel", 1.7]]);
   });
   it("the month and brand tables equal the page's, row for row, with two exact values", async () => {
     const r = (await build(store))!;
@@ -195,6 +212,17 @@ describe.skipIf(!hasClientFiles)("homeReport on his CB media spent report", () =
     expect(table(r, "FY spend by month").rows).toHaveLength(fy.monthly.length);
     expect(table(r, "Spend by brand").rows).toHaveLength(fy.brands.length);
     expect(r.keys[0].value).toBe(fy.spendToDate);
+    expect(chartProblems(r)).toEqual([]);
+    expect(r.charts!.map((c) => [c.title, c.kind, r.tables[c.table].title])).toEqual([
+      ["Monthly spend by media", "columns", "FY spend by month"],
+      [fy.bars.title, "bars", fy.bars.title],
+    ]);
+    expect(table(r, fy.bars.title).rows).toHaveLength(fy.bars.items.length);
+    const one = [...new Set(read.data.map((x) => x.biz))][0];
+    const slug = (await getCatalog(store)).businesses.find((b) => b.name === one)!.slug;
+    const rb = (await build(store, { slug, name: one }))!;
+    expect(chartProblems(rb)).toEqual([]);
+    expect(rb.charts![1].title).toBe("Top brands");
     expect(fy.cards[0].value).toBe(new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(fy.spendToDate));
   });
 });
