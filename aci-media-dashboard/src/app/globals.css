@@ -161,3 +161,10 @@
     scrollbar-gutter: stable;
   }
 }
+
+/* Before React hydrates, a folded sidebar (remembered in localStorage) paints as the icon rail. */
+@media (min-width: 768px) {
+  html[data-sidebar-boot="collapsed"] [data-slot="sidebar"] {
+    width: var(--sidebar-width-icon) !important;
+  }
+}
