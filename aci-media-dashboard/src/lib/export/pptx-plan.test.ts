@@ -39,7 +39,7 @@ describe("planPptx", () => {
     const kinds = planPptx(report({ keys }), m).slides.map((s) => s.kind);
     expect(kinds).toEqual(["cover", "keys", "keys"]);
     const first = planPptx(report({ keys }), m).slides[1];
-    expect(first.kind === "keys" && first.keys.length).toBe(KEYS_PER_SLIDE);
+    expect(first.kind === "keys" && first.keys.length).toBe(8);
     expect(first.kind === "keys" && first.keys[0]).toEqual({ label: "K0", value: "1,234.50", unit: "BDT Mn" });
     expect(planPptx(report(), m).slides.map((s) => s.kind)).toEqual(["cover"]);
   });

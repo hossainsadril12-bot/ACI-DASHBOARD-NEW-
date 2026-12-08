@@ -128,6 +128,33 @@ describe("reportPptx", () => {
     }
   });
 
+  it("strips characters XML cannot hold from every part of the file", async () => {
+    const c = (n: number) => String.fromCharCode(n);
+    const BAD = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF￾￿]/;
+    const rep: Report = {
+      ...r, title: `Bill${c(1)}ing`, filters: [`Search: a${c(0x0b)}b`],
+      tables: [{ title: "By month", columns: [{ heading: "Month", kind: "text" }, { heading: "Billed", kind: "dec" }],
+        rows: [{ cells: [`J${c(1)}ul`, 1] }, { cells: [`A${c(0x0b)}ug${c(0xd800)}`, 2] }] }],
+      charts: [{ title: "Billed", unit: "BDT Mn", kind: "columns", table: 0, label: 0, series: [1] }],
+    };
+    const zip = await open(rep);
+    let seen = 0;
+    for (const n of Object.keys(zip.files).filter((f) => /\.(xml|rels)$/.test(f))) {
+      seen += 1;
+      expect(BAD.test(await text(zip, n)), n).toBe(false);
+    }
+    expect(seen).toBeGreaterThan(5);
+    expect(await text(zip, "ppt/slides/slide1.xml")).toContain("Search: ab");
+    expect(await text(zip, "docProps/core.xml")).toContain("<dc:title>Billing</dc:title>");
+  });
+
+  it("is compressed: a deck with a 15-row table stays small", async () => {
+    const rows = Array.from({ length: 15 }, (_, i) => ({ cells: [`Month ${i}`, i, i * 2] }));
+    const rep: Report = { ...r, tables: [{ ...r.tables[0], rows }], charts: [{ ...r.charts![0], table: 0 }] };
+    const buf = await reportPptx(rep);
+    expect(buf.length).toBeLessThan(100_000);
+  });
+
   it("sets the deck title and holds no hyperlinks or images", async () => {
     const zip = await open(r);
     expect(await text(zip, "docProps/core.xml")).toContain("<dc:title>Billing Overview</dc:title>");

@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import { xmlSafe } from "./xml-safe";
 import { downloadedLine, sheetNames, type ColumnKind, type Report, type ReportValue } from "./report";
 
 export const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -28,11 +29,7 @@ const STYLES =
   "</styleSheet>";
 
 function esc(s: string): string {
-  // remove characters outside XML 1.0, then escape
-  return s
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "")
-    .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "")
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return xmlSafe(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 function colRef(i: number): string {

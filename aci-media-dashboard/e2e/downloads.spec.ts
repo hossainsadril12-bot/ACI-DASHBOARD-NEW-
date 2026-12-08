@@ -600,7 +600,7 @@ test.describe("walk", () => {
   });
 
   for (const theme of ["light", "dark"] as const) {
-    test(`PDF menu at 375 px in ${theme}: four items inside the viewport`, async ({ page }) => {
+    test(`Download menu at 375 px in ${theme}: four items inside the viewport`, async ({ page }) => {
       test.skip(!hasClientFiles, "client files not present");
       await page.setViewportSize({ width: 375, height: 800 });
       await page.addInitScript((t) => localStorage.setItem("aci-theme", t), theme);

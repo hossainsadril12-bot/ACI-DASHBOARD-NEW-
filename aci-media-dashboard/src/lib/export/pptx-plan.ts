@@ -7,6 +7,7 @@ import { mainColumnIndexes, downloadedLine, type ColumnKind, type Report, type R
 import { pdfCell } from "./pdf-format";
 import { wrapText, type Measure } from "./pdf-plan";
 import { seriesColor } from "./chart-colors";
+import { xmlSafe } from "./xml-safe";
 
 export const SLIDE = { width: 13.333, height: 7.5, margin: 0.5 } as const; // inches
 export const PT = 72; // points per inch
@@ -37,6 +38,7 @@ export type PptxPlan = { slides: PptxSlide[]; footerLeft: string };
 
 const NUMERIC: ReadonlySet<ColumnKind> = new Set(["int", "dec", "dec4", "pct"]);
 const FORMAT: Record<ColumnKind, string> = { int: "#,##0", dec: "#,##0.00", dec4: "0.0000", pct: "0%", text: "General", date: "General" };
+const x = xmlSafe;
 const commas = (n: number) => n.toLocaleString("en-US");
 const CONTENT = SLIDE.width - 2 * SLIDE.margin;
 
@@ -67,13 +69,13 @@ function chartSlide(r: Report, c: ReportChart): PptxSlide | null {
   const rows = c.kind === "bars" ? all.slice(0, BAR_LIMIT) : all;
   const labelKind = t.columns[c.label].kind;
   const series = c.series.map((s, i) => {
-    const name = t.columns[s].heading;
+    const name = x(t.columns[s].heading);
     return { name, color: seriesColor(c, name, i), values: rows.map((row) => (typeof row.cells[s] === "number" && Number.isFinite(row.cells[s]) ? (row.cells[s] as number) : 0)) };
   });
-  const pointColors = c.labelColors && c.series.length === 1 ? rows.map((_, i) => c.labelColors![i] ?? series[0].color) : null;
+  const pointColors = c.kind === "bars" && c.labelColors && c.series.length === 1 ? rows.map((_, i) => c.labelColors![i] ?? series[0].color) : null;
   return {
-    kind: "chart", title: c.title, unit: c.unit, chartKind: c.kind,
-    labels: rows.map((row) => pdfCell(row.cells[c.label], labelKind)),
+    kind: "chart", title: x(c.title), unit: x(c.unit), chartKind: c.kind,
+    labels: rows.map((row) => x(pdfCell(row.cells[c.label], labelKind))),
     series, pointColors, format: FORMAT[t.columns[c.series[0]].kind],
     note: c.kind === "bars" ? barNote(rows.length, all.length) : null,
   };
@@ -113,9 +115,9 @@ function tableSlide(t: ReportTable): ((m: Measure) => PptxSlide) | null {
   if (nonTotal.length === 0) return null;
   return (m) => {
     const cols = mainColumnIndexes(t);
-    const heads = cols.map((i) => t.columns[i].heading);
+    const heads = cols.map((i) => x(t.columns[i].heading));
     const align = cols.map((i) => (NUMERIC.has(t.columns[i].kind) ? "right" : "left") as "left" | "right");
-    const text = (row: { cells: ReportTable["rows"][number]["cells"] }) => cols.map((i) => pdfCell(row.cells[i] ?? null, t.columns[i].kind));
+    const text = (row: { cells: ReportTable["rows"][number]["cells"] }) => cols.map((i) => x(pdfCell(row.cells[i] ?? null, t.columns[i].kind)));
     const chosen = [...nonTotal.slice(0, ROW_LIMIT), ...t.rows.filter((row) => row.total)];
     const cells = chosen.map(text);
     const room = TABLE_BOTTOM - TABLE_TOP;
@@ -146,7 +148,7 @@ function tableSlide(t: ReportTable): ((m: Measure) => PptxSlide) | null {
     }
     const w = widths;
     return {
-      kind: "table", title: t.title, size,
+      kind: "table", title: x(t.title), size,
       columns: heads.map((h, i) => ({ heading: h, align: align[i], width: w[i] })),
       headerHeight: result.headerHeight, rows: result.rows,
       note: tableNote(result.rows.filter((r) => !r.total).length, nonTotal.length, cols.length, t.columns.length),
@@ -156,10 +158,10 @@ function tableSlide(t: ReportTable): ((m: Measure) => PptxSlide) | null {
 
 export function planPptx(r: Report, m: Measure): PptxPlan {
   const slides: PptxSlide[] = [{
-    kind: "cover", title: r.title, subtitle: r.subtitle, business: r.business ?? "All businesses",
-    filters: r.filters, downloaded: downloadedLine(r.downloadedOn),
+    kind: "cover", title: x(r.title), subtitle: x(r.subtitle), business: x(r.business ?? "All businesses"),
+    filters: r.filters.map(x), downloaded: x(downloadedLine(r.downloadedOn)),
   }];
-  const keys = r.keys.map((k) => ({ label: k.label, value: pdfCell(k.value, k.kind), unit: k.unit }));
+  const keys = r.keys.map((k) => ({ label: x(k.label), value: x(pdfCell(k.value, k.kind)), unit: x(k.unit) }));
   for (let i = 0; i < keys.length; i += KEYS_PER_SLIDE) slides.push({ kind: "keys", keys: keys.slice(i, i + KEYS_PER_SLIDE) });
   for (const c of r.charts ?? []) {
     const s = chartSlide(r, c);
@@ -169,5 +171,5 @@ export function planPptx(r: Report, m: Measure): PptxPlan {
     const s = tableSlide(t);
     if (s) slides.push(s(m));
   }
-  return { slides, footerLeft: `Media Mind · ${r.title} · ${r.business ?? "All businesses"}` };
+  return { slides, footerLeft: x(`Media Mind · ${r.title} · ${r.business ?? "All businesses"}`) };
 }

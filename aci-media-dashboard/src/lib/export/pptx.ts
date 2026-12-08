@@ -6,6 +6,7 @@ import PptxGenJS from "pptxgenjs";
 import { pdfMeasure } from "./pdf";
 import { CELL_PAD_X, CELL_PAD_Y, KEYS_PER_ROW, SLIDE, TABLE_TOP, planPptx, type PptxSlide } from "./pptx-plan";
 import type { Report } from "./report";
+import { xmlSafe } from "./xml-safe";
 
 export const PPTX_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
@@ -113,7 +114,7 @@ export async function reportPptx(r: Report): Promise<Buffer> {
   const plan = planPptx(r, await pdfMeasure());
   const pptx = new PptxGenJS();
   pptx.layout = "LAYOUT_WIDE";
-  pptx.title = r.title;
+  pptx.title = xmlSafe(r.title);
   pptx.company = "ACI Limited";
   pptx.theme = { headFontFace: FONT, bodyFontFace: FONT };
   const total = plan.slides.length;
@@ -128,6 +129,6 @@ export async function reportPptx(r: Report): Promise<Buffer> {
       footer(s, plan.footerLeft, i + 1, total);
     }
   });
-  const out = await pptx.write({ outputType: "nodebuffer" });
+  const out = await pptx.write({ outputType: "STREAM", compression: true });
   return Buffer.from(out as ArrayBuffer);
 }

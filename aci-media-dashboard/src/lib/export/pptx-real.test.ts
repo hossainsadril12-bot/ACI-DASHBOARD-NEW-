@@ -1,3 +1,5 @@
+import os from "node:os";
+import path from "node:path";
 import fs from "node:fs";
 import JSZip from "jszip";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -30,7 +32,7 @@ const DIGITAL = [
   ["Hygiene_Business.xlsx", "hygiene", "Hygiene"],
   ["Salt_Business.xlsx", "salt", "Salt"],
 ] as const;
-const OUT = "C:/Users/Sadri/AppData/Local/Temp/claude/66de2eb4ec382277/cfcea149-46d6-43ca-b8a9-643115ebebf1/scratchpad/p5c-real-times.txt";
+const OUT = path.join(os.tmpdir(), "p5c-real-times.txt");
 const CONTENT = SLIDE.width - 2 * SLIDE.margin;
 
 const pub = (store: Store, datasetKey: string, kind: string, label: string, data: unknown, summary: Record<string, unknown> = {}) =>
