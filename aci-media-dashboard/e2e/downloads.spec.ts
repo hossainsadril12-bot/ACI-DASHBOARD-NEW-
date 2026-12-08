@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { test, expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import JSZip from "jszip";
 import * as XLSX from "xlsx";
 import { clientFile, hasClientFiles } from "../src/lib/ingest/test-workbooks";
 import { seedDigitalIfMissing } from "./digital-seed";
@@ -543,18 +544,73 @@ test.describe("walk", () => {
     }
   });
 
+  // ---- PowerPoint: one page per section, signed out. ----
+  const pptxTitle = async (b: Buffer) => {
+    const zip = await JSZip.loadAsync(b);
+    const core = await zip.file("docProps/core.xml")!.async("string");
+    return /<dc:title>([^<]*)<\/dc:title>/.exec(core)?.[1] ?? "";
+  };
+  const PPTX_PAGES = ["home", "atl", "digital-performance", "ooh", "calendar", "fy-spend", "channel-electronic", "billing-sheet", "billing-ooh"];
+  test("PowerPoint on one page per section, signed out: item after PDF, file name, zip and the title", async () => {
+    test.skip(!hasClientFiles, "client files not present");
+    test.setTimeout(400_000);
+    const page = await viewer.newPage();
+    try {
+      for (const id of PPTX_PAGES) {
+        const p = WALK.find((w) => w.id === id)!;
+        await loaded(page, p.url);
+        const title = await h1Of(page);
+        const menu = await openMenu(page);
+        const names = (await menu.getByRole("menuitem").allInnerTexts()).map((n) => n.trim());
+        const pdf = names.findIndex((n) => n.startsWith("PDF (.pdf)"));
+        expect(pdf, `${id} has PDF`).toBeGreaterThanOrEqual(0);
+        expect(names[pdf + 1], `${id} PowerPoint is right after PDF`).toMatch(/^PowerPoint \(\.pptx\)/);
+        await page.keyboard.press("Escape");
+        const f = await download(page, "PowerPoint (.pptx)");
+        expect(f.name, id).toMatch(/^MediaMind_[A-Za-z0-9-]+_All_\d{4}-\d{2}-\d{2}\.pptx$/);
+        expect(f.name, id).toContain(`MediaMind_${title.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "")}_`);
+        expect(f.bytes.subarray(0, 2).toString("latin1"), id).toBe("PK");
+        expect(await pptxTitle(f.bytes), `${id} core title is the page heading`).toBe(title);
+      }
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("PowerPoint with the Business filter on one business carries it in the file name", async ({ page, context, baseURL }) => {
+    test.skip(!hasClientFiles, "client files not present");
+    test.setTimeout(180_000);
+    await loaded(page, "/atl");
+    const own = await withE2eStore(async (store) => {
+      const cat = await getCatalog(store);
+      const a = cat.atl[0];
+      return cat.businesses.find((b) => b.slug === a.businessSlug)!;
+    });
+    await context.addCookies([{ name: BUSINESS_COOKIE, value: own.slug, url: baseURL! }]);
+    try {
+      await loaded(page, "/atl");
+      const f = await download(page, "PowerPoint (.pptx)");
+      const word = own.name.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      expect(f.name).toMatch(new RegExp(`^MediaMind_[A-Za-z0-9-]+_${word}_\\d{4}-\\d{2}-\\d{2}\\.pptx$`));
+      expect(f.name).not.toContain("_All_"); // positive control: unfiltered it says All
+      expect(f.bytes.subarray(0, 2).toString("latin1")).toBe("PK");
+    } finally {
+      await context.clearCookies({ name: BUSINESS_COOKIE });
+    }
+  });
+
   for (const theme of ["light", "dark"] as const) {
-    test(`PDF menu at 375 px in ${theme}: three items inside the viewport`, async ({ page }) => {
+    test(`PDF menu at 375 px in ${theme}: four items inside the viewport`, async ({ page }) => {
       test.skip(!hasClientFiles, "client files not present");
       await page.setViewportSize({ width: 375, height: 800 });
       await page.addInitScript((t) => localStorage.setItem("aci-theme", t), theme);
       await loaded(page, "/");
       const menu = await openMenu(page);
-      for (const n of ["Excel (.xlsx)", "CSV (.csv)", "PDF (.pdf)"]) await expect(menu.getByRole("menuitem", { name: n })).toBeVisible();
+      for (const n of ["Excel (.xlsx)", "CSV (.csv)", "PDF (.pdf)", "PowerPoint (.pptx)"]) await expect(menu.getByRole("menuitem", { name: n })).toBeVisible();
       const box = await stableBox(menu);
       expect(box.x, "left edge").toBeGreaterThanOrEqual(0);
       expect(box.x + box.width, "right edge").toBeLessThanOrEqual(375);
-      for (const n of ["Excel (.xlsx)", "CSV (.csv)", "PDF (.pdf)"]) {
+      for (const n of ["Excel (.xlsx)", "CSV (.csv)", "PDF (.pdf)", "PowerPoint (.pptx)"]) {
         const b = (await menu.getByRole("menuitem", { name: n }).boundingBox())!;
         expect(b.x, n).toBeGreaterThanOrEqual(0);
         expect(b.x + b.width, n).toBeLessThanOrEqual(375);
