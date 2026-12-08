@@ -1,5 +1,5 @@
 import { SegmentedLinks } from "@/components/data/segmented";
-import { StatCard, UnitValue } from "@/components/data/stat-card";
+import { CARD_GRID, StatCard, UnitValue } from "@/components/data/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PLATFORMS, type PlatformChoice } from "@/lib/pages/digital";
@@ -90,7 +90,7 @@ function Posts({ posts }: { posts: InfluencerView["posts"] }) {
 export function InfluencerPage({ view }: { view: InfluencerView }) {
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-3 xl:grid-cols-5">
+      <div data-card-grid="" className={cn("grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5", CARD_GRID)}>
         {influencerCardText(view.cards).map((c) => (
           <StatCard key={c.id} label={c.label} testId={`inf-card-${c.id}`} tone={c.id === "spend" ? "accent" : "neutral"} value={c.unit ? <UnitValue value={c.value} unit={c.unit} /> : c.value} note={<Wrap>{c.sub}</Wrap>} />
         ))}

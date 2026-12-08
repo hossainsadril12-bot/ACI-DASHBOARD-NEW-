@@ -77,7 +77,7 @@ async function DataEntryContent({ searchParams }: { searchParams: Search }) {
           <Link href="/sign-in" className="font-medium text-primary underline underline-offset-2">Sign in</Link>
         </p>
       )}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div data-card-grid="" className="grid grid-cols-1 gap-6 md:grid-cols-2">
         {cards.map((c) => (admin ? <DataCard key={c.id} state={c} businesses={businesses} pickBusinesses={pickBusinesses} /> : <CardFace key={c.id} state={c} />))}
       </div>
     </div>

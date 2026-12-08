@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StatCard } from "@/components/data/stat-card";
+import { CARD_GRID, StatCard } from "@/components/data/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { acdNum, bdtText, cardNotes, grpText, mnNum, notOnAirText, pctText, wholePct, ZERO, type AtlView } from "@/lib/pages/atl";
@@ -64,7 +64,7 @@ function Cards({ cards }: { cards: NonNullable<Detail["cards"]> }) {
   const notes = cardNotes(cards);
   const spend = mnNum(cards.sp);
   return (
-    <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-3 2xl:grid-cols-6">
+    <div data-card-grid="" className={cn("grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6", CARD_GRID)}>
       <StatCard label="GRP" testId="atl-card-grp" tone="accent" value={grpText(cards.grp)} note={<Wrap>{notes.grp}</Wrap>} />
       <StatCard label="Spend" testId="atl-card-spend" value={<Unit figure={spend} unit="BDT Mn" />} note={<Wrap>{notes.spend}</Wrap>} />
       <StatCard label="Share of voice" testId="atl-card-sov" tone="accent" value={pctText(cards.sov)} note={<Wrap>{notes.sov}</Wrap>} />
