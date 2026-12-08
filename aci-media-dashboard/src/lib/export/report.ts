@@ -36,7 +36,7 @@ const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct
 const words = (s: string) => s.replace(/[^A-Za-z0-9]+/g, " ").trim().split(/\s+/).filter(Boolean).join("-");
 const NUMERIC: ReadonlySet<ColumnKind> = new Set(["int", "dec", "dec4", "pct"]);
 
-export function reportFileName(r: Pick<Report, "title" | "business" | "downloadedOn">, ext: "xlsx" | "csv" | "pdf"): string {
+export function reportFileName(r: Pick<Report, "title" | "business" | "downloadedOn">, ext: "xlsx" | "csv" | "pdf" | "pptx"): string {
   return `MediaMind_${words(r.title) || "Report"}_${(r.business && words(r.business)) || "All"}_${r.downloadedOn}.${ext}`;
 }
 

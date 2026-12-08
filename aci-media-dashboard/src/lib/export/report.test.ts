@@ -40,6 +40,10 @@ describe("mainColumnIndexes", () => {
 });
 
 describe("reportFileName", () => {
+  it("names a PowerPoint file with .pptx", () => {
+    expect(reportFileName({ title: "OOH Media Performance", business: null, downloadedOn: "2026-12-08" }, "pptx"))
+      .toBe("MediaMind_OOH-Media-Performance_All_2026-12-08.pptx");
+  });
   it("joins title words, business and date", () => {
     expect(reportFileName({ title: "OOH Media Performance", business: "Salt", downloadedOn: "2026-12-07" }, "xlsx")).toBe("MediaMind_OOH-Media-Performance_Salt_2026-12-07.xlsx");
   });

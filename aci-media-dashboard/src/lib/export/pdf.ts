@@ -8,22 +8,13 @@ import path from "node:path";
 import PDFDocument from "pdfkit";
 import { downloadedLine, type Report, type ReportChart, type ReportTable } from "./report";
 import { pdfCell } from "./pdf-format";
+import { seriesColor, unitless } from "./chart-colors";
 import { CHIP_ROW, CHIP_SIZE, CONTENT_WIDTH, PAGE, planPdf, type Measure, type PdfBlock } from "./pdf-plan";
 
 export const PDF_MIME = "application/pdf";
 
 const C = { text: "#374151", muted: "#6b7280", heading: "#1e293b", rule: "#d1d5db", border: "#e5e7eb", head: "#f3f4f6", chip: "#9ca3af" };
-const NAMED: Record<string, string> = {
-  tv: "#0d9488", digital: "#e11d48", print: "#f59e0b", press: "#f59e0b", ooh: "#0284c7", radio: "#7c3aed",
-  meta: "#1d4ed8", youtube: "#dc2626", tiktok: "#1f2937",
-};
-const PALETTE = ["#5b4bd8", "#2bb3a3", "#e0a33a", "#d2455a", "#3f86c9", "#6b7280", "#8b5cf6", "#14b8a6"];
-
-const unitless = (name: string) => name.replace(/\s*\((?:BDT Mn|BDT|USD)\)\s*$/i, "").trim();
-
-export function seriesColor(c: ReportChart, name: string, i: number): string {
-  return NAMED[unitless(name).toLowerCase()] ?? c.colors?.[i] ?? PALETTE[i % PALETTE.length];
-}
+export { seriesColor };
 
 // ---- fonts and text runs ----
 
