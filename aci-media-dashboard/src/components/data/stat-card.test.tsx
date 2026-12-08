@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { FigureValue, StatCard, UnitValue } from "./stat-card";
+import { CARD_GRID, FigureValue, StatCard, StatGrid, UnitValue } from "./stat-card";
 
 const text = (html: string) => html.replace(/<[^>]+>/g, "");
 
@@ -57,5 +57,19 @@ describe("StatCard", () => {
   it("is a size container, so a value sizes by its card", () => {
     const html = renderToStaticMarkup(<StatCard label="Spend" value={<UnitValue value="1.00" unit="BDT Mn" />} testId="c" />);
     expect(html).toMatch(/^<div data-testid="c" class="[^"]*@container\b/);
+  });
+});
+
+describe("card grid", () => {
+  it("is 12px on a phone and 24px from md, the same as the gap between sections", () => {
+    expect(CARD_GRID).toBe("gap-3 md:gap-6");
+    const html = renderToStaticMarkup(<StatGrid><span /></StatGrid>);
+    expect(html).toMatch(/^<div data-card-grid="" class="[^"]*\bgap-3 md:gap-6\b/);
+  });
+
+  it("keeps the label dot 8px when a long label wraps", () => {
+    const html = renderToStaticMarkup(<StatCard label="A very long label that wraps onto two lines" value="1" />);
+    const dot = html.match(/<span class="([^"]*)" aria-hidden="true"><\/span>/)![1].split(" ");
+    expect(dot).toEqual(expect.arrayContaining(["size-2", "shrink-0"]));
   });
 });

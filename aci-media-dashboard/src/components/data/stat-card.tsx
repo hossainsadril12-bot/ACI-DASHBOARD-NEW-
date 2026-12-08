@@ -36,7 +36,7 @@ export function StatCard({
   const body = (
     <>
       <p className="flex items-center gap-2 text-sm text-gray-600 dark:text-muted-foreground">
-        <span className={cn("size-2 rounded-[2px]", TONE[tone].dot)} aria-hidden />
+        <span className={cn("size-2 shrink-0 rounded-[2px]", TONE[tone].dot)} aria-hidden />
         {label}
       </p>
       <div className="mt-2 flex items-end justify-between gap-2">
@@ -100,7 +100,10 @@ export function FigureValue({ value, unit }: { value: string; unit?: string }) {
   );
 }
 
+/** The gap of every card grid: 12px on a phone (two cards still fit), 24px from md, the same as between sections. */
+export const CARD_GRID = "gap-3 md:gap-6";
+
 /** Up to 4 stats in a row (Miller's law). */
 export function StatGrid({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">{children}</div>;
+  return <div data-card-grid="" className={cn("grid grid-cols-2 xl:grid-cols-4", CARD_GRID)}>{children}</div>;
 }

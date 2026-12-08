@@ -78,7 +78,7 @@ export function DownloadMenu({ page, sources }: { page: DownloadPageId; sources:
   const [search, setSearch] = useState("");
   return (
     <DropdownMenu onOpenChange={(open) => setSearch((prev) => searchOnOpen(open, prev, () => window.location.search))}>
-      <DropdownMenuTrigger data-testid="download-menu" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+      <DropdownMenuTrigger data-testid="download-menu" className={cn(buttonVariants({ variant: "outline", size: "lg" }))}>
         <Download aria-hidden />
         Download
       </DropdownMenuTrigger>

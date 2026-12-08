@@ -135,5 +135,7 @@
   }
   html {
     @apply font-sans;
+    /* Keep room for the scrollbar on short pages too, so content never shifts sideways between pages. */
+    scrollbar-gutter: stable;
   }
 }

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 const group = "inline-flex shrink-0 overflow-hidden rounded-lg border border-border bg-card text-sm shadow-xs";
 const item = (active: boolean) =>
   cn(
-    "flex h-9 items-center px-3.5 whitespace-nowrap transition-colors not-first:border-l not-first:border-border",
+    "flex h-10 items-center px-3.5 whitespace-nowrap transition-colors not-first:border-l not-first:border-border",
     active ? "bg-muted font-medium text-foreground" : "text-gray-600 hover:bg-gray-50 hover:text-foreground dark:text-muted-foreground dark:hover:bg-muted/50 dark:hover:text-foreground",
   );
 

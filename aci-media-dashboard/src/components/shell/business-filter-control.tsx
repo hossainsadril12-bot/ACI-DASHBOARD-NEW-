@@ -38,8 +38,7 @@ export function BusinessFilterControl({ view }: { view: BusinessFilterView }) {
   return (
     <div aria-busy={pending || undefined} className={cn("min-w-0 max-w-full transition-opacity", pending && "opacity-70")}>
       {view.mode === "buttons" ? (
-        // 40px touch targets: SegmentedButtons is 36px tall by default.
-        <div className="max-w-full overflow-x-auto [&_button]:h-10">
+        <div className="max-w-full overflow-x-auto">
           <SegmentedButtons label="Business" items={[{ key: "", label: ALL }, ...view.options.map((o) => ({ key: o.slug, label: o.name }))]} value={value} onChange={choose} />
         </div>
       ) : (
