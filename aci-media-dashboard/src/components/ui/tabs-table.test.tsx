@@ -11,6 +11,13 @@ describe("tabs", () => {
     );
     expect(html).toContain("data-active:shadow-[inset_0_-2px_0_var(--color-primary)]");
   });
+  it("makes the default list a 40 px bordered track with 3 px padding", () => {
+    const html = renderToStaticMarkup(<Tabs defaultValue="a"><TabsList><TabsTrigger value="a">A</TabsTrigger></TabsList></Tabs>);
+    const list = html.match(/<div [^>]*data-slot="tabs-list"[^>]*class="([^"]*)"|<div [^>]*class="([^"]*)"[^>]*data-slot="tabs-list"/)!;
+    const classes = (list[1] ?? list[2]).split(" ");
+    for (const c of ["group-data-horizontal/tabs:h-10", "border-border", "p-[3px]"]) expect(classes).toContain(c);
+    expect(classes).not.toContain("group-data-horizontal/tabs:h-8");
+  });
   it("puts the default list on an accent track", () => {
     const html = renderToStaticMarkup(<Tabs defaultValue="a"><TabsList><TabsTrigger value="a">A</TabsTrigger></TabsList></Tabs>);
     expect(html).toMatch(/class="[^"]*\bbg-accent\b/);

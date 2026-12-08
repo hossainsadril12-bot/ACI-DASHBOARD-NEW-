@@ -62,11 +62,20 @@ async function headerControls(page: Page) {
         // A control inside another measured control is skipped.
         .filter((el) => !el.parentElement?.closest("button, a"))
         // A segmented control is 40px as a whole (3px padded track, 32px items), so its track is measured.
-        .map((el) => (el.parentElement?.matches("nav, [role=group]") ? el.parentElement : el))
+        // Only the segmented control (SegmentedLinks nav / SegmentedButtons role=group, both aria-labelled) is promoted.
+        .map((el) => (el.parentElement?.matches("nav[aria-label], [role=group][aria-label]") ? el.parentElement : el))
         .filter((el, i, all) => all.indexOf(el) === i)
         .map((el) => {
           const r = el.getBoundingClientRect();
-          return { name: (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 30), top: r.top, bottom: r.bottom, height: r.height };
+          const isTrack = el.matches("nav[aria-label], [role=group][aria-label]");
+          // The track has an explicit h-10, so its items are measured too: 32px tall and inside the 3px padding.
+          const items = isTrack
+            ? [...el.children].filter((c) => c.matches("a, button")).map((c) => {
+                const ir = c.getBoundingClientRect();
+                return { name: (c.textContent ?? "").trim().slice(0, 30), top: ir.top, bottom: ir.bottom, height: ir.height };
+              })
+            : [];
+          return { name: (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 30), top: r.top, bottom: r.bottom, height: r.height, items };
         }),
     ),
   );
@@ -85,6 +94,14 @@ test.describe("layout at 1280 x 800", () => {
       const controls = await headerControls(page);
       expect(controls.length, `${path} header controls measured`).toBeGreaterThanOrEqual(controlFloor);
       for (const c of controls) expect(Math.abs(c.height - 40), `${path} "${c.name}" is ${c.height}px tall`).toBeLessThanOrEqual(1);
+      // Segmented items are 32px and sit inside the track's 3px padding (1px tolerance).
+      for (const c of controls) {
+        for (const it of c.items) {
+          expect(Math.abs(it.height - 32), `${path} "${c.name}" item "${it.name}" is ${it.height}px tall`).toBeLessThanOrEqual(1);
+          expect(it.top, `${path} "${c.name}" item "${it.name}" top`).toBeGreaterThanOrEqual(c.top + 3 - 1);
+          expect(it.bottom, `${path} "${c.name}" item "${it.name}" bottom`).toBeLessThanOrEqual(c.bottom - 3 + 1);
+        }
+      }
       // Controls that share a line (overlapping vertically) end on the same bottom edge.
       for (const a of controls) {
         for (const b of controls) {
