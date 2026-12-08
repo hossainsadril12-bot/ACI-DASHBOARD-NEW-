@@ -13,8 +13,9 @@ PowerPoint show `2,718` and the Excel cell is formatted `#,##0`. Found in the li
 1. A new column kind, `"serial"`: a whole number shown with no thousands comma.
 2. Excel keeps SL as a real number (Sadril's choice: "Number, no comma"). The cell uses Excel's built-in number
    format 1 (`0`), so it sorts as a number and shows `2718`.
-3. PDF and PowerPoint show `2718`, rounded to a whole number, with no comma. A serial column is left-aligned, as SL
-   is on screen.
+3. PDF and PowerPoint show `2718`, rounded to a whole number, with no comma. A serial column is left-aligned in
+   PDF and PowerPoint, like an ID (as 5.3 shows SL on screen; the 5.4 and 2.3 screens right-align SL, and the
+   downloads now differ from them on alignment only).
 4. CSV already writes whole numbers plainly (`2718`). No change, but a test pins it.
 5. A serial column is never a chart series. The report check keeps refusing a non-measure series column.
 
@@ -27,6 +28,7 @@ In scope:
 - `src/lib/export/pptx-plan.ts`: `FORMAT.serial = "0"` (type completeness only).
 - `src/server/download/builders/billing.ts`: the 5.3 SL column becomes `"serial"`.
 - `src/server/download/builders/ooh-bills.ts`: the 5.4 SL column becomes `"serial"`.
+- `src/server/download/builders/ooh.ts`: the 2.3 OOH sites SL column becomes `"serial"`.
 
 Out of scope:
 - The pages on screen (they already show SL without a comma).

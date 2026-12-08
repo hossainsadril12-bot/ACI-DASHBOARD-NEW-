@@ -1,5 +1,5 @@
-export type ColumnKind = "text" | "int" | "dec" | "dec4" | "pct" | "date" | "serial";
 /** serial is a whole number shown with no thousands comma (an SL number). */
+export type ColumnKind = "text" | "int" | "dec" | "dec4" | "pct" | "date" | "serial";
 export type ReportColumn = { heading: string; kind: ColumnKind };
 /** Numbers are raw (BDT, BDT Mn, counts as the heading says); pct is a fraction (0.25 = 25%); date is "YYYY-MM-DD". */
 export type ReportValue = string | number | null;

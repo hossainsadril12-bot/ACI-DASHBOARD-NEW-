@@ -68,6 +68,7 @@ describe.skipIf(!hasClientFiles)("oohReport on his Billboard master sheet", () =
       "Contract cost (BDT)", "Per month (BDT)", "FY 2026-27 (BDT)", "Latitude", "Longitude",
     ]);
     expect(t.rows[0].cells[0]).toBe(1);
+    expect(t.columns[0].kind).toBe("serial");
     const si = t.columns.findIndex((c) => c.heading === "Status");
     for (const row of t.rows) {
       expect(["Live", "Upcoming", "Ended", "No dates"]).toContain(row.cells[si]);
