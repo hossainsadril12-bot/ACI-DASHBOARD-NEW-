@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { acdNum, bdtText, cardNotes, grpText, mnNum, notOnAirText, pctText, wholePct, ZERO, type AtlView } from "@/lib/pages/atl";
 import { cn } from "@/lib/utils";
 import { GrpChart, SovChart, SovRanking } from "./atl-charts";
-import { formKey, HiddenFields, SELECT, SHOW } from "./controls";
+import { FIELD, formKey, HiddenFields, SELECT, SHOW } from "./controls";
 import { OURS_TAG, TAG } from "./overview";
 
 // 2.1 section B: one category in detail. Only maps atlView's detail to markup.
@@ -16,7 +16,7 @@ const right = "text-right tabular-nums";
 const brandCol = "sticky left-0 z-10 min-w-36 max-w-56 whitespace-normal shadow-[inset_-1px_0_0_var(--color-border)]";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-medium text-gray-600 dark:text-muted-foreground">{label}{children}</label>;
+  return <label className={FIELD}>{label}{children}</label>;
 }
 
 /** One GET form for the three choices; `from` tells the builder which category the form was on, so a new category starts at its defaults.

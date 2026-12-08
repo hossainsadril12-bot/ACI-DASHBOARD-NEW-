@@ -2,14 +2,14 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import type { FyChoice } from "@/lib/pages/billing-params";
 import { cn } from "@/lib/utils";
-import { formKey, HiddenFields, SELECT, SHOW } from "../atl/controls";
+import { FIELD, formKey, HiddenFields, SELECT, SHOW } from "../atl/controls";
 
 // The billing view controls: one GET form that works without script. The Financial year select, and on 5.2 the Vendor
 // select (largest PO value first, the builder's order). Vendor names are his text and stay React text. 5.3 and 5.4 add
 // a Search GET form (SearchForm) and keep each other's choices as hidden fields.
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-medium text-gray-600 dark:text-muted-foreground">{label}{children}</label>;
+  return <label className={FIELD}>{label}{children}</label>;
 }
 
 export function BillingControls({ path, fy, fyOptions, vendors, vendor, keep = [], fyLabel = "Financial year" }: {
@@ -24,7 +24,7 @@ export function BillingControls({ path, fy, fyOptions, vendors, vendor, keep = [
 }) {
   // Keyed on the choices: the selects are uncontrolled, so after a client navigation they must remount to show them.
   return (
-    <form key={formKey(String(fy), vendor ?? "")} action={path} className="flex min-w-0 max-w-full flex-wrap items-end gap-2">
+    <form key={formKey(String(fy), vendor ?? "")} action={path} className="flex min-w-0 max-w-full flex-wrap items-end gap-2 max-sm:contents">
       <HiddenFields pairs={keep} />
       <Field label={fyLabel}>
         <select name="fy" defaultValue={String(fy)} className={SELECT}>
@@ -33,7 +33,7 @@ export function BillingControls({ path, fy, fyOptions, vendors, vendor, keep = [
       </Field>
       {vendors && vendors.length > 0 && (
         <Field label="Vendor">
-          <select name="vendor" defaultValue={vendor ?? ""} className={cn(SELECT, "max-w-64")}>
+          <select name="vendor" defaultValue={vendor ?? ""} className={cn(SELECT, "sm:max-w-64")}>
             {vendors.map((v) => <option key={v} value={v}>{v}</option>)}
           </select>
         </Field>
@@ -50,9 +50,9 @@ export function SearchForm({ path, id, q, placeholder, keep }: {
   return (
     <form key={formKey(q, ...keep.map(([k, v]) => `${k}=${v}`))} action={path} role="search" className="flex min-w-0 max-w-full flex-wrap items-end gap-2">
       <HiddenFields pairs={keep} />
-      <div className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-medium text-gray-600 dark:text-muted-foreground">
+      <div className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-medium text-gray-600 max-sm:w-full dark:text-muted-foreground">
         <label htmlFor={id}>Search</label>
-        <input id={id} type="search" name="q" defaultValue={q} maxLength={100} placeholder={placeholder} className={cn(SELECT, "w-72 font-normal")} />
+        <input id={id} type="search" name="q" defaultValue={q} maxLength={100} placeholder={placeholder} className={cn(SELECT, "font-normal sm:w-72")} />
       </div>
       <button type="submit" className={SHOW}>Search</button>
     </form>
