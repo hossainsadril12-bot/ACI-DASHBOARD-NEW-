@@ -83,7 +83,7 @@ export function BillsTable({
                       <TableCell className="text-right tabular-nums">{formatTaka(r.amount)}</TableCell>
                       <TableCell>
                         <StatusChip status={r.status} />
-                        {r.openReminderId && <span className="ml-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs text-violet-800 dark:bg-violet-950/60 dark:text-violet-200">Reminder on</span>}
+                        {r.openReminderId && <span className="ml-1 rounded-md bg-accent px-2 py-0.5 text-xs text-accent-foreground">Reminder on</span>}
                       </TableCell>
                       <TableCell>
                         {paid ? <span className="text-xs text-muted-foreground">Paid {r.paidAt}</span> : <AgeChip days={r.ageDays} bucket={r.bucket} />}
