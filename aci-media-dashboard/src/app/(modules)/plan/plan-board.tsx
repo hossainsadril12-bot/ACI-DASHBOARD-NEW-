@@ -220,7 +220,7 @@ function List({ campaigns, onSelect }: { campaigns: CampaignView[]; onSelect: (c
               <TableCell>{c.brandName}</TableCell>
               <TableCell className="font-medium">{c.name}</TableCell>
               <TableCell>{dateLabel(c.startDate)} to {dateLabel(c.endDate)}</TableCell>
-              <TableCell><span className={cn("rounded-full px-2 py-0.5 text-xs capitalize", STATUS_CLASS[c.status])}>{c.status}</span></TableCell>
+              <TableCell><span className={cn("rounded-md px-2 py-0.5 text-xs capitalize", STATUS_CLASS[c.status])}>{c.status}</span></TableCell>
               <TableCell>{c.lines.map((l) => l.name).join(", ")}</TableCell>
               <TableCell className="text-right tabular-nums">{formatMillion(c.total)}</TableCell>
               <TableCell><SourceTag source={c.source} updatedAt={c.updatedAt} label="" /></TableCell>

@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 // server. The server render and the first client render have no search string; it is read from the address when the menu opens and
 // put in the page links, so middle-click and copy link carry the filters too.
 
-const ITEM = "min-h-10";
+const ITEM = "min-h-9";
 
 /** The menu parts the items are built from. The menu uses the real ones; a test hands in plain elements, since the real
  *  parts only exist inside an open menu (which the server render does not draw). */
@@ -78,7 +78,7 @@ export function DownloadMenu({ page, sources }: { page: DownloadPageId; sources:
   const [search, setSearch] = useState("");
   return (
     <DropdownMenu onOpenChange={(open) => setSearch((prev) => searchOnOpen(open, prev, () => window.location.search))}>
-      <DropdownMenuTrigger data-testid="download-menu" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+      <DropdownMenuTrigger data-testid="download-menu" className={cn(buttonVariants({ variant: "outline", size: "lg" }))}>
         <Download aria-hidden />
         Download
       </DropdownMenuTrigger>

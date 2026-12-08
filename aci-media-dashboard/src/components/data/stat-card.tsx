@@ -4,12 +4,12 @@ import { cn } from "@/lib/utils";
 
 export type StatTone = "neutral" | "good" | "warn" | "bad" | "accent";
 
-const TONE: Record<StatTone, { dot: string; line: string }> = {
-  neutral: { dot: "bg-gray-300", line: "stroke-gray-400" },
-  good: { dot: "bg-emerald-500", line: "stroke-emerald-500" },
-  warn: { dot: "bg-amber-500", line: "stroke-amber-500" },
-  bad: { dot: "bg-red-500", line: "stroke-red-500" },
-  accent: { dot: "bg-primary", line: "stroke-primary" },
+const TONE: Record<StatTone, { dot: string; line: string; edge: string }> = {
+  neutral: { dot: "bg-gray-300", line: "stroke-gray-400", edge: "" },
+  good: { dot: "bg-emerald-500", line: "stroke-emerald-500", edge: "" },
+  warn: { dot: "bg-amber-500", line: "stroke-amber-500", edge: "" },
+  bad: { dot: "bg-red-500", line: "stroke-red-500", edge: "" },
+  accent: { dot: "bg-primary", line: "stroke-primary", edge: "shadow-[inset_0_3px_0_#00A55D]" },
 };
 
 /** Small trend line like the Wix key-stat boxes. Needs at least 2 points. */
@@ -36,7 +36,7 @@ export function StatCard({
   const body = (
     <>
       <p className="flex items-center gap-2 text-sm text-gray-600 dark:text-muted-foreground">
-        <span className={cn("size-2 rounded-[2px]", TONE[tone].dot)} aria-hidden />
+        <span className={cn("size-2 shrink-0 rounded-[2px]", TONE[tone].dot)} aria-hidden />
         {label}
       </p>
       <div className="mt-2 flex items-end justify-between gap-2">
@@ -47,7 +47,7 @@ export function StatCard({
     </>
   );
   // A size container, so UnitValue sizes by this card's width rather than the screen's.
-  const base = cn("@container block rounded-lg border border-border bg-card p-4 md:p-5", active && "border-primary ring-1 ring-primary");
+  const base = cn("@container block rounded-lg border border-border bg-card p-4 md:p-5", TONE[tone].edge, active && "border-primary ring-1 ring-primary");
   return href ? (
     <Link href={href} data-testid={testId} className={cn(base, "transition-[border-color,box-shadow] hover:border-primary/50 hover:shadow-md")}>{body}</Link>
   ) : (
@@ -100,7 +100,10 @@ export function FigureValue({ value, unit }: { value: string; unit?: string }) {
   );
 }
 
+/** The gap of every card grid: 12px on a phone (two cards still fit), 24px from md, the same as between sections. */
+export const CARD_GRID = "gap-3 md:gap-6";
+
 /** Up to 4 stats in a row (Miller's law). */
 export function StatGrid({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">{children}</div>;
+  return <div data-card-grid="" className={cn("grid grid-cols-2 xl:grid-cols-4", CARD_GRID)}>{children}</div>;
 }

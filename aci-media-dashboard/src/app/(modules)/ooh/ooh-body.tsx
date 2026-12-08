@@ -1,5 +1,5 @@
 import { StackedColumns, type StackSeries } from "@/components/data/stacked-columns";
-import { StatCard, UnitValue } from "@/components/data/stat-card";
+import { CARD_GRID, StatCard, UnitValue } from "@/components/data/stat-card";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { mnText } from "@/lib/pages/mn-format";
@@ -31,7 +31,7 @@ const Wrap = ({ children }: { children: string }) => <span className="whitespace
 function Kpis({ view }: { view: OohView }) {
   // Five cards: two to a row on a phone, three on a laptop, all five in one row from xl (as 2.2 and 2.4).
   return (
-    <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-3 xl:grid-cols-5">
+    <div data-card-grid="" className={cn("grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5", CARD_GRID)}>
       {view.kpis.map((k) => (
         <StatCard key={k.id} label={k.label} testId={`ooh-kpi-${k.id}`} tone={k.id === "fycost" ? "accent" : "neutral"}
           value={<UnitValue value={k.value} unit={k.unit} />} note={<Wrap>{k.note}</Wrap>} />

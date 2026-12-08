@@ -86,7 +86,7 @@ describe("RowsSwitch", () => {
     expect(dig).toContain('href="/channel/digital?rows=spend"');
     expect(dig).toContain('aria-current="page"');
   });
-  it("gives 40px targets and scrolls on its own on a phone", () => {
-    expect(sw("all")).toMatch(/^<div class="max-w-full overflow-x-auto \[&amp;_a\]:h-10">/);
+  it("scrolls on its own on a phone", () => {
+    expect(sw("all")).toMatch(/^<div class="max-w-full overflow-x-auto">/);
   });
 });

@@ -18,7 +18,7 @@ const LINE: Record<Detail["sovLines"][number]["tone"], { stroke: string; fill: s
   c3: { stroke: "stroke-sky-600", fill: "fill-sky-600", swatch: "bg-sky-600" },
 };
 /** Competitors in neutral gray-400 in both themes (a meaning colour; it reads on the dark card too). */
-const BAR: Record<Detail["ranking"][number]["tone"], string> = { focus: "bg-primary", aci: "bg-emerald-600", other: "bg-gray-400 dark:bg-gray-400" };
+const BAR: Record<Detail["ranking"][number]["tone"], string> = { focus: "bg-foreground", aci: "bg-emerald-600", other: "bg-gray-400 dark:bg-gray-400" };
 
 export function GrpChart({ detail }: { detail: Detail }) {
   const series = detail.grpSeries;

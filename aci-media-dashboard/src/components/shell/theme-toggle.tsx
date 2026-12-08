@@ -11,7 +11,7 @@ const noop = () => () => {};
 
 // Top bar: a 40px round icon button. Phone menu: a 40px sidebar row with the name as text.
 const STYLE: Record<Variant, string> = {
-  bar: "inline-grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+  bar: "inline-grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
   menu: "flex min-h-10 w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm leading-5 text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-white focus-visible:ring-3 focus-visible:ring-sidebar-ring/60 focus-visible:outline-none",
 };
 

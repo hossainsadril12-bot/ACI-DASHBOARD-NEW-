@@ -67,7 +67,7 @@ export function MediaEntries({ brandId, month, rows, subjects }: { brandId: numb
                     <TableCell className="text-right tabular-nums">{r.spots === null ? "–" : formatCount(r.spots)}</TableCell>
                     <TableCell className="text-right tabular-nums">{r.shareOfVoice === null ? "–" : `${r.shareOfVoice}%`}</TableCell>
                     <TableCell>
-                      <span className={cn("rounded-full px-2 py-0.5 text-xs", r.source === "manual" ? "bg-violet-100 text-violet-800" : "bg-gray-100 text-gray-700")}>
+                      <span className={cn("rounded-md px-2 py-0.5 text-xs", r.source === "manual" ? "bg-accent text-accent-foreground" : "bg-gray-100 text-gray-700 dark:bg-muted dark:text-muted-foreground")}>
                         {r.source === "manual" ? "Manual edit" : "Uploaded"}
                       </span>
                     </TableCell>

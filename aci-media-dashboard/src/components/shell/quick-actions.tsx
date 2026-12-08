@@ -25,7 +25,7 @@ export function QuickActions() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-medium text-gray-900 shadow-sm transition-colors hover:bg-gray-100 focus-visible:ring-3 focus-visible:ring-sidebar-ring/60 focus-visible:outline-none"
+        className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-white text-sm font-medium text-gray-900 shadow-sm transition-colors hover:bg-gray-100 focus-visible:ring-3 focus-visible:ring-sidebar-ring/60 focus-visible:outline-none"
       >
         <Plus className="size-4" aria-hidden />
         Quick actions

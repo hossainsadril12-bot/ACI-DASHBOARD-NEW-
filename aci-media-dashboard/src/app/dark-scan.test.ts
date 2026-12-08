@@ -24,9 +24,15 @@ const ALLOW: { file: string; token: string; line: string; why: string }[] = [
   ...["bg-white", "text-gray-900", "hover:bg-gray-100", "text-gray-500"].map((token) => ({
     file: "src/components/shell/quick-actions.tsx",
     token,
-    line: token === "text-gray-500" ? "<ChevronDown" : "rounded-full bg-white text-sm",
+    line: token === "text-gray-500" ? "<ChevronDown" : "rounded-lg bg-white text-sm",
     why: "the white Quick actions pill sits on the navy sidebar, which looks the same in both themes",
   })),
+  {
+    file: "src/components/shell/sidebar.tsx",
+    token: "hover:bg-white/5",
+    line: "relative flex min-h-10",
+    why: "a white tint on the navy sidebar row; the sidebar is the same navy in both themes",
+  },
   ...[
     { file: "src/components/data/stat-card.tsx", token: "bg-gray-300", line: "neutral: { dot:" },
     { file: "src/components/data/stat-card.tsx", token: "stroke-gray-400", line: "neutral: { dot:" },

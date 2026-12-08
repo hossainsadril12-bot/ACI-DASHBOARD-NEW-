@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StatCard, UnitValue, type StatTone } from "@/components/data/stat-card";
+import { CARD_GRID, StatCard, UnitValue, type StatTone } from "@/components/data/stat-card";
 import { TableHead } from "@/components/ui/table";
 import { mnText } from "@/lib/pages/fy-spend";
 import { pctText, type CardText } from "@/lib/pages/billing";
@@ -27,7 +27,7 @@ export const TOTAL_ROW = "bg-muted-strong font-semibold text-foreground hover:bg
 /** The cards, `${prefix}-card-${key}`: four on 5.1 and 5.2, five on 5.4. */
 export function BillingCards({ prefix, cards }: { prefix: "bo" | "vs" | "ob"; cards: CardText[] }) {
   return (
-    <div className={cn("grid grid-cols-2 gap-3 md:gap-4", cards.length === 5 ? "lg:grid-cols-3 xl:grid-cols-5" : "xl:grid-cols-4")}>
+    <div data-card-grid="" className={cn("grid grid-cols-2", CARD_GRID, cards.length === 5 ? "lg:grid-cols-3 xl:grid-cols-5" : "xl:grid-cols-4")}>
       {cards.map((c) => (
         <StatCard
           key={c.key}

@@ -36,7 +36,7 @@ export function AdTable({ view }: { view: DigitalView }) {
       <CardContent className="space-y-4">
         {params.platform === "all" && (
           // 40px touch targets; the tabs scroll on their own on a phone.
-          <div className="max-w-full overflow-x-auto [&_a]:h-10">
+          <div className="max-w-full overflow-x-auto">
             <SegmentedLinks
               label="Ads table"
               value={t.platform}

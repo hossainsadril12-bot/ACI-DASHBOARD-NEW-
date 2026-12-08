@@ -27,7 +27,7 @@ function CurrentPageCrumb() {
   if (!title) return null;
   return (
     <>
-      <ChevronRight className="size-4 text-gray-300 dark:text-muted-foreground/60" aria-hidden />
+      <ChevronRight className="size-4 text-muted-foreground/60" aria-hidden />
       <span data-testid="topbar-page" className="truncate font-medium text-foreground">{title}</span>
     </>
   );
@@ -58,13 +58,13 @@ export function TopBar({ adminSlot, menuSlot }: { adminSlot?: ReactNode; menuSlo
               The date and the money rule hide below lg: beside the sidebar on a tablet, the bar keeps room for the
               breadcrumb's page name and the buttons (Download backup is an icon there, see AdminStatus). */}
           {today && (
-            <span data-testid="topbar-date" className="hidden items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs text-gray-600 lg:flex dark:text-muted-foreground">
+            <span data-testid="topbar-date" className="hidden items-center gap-1.5 rounded-lg border border-border px-3 py-1 text-xs text-muted-foreground lg:flex">
               <CalendarDays className="size-3.5" aria-hidden />
               {weekdayDayLabel(new Date(`${today}T12:00:00+06:00`))}
             </span>
           )}
           <span className="hidden md:inline-flex"><ThemeToggle /></span>
-          <span className="hidden rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground lg:inline">BDT · with VAT</span>
+          <span className="hidden rounded-md bg-success px-3 py-1 text-xs font-semibold text-success-foreground lg:inline">BDT · with VAT</span>
           {adminSlot}
         </div>
       </div>

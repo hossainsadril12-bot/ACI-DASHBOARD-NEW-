@@ -1,6 +1,6 @@
 import { SegmentedLinks } from "@/components/data/segmented";
 import type { OohView } from "@/lib/pages/ooh";
-import { formKey, HiddenFields, SELECT, SHOW } from "../atl/controls";
+import { FIELD, formKey, HiddenFields, SELECT, SHOW } from "../atl/controls";
 
 // The 2.3 view choices as links (or a GET form), shared by the map card and the cost card. They work without script.
 
@@ -21,9 +21,9 @@ export function FyPicker({ view, label = "Financial year" }: { view: OohView; la
     );
   }
   return (
-    <form key={formKey(String(view.fyStart), view.metric)} action="/ooh" className="flex min-w-0 max-w-full items-end gap-2">
+    <form key={formKey(String(view.fyStart), view.metric)} action="/ooh" className="flex min-w-0 max-w-full flex-wrap items-end gap-2">
       <HiddenFields pairs={keep} />
-      <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-gray-600 dark:text-muted-foreground">
+      <label className={FIELD}>
         {label}
         <select name="fy" defaultValue={String(view.fyStart)} className={SELECT}>
           {view.fyOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}

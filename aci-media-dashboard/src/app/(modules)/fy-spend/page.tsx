@@ -48,7 +48,7 @@ function Header({ subtitle, media, menu }: { subtitle?: string; media?: MediaCho
       </Suspense>
       {media && (
         // 40px touch targets, and the buttons scroll on their own on a phone, as the Business filter does.
-        <div className="max-w-full overflow-x-auto [&_a]:h-10">
+        <div className="max-w-full overflow-x-auto">
           <SegmentedLinks label="Media" items={MEDIA_ITEMS} value={media} />
         </div>
       )}

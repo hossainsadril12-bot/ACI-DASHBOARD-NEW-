@@ -56,7 +56,7 @@ describe("Sheet", () => {
     // The month choice scrolls on its own and has 40px targets.
     const wrap = html.slice(0, html.indexOf('aria-label="Sheet month"')).split("<div").pop()!;
     expect(wrap).toMatch(/overflow-x-auto/);
-    expect(wrap).toMatch(/\[&amp;_a\]:h-10/);
+    expect(wrap).not.toMatch(/_a\]:h-10/); // the 40px track is the control, items stay 32px
   });
 
   it("has a green header row with the columns and a colour square per medium", () => {

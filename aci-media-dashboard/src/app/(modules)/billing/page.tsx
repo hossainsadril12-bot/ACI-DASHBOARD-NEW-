@@ -23,7 +23,7 @@ export const metadata: Metadata = { title: "Billing" };
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
-const selectClass = "h-9 rounded-full border border-border bg-card px-3 text-sm shadow-xs";
+const selectClass = "h-10 rounded-lg border border-border bg-card px-3 text-sm shadow-xs";
 
 export default function BillingPage({ searchParams }: { searchParams: Search }) {
   return (
@@ -92,7 +92,7 @@ async function BillingContent({ searchParams }: { searchParams: Search }) {
       <BillsTable autoOpen={sp.new === "bill"} rows={rows}
         toolbar={
 <form method="get" aria-label="Bill filters" className="flex flex-wrap items-center gap-2">
-              <label className="flex h-9 w-full items-center gap-2 rounded-full border border-border bg-card px-3 text-gray-400 shadow-xs dark:text-muted-foreground focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 sm:w-72">
+              <label className="flex h-10 w-full items-center gap-2 rounded-lg border border-border bg-card px-3 text-gray-400 shadow-xs dark:text-muted-foreground focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 sm:w-72">
                 <Search className="size-4" aria-hidden />
                 <input name="q" defaultValue={filter.search ?? ""} placeholder="Search bill no, PO, vendor, note" aria-label="Search bills"
                   className="h-8 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-gray-400 dark:placeholder:text-muted-foreground" />

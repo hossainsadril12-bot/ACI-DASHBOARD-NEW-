@@ -56,8 +56,8 @@ function SourceLine({ row }: { row: SourceRow }) {
       <TableCell className="whitespace-nowrap">{when}</TableCell>
       <TableCell>
         {row.stale
-          ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900">{row.lastUpdatedAt ? `Stale · ${row.daysSince} days` : "No data yet"}</span>
-          : <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800">Up to date</span>}
+          ? <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs text-amber-900">{row.lastUpdatedAt ? `Stale · ${row.daysSince} days` : "No data yet"}</span>
+          : <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800">Up to date</span>}
       </TableCell>
     </TableRow>
   );

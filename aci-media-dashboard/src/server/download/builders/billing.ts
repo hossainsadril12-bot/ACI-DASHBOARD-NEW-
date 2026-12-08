@@ -1,5 +1,5 @@
 import type { Report, ReportChart, ReportColumn, ReportKey, ReportRow, ReportTable } from "@/lib/export/report";
-// Page colours: UNBILLED_BG is bg-amber-500; BILLED_BG is bg-primary = chart-1, which is the writer's own purple (null).
+// Page colours: UNBILLED_BG is bg-amber-500; BILLED_BG is bg-primary = chart-1, which is the writer's own green (null).
 const AMBER_500 = "#f59e0b";
 import type { BillingData } from "@/lib/ingest/readers/billing";
 import {

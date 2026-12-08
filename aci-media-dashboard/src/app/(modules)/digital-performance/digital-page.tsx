@@ -1,4 +1,5 @@
-import { StatCard } from "@/components/data/stat-card";
+import { CARD_GRID, StatCard } from "@/components/data/stat-card";
+import { cn } from "@/lib/utils";
 import { digitalCardText, digitalMonthText, usd, usdShort, type DigitalView } from "@/lib/pages/digital";
 import { AdTable } from "./ad-table";
 import { BarsChart, MonthlyChart } from "./digital-charts";
@@ -11,7 +12,7 @@ const Wrap = ({ children }: { children: string }) => <span className="whitespace
 export function DigitalPage({ view }: { view: DigitalView }) {
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-3 xl:grid-cols-5">
+      <div data-card-grid="" className={cn("grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5", CARD_GRID)}>
         {digitalCardText(view.cards).map((c) => (
           <StatCard key={c.id} label={c.label} testId={`dg-card-${c.id}`} tone={c.id === "spend" ? "accent" : "neutral"} value={c.value} note={<Wrap>{c.sub}</Wrap>} />
         ))}

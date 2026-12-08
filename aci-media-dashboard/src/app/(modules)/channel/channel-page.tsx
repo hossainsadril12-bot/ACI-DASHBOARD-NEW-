@@ -68,7 +68,7 @@ export function RowsSwitch({ sheetKey, view, rows }: { sheetKey: ChannelKey; vie
   const href = CHANNEL_PAGES[sheetKey].href;
   return (
     // 40px touch targets, and the buttons scroll on their own on a phone, as on 3.2.
-    <div className="max-w-full overflow-x-auto [&_a]:h-10">
+    <div className="max-w-full overflow-x-auto">
       <SegmentedLinks
         label="Rows shown"
         value={rows}

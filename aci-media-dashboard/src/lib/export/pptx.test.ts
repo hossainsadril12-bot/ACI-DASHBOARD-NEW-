@@ -57,7 +57,7 @@ describe("reportPptx", () => {
     const [cols, line, bars] = charts;
     expect(cols).toContain('<c:barDir val="col"/>');
     expect(cols).toContain('<c:grouping val="stacked"/>');
-    expect(cols).toContain("5B4BD8");
+    expect(cols).toContain("007F48");
     expect(cols).toContain("F59E0B");
     expect(cols).not.toContain("Total");
     expect(line).toContain("<c:lineChart>");

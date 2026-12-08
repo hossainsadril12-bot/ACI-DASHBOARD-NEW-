@@ -147,7 +147,7 @@ describe("SovRanking", () => {
     expect(bars.map((b) => fill(b[2])[2])).toEqual(["100%", "50%", "50%", "0%"]);
     expect(fill(bars[0][2])[1]).toMatch(/\bbg-gray-400\b/); // Lux
     expect(fill(bars[1][2])[1]).toMatch(/\bbg-emerald-600\b/); // Septex, ACI
-    expect(fill(bars[2][2])[1]).toMatch(/\bbg-primary\b/); // ours, the focus
+    expect(fill(bars[2][2])[1]).toMatch(/\bbg-foreground\b/); // ours, the focus
     expect(bars[0][2]).toContain('<span class="sr-only">Lux: SOV 50.0%, GRP 200 · Spend 6.00 BDT Mn</span>');
     expect(bars[0][2]).toMatch(/>50.0%</);
     const legend = html.slice(html.indexOf('data-testid="atl-ranking-legend"'));

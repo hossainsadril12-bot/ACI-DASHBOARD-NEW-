@@ -12,7 +12,7 @@ const STATUS_CLASS: Record<BillStatus, string> = {
 };
 
 export function StatusChip({ status }: { status: BillStatus }) {
-  return <span className={cn("rounded-full px-2 py-0.5 text-xs whitespace-nowrap", STATUS_CLASS[status])}>{BILL_STATUS_LABELS[status]}</span>;
+  return <span className={cn("rounded-md px-2 py-0.5 text-xs whitespace-nowrap", STATUS_CLASS[status])}>{BILL_STATUS_LABELS[status]}</span>;
 }
 
 const AGE_CLASS: Record<AgeBucket, string> = {
@@ -23,5 +23,5 @@ const AGE_CLASS: Record<AgeBucket, string> = {
 
 export function AgeChip({ days, bucket }: { days: number | null; bucket: AgeBucket | null }) {
   if (days === null || !bucket) return <span className="text-gray-400 dark:text-muted-foreground">–</span>;
-  return <span className={cn("rounded-full px-2 py-0.5 text-xs whitespace-nowrap tabular-nums", AGE_CLASS[bucket])}>{days} {days === 1 ? "day" : "days"}</span>;
+  return <span className={cn("rounded-md px-2 py-0.5 text-xs whitespace-nowrap tabular-nums", AGE_CLASS[bucket])}>{days} {days === 1 ? "day" : "days"}</span>;
 }

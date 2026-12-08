@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 // The small status pills the sites table and the site pop-up share. Names are React text.
 
-const PILL = "inline-flex h-5 shrink-0 items-center rounded-full px-2 text-xs font-medium whitespace-nowrap";
+const PILL = "inline-flex h-5 shrink-0 items-center rounded-md px-2 text-xs font-medium whitespace-nowrap";
 const COLOR = new Map(DIVISIONS.map((d) => [d.name, d.color]));
 /** Pill-only deeper shades for the three division colours too light for white text (Sadril, 6 Dec 2026), so every pill
  *  reaches 4.5:1. The map keeps the division colours. */

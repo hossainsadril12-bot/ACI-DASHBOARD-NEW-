@@ -7,7 +7,7 @@ import { EmptyState } from "./empty-state";
 /** A built page with no data: names the file; the admin can jump to its upload card. */
 export function NoDataYet({ fileName, card, admin, note }: { fileName: string; card: CardKey | null; admin: boolean; note?: string }) {
   return (
-    <EmptyState icon={FileSpreadsheet} title="No data yet" message={`This page needs the ${fileName} file.`}>
+    <EmptyState icon={FileSpreadsheet} title="No data yet" className="border-[#AEBCCB] bg-card dark:border-input dark:bg-card" message={`This page needs the ${fileName} file.`}>
       {note ? (
         <p className="text-sm text-muted-foreground">{note}</p>
       ) : admin && card ? (

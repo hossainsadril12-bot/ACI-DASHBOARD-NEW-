@@ -7,6 +7,7 @@ import {
   ChartColumn, ChevronDown, FileUp, House, RadioTower, ReceiptText, Settings, Wallet, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AciMark } from "./aci-mark";
 import { PRD_SECTIONS, activeHref, type PrdPage, type PrdSection } from "./nav-items";
 
 const ICONS: Record<string, LucideIcon> = {
@@ -20,8 +21,8 @@ const ICONS: Record<string, LucideIcon> = {
 };
 
 // Whole 40px row is the target (Fitts's law).
-const ROW = "relative flex min-h-10 shrink-0 items-center rounded-md px-3 py-2 text-sm leading-5 transition-colors hover:bg-sidebar-accent hover:text-white";
-const ACTIVE = "bg-sidebar-accent font-medium text-white before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-sidebar-primary";
+const ROW = "relative flex min-h-10 shrink-0 items-center rounded-lg px-3 py-2 text-sm leading-5 transition-colors hover:bg-white/5 hover:text-white";
+const ACTIVE = "bg-sidebar-accent hover:bg-sidebar-accent font-semibold text-white before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-sm before:bg-sidebar-primary";
 
 const sectionOf = (href: string | null) => (href ? PRD_SECTIONS.find((s) => s.pages.some((p) => p.href === href))?.code : undefined);
 
@@ -31,10 +32,10 @@ function SectionIcon({ code, active }: { code: string; active: boolean }) {
 }
 
 /** "2  Campaign Performance": the code in a narrow muted column, then the label. `hideCode` keeps it out of a link's name. */
-function CodeLabel({ code, label, codeWidth, hideCode }: { code: string; label: string; codeWidth: string; hideCode: boolean }) {
+function CodeLabel({ code, label, codeWidth, hideCode, active = false }: { code: string; label: string; codeWidth: string; hideCode: boolean; active?: boolean }) {
   return (
     <span className="flex min-w-0 flex-1 gap-1.5">
-      <span aria-hidden={hideCode || undefined} className={cn(codeWidth, "shrink-0 text-xs leading-5 tabular-nums opacity-60")}>{code}</span>
+      <span aria-hidden={hideCode || undefined} className={cn(codeWidth, "shrink-0 text-xs leading-5 tabular-nums", active ? "text-sidebar-primary opacity-100" : "opacity-60")}>{code}</span>
       <span className="min-w-0">{label}</span>
     </span>
   );
@@ -45,7 +46,7 @@ function TopLink({ section, page, active }: { section: PrdSection; page: PrdPage
   return (
     <Link href={page.href} aria-current={active ? "page" : undefined} className={cn(ROW, "gap-2.5", active && ACTIVE)}>
       <SectionIcon code={section.code} active={active} />
-      <CodeLabel code={page.code} label={page.label} codeWidth="w-2.5" hideCode />
+      <CodeLabel code={page.code} label={page.label} codeWidth="w-2.5" hideCode active={active} />
     </Link>
   );
 }
@@ -54,7 +55,7 @@ function TopLink({ section, page, active }: { section: PrdSection; page: PrdPage
 function PageLink({ page, active }: { page: PrdPage; active: boolean }) {
   return (
     <Link href={page.href} aria-current={active ? "page" : undefined} className={cn(ROW, "pl-10", active && ACTIVE)}>
-      <CodeLabel code={page.code} label={page.label} codeWidth="w-6" hideCode />
+      <CodeLabel code={page.code} label={page.label} codeWidth="w-6" hideCode active={active} />
     </Link>
   );
 }
@@ -138,7 +139,7 @@ export function Sidebar({ quickActionsSlot, footerSlot }: { quickActionsSlot?: R
   return (
     <div className="flex h-full flex-col text-sidebar-foreground">
       <Link href="/" className="flex items-center gap-2.5 px-5 pt-5 pb-4" aria-label="ACI Media home">
-        <span className="grid size-9 place-items-center rounded-lg bg-sidebar-primary text-sm font-bold text-sidebar-primary-foreground">A</span>
+        <AciMark className="size-9 shrink-0" />
         <span className="leading-tight">
           <span className="block text-[15px] font-semibold text-white">ACI Media</span>
           <span className="block text-xs text-sidebar-foreground/70">Consumer Brands</span>

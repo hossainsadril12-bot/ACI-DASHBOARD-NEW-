@@ -83,7 +83,7 @@ export function BillsTable({
                       <TableCell className="text-right tabular-nums">{formatTaka(r.amount)}</TableCell>
                       <TableCell>
                         <StatusChip status={r.status} />
-                        {r.openReminderId && <span className="ml-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs text-violet-800 dark:bg-violet-950/60 dark:text-violet-200">Reminder on</span>}
+                        {r.openReminderId && <span className="ml-1 rounded-md bg-accent px-2 py-0.5 text-xs text-accent-foreground">Reminder on</span>}
                       </TableCell>
                       <TableCell>
                         {paid ? <span className="text-xs text-muted-foreground">Paid {r.paidAt}</span> : <AgeChip days={r.ageDays} bucket={r.bucket} />}
@@ -94,7 +94,7 @@ export function BillsTable({
                         {/* Wix-style "⋯" menu keeps less frequent actions out of the way (Hick's law). */}
                         <DropdownMenu>
                           <DropdownMenuTrigger aria-label={`More actions for ${r.billNo}`}
-                            className="ml-1 inline-grid size-9 place-items-center rounded-full border border-border bg-card text-gray-600 hover:bg-gray-50 dark:text-muted-foreground dark:hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none">
+                            className="ml-1 inline-grid size-9 place-items-center rounded-lg border border-border bg-card text-gray-600 hover:bg-gray-50 dark:text-muted-foreground dark:hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none">
                             <MoreHorizontal className="size-4" aria-hidden />
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-48">

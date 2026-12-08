@@ -65,7 +65,7 @@ export function Sheet({ view, params }: { view: CalendarView; params: CalendarPa
         </CardHeader>
         <CardContent className="space-y-4">
           {/* 40px touch targets; the months scroll on their own on a phone. */}
-          <div className="max-w-full overflow-x-auto [&_a]:h-10">
+          <div className="max-w-full overflow-x-auto">
             <SegmentedLinks
               label="Sheet month"
               value={sheet.choice}

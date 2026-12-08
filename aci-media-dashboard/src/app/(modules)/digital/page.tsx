@@ -57,7 +57,7 @@ async function DigitalContent({ searchParams }: { searchParams: Search }) {
       <FilterBar month={month} brands={brands} brandId={brandId} />
       <RememberView month={month} brandId={brandId} />
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div data-card-grid="" className="grid gap-6 md:grid-cols-3">
         {summary.map((p) => <PlatformTile key={p.code} p={p} />)}
       </div>
       <SourceTag source={source as "upload" | "manual" | "mixed" | null} updatedAt={latest} label="All figures" />

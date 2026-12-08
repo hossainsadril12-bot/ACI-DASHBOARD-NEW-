@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 // The 7.2 and 7.3 loading fallbacks, shaped like their own pages (rows and a small form card; the role and the tags),
 // so the page does not jump from a 4-card dashboard to a list when it streams in.
 
-const BOX = "rounded-xl border border-border bg-card";
+const BOX = "rounded-lg border border-border bg-card";
 const BAR = "animate-pulse rounded bg-muted";
 
 function Loading({ label, className, children }: { label: string; className: string; children: ReactNode }) {

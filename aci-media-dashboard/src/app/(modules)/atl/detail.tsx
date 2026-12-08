@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { StatCard } from "@/components/data/stat-card";
+import { CARD_GRID, StatCard } from "@/components/data/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { acdNum, bdtText, cardNotes, grpText, mnNum, notOnAirText, pctText, wholePct, ZERO, type AtlView } from "@/lib/pages/atl";
 import { cn } from "@/lib/utils";
 import { GrpChart, SovChart, SovRanking } from "./atl-charts";
-import { formKey, HiddenFields, SELECT, SHOW } from "./controls";
+import { FIELD, formKey, HiddenFields, SELECT, SHOW } from "./controls";
 import { OURS_TAG, TAG } from "./overview";
 
 // 2.1 section B: one category in detail. Only maps atlView's detail to markup.
@@ -16,7 +16,7 @@ const right = "text-right tabular-nums";
 const brandCol = "sticky left-0 z-10 min-w-36 max-w-56 whitespace-normal shadow-[inset_-1px_0_0_var(--color-border)]";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-medium text-gray-600 dark:text-muted-foreground">{label}{children}</label>;
+  return <label className={FIELD}>{label}{children}</label>;
 }
 
 /** One GET form for the three choices; `from` tells the builder which category the form was on, so a new category starts at its defaults.
@@ -64,7 +64,7 @@ function Cards({ cards }: { cards: NonNullable<Detail["cards"]> }) {
   const notes = cardNotes(cards);
   const spend = mnNum(cards.sp);
   return (
-    <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-3 2xl:grid-cols-6">
+    <div data-card-grid="" className={cn("grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6", CARD_GRID)}>
       <StatCard label="GRP" testId="atl-card-grp" tone="accent" value={grpText(cards.grp)} note={<Wrap>{notes.grp}</Wrap>} />
       <StatCard label="Spend" testId="atl-card-spend" value={<Unit figure={spend} unit="BDT Mn" />} note={<Wrap>{notes.spend}</Wrap>} />
       <StatCard label="Share of voice" testId="atl-card-sov" tone="accent" value={pctText(cards.sov)} note={<Wrap>{notes.sov}</Wrap>} />

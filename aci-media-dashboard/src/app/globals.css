@@ -36,6 +36,14 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-pressed: var(--primary-pressed);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -50,80 +58,94 @@
 }
 
 :root {
-  /* Wix grey-blue canvas and dark navy sidebar, Mixpanel violet accent. */
-  --background: oklch(0.968 0.006 255);
-  --foreground: oklch(0.21 0.034 264.7);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.034 264.7);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.034 264.7);
-  --primary: oklch(0.52 0.22 280);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.967 0.003 264.5);
-  --secondary-foreground: oklch(0.278 0.033 256.8);
+  /* Delta Navy: Mist canvas, navy ink and sidebar, green actions (spec 2026-12-08). */
+  --background: #F5F7FA;
+  --foreground: #0E2A47;
+  --card: #FFFFFF;
+  --card-foreground: #0E2A47;
+  --popover: #FFFFFF;
+  --popover-foreground: #0E2A47;
+  --primary: #007F48;
+  --primary-foreground: #FFFFFF;
+  --primary-hover: #00733F;
+  --primary-pressed: #00663A;
+  --secondary: #F5F7FA;
+  --secondary-foreground: #0E2A47;
   --muted: oklch(0.967 0.003 264.5);
   /* Total and grand total rows: exactly gray-200, so light mode does not change. */
   --muted-strong: oklch(0.928 0.006 264.531);
-  --muted-foreground: oklch(0.551 0.027 264.4);
-  --accent: oklch(0.955 0.03 282);
-  --accent-foreground: oklch(0.45 0.2 280);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.928 0.006 264.5);
-  --input: oklch(0.89 0.008 264.5);
-  --ring: oklch(0.52 0.22 280);
-  --chart-1: oklch(0.52 0.22 280);
+  --muted-foreground: #4E6178;
+  --accent: #EEF2F6;
+  --accent-foreground: #0E2A47;
+  --destructive: #B91C1C;
+  --border: #D4DCE5;
+  --input: #C5D0DC;
+  --ring: #007F48;
+  --chart-1: #007F48;
+  --success: #E3F4EA;
+  --success-foreground: #00663A;
+  --warning: #FDF0D5;
+  --warning-foreground: #7A4A00;
+  --danger: #FBDCDC;
+  --danger-foreground: #8A1C1C;
   --chart-2: oklch(0.7 0.14 182);
   --chart-3: oklch(0.75 0.16 70);
   --chart-4: oklch(0.62 0.2 20);
   --chart-5: oklch(0.6 0.15 240);
   --radius: 0.5rem;
-  --sidebar: oklch(0.235 0.03 258);
-  --sidebar-foreground: oklch(0.86 0.012 258);
-  --sidebar-primary: oklch(0.6 0.2 280);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.31 0.035 258);
-  --sidebar-accent-foreground: oklch(0.99 0 0);
-  --sidebar-border: oklch(0.31 0.03 258);
-  --sidebar-ring: oklch(0.6 0.2 280);
+  --sidebar: #0E2A47;
+  --sidebar-foreground: #C8D3DE;
+  --sidebar-primary: #3DD68C;
+  --sidebar-primary-foreground: #0E2A47;
+  --sidebar-accent: #173A5E;
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: #1E4167;
+  --sidebar-ring: #3DD68C;
 }
 
 .dark {
-  /* Our own navy dark palette, in the same family as light (spec: Dark palette). Text meets WCAG AA on the canvas,
-     cards and muted fills. The sidebar keeps its light-mode navy, so it looks the same in both themes. */
-  --background: oklch(0.17 0.02 260);
-  --foreground: oklch(0.95 0.01 260);
-  --card: oklch(0.21 0.025 260);
-  --card-foreground: oklch(0.95 0.01 260);
-  --popover: oklch(0.21 0.025 260);
-  --popover-foreground: oklch(0.95 0.01 260);
-  /* Violet that reads as text on the cards (5.1:1); a filled button takes navy text (5.5:1), as white would be 3.4:1. */
-  --primary: oklch(0.65 0.2 280);
-  --primary-foreground: oklch(0.17 0.02 260);
-  --secondary: oklch(0.26 0.025 260);
-  --secondary-foreground: oklch(0.95 0.01 260);
+  /* Delta Navy dark: deep navy canvas, bright green actions with navy text; the sidebar matches light. */
+  --background: #0B1B2E;
+  --foreground: #E6ECF2;
+  --card: #10243A;
+  --card-foreground: #E6ECF2;
+  --popover: #10243A;
+  --popover-foreground: #E6ECF2;
+  --primary: #3DD68C;
+  --primary-foreground: #0B1B2E;
+  --primary-hover: #5BE0A0;
+  --primary-pressed: #2FBF7A;
+  --secondary: #173A5E;
+  --secondary-foreground: #E6ECF2;
   --muted: oklch(0.26 0.025 260);
   /* Total and grand total rows: a step above muted (business totals, table heads), so the grand total stands out. */
   --muted-strong: oklch(0.33 0.03 260);
-  --muted-foreground: oklch(0.72 0.02 260);
-  --accent: oklch(0.3 0.07 280);
-  --accent-foreground: oklch(0.86 0.08 280);
+  --muted-foreground: #9FB1C4;
+  --accent: #173A5E;
+  --accent-foreground: #E6ECF2;
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.65 0.2 280);
-  --chart-1: oklch(0.65 0.2 280);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: #3DD68C;
+  --chart-1: #3DD68C;
+  --success: #12382A;
+  --success-foreground: #7FE0AE;
+  --warning: #3A2E10;
+  --warning-foreground: #F2C14E;
+  --danger: #3F1A17;
+  --danger-foreground: #F5A99F;
   --chart-2: oklch(0.7 0.14 182);
   --chart-3: oklch(0.75 0.16 70);
   --chart-4: oklch(0.62 0.2 20);
   --chart-5: oklch(0.6 0.15 240);
-  --sidebar: oklch(0.235 0.03 258);
-  --sidebar-foreground: oklch(0.86 0.012 258);
-  --sidebar-primary: oklch(0.6 0.2 280);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.31 0.035 258);
-  --sidebar-accent-foreground: oklch(0.99 0 0);
-  --sidebar-border: oklch(0.31 0.03 258);
-  --sidebar-ring: oklch(0.6 0.2 280);
+  --sidebar: #0E2A47;
+  --sidebar-foreground: #C8D3DE;
+  --sidebar-primary: #3DD68C;
+  --sidebar-primary-foreground: #0E2A47;
+  --sidebar-accent: #173A5E;
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: #1E4167;
+  --sidebar-ring: #3DD68C;
 }
 
 @layer base {
@@ -135,5 +157,7 @@
   }
   html {
     @apply font-sans;
+    /* Keep room for the scrollbar on short pages too, so content never shifts sideways between pages. */
+    scrollbar-gutter: stable;
   }
 }

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { cloneElement, type ReactElement, type ReactNode } from "react";
-import { DownloadMenuItems, searchOnOpen, type MenuParts } from "./download-menu";
+import { DownloadMenu, DownloadMenuItems, searchOnOpen, type MenuParts } from "./download-menu";
 
 // Plain stand-ins for the menu parts, which only work inside an open menu.
 const parts: MenuParts = {
@@ -84,5 +84,15 @@ describe("searchOnOpen (the state the menu keeps)", () => {
   });
   it("feeds the page links", () => {
     expect(html([], searchOnOpen(true, "", () => "?fy=2027"))).toContain('href="/api/download/ooh/csv?fy=2027"');
+  });
+});
+
+describe("DownloadMenu trigger", () => {
+  it("is 40px tall like the other header controls", () => {
+    const html = renderToStaticMarkup(<DownloadMenu page="home" sources={[]} />);
+    const cls = html.match(/data-testid="download-menu"[^>]*class="([^"]*)"|class="([^"]*)"[^>]*data-testid="download-menu"/)!;
+    const classes = (cls[1] ?? cls[2]).split(" ");
+    expect(classes).toContain("h-10");
+    expect(classes).not.toContain("h-8");
   });
 });

@@ -94,7 +94,7 @@ async function UploadsContent({ searchParams }: { searchParams: Search }) {
                         )}
                       </TableCell>
                       <TableCell>{when(u.createdAt)}</TableCell>
-                      <TableCell><span className={cn("rounded-full px-2 py-0.5 text-xs", STATUS[u.status].className)}>{STATUS[u.status].label}</span></TableCell>
+                      <TableCell><span className={cn("rounded-md px-2 py-0.5 text-xs", STATUS[u.status].className)}>{STATUS[u.status].label}</span></TableCell>
                       <TableCell>{u.status !== "confirmed" && <RestoreButton id={u.id} kind={u.kind} />}</TableCell>
                     </TableRow>
                   ))}

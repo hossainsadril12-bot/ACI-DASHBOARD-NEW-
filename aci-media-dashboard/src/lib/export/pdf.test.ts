@@ -56,7 +56,7 @@ describe("seriesColor", () => {
     expect(seriesColor(c, "TV (BDT Mn)", 0)).toBe("#0d9488");
     expect(seriesColor(c, "OOH", 1)).toBe("#0284c7");
     expect(seriesColor({ ...c, colors: ["#abcdef", null] }, "Salt", 0)).toBe("#abcdef");
-    expect(seriesColor(c, "Salt (BDT Mn)", 0)).toBe("#5b4bd8");
+    expect(seriesColor(c, "Salt (BDT Mn)", 0)).toBe("#007F48");
     expect(seriesColor(c, "Hygiene (BDT Mn)", 1)).toBe("#2bb3a3");
   });
 });
