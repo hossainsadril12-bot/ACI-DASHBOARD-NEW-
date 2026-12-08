@@ -31,7 +31,7 @@ export function FormDialog({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button type="button" size={primary ? "default" : "sm"} variant={primary ? "default" : "outline"} aria-label={triggerLabel} onClick={() => setOpen(true)}>
+      <Button type="button" size={primary ? "lg" : "sm"} variant={primary ? "default" : "outline"} aria-label={triggerLabel} onClick={() => setOpen(true)}>
         {primary && <Plus aria-hidden />}
         {trigger}
       </Button>
