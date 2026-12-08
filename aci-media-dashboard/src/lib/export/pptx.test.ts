@@ -1,0 +1,85 @@
+import JSZip from "jszip";
+import { describe, expect, it } from "vitest";
+import { reportPptx } from "./pptx";
+import type { Report } from "./report";
+
+const r: Report = {
+  title: "Billing Overview", subtitle: "Billed and unbilled", business: "Salt", filters: ["Business: Salt", "FY 2025-26"],
+  downloadedOn: "2026-12-08",
+  keys: [{ label: "Billed", value: 1234.5, unit: "BDT Mn", kind: "dec" }],
+  tables: [
+    { title: "By month", columns: [{ heading: "Month", kind: "text" }, { heading: "Billed (BDT Mn)", kind: "dec" }, { heading: "Unbilled (BDT Mn)", kind: "dec" }],
+      rows: [{ cells: ["Jul", 1, 2] }, { cells: ["Aug", 3, 4] }, { cells: ["Total", 4, 6], total: true }] },
+    { title: "Lines", columns: [{ heading: "Month", kind: "text" }, { heading: "TV", kind: "dec" }], rows: [{ cells: ["Jul", 1] }, { cells: ["Aug", 2] }] },
+    { title: "Status", columns: [{ heading: "Status", kind: "text" }, { heading: "Bills", kind: "int" }], rows: [{ cells: ["Paid", 3] }, { cells: ["Awaiting", 2] }] },
+  ],
+  charts: [
+    { title: "Billed vs unbilled", unit: "BDT Mn", kind: "columns", table: 0, label: 0, series: [1, 2], colors: [null, "#f59e0b"] },
+    { title: "TV by month", unit: "BDT Mn", kind: "lines", table: 1, label: 0, series: [1] },
+    { title: "Bills by status", unit: "bills", kind: "bars", table: 2, label: 0, series: [1], labelColors: ["#16a34a", "#d97706"] },
+  ],
+};
+
+async function open(rep: Report) {
+  const buf = await reportPptx(rep);
+  expect(buf.subarray(0, 2).toString("latin1")).toBe("PK");
+  return JSZip.loadAsync(buf);
+}
+const files = (zip: JSZip, re: RegExp) => Object.keys(zip.files).filter((n) => re.test(n)).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+const text = (zip: JSZip, name: string) => zip.file(name)!.async("string");
+
+describe("reportPptx", () => {
+  it("writes one slide per planned slide: cover, keys, 3 charts, 3 tables", async () => {
+    const zip = await open(r);
+    expect(files(zip, /^ppt\/slides\/slide\d+\.xml$/)).toHaveLength(8);
+  });
+
+  it("puts the title, business, filters and date on the cover, in DM Sans, with no footer", async () => {
+    const zip = await open(r);
+    const cover = await text(zip, "ppt/slides/slide1.xml");
+    for (const s of ["Billing Overview", "Salt", "Business: Salt", "FY 2025-26", "Downloaded 8 Dec 2026", "Media Mind · ACI Limited"]) expect(cover).toContain(s);
+    expect(cover).toContain('typeface="DM Sans"');
+    expect(cover).not.toContain("1 / 8");
+  });
+
+  it("has the footer and slide number on the other slides", async () => {
+    const zip = await open(r);
+    const s2 = await text(zip, "ppt/slides/slide2.xml");
+    expect(s2).toContain("Media Mind · Billing Overview · Salt");
+    expect(s2).toContain("2 / 8");
+    expect(s2).toContain("1,234.50");
+  });
+
+  it("makes native charts: stacked columns, a line, and bars with a colour per bar", async () => {
+    const zip = await open(r);
+    const charts = await Promise.all(files(zip, /^ppt\/charts\/chart\d+\.xml$/).map((n) => text(zip, n)));
+    expect(charts).toHaveLength(3);
+    const [cols, line, bars] = charts;
+    expect(cols).toContain('<c:barDir val="col"/>');
+    expect(cols).toContain('<c:grouping val="stacked"/>');
+    expect(cols).toContain("5B4BD8");
+    expect(cols).toContain("F59E0B");
+    expect(cols).not.toContain("Total");
+    expect(line).toContain("<c:lineChart>");
+    expect(bars).toContain('<c:barDir val="bar"/>');
+    expect(bars).toContain("<c:dPt>");
+    expect(bars).toContain("16A34A");
+    expect(bars).toContain("D97706");
+  });
+
+  it("writes tables with the PDF number look and the bold total row", async () => {
+    const zip = await open(r);
+    const s6 = await text(zip, "ppt/slides/slide6.xml");
+    expect(s6).toContain("<a:tbl>");
+    expect(s6).toContain("Billed (BDT Mn)");
+    expect(s6).toContain("4.00");
+    expect(s6).toMatch(/b="1"[^>]*>(?:(?!<\/a:r>)[\s\S])*Total/);
+  });
+
+  it("sets the deck title and holds no hyperlinks or images", async () => {
+    const zip = await open(r);
+    expect(await text(zip, "docProps/core.xml")).toContain("<dc:title>Billing Overview</dc:title>");
+    expect(files(zip, /^ppt\/media\/.+/)).toHaveLength(0);
+    for (const n of files(zip, /^ppt\/slides\/slide\d+\.xml$/)) expect(await text(zip, n)).not.toContain("hlinkClick");
+  });
+});
