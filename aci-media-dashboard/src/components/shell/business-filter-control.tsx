@@ -13,6 +13,9 @@ import { cn } from "@/lib/utils";
 
 const ALL = "All businesses";
 
+/** Class string for each dropdown item (exported so the hover tint is tested without opening the menu). */
+export const BUSINESS_ITEM = "min-h-9 hover:bg-accent hover:text-accent-foreground";
+
 /** Remembers the choice for every page (a view preference only: the server checks it against the catalog). */
 function remember(slug: string) {
   document.cookie = slug
@@ -53,7 +56,7 @@ function BusinessDropdown({ options, value, onChange }: { options: BusinessFilte
   const current = options.find((o) => o.slug === value)?.name ?? ALL;
   const q = query.trim().toLowerCase();
   const matches = q ? options.filter((o) => o.name.toLowerCase().includes(q)) : options;
-  const item = "min-h-9";
+  const item = BUSINESS_ITEM;
 
   return (
     <DropdownMenu highlightItemOnHover={false} onOpenChange={(open) => { if (!open) setQuery(""); }}>
