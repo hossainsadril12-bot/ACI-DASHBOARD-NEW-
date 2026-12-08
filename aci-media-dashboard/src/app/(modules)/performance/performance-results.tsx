@@ -70,7 +70,7 @@ export function PerformanceResults({
                     <TableCell className="text-right tabular-nums">{r.peopleReached === null ? "–" : formatCount(r.peopleReached)}</TableCell>
                     <TableCell className="text-right tabular-nums">{r.costPer1000 === null ? "No data" : formatTaka(r.costPer1000)}</TableCell>
                     <TableCell>
-                      <span className={cn("rounded-md px-2 py-0.5 text-xs", r.source === "manual" ? "bg-accent text-accent-foreground" : "bg-gray-100 text-gray-700")}>
+                      <span className={cn("rounded-md px-2 py-0.5 text-xs", r.source === "manual" ? "bg-accent text-accent-foreground" : "bg-gray-100 text-gray-700 dark:bg-muted dark:text-muted-foreground")}>
                         {r.source === "manual" ? "Manual edit" : "Uploaded"}
                       </span>
                     </TableCell>

@@ -94,7 +94,7 @@ export function BillsTable({
                         {/* Wix-style "⋯" menu keeps less frequent actions out of the way (Hick's law). */}
                         <DropdownMenu>
                           <DropdownMenuTrigger aria-label={`More actions for ${r.billNo}`}
-                            className="ml-1 inline-grid size-9 place-items-center rounded-full border border-border bg-card text-gray-600 hover:bg-gray-50 dark:text-muted-foreground dark:hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none">
+                            className="ml-1 inline-grid size-9 place-items-center rounded-lg border border-border bg-card text-gray-600 hover:bg-gray-50 dark:text-muted-foreground dark:hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none">
                             <MoreHorizontal className="size-4" aria-hidden />
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-48">

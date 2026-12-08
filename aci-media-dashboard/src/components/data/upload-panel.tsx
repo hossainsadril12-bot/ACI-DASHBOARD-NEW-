@@ -142,7 +142,7 @@ export function UploadPanel({ kind, viewMonth }: { kind: UploadKind; viewMonth?:
               <ul className="space-y-1" aria-label="Upload checks">
                 {preview.checks.map((c) => (
                   <li key={c.label} className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className={cn("w-16 rounded-full px-2 py-0.5 text-center text-xs", CHIP[c.status].className)}>{CHIP[c.status].label}</span>
+                    <span className={cn("w-16 rounded-md px-2 py-0.5 text-center text-xs", CHIP[c.status].className)}>{CHIP[c.status].label}</span>
                     <span className="font-medium">{c.label}</span>
                     {c.detail && <span className="text-muted-foreground">{c.detail}</span>}
                   </li>

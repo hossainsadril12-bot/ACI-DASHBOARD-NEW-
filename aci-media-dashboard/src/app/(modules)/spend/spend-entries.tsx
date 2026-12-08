@@ -84,7 +84,7 @@ export function SpendEntries({
                     <TableCell>{r.entryDate ?? "–"}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatTaka(r.amount)}</TableCell>
                     <TableCell>
-                      <span className={cn("rounded-md px-2 py-0.5 text-xs", r.source === "manual" ? "bg-accent text-accent-foreground" : "bg-gray-100 text-gray-700")}>
+                      <span className={cn("rounded-md px-2 py-0.5 text-xs", r.source === "manual" ? "bg-accent text-accent-foreground" : "bg-gray-100 text-gray-700 dark:bg-muted dark:text-muted-foreground")}>
                         {r.source === "manual" ? "Manual edit" : "Uploaded"}
                       </span>
                     </TableCell>

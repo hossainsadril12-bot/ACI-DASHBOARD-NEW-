@@ -48,8 +48,8 @@ export function BudgetPanel({ month, rows }: { month: string; rows: BudgetRow[] 
                   <TableCell className="text-right tabular-nums">{formatMillion(r.actual)}</TableCell>
                   <TableCell className="text-right tabular-nums">{r.pct === null ? "–" : `${Math.round(r.pct)}%`}</TableCell>
                   <TableCell>
-                    <span className={cn("rounded-full px-2 py-0.5 text-xs", LEVEL[r.level].className)}>{LEVEL[r.level].label}</span>
-                    {r.plannedOverBudget && <span className="ml-1 rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-800">Plan over budget</span>}
+                    <span className={cn("rounded-md px-2 py-0.5 text-xs", LEVEL[r.level].className)}>{LEVEL[r.level].label}</span>
+                    {r.plannedOverBudget && <span className="ml-1 rounded-md bg-red-100 px-2 py-0.5 text-xs text-red-800">Plan over budget</span>}
                   </TableCell>
                 </TableRow>
               ))}

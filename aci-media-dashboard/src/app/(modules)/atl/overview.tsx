@@ -12,7 +12,7 @@ type Row = AtlView["overview"]["rows"][number];
 
 const right = "text-right tabular-nums";
 const nameCol = "sticky left-0 z-10 min-w-36 max-w-56 whitespace-normal shadow-[inset_-1px_0_0_var(--color-border)]";
-export const TAG = "inline-flex h-5 items-center rounded-full px-2 text-xs font-medium whitespace-nowrap";
+export const TAG = "inline-flex h-5 items-center rounded-md px-2 text-xs font-medium whitespace-nowrap";
 /** The emerald "ours" tint (ACI leads, Ours), a dark tint with light text in dark mode. */
 export const OURS_TAG = "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-400/30";
 
