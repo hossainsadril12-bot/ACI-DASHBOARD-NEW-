@@ -53,7 +53,7 @@ function BusinessDropdown({ options, value, onChange }: { options: BusinessFilte
   const current = options.find((o) => o.slug === value)?.name ?? ALL;
   const q = query.trim().toLowerCase();
   const matches = q ? options.filter((o) => o.name.toLowerCase().includes(q)) : options;
-  const item = "min-h-10 py-2 hover:bg-accent hover:text-accent-foreground";
+  const item = "min-h-9";
 
   return (
     <DropdownMenu highlightItemOnHover={false} onOpenChange={(open) => { if (!open) setQuery(""); }}>
@@ -72,7 +72,7 @@ function BusinessDropdown({ options, value, onChange }: { options: BusinessFilte
             // Typing belongs to the search box: keep keys away from the menu's typeahead and focus moves.
             // Escape (close) and the arrows (move into the list) still reach the menu.
             onKeyDown={(e) => { if (e.key !== "Escape" && e.key !== "ArrowDown" && e.key !== "ArrowUp") e.stopPropagation(); }}
-            className="h-10"
+            className="h-9"
           />
         </div>
         <DropdownMenuRadioGroup value={value} onValueChange={(v: string) => onChange(v)}>
