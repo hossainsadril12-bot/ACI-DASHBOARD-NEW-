@@ -72,7 +72,7 @@ function chart(pptx: PptxGenJS, s: Slide, p: Extract<PptxSlide, { kind: "chart" 
   const common = {
     x: M, y: 1.3, w: W, h: p.note ? 5.25 : 5.5,
     showLegend: p.series.length > 1, legendPos: "b" as const, legendFontFace: FONT, legendFontSize: 11,
-    catAxisLabelFontFace: FONT, catAxisLabelFontSize: 10, valAxisLabelFontFace: FONT, valAxisLabelFontSize: 10,
+    dataLabelFontFace: FONT, catAxisLabelFontFace: FONT, catAxisLabelFontSize: 10, valAxisLabelFontFace: FONT, valAxisLabelFontSize: 10,
     catAxisLabelColor: C.text, valAxisLabelColor: C.text, valAxisLabelFormatCode: p.format,
     valGridLine: { color: C.border, size: 0.5 }, catGridLine: { style: "none" as const },
   };

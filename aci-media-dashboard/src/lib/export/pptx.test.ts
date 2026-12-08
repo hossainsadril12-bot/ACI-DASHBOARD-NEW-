@@ -76,6 +76,58 @@ describe("reportPptx", () => {
     expect(s6).toMatch(/b="1"[^>]*>(?:(?!<\/a:r>)[\s\S])*Total/);
   });
 
+  it("uses DM Sans in every chart (axes, legend, data labels) and on the table cells, never Arial", async () => {
+    const zip = await open(r);
+    const charts = await Promise.all(files(zip, /^ppt\/charts\/chart\d+\.xml$/).map((n) => text(zip, n)));
+    const faces = (x: string) => [...x.matchAll(/<a:latin typeface="([^"]+)"/g)].map((m) => m[1]);
+    for (const c of charts) {
+      expect(faces(c).length).toBeGreaterThan(0);
+      expect(new Set(faces(c))).toEqual(new Set(["DM Sans"]));
+    }
+    // multi-series chart: the legend block itself carries the font
+    expect(charts[0]).toMatch(/<c:legend>[\s\S]*typeface="DM Sans"[\s\S]*<\/c:legend>/);
+    const tbl = await text(zip, "ppt/slides/slide6.xml");
+    const cells = tbl.match(/<a:tc>[\s\S]*?<\/a:tc>/g)!;
+    expect(cells.length).toBeGreaterThan(0);
+    for (const c of cells) expect(c).toContain('typeface="DM Sans"');
+  });
+
+  it("keeps each colour with its row in horizontal bars, first row at the top", async () => {
+    const rep: Report = {
+      ...r,
+      tables: [{ title: "Status", columns: [{ heading: "Status", kind: "text" }, { heading: "Bills", kind: "int" }],
+        rows: [{ cells: ["Paid", 3] }, { cells: ["Awaiting", 2] }, { cells: ["Late", 1] }] }],
+      charts: [{ title: "Bills by status", unit: "bills", kind: "bars", table: 0, label: 0, series: [1], labelColors: ["#16a34a", "#d97706", "#dc2626"] }],
+    };
+    const zip = await open(rep);
+    const x = await text(zip, files(zip, /^ppt\/charts\/chart\d+\.xml$/)[0]);
+    const cat = x.match(/<c:cat>[\s\S]*?<\/c:cat>/)![0];
+    const order = [...cat.matchAll(/<c:v>([^<]*)<\/c:v>/g)].map((m) => m[1]);
+    // catAxis minMax draws the first category at the bottom, so the first plan row (Paid) is last in the XML
+    expect(order).toEqual(["Late", "Awaiting", "Paid"]);
+    const dpt = [...x.matchAll(/<c:dPt>[\s\S]*?<c:idx val="(\d+)"\/>[\s\S]*?srgbClr val="([0-9A-F]{6})"/g)].map((m) => [Number(m[1]), m[2]]);
+    expect(dpt).toEqual([[0, "DC2626"], [1, "D97706"], [2, "16A34A"]]);
+  });
+
+  it("shows a legend only for more than one series, and uses the plan's value-axis format", async () => {
+    const zip = await open(r);
+    const [cols, line, bars] = await Promise.all(files(zip, /^ppt\/charts\/chart\d+\.xml$/).map((n) => text(zip, n)));
+    expect(cols).toContain("<c:legend>");
+    expect(line).not.toContain("<c:legend>");
+    expect(bars).not.toContain("<c:legend>");
+    expect(cols).toMatch(/<c:valAx>[\s\S]*<c:numFmt formatCode="#,##0.00"/);
+    expect(bars).toMatch(/<c:valAx>[\s\S]*<c:numFmt formatCode="#,##0"/);
+  });
+
+  it("puts the footer and slide number on every slide except the cover", async () => {
+    const zip = await open(r);
+    for (let i = 2; i <= 8; i++) {
+      const s = await text(zip, `ppt/slides/slide${i}.xml`);
+      expect(s).toContain("Media Mind · Billing Overview · Salt");
+      expect(s).toContain(`${i} / 8`);
+    }
+  });
+
   it("sets the deck title and holds no hyperlinks or images", async () => {
     const zip = await open(r);
     expect(await text(zip, "docProps/core.xml")).toContain("<dc:title>Billing Overview</dc:title>");
