@@ -108,7 +108,7 @@ export function FormSelect({
       >
         <SelectValue placeholder={placeholder}>{emptyOption?.label}</SelectValue>
       </SelectTrigger>
-      <SelectContent alignItemWithTrigger={false}>
+      <SelectContent alignItemWithTrigger={false} align="start">
         {groups
           ? groups.map((g) => (
               <SelectGroup key={g.label}>
