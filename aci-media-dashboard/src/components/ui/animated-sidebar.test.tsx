@@ -10,6 +10,7 @@ import {
   AnimatedSidebarMenuItem,
   AnimatedSidebarProvider,
   AnimatedSidebarTrigger,
+  isSidebarShortcut,
   useAnimatedSidebar,
 } from "./animated-sidebar";
 
@@ -93,6 +94,46 @@ describe("animated sidebar", () => {
     render(false);
     toggle();
     expect(changes, "not taken: the usual flip").toEqual([false]);
+  });
+
+  describe("Ctrl+B shortcut", () => {
+    const key = (over: Partial<Parameters<typeof isSidebarShortcut>[0]>) =>
+      isSidebarShortcut({
+        key: "b",
+        code: "KeyB",
+        ctrlKey: true,
+        metaKey: false,
+        shiftKey: false,
+        altKey: false,
+        repeat: false,
+        defaultPrevented: false,
+        ...over,
+      });
+
+    it("matches Ctrl+B and Meta+B (Mac), either case", () => {
+      expect(key({})).toBe(true);
+      expect(key({ key: "B" })).toBe(true);
+      expect(key({ ctrlKey: false, metaKey: true })).toBe(true);
+    });
+
+    it("matches the B key on a non-Latin layout (Bangla) by its physical code", () => {
+      expect(key({ key: "ব" })).toBe(true);
+    });
+
+    it("needs Ctrl or Meta", () => {
+      expect(key({ ctrlKey: false })).toBe(false);
+    });
+
+    it("ignores Shift, Alt, a held key and an event already handled", () => {
+      expect(key({ shiftKey: true })).toBe(false);
+      expect(key({ altKey: true })).toBe(false);
+      expect(key({ repeat: true })).toBe(false);
+      expect(key({ defaultPrevented: true })).toBe(false);
+    });
+
+    it("ignores other keys", () => {
+      expect(key({ key: "n", code: "KeyN" })).toBe(false);
+    });
   });
 
   it("a trigger keeps an aria-expanded given by its owner", () => {

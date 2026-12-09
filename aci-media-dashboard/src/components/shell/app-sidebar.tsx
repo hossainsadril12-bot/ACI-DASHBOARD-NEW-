@@ -104,7 +104,8 @@ const noSnapshot = () => false;
 export function SidebarToggles() {
   // Before settle the provider still says expanded; a remembered fold is what is on screen (the rail), so say that.
   const bootFolded = useSyncExternalStore(onStreamSettled, foldedBeforeSettle, noSnapshot);
-  const open = useAnimatedSidebar().open && !bootFolded;
+  const sidebar = useAnimatedSidebar();
+  const open = sidebar.open && !bootFolded;
   const name = open ? "Collapse sidebar" : "Expand sidebar";
   return (
     <>
@@ -118,8 +119,11 @@ export function SidebarToggles() {
         <PanelLeft className="size-[18px]" aria-hidden />
       </AnimatedSidebarTrigger>
       <span aria-hidden className="hidden h-5 w-px bg-border md:block" />
+      {/* Shown on phones only, so it reports the drawer (before settle the provider is not on a phone yet and would
+          report the desktop sidebar instead). */}
       <AnimatedSidebarTrigger
         aria-label="Menu"
+        aria-expanded={sidebar.openMobile}
         className="-ml-2 h-10 w-auto gap-2 px-2 text-sm font-medium text-foreground hover:bg-accent md:hidden"
       >
         <Menu className="size-[18px]" aria-hidden />

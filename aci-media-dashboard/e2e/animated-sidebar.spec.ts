@@ -102,13 +102,23 @@ test.describe("desktop", () => {
           const cs = getComputedStyle(el);
           return cs.display === "none" || cs.visibility === "hidden" ? "hidden" : "shown (display " + cs.display + ")";
         };
+        // Labels stay in the accessibility tree (they name the rail's rows), so the boot rule clips them to a 1px box
+        // instead of removing them.
+        const clipped = (sel: string) => {
+          const el = aside.querySelector(sel);
+          if (!el) return "missing";
+          const cs = getComputedStyle(el);
+          if (cs.display === "none") return "display none (no accessible name)";
+          const r = el.getBoundingClientRect();
+          return r.width <= 1 && r.height <= 1 && cs.overflow === "hidden" ? "visually hidden" : `shown (${Math.round(r.width)}x${Math.round(r.height)})`;
+        };
         const icon = aside.querySelector('nav[aria-label="Main"] :is(a, button) svg');
         return {
           ready: document.documentElement.getAttribute("data-sidebar-ready"),
           boot: document.documentElement.getAttribute("data-sidebar-boot"),
           width: Math.round(aside.getBoundingClientRect().width),
           brand: look('[data-slot="sidebar-brand-text"]'),
-          label: look('[data-slot="sidebar-menu-label"]'),
+          label: clipped('[data-slot="sidebar-menu-label"]'),
           chevron: look('[data-slot="sidebar-menu-chevron"]'),
           footer: look('[data-slot="sidebar-footer"]'),
           iconX: icon ? Math.round(icon.getBoundingClientRect().x) : null,
@@ -119,11 +129,15 @@ test.describe("desktop", () => {
         boot: "collapsed",
         width: 68,
         brand: "hidden",
-        label: "hidden",
+        label: "visually hidden",
         chevron: "hidden",
         footer: "hidden",
         iconX: expect.any(Number),
       });
+      // Still before settle: the rail's rows keep their names (the labels are clipped, not removed).
+      await expect(nav(page).locator("a").first(), "first row named before settle").toHaveAccessibleName(/Home/);
+      await expect(nav(page).locator("button").first(), "first section button named before settle").toHaveAccessibleName(/Campaign Performance/);
+      expect(await page.locator("html").getAttribute("data-sidebar-ready"), "still before settle").toBeNull();
       await releaseSettle(page);
       await ready(page);
       // The shell syncs the stored state, then hands the width back to React.
@@ -262,11 +276,65 @@ test.describe("phone", () => {
     await holdSettle(page);
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await hydrated(page, 'button[data-slot="sidebar-trigger"][aria-label="Menu"]');
-    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    const menu = page.getByRole("button", { name: "Menu", exact: true });
+    await expect(menu, "the drawer is closed, so Menu says so before settle").toHaveAttribute("aria-expanded", "false");
+    await menu.click();
     expect(await page.locator("html").getAttribute("data-sidebar-ready"), "tapped before settle").toBeNull();
     await releaseSettle(page);
     await ready(page);
     await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
+    await expect(menu).toHaveAttribute("aria-expanded", "true");
     expect(await stored(page), "a phone tap is not a desktop fold").toBeNull();
+  });
+
+  test("the drawer keeps focus inside: Tab from the last control wraps to the first, Shift+Tab back", async ({ page }) => {
+    await page.goto("/");
+    await ready(page);
+    const drawer = page.getByRole("dialog", { name: "Menu" });
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    await expect(drawer).toBeVisible();
+    const inside = () => drawer.evaluate((d) => d.contains(document.activeElement));
+    await expect.poll(inside, "focus moves into the drawer").toBe(true);
+    const first = drawer.getByRole("link", { name: "ACI Media home", exact: true });
+    const last = drawer.getByRole("button", { name: /^(Dark|Light) mode$/ });
+    await expect(first, "the first control has focus on open").toBeFocused();
+
+    await last.focus();
+    await page.keyboard.press("Tab");
+    await expect(first, "Tab from the last control wraps to the first").toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(last, "Shift+Tab from the first control wraps to the last").toBeFocused();
+
+    // A full lap each way: focus never leaves the dialog and never lands on a hidden control.
+    for (const key of ["Tab", "Shift+Tab"]) {
+      for (let i = 0; i < 25; i++) {
+        await page.keyboard.press(key);
+        const where = await page.evaluate(() => {
+          const el = document.activeElement as HTMLElement | null;
+          const d = document.querySelector('[role="dialog"][aria-label="Menu"]');
+          return { inside: !!el && !!d?.contains(el), visible: !!el && el.getClientRects().length > 0 };
+        });
+        expect(where, `${key} #${i + 1}`).toEqual({ inside: true, visible: true });
+      }
+    }
+  });
+
+  test("Escape in the drawer's Quick actions menu closes the menu only; a second Escape closes the drawer", async ({ page }) => {
+    await page.goto("/");
+    await ready(page);
+    const drawer = page.getByRole("dialog", { name: "Menu" });
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    await expect(drawer).toBeVisible();
+    await drawer.getByRole("button", { name: /Quick actions/ }).click();
+    const item = page.getByRole("menuitem", { name: "New campaign" });
+    await expect(item).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(item).toBeHidden();
+    // Give a wrongly bubbled Escape time to close the drawer (its slide-out would start at once).
+    await page.waitForTimeout(400);
+    await expect(drawer, "the drawer stays open").toBeVisible();
+    await expect.poll(() => drawer.evaluate((d) => d.contains(document.activeElement)), "focus is back in the drawer").toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
   });
 });

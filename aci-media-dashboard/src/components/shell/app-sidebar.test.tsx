@@ -116,6 +116,18 @@ describe("top bar toggles", () => {
   it("keeps the phone Menu button", () => {
     expect(toggles(true)).toMatch(/<button[^>]*aria-label="Menu"[^>]*>[\s\S]*?Menu<\/button>/);
   });
+
+  it("the Menu button reports the drawer, not the desktop fold", () => {
+    const menuTag = (html: string) => html.match(/<button[^>]*aria-label="Menu"[^>]*>/)![0];
+    // Before settle the provider is not on a phone yet and the desktop sidebar is open; the drawer is still closed.
+    expect(menuTag(toggles(true))).toContain('aria-expanded="false"');
+    const drawerOpen = renderToStaticMarkup(
+      <AnimatedSidebarProvider open={false} openMobile>
+        <SidebarToggles />
+      </AnimatedSidebarProvider>,
+    );
+    expect(menuTag(drawerOpen)).toContain('aria-expanded="true"');
+  });
 });
 
 describe("quick actions", () => {

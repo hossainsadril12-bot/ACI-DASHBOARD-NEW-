@@ -131,6 +131,44 @@ const FOCUSABLE_SELECTOR = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(",");
 
+/**
+ * The controls Tab can reach inside `root`, in order: in the tab order (tabindex 0 or more) and rendered. A control
+ * taken out of the tab order or hidden (e.g. the desktop edge strip, display:none in the drawer) would otherwise end
+ * the drawer's focus loop on something Tab never reaches.
+ */
+function tabbableIn(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) =>
+      el.tabIndex >= 0 &&
+      // Test environments without layout lack checkVisibility; treat the control as shown there.
+      (typeof el.checkVisibility !== "function" ||
+        el.checkVisibility({ visibilityProperty: true })),
+  );
+}
+
+/** The keys a sidebar toggle shortcut reads (a KeyboardEvent has them all). */
+export interface SidebarShortcutEvent {
+  key: string;
+  code: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  repeat: boolean;
+  defaultPrevented: boolean;
+}
+
+/**
+ * Ctrl+B (Meta+B on a Mac) toggles the sidebar. Not with Shift or Alt (other shortcuts), not a held key repeating, not
+ * a key something else already handled. The B key matches by its letter or by its place on the keyboard, so it also
+ * works on non-Latin layouts such as Bangla.
+ */
+export function isSidebarShortcut(event: SidebarShortcutEvent): boolean {
+  if (event.defaultPrevented || event.repeat || event.shiftKey || event.altKey) return false;
+  if (!(event.ctrlKey || event.metaKey)) return false;
+  return event.key.toLowerCase() === SIDEBAR_KEYBOARD_SHORTCUT || event.code === "KeyB";
+}
+
 // The phone flag changes the provider's context and swaps the aside for the drawer. Doing that above a streamed
 // Suspense boundary still waiting for its reveal leaves that boundary's content behind as a hidden copy, so the flag
 // stays false until the page's stream has settled (see stream-settled.ts).
@@ -152,6 +190,10 @@ function getServerMobileSnapshot() {
   return false;
 }
 
+const noopSubscribe = () => () => {};
+const isClient = () => true;
+const isServer = () => false;
+
 function useIsMobile() {
   return useSyncExternalStore(
     subscribeToMobileQuery,
@@ -171,7 +213,10 @@ interface AnimatedSidebarContextValue {
   setOpenMobile: (open: boolean) => void;
   state: SidebarState;
   toggleSidebar: () => void;
-  triggerRef: React.RefObject<HTMLButtonElement | null>;
+  /** Ref callback for the trigger the phone drawer returns focus to when it closes. */
+  registerTrigger: (node: HTMLButtonElement | null) => void;
+  /** Moves focus back to the registered trigger. */
+  focusTrigger: () => void;
 }
 
 const AnimatedSidebarContext =
@@ -249,6 +294,12 @@ export function AnimatedSidebarProvider({
   const reduce = useReducedMotion() ?? false;
   const generatedId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const registerTrigger = useCallback((node: HTMLButtonElement | null) => {
+    triggerRef.current = node;
+  }, []);
+  const focusTrigger = useCallback(() => {
+    triggerRef.current?.focus({ preventScroll: true });
+  }, []);
   const desktopOpen = open ?? internalOpen;
   const mobileOpen = openMobile ?? internalOpenMobile;
 
@@ -276,13 +327,9 @@ export function AnimatedSidebarProvider({
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
-      if (
-        event.key.toLowerCase() === SIDEBAR_KEYBOARD_SHORTCUT &&
-        (event.metaKey || event.ctrlKey)
-      ) {
-        event.preventDefault();
-        toggleSidebar();
-      }
+      if (!isSidebarShortcut(event)) return;
+      event.preventDefault();
+      toggleSidebar();
     };
 
     window.addEventListener("keydown", handleShortcut);
@@ -302,7 +349,8 @@ export function AnimatedSidebarProvider({
         setOpenMobile,
         state: desktopOpen ? "expanded" : "collapsed",
         toggleSidebar,
-        triggerRef,
+        registerTrigger,
+        focusTrigger,
       }}
     >
       <div
@@ -338,16 +386,22 @@ function MobileSidebar({
   side: SidebarSide;
 }) {
   const context = useAnimatedSidebar();
+  const { focusTrigger } = context;
   const panelRef = useRef<HTMLDivElement>(null);
-  const [mounted, setMounted] = useState(false);
+  // The portal needs document.body: false on the server and in the hydrating render, true after.
+  const mounted = useSyncExternalStore(noopSubscribe, isClient, isServer);
+  // True once the close slide has finished, so the closed drawer is taken out of view (`invisible`).
   const [hidden, setHidden] = useState(!context.openMobile);
+  const [seenOpen, setSeenOpen] = useState(context.openMobile);
   const openMobileRef = useRef(context.openMobile);
-
-  useEffect(() => setMounted(true), []);
+  if (context.openMobile !== seenOpen) {
+    // Adjust state during render (no effect): opening shows the drawer again; the close slide hides it at its end.
+    setSeenOpen(context.openMobile);
+    if (context.openMobile) setHidden(false);
+  }
 
   useEffect(() => {
     openMobileRef.current = context.openMobile;
-    if (context.openMobile) setHidden(false);
   }, [context.openMobile]);
 
   useEffect(() => {
@@ -370,9 +424,9 @@ function MobileSidebar({
     body.style.overflow = "hidden";
 
     const focusFrame = requestAnimationFrame(() => {
-      const firstFocusable =
-        panelRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-      (firstFocusable ?? panelRef.current)?.focus({ preventScroll: true });
+      const panel = panelRef.current;
+      if (!panel) return;
+      (tabbableIn(panel)[0] ?? panel).focus({ preventScroll: true });
     });
 
     return () => {
@@ -383,9 +437,9 @@ function MobileSidebar({
       body.style.right = previousBodyStyles.right;
       body.style.overflow = previousBodyStyles.overflow;
       window.scrollTo(0, scrollY);
-      context.triggerRef.current?.focus({ preventScroll: true });
+      focusTrigger();
     };
-  }, [context.openMobile, context.triggerRef]);
+  }, [context.openMobile, focusTrigger]);
 
   if (!mounted) return null;
 
@@ -444,13 +498,7 @@ function MobileSidebar({
           }
 
           if (event.key !== "Tab") return;
-          const focusable = panelRef.current
-            ? Array.from(
-                panelRef.current.querySelectorAll<HTMLElement>(
-                  FOCUSABLE_SELECTOR,
-                ),
-              )
-            : [];
+          const focusable = panelRef.current ? tabbableIn(panelRef.current) : [];
 
           if (focusable.length === 0) {
             event.preventDefault();
@@ -600,13 +648,14 @@ export const AnimatedSidebarTrigger = forwardRef<
   forwardedRef,
 ) {
   const context = useAnimatedSidebar();
+  const { registerTrigger } = context;
   const expanded = context.isMobile ? context.openMobile : context.open;
 
   return (
     <button
       {...props}
       ref={(node) => {
-        if (focusReturn) context.triggerRef.current = node;
+        if (focusReturn) registerTrigger(node);
         if (typeof forwardedRef === "function") forwardedRef(node);
         else if (forwardedRef) forwardedRef.current = node;
       }}
@@ -628,7 +677,7 @@ export const AnimatedSidebarTrigger = forwardRef<
   );
 });
 
-export interface AnimatedSidebarCloseProps extends ButtonHTMLAttributes<HTMLButtonElement> {}
+export type AnimatedSidebarCloseProps = ButtonHTMLAttributes<HTMLButtonElement>;
 
 export const AnimatedSidebarClose = forwardRef<
   HTMLButtonElement,
@@ -660,7 +709,7 @@ export const AnimatedSidebarClose = forwardRef<
   );
 });
 
-export interface AnimatedSidebarRailProps extends ButtonHTMLAttributes<HTMLButtonElement> {}
+export type AnimatedSidebarRailProps = ButtonHTMLAttributes<HTMLButtonElement>;
 
 export const AnimatedSidebarRail = forwardRef<
   HTMLButtonElement,
@@ -695,7 +744,7 @@ export const AnimatedSidebarRail = forwardRef<
   );
 });
 
-export interface AnimatedSidebarInsetProps extends HTMLMotionProps<"main"> {}
+export type AnimatedSidebarInsetProps = HTMLMotionProps<"main">;
 
 export const AnimatedSidebarInset = forwardRef<
   HTMLElement,
