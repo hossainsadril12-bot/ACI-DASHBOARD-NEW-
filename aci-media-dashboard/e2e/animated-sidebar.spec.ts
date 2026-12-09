@@ -66,12 +66,19 @@ test.describe("desktop", () => {
       // Before waiting for idle: the boot script has already marked the page, and the sidebar is the rail.
       await expect.poll(() => page.evaluate(() => (window as unknown as { __frames: unknown[] }).__frames.length)).toBeGreaterThan(0);
       expect(await width(page)).toBe(68);
+      // Still before the shell has synced: the rail already looks folded (no clipped expanded content), icons in place.
+      expect(await page.locator("html").getAttribute("data-sidebar-ready"), "checked before settle").toBeNull();
+      await expect(page.getByRole("link", { name: "ACI Media home" }).getByText("Consumer Brands")).toBeHidden();
+      await expect(nav(page).getByText("Campaign Performance", { exact: true })).toBeHidden();
+      const iconX = () => nav(page).locator("a, button").first().locator("span[aria-hidden=true]").first().evaluate((e) => Math.round(e.getBoundingClientRect().x));
+      const bootX = await iconX();
       await ready(page);
       // The shell syncs the stored state, then hands the width back to React.
       await expect(page.locator("html")).not.toHaveAttribute("data-sidebar-boot", /.*/);
       await page.waitForTimeout(500);
       expect(await width(page)).toBe(68);
       const frames = await page.evaluate(() => (window as unknown as { __frames: [number, string | null][] }).__frames);
+      expect(Math.abs((await iconX()) - bootX), "first nav icon does not move at settle").toBeLessThanOrEqual(1);
       expect(frames[0], "the first painted frame: the boot rule is on and the sidebar is the rail").toEqual([68, "collapsed"]);
       expect(new Set(frames.map(([w]) => w)), "every painted frame shows the rail").toEqual(new Set([68]));
       expect(await stored(page)).toBe("collapsed");
@@ -132,11 +139,9 @@ test.describe("phone", () => {
     await expect(drawer).toBeHidden();
 
     await ready(page);
-    // A tap the instant the page is ready can still land before React has attached its handler: retry.
-    await expect(async () => {
-      await menu.click();
-      await expect(drawer).toBeVisible({ timeout: 1_500 });
-    }).toPass({ timeout: 30_000 });
+    // One click, no retry: it must open the drawer the first time (a request made before settle is queued, not dropped).
+    await menu.click();
+    await expect(drawer).toBeVisible({ timeout: 5_000 });
     await expect(drawer.getByRole("navigation", { name: "Main" })).toBeVisible();
     await expect(drawer.getByRole("button", { name: /^(Dark|Light) mode$/ })).toBeVisible();
     await expect.poll(() => drawer.evaluate((d) => d.contains(document.activeElement)), "focus moves into the drawer").toBe(true);

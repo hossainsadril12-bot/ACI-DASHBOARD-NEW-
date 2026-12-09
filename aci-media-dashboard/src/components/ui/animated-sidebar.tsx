@@ -1096,6 +1096,7 @@ export function AnimatedSidebarMenuButton({
                 : LABEL_ENTER_TRANSITION
         }
         aria-hidden={panel.collapsed}
+        data-slot="sidebar-menu-label"
         className={cn(
           "relative z-10 min-w-0 flex-1 truncate",
           panel.collapsed && "pointer-events-none",
@@ -1111,6 +1112,7 @@ export function AnimatedSidebarMenuButton({
       {ariaExpanded !== undefined ? (
         <motion.span
           aria-hidden="true"
+          data-slot="sidebar-menu-chevron"
           initial={false}
           animate={{
             opacity: panel.collapsed ? 0 : 1,

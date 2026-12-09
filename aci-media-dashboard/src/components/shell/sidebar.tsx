@@ -110,7 +110,7 @@ function NavList({ active }: { active: string | null }) {
         return (
           <AnimatedSidebarMenuItem key={section.code}>
             <AnimatedSidebarMenuButton
-              ariaExpanded={isOpen}
+              ariaExpanded={isOpen && !collapsed}
               ariaControls={listId}
               onSelect={() => select(section.code)}
               icon={<SectionIcon code={section.code} active={holdsActive} />}
@@ -155,7 +155,7 @@ export function SidebarQuickActions() {
   const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const compact = hydrated && collapsed;
   return (
-    <div className={compact ? "px-3.5 pb-4" : "px-4 pb-4"}>
+    <div data-slot="sidebar-quick-actions" className={compact ? "px-3.5 pb-4" : "px-4 pb-4"}>
       <QuickActions compact={compact} />
     </div>
   );
@@ -173,7 +173,7 @@ export function Sidebar({ quickActionsSlot, footerSlot }: { quickActionsSlot?: R
         className="flex shrink-0 items-center gap-2.5 rounded-lg px-4 pt-5 pb-4 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
       >
         <AciMark className="size-9 shrink-0" />
-        <span className="leading-tight whitespace-nowrap group-data-[state=collapsed]/sidebar:hidden">
+        <span data-slot="sidebar-brand-text" className="leading-tight whitespace-nowrap group-data-[state=collapsed]/sidebar:hidden">
           <span className="block text-[15px] font-semibold text-white">ACI Media</span>
           <span className="block text-xs text-sidebar-foreground/70">Consumer Brands</span>
         </span>

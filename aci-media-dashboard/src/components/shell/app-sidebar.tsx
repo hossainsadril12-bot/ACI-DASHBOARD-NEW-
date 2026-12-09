@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Menu, PanelLeft } from "lucide-react";
 import { AnimatedSidebarProvider, AnimatedSidebarTrigger, useAnimatedSidebar } from "@/components/ui/animated-sidebar";
@@ -32,14 +32,23 @@ export function AppSidebarShell({ sidebar, children }: { sidebar: ReactNode; chi
   const [booted, setBooted] = useState(false);
   const [openMobile, setOpenMobile] = useState(false);
 
+  // Requests made before the stream settles are not dropped: the latest of each is kept here and applied at settle.
+  const queued = useRef<{ open?: boolean; mobile?: boolean }>({});
+
   // Syncing with localStorage, which the server cannot read: the one render that must follow hydration.
   useEffect(
     () =>
       onStreamSettled(() => {
-        if (readSidebarState() === "collapsed") {
+        const { open: wantOpen, mobile: wantMobile } = queued.current;
+        queued.current = {};
+        if (wantOpen !== undefined) {
+          setOpen(wantOpen);
+          writeSidebarState(wantOpen ? "expanded" : "collapsed");
+        } else if (readSidebarState() === "collapsed") {
           setInstant(true);
           setOpen(false);
         }
+        if (wantMobile !== undefined) setOpenMobile(wantMobile);
         setBooted(true);
       }),
     [],
@@ -55,14 +64,22 @@ export function AppSidebarShell({ sidebar, children }: { sidebar: ReactNode; chi
   }, [booted]);
 
   // Every fold, unfold and drawer change (top-bar buttons, the edge strip, Ctrl+B, a group icon) comes through here.
-  // Until the stream has settled they are ignored, as a click before hydration is: they would change the context too.
+  // Before the stream has settled the context must not change (see stream-settled.ts), so the latest request is kept
+  // and applied the moment it has; once settled it applies at once.
   const onOpenChange = useCallback((next: boolean) => {
-    if (!isStreamSettled()) return;
+    if (!isStreamSettled()) {
+      queued.current.open = next;
+      return;
+    }
     setOpen(next);
     writeSidebarState(next ? "expanded" : "collapsed");
   }, []);
   const onOpenMobileChange = useCallback((next: boolean) => {
-    if (isStreamSettled()) setOpenMobile(next);
+    if (!isStreamSettled()) {
+      queued.current.mobile = next;
+      return;
+    }
+    setOpenMobile(next);
   }, []);
   const closeMobile = useCallback(() => setOpenMobile(false), []);
 

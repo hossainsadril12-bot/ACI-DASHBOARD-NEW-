@@ -28,7 +28,7 @@ function CurrentPageCrumb() {
   if (!title) return null;
   return (
     <>
-      <ChevronRight className="size-4 text-muted-foreground/60 md:max-xl:hidden" aria-hidden />
+      <ChevronRight className="size-4 text-muted-foreground/60" aria-hidden />
       <span data-testid="topbar-page" className="truncate font-medium text-foreground">{title}</span>
     </>
   );
@@ -48,9 +48,7 @@ export function TopBar({ adminSlot }: { adminSlot?: ReactNode }) {
         <div className="flex min-w-0 items-center gap-2">
           <SidebarToggles />
           <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
-            {/* Beside the sidebar on a tablet the bar is tight (the sidebar toggle is there too), and the sidebar's own
-                ACI Media home link sits right next to it, so the root crumb shows on phones and from xl. */}
-            <Link href="/" className="truncate text-muted-foreground hover:text-foreground md:max-xl:hidden">ACI Media</Link>
+            <Link href="/" className="truncate text-muted-foreground hover:text-foreground">ACI Media</Link>
             <Suspense fallback={null}>
               <CurrentPageCrumb />
             </Suspense>

@@ -83,6 +83,14 @@ describe("app sidebar (folded)", () => {
     expect(home).toContain('title="Home"');
   });
 
+  it("does not announce a group as expanded while its list is unmounted", () => {
+    // /calendar sits in the Media Spend group, so it is open in state but its list is not rendered in the rail.
+    const group = html.match(/<button[^>]*aria-label="Media Spend"[^>]*>/)![0];
+    expect(group).toContain('aria-expanded="false"');
+    const controls = group.match(/aria-controls="([^"]+)"/)?.[1];
+    if (controls) expect(html).not.toContain(`id="${controls}"`);
+  });
+
   it("the rail toggle is a mouse-only strip, hidden from assistive tech", () => {
     expect(html).toMatch(/<button[^>]*aria-hidden="true"[^>]*tabindex="-1"|<button[^>]*tabindex="-1"[^>]*aria-hidden="true"/);
   });
