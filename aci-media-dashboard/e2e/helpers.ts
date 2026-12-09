@@ -155,3 +155,10 @@ export const cardValueFits = async (cardBox: Locator, what: string, opts: { oneL
   expect(r.right, `${what}: the value inside the card's padding`).toBeLessThanOrEqual(r.inRight + 0.5);
   if (opts.oneLine) expect(r.lines, `${what}: figure and unit on one line`).toBe(1);
 };
+
+/** Picks `option` in the design-system dropdown named `name` (FormSelect), and waits for its list to close. */
+export const pickOption = async (page: Page, name: string | RegExp, option: string | RegExp) => {
+  await page.getByRole("combobox", { name }).click();
+  await page.getByRole("option", { name: option }).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+};
