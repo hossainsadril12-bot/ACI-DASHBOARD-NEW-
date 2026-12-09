@@ -33,6 +33,7 @@ import {
   SPRING_LAYOUT,
   SPRING_PRESS,
 } from "@/components/ui/animated-sidebar-utils/ease";
+import { isStreamSettled, onStreamSettled } from "@/components/ui/animated-sidebar-utils/stream-settled";
 import { cn } from "@/lib/utils";
 
 const MotionLink = motion.create(Link);
@@ -129,14 +130,21 @@ const FOCUSABLE_SELECTOR = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(",");
 
+// The phone flag changes the provider's context and swaps the aside for the drawer. Doing that above a streamed
+// Suspense boundary still waiting for its reveal leaves that boundary's content behind as a hidden copy, so the flag
+// stays false until the page's stream has settled (see stream-settled.ts).
 function subscribeToMobileQuery(callback: () => void) {
   const query = window.matchMedia(MOBILE_QUERY);
   query.addEventListener("change", callback);
-  return () => query.removeEventListener("change", callback);
+  const cancel = onStreamSettled(callback);
+  return () => {
+    query.removeEventListener("change", callback);
+    cancel();
+  };
 }
 
 function getMobileSnapshot() {
-  return window.matchMedia(MOBILE_QUERY).matches;
+  return isStreamSettled() && window.matchMedia(MOBILE_QUERY).matches;
 }
 
 function getServerMobileSnapshot() {

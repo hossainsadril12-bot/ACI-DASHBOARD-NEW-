@@ -1,0 +1,126 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { AnimatedSidebarProvider } from "@/components/ui/animated-sidebar";
+import { SidebarToggles } from "./app-sidebar";
+import { QuickActions } from "./quick-actions";
+import { Sidebar } from "./sidebar";
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/calendar",
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: () => {} }),
+}));
+
+const render = (open: boolean, footer = true) =>
+  renderToStaticMarkup(
+    <AnimatedSidebarProvider open={open}>
+      <Sidebar footerSlot={footer ? <p data-testid="footer-probe">Data updated</p> : undefined} />
+    </AnimatedSidebarProvider>,
+  );
+
+/** The Home row: the link to "/" inside the Main nav (the brand link to "/" sits above the nav). */
+const homeRow = (html: string) => html.slice(html.indexOf('aria-label="Main"')).match(/<a[^>]*href="\/"[^>]*>[\s\S]*?<\/a>/)?.[0];
+
+describe("app sidebar (expanded)", () => {
+  const html = render(true);
+
+  it("keeps the Main nav and the home link names", () => {
+    expect(html).toMatch(/<nav[^>]*aria-label="Main"/);
+    expect(html).toContain('aria-label="ACI Media home"');
+    expect(html).toContain("Consumer Brands");
+  });
+
+  it("the Home row links to / and hides its code from the name", () => {
+    const home = homeRow(html);
+    expect(home).toBeDefined();
+    expect(home).not.toContain("aria-label=");
+    expect(home).toMatch(/<span[^>]*aria-hidden="true"[^>]*>1<\/span>/);
+    expect(home).toContain(">Home<");
+  });
+
+  it("opens the group holding the active page and points it at its sub list", () => {
+    const button = html.match(/<button[^>]*aria-expanded="true"[^>]*>(?:(?!<\/button>)[\s\S])*Media Spend(?:(?!<\/button>)[\s\S])*<\/button>/)?.[0];
+    expect(button, "the Media Spend group button").toBeDefined();
+    const controls = button!.match(/aria-controls="([^"]+)"/)?.[1];
+    expect(controls).toBeTruthy();
+    expect(html).toContain(`id="${controls}"`);
+    expect(html.slice(html.indexOf(`id="${controls}"`))).toContain('href="/calendar"');
+  });
+
+  it("marks the active page and keeps its green code hidden from the name", () => {
+    const link = html.match(/<a[^>]*href="\/calendar"[^>]*>[\s\S]*?<\/a>/)?.[0];
+    expect(link).toContain('aria-current="page"');
+    expect(link).toMatch(/<span[^>]*aria-hidden="true"[^>]*text-sidebar-primary[^>]*>3\.1<\/span>|<span[^>]*text-sidebar-primary[^>]*aria-hidden="true"[^>]*>3\.1<\/span>/);
+    expect(link).toContain("Monthly Activity Calendar");
+  });
+
+  it("shows the footer and no theme switch outside a phone", () => {
+    expect(html).toContain('data-testid="footer-probe"');
+    expect(html).not.toMatch(/Dark mode|Light mode/);
+  });
+});
+
+describe("app sidebar (folded)", () => {
+  const html = render(false);
+
+  it("hides the brand text and the footer", () => {
+    // The span wrapping the name and sub-name is the one right before the "ACI Media" text.
+    const name = html.indexOf(">ACI Media</span>");
+    const wrapper = html.lastIndexOf("<span", html.lastIndexOf("<span", name) - 1);
+    expect(html.slice(wrapper, html.indexOf(">", wrapper))).toContain("group-data-[state=collapsed]/sidebar:hidden");
+    expect(html.slice(wrapper, html.indexOf("Consumer Brands"))).not.toContain("</span></span>");
+    const footer = html.lastIndexOf('data-slot="sidebar-footer"', html.indexOf('data-testid="footer-probe"'));
+    const footerTag = html.slice(html.lastIndexOf("<div", footer), html.indexOf(">", footer));
+    expect(footerTag).toContain("group-data-[state=collapsed]/sidebar:hidden");
+  });
+
+  it("names every section button after its section", () => {
+    for (const label of ["Campaign Performance", "Media Spend", "Channel Wise Spend", "Billing &amp; Statement", "Data Entry", "Settings"]) {
+      expect(html, label).toMatch(new RegExp(`<button[^>]*aria-label="${label}"[^>]*title="${label}"`));
+    }
+    const home = homeRow(html)!;
+    expect(home).toContain('aria-label="Home"');
+    expect(home).toContain('title="Home"');
+  });
+
+  it("the rail toggle is a mouse-only strip, hidden from assistive tech", () => {
+    expect(html).toMatch(/<button[^>]*aria-hidden="true"[^>]*tabindex="-1"|<button[^>]*tabindex="-1"[^>]*aria-hidden="true"/);
+  });
+});
+
+describe("top bar toggles", () => {
+  const toggles = (open: boolean) =>
+    renderToStaticMarkup(
+      <AnimatedSidebarProvider open={open}>
+        <SidebarToggles />
+      </AnimatedSidebarProvider>,
+    );
+
+  it("names the desktop toggle by what it does and shows the shortcut", () => {
+    const open = toggles(true);
+    expect(open).toContain('aria-label="Collapse sidebar"');
+    expect(open).toContain("Ctrl+B");
+    expect(open).toContain('aria-expanded="true"');
+    const folded = toggles(false);
+    expect(folded).toContain('aria-label="Expand sidebar"');
+    expect(folded).toContain('aria-expanded="false"');
+  });
+
+  it("keeps the phone Menu button", () => {
+    expect(toggles(true)).toMatch(/<button[^>]*aria-label="Menu"[^>]*>[\s\S]*?Menu<\/button>/);
+  });
+});
+
+describe("quick actions", () => {
+  it("folds to a 40px Plus icon button with the same name", () => {
+    const html = renderToStaticMarkup(<QuickActions compact />);
+    expect(html).toContain('aria-label="Quick actions"');
+    expect(html).toContain('title="Quick actions"');
+    expect(html).toContain("size-10");
+    expect(html).not.toMatch(/>Quick actions</);
+  });
+
+  it("keeps the full pill when expanded", () => {
+    expect(renderToStaticMarkup(<QuickActions />)).toMatch(/>Quick actions</);
+  });
+});

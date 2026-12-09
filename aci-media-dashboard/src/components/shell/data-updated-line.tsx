@@ -4,7 +4,7 @@ import { getStore } from "@/store/client";
 import { listActiveVersions } from "@/store/datasets";
 import { dataUpdatedLine } from "./data-updated";
 
-/** One store read per request: the root layout renders this twice (sidebar and phone drawer). A read error hides the line. */
+/** One store read per request, however often it renders (the sidebar renders it once). A read error hides the line. */
 const loadLine = cache(async (): Promise<string | null> => {
   try {
     return dataUpdatedLine(await listActiveVersions(await getStore()));

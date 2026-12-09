@@ -4,10 +4,10 @@ import { DM_Sans } from "next/font/google";
 import { AgentationDev } from "@/components/dev/agentation-dev";
 import { AdminOnly } from "@/components/shell/admin-only";
 import { AdminStatus } from "@/components/shell/admin-status";
+import { AppSidebarShell } from "@/components/shell/app-sidebar";
 import { DataUpdatedLine } from "@/components/shell/data-updated-line";
-import { MobileMenu } from "@/components/shell/mobile-menu";
-import { QuickActions } from "@/components/shell/quick-actions";
-import { Sidebar } from "@/components/shell/sidebar";
+import { Sidebar, SidebarQuickActions } from "@/components/shell/sidebar";
+import { SIDEBAR_BOOT_SCRIPT } from "@/components/shell/sidebar-state";
 import { ThemeProvider } from "@/components/shell/theme-provider";
 import { TopBar } from "@/components/shell/top-bar";
 import { Toaster } from "@/components/ui/sonner";
@@ -21,35 +21,30 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
-  // Shared by the desktop sidebar and the phone Menu drawer (the aside is hidden below md).
+  // The sidebar renders once: the desktop aside, or the phone Menu drawer (chosen on the client).
   const sidebarQuickActions = (
     <Suspense fallback={null}>
-      <AdminOnly><div className="px-4 pb-4"><QuickActions /></div></AdminOnly>
+      <AdminOnly><SidebarQuickActions /></AdminOnly>
     </Suspense>
   );
   const sidebarFooter = <Suspense fallback={null}><DataUpdatedLine /></Suspense>;
 
   return (
-    // suppressHydrationWarning: next-themes sets the theme class on <html> before React hydrates (one level deep only).
+    // suppressHydrationWarning: next-themes sets the theme class on <html> before React hydrates, and the sidebar boot
+    // script may set data-sidebar-boot (one level deep only).
     <html lang="en" className={`${dmSans.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        {/* A remembered folded sidebar paints as the icon rail before React hydrates (see globals.css). */}
+        <script dangerouslySetInnerHTML={{ __html: SIDEBAR_BOOT_SCRIPT }} />
+      </head>
       <body className="min-h-full bg-background text-foreground">
         <ThemeProvider>
-          <div className="flex min-h-screen flex-col md:flex-row">
-            <aside className="hidden bg-sidebar md:sticky md:top-0 md:block md:h-screen md:w-64 md:shrink-0">
-              <Sidebar quickActionsSlot={sidebarQuickActions} footerSlot={sidebarFooter} />
-            </aside>
+          <AppSidebarShell sidebar={<Sidebar quickActionsSlot={sidebarQuickActions} footerSlot={sidebarFooter} />}>
             <main className="min-w-0 flex-1">
-              <TopBar
-                menuSlot={
-                  <MobileMenu>
-                    <Sidebar quickActionsSlot={sidebarQuickActions} footerSlot={sidebarFooter} />
-                  </MobileMenu>
-                }
-                adminSlot={<Suspense fallback={null}><AdminStatus /></Suspense>}
-              />
+              <TopBar adminSlot={<Suspense fallback={null}><AdminStatus /></Suspense>} />
               <div className="mx-auto max-w-[1440px] px-4 py-6 md:px-10 md:py-8">{children}</div>
             </main>
-          </div>
+          </AppSidebarShell>
           <Toaster />
           {process.env.NODE_ENV === "development" && <AgentationDev />}
         </ThemeProvider>
