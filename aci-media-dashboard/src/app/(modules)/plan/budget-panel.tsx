@@ -26,7 +26,7 @@ export function BudgetPanel({ month, rows }: { month: string; rows: BudgetRow[] 
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="overflow-x-auto">
-          <Table data-testid="budget-table">
+          <Table data-testid="budget-table" searchLabel="Search budget">
             <TableHeader>
               <TableRow>
                 <TableHead>Brand</TableHead>

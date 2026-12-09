@@ -118,7 +118,7 @@ async function PerformanceContent({ searchParams }: { searchParams: Search }) {
             <p className="text-sm text-gray-500">No TV numbers this month.</p>
           ) : (
             <div className="overflow-x-auto">
-              <Table data-testid="tv-numbers">
+              <Table data-testid="tv-numbers" searchLabel="Search TV numbers">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Brand</TableHead><TableHead className="text-right">GRP</TableHead><TableHead className="text-right">Share of voice</TableHead>

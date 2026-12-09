@@ -107,7 +107,7 @@ export function Overview({ view }: { view: AtlView }) {
             <button type="submit" aria-label="Show month" className={SHOW}>Show</button>
           </form>
         )}
-        <Table>
+        <Table searchLabel="Search ATL categories">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className={cn(nameCol, "bg-gray-50 dark:bg-muted")}>Category (our brand)</TableHead>

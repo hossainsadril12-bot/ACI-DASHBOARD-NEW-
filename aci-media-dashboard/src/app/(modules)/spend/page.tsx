@@ -105,7 +105,7 @@ async function SpendContent({ searchParams }: { searchParams: Search }) {
             <EmptyState title="No spend in these months" message={`Nothing recorded from ${formatMonth(months[0])} to ${formatMonth(month)}. Upload a spend file or add an entry.`} />
           ) : (
             <div className="overflow-x-auto">
-              <Table data-testid="spend-matrix">
+              <Table data-testid="spend-matrix" searchLabel="Search spend by brand and month">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Brand</TableHead>

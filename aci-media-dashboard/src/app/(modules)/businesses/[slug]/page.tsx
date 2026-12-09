@@ -79,7 +79,7 @@ async function BusinessContent({ params }: { params: Params }) {
               <EmptyState title="No brands yet." />
             ) : (
               <div className="overflow-x-auto">
-                <Table data-testid="brands-table">
+                <Table data-testid="brands-table" searchLabel="Search brands">
                   <TableHeader>
                     <TableRow>
                       <TableHead>Brand</TableHead>
@@ -130,7 +130,7 @@ async function BusinessContent({ params }: { params: Params }) {
               <EmptyState title="No ATL categories yet." />
             ) : (
               <div className="overflow-x-auto">
-                <Table data-testid="atl-table">
+                <Table data-testid="atl-table" searchLabel="Search ATL categories">
                   <TableHeader>
                     <TableRow>
                       <TableHead>Category</TableHead>

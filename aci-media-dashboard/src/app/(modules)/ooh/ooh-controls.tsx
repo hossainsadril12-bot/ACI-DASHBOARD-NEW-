@@ -3,7 +3,8 @@ import type { OohView } from "@/lib/pages/ooh";
 import { FormSelect } from "@/components/ui/form-select";
 import { FIELD, formKey, HiddenFields, SELECT_W, SHOW } from "../atl/controls";
 
-// The 2.3 view choices as links (or a GET form), shared by the map card and the cost card. They work without script.
+// The 2.3 view choices as links (or a GET form), shared by the map card and the cost card. The links work without
+// script; the form's FormSelect needs JavaScript to change its value, so without it the form submits the defaults.
 
 /** A link picker up to this many FYs; more go in a select. */
 const MAX_LINKS = 4;

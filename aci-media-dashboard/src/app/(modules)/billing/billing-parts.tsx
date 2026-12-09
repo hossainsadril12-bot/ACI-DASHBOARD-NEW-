@@ -47,9 +47,9 @@ export function BillingCards({ prefix, cards }: { prefix: "bo" | "vs" | "ob"; ca
  *  A focusable region, so a keyboard can scroll it. Relative, so the cells' sr-only text (absolute) is placed and
  *  clipped inside the scroller; without it that text sat past the page's right edge and the page scrolled sideways.
  *  The shared Table's search field sits above the scroller, so it never scrolls away. */
-export function ScrollTable({ label, search, children }: { label: string; search?: boolean; children: ReactNode }) {
+export function ScrollTable({ label, search, searchLabel, children }: { label: string; search?: boolean; searchLabel?: string; children: ReactNode }) {
   return (
-    <Table search={search} className="w-full caption-bottom border-separate border-spacing-0 text-sm"
+    <Table search={search} searchLabel={searchLabel} className="w-full caption-bottom border-separate border-spacing-0 text-sm"
       container={{ tabIndex: 0, role: "region", "aria-label": label, className: "relative max-h-[640px] overflow-auto rounded-md" }}>
       {children}
     </Table>

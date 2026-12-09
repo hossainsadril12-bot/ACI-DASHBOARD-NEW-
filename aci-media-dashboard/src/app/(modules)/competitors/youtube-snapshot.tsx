@@ -32,7 +32,7 @@ export function YoutubeSnapshot({ brandId, month, rows }: { brandId: number; mon
       </CardHeader>
       <CardContent>
         <div className="overflow-x-auto">
-          <Table data-testid="youtube-snapshot">
+          <Table data-testid="youtube-snapshot" searchLabel="Search YouTube snapshot">
             <TableHeader>
               <TableRow>
                 <TableHead>Channel</TableHead><TableHead className="text-right">Subscribers</TableHead>

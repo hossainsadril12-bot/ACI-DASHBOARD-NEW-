@@ -65,7 +65,7 @@ export function ChannelEditor({ versionId, fyStart, data, readOnly, sheet, onShe
         </div>
       </CardHeader>
       <CardContent className="min-w-0 space-y-3">
-        <Table data-testid="channel-table">
+        <Table data-testid="channel-table" searchLabel="Search channel cost">
           <TableHeader>
             <TableRow>
               <TableHead className="w-px whitespace-nowrap text-right">SL</TableHead>

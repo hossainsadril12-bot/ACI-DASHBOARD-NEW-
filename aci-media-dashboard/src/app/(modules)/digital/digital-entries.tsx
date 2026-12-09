@@ -64,7 +64,7 @@ export function DigitalEntries({
           <EmptyState title="No digital results this month" message="Add Meta, YouTube or TikTok numbers by hand, or upload the digital file below." />
         ) : (
           <div className="overflow-x-auto">
-            <Table data-testid="digital-entries">
+            <Table data-testid="digital-entries" searchLabel="Search results">
               <TableHeader>
                 <TableRow>
                   <TableHead>Brand</TableHead><TableHead>Platform</TableHead><TableHead className="text-right">Spend (BDT)</TableHead>

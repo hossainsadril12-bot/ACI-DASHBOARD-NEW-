@@ -67,7 +67,7 @@ function CostByMonth({ view }: { view: OohView }) {
           {/* A focusable region, so a keyboard can scroll the table if a long business name widens it on a phone. The
               outer div is the grid cell, so the table search (on a long list) sits above the region in the same cell. */}
           <div className="min-w-0 self-start">
-            <Table className="w-full border-separate border-spacing-0 text-sm" container={{
+            <Table searchLabel="Search cost by business" className="w-full border-separate border-spacing-0 text-sm" container={{
               "data-testid": "ooh-cost-business", tabIndex: 0, role: "region", "aria-label": `Billboard cost by business, ${view.fyLabel}`,
               className: "min-w-0 overflow-x-auto",
             }}>

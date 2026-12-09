@@ -53,7 +53,7 @@ export function PerformanceResults({
           <EmptyState title="No results this month" message="Enter spend and people reached for each channel, or upload the performance file below." />
         ) : (
           <div className="overflow-x-auto">
-            <Table data-testid="performance-entries">
+            <Table data-testid="performance-entries" searchLabel="Search results">
               <TableHeader>
                 <TableRow>
                   <TableHead>Brand</TableHead><TableHead>Channel</TableHead><TableHead className="text-right">Spend (BDT)</TableHead>

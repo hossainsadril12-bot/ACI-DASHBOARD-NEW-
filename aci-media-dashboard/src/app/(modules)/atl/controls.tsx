@@ -1,4 +1,5 @@
-// Shared pieces of the 2.1 GET forms: 40px selects and Show buttons that work without script.
+// Shared pieces of the 2.1 GET forms: 40px selects and Show buttons. The forms are plain GET forms, but a FormSelect
+// needs JavaScript to change its value; without script the form still submits, with the default choices.
 
 export const SELECT = "max-sm:w-full h-10 min-w-0 max-w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground shadow-xs focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 focus-visible:outline-none";
 /** Width classes for a FormSelect in these forms (the trigger already has the field look and h-10). */

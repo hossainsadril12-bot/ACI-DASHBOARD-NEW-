@@ -69,6 +69,19 @@ test("an auto-submitting dropdown submits the picked value (filter bar Brand on 
   await expect(page).toHaveURL(new RegExp(`[?&]brand=${value}(&|#|$)`));
 });
 
+test("a long server-rendered table has its search field in the first HTML, so it never jumps down after load", async ({ page }) => {
+  test.skip(!hasClientFiles, "client files not present");
+  await openDetail(page);
+  expect(await page.getByTestId("atl-set-row").count(), "a long table").toBeGreaterThan(8);
+  // The page as the server sends it, before any script runs: the set table's parts are server-rendered thead, tbody
+  // and tr, which Table counts, so the toolbar is in this HTML.
+  const res = await page.request.get(page.url());
+  expect(res.ok()).toBe(true);
+  const html = await res.text();
+  expect(html).toContain('data-testid="atl-set"');
+  expect(html).toContain('aria-label="Search competitive set"');
+});
+
 test("a long table is searchable: match, no match, clear; a short table has no search", async ({ page }) => {
   test.skip(!hasClientFiles, "client files not present");
   const detail = await openDetail(page);
@@ -78,7 +91,7 @@ test("a long table is searchable: match, no match, clear; a short table has no s
   const total = detail.getByTestId("atl-set-total");
   await expect(total).toBeVisible();
 
-  const search = detail.getByRole("searchbox", { name: "Search table" });
+  const search = detail.getByRole("searchbox", { name: "Search competitive set" });
   await expect(search).toBeVisible();
   const word = ((await rows.nth(0).locator("td").first().textContent()) ?? "").trim().split(/\s+/)[0];
   expect(word.length).toBeGreaterThan(0);

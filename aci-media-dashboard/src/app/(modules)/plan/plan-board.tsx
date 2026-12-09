@@ -202,7 +202,7 @@ export function List({ campaigns, onSelect }: { campaigns: CampaignView[]; onSel
   if (campaigns.length === 0) return null;
   return (
     <div className="rounded-lg border border-gray-200 bg-white p-5" data-testid="plan-list">
-      <Table>
+      <Table searchLabel="Search campaigns">
         <TableHeader>
           <TableRow>
             <TableHead>Brand</TableHead>

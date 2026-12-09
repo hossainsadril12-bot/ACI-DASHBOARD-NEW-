@@ -32,7 +32,7 @@ export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: 
     // A focusable region, so a keyboard can scroll the wide table on a phone; the page itself never scrolls sideways.
     // The Columns scope wraps the region and the table search above it.
     <OohColumnsScope>
-      <Table className="w-full border-separate border-spacing-0 text-sm" container={{
+      <Table searchLabel="Search billboard sites" className="w-full border-separate border-spacing-0 text-sm" container={{
         "data-testid": "ooh-sites-table", tabIndex: 0, role: "region", "aria-label": "All billboard sites",
         className: "min-w-0 overflow-x-auto rounded-md focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none",
       }}>

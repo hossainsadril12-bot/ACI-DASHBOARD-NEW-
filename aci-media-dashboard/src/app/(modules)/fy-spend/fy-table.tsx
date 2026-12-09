@@ -19,7 +19,10 @@ function tint(v: number, maxCell: number): CSSProperties | undefined {
   return { backgroundColor: `color-mix(in oklab, var(--primary) ${(alpha * 100).toFixed(1)}%, transparent)` };
 }
 
-function Row({ line, kind, maxCell }: { line: FyLine; kind: "brand" | "total" | "grand"; maxCell: number }) {
+/** `data-total-row` on a total Row element lets Table leave it out of its row count from the props alone, so a client
+ *  render does not show the search toolbar for 8 brands plus totals and then drop it after mount. The tr gets it from
+ *  `kind`, for the server HTML and the search. */
+function Row({ line, kind, maxCell }: { line: FyLine; kind: "brand" | "total" | "grand"; maxCell: number; "data-total-row"?: true }) {
   const shade = kind === "grand" ? "bg-muted-strong" : kind === "total" ? "bg-muted" : "bg-card group-hover:bg-gray-50 dark:group-hover:bg-muted";
   return (
     <TableRow
@@ -63,9 +66,9 @@ export function FyTable({ view }: { view: FySpendView }) {
       <TableBody>
         {view.groups.flatMap((g, gi) => [
           ...g.lines.map((l, li) => <Row key={`${gi}-${li}`} line={l} kind="brand" maxCell={view.maxCell} />),
-          <Row key={`${gi}-total`} line={g.total} kind="total" maxCell={view.maxCell} />,
+          <Row key={`${gi}-total`} line={g.total} kind="total" maxCell={view.maxCell} data-total-row />,
         ])}
-        <Row line={view.grandTotal} kind="grand" maxCell={view.maxCell} />
+        <Row line={view.grandTotal} kind="grand" maxCell={view.maxCell} data-total-row />
       </TableBody>
     </Table>
   );

@@ -66,7 +66,7 @@ export function SpendEntries({
           <EmptyState title="No spend entries this month" message="Upload the spend file below or add an entry by hand." />
         ) : (
           <div className="overflow-x-auto">
-            <Table data-testid="spend-entries">
+            <Table data-testid="spend-entries" searchLabel="Search entries">
               <TableHeader>
                 <TableRow>
                   <TableHead>Brand</TableHead><TableHead>Channel</TableHead><TableHead>TV station</TableHead><TableHead>Agency</TableHead>

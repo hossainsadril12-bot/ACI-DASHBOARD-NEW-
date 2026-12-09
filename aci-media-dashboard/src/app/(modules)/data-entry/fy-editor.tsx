@@ -67,7 +67,7 @@ export function FyEditor({ versionId, fyStart, rows, businesses, brandNames, rea
       </CardHeader>
       <CardContent className="min-w-0">
         {selected ? (
-          <Table data-testid="fy-table">
+          <Table data-testid="fy-table" searchLabel="Search FY media spend">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-px whitespace-nowrap">Media</TableHead>

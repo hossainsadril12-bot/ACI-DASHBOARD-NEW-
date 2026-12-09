@@ -72,7 +72,7 @@ async function UploadsContent({ searchParams }: { searchParams: Search }) {
             <EmptyState title="No uploads yet" message="Files uploaded on the Plan, Spend and other pages appear here as versions." />
           ) : (
             <div className="overflow-x-auto">
-              <Table data-testid="uploads-table">
+              <Table data-testid="uploads-table" searchLabel="Search upload versions">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Version</TableHead><TableHead>Type</TableHead><TableHead>File</TableHead><TableHead>Months</TableHead>
@@ -120,7 +120,7 @@ async function UploadsContent({ searchParams }: { searchParams: Search }) {
             <p className="text-sm text-gray-500">No changes yet.</p>
           ) : (
             <div className="overflow-x-auto">
-              <Table data-testid="history-table">
+              <Table data-testid="history-table" searchLabel="Search history log">
                 <TableHeader>
                   <TableRow><TableHead>When</TableHead><TableHead>Who</TableHead><TableHead>What</TableHead><TableHead>Action</TableHead><TableHead>Details</TableHead><TableHead>Reason</TableHead></TableRow>
                 </TableHeader>
