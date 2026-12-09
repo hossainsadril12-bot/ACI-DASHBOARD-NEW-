@@ -28,7 +28,7 @@ function CurrentPageCrumb() {
   if (!title) return null;
   return (
     <>
-      <ChevronRight className="size-4 text-muted-foreground/60" aria-hidden />
+      <ChevronRight className="size-4 text-muted-foreground/60 md:max-xl:hidden" aria-hidden />
       <span data-testid="topbar-page" className="truncate font-medium text-foreground">{title}</span>
     </>
   );
@@ -48,7 +48,9 @@ export function TopBar({ adminSlot }: { adminSlot?: ReactNode }) {
         <div className="flex min-w-0 items-center gap-2">
           <SidebarToggles />
           <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
-            <Link href="/" className="truncate text-muted-foreground hover:text-foreground">ACI Media</Link>
+            {/* Owner's call (9 Dec): from md to xl the open sidebar leaves too little room, so the root crumb hides and the
+                page name reads in full. The sidebar's ACI Media logo still links home. */}
+            <Link href="/" className="truncate text-muted-foreground hover:text-foreground md:max-xl:hidden">ACI Media</Link>
             <Suspense fallback={null}>
               <CurrentPageCrumb />
             </Suspense>
