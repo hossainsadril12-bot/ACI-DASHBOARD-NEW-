@@ -6,11 +6,10 @@ import { cn } from "cn"
 import { Input } from "./input"
 import {
   columnCount,
-  countRows,
-  filterRows,
   liveMessage,
   noMatchText,
   normalise,
+  searchTable,
   showsSearch,
 } from "./table-search"
 
@@ -31,22 +30,38 @@ const EMPTY_SLOT = "table-search-empty"
 const BODY_ROWS = `:scope > tbody:not([data-slot=${EMPTY_SLOT}]) > tr`
 const SECTIONS: unknown[] = ["thead", "tfoot", "caption", "colgroup"]
 
-/** Body rows counted from the children, so the toolbar is in the first HTML. Null when a row (or a section) comes
- *  from another component: then the rows are counted in the DOM after mount. */
+/** Body rows counted from the children, so the toolbar is in the first HTML. Every element in a body is a row (a row
+ *  component too), except a Fragment, whose children are counted instead, and a row marked `data-total-row`. Null when
+ *  a body (or a section) comes from another component: then the rows are counted in the DOM after mount. */
 function bodyRowCount(children: React.ReactNode): number | null {
   let count: number | null = null
   for (const child of React.Children.toArray(children)) {
     if (!React.isValidElement(child)) continue
     if (child.type === TableHeader || child.type === TableFooter || child.type === TableCaption || SECTIONS.includes(child.type)) continue
     if (child.type !== TableBody && child.type !== "tbody") return null
-    count ??= 0
-    for (const row of React.Children.toArray((child.props as { children?: React.ReactNode }).children)) {
-      if (!React.isValidElement(row)) continue
-      if (row.type !== TableRow && row.type !== "tr") return null
-      if ((row.props as Record<string, unknown>)["data-total-row"] === undefined) count++
-    }
+    count = (count ?? 0) + rowsIn((child.props as { children?: React.ReactNode }).children)
   }
   return count
+}
+
+function rowsIn(nodes: React.ReactNode): number {
+  let count = 0
+  for (const row of React.Children.toArray(nodes)) {
+    if (!React.isValidElement(row)) continue
+    const props = row.props as Record<string, unknown> & { children?: React.ReactNode }
+    if (row.type === React.Fragment) count += rowsIn(props.children)
+    else if (props["data-total-row"] === undefined) count++
+  }
+  return count
+}
+
+/** The table's children with the "No rows match" body placed before the tfoot (a tbody may not follow a tfoot), or
+ *  last when there is none. `empty` carries its own key; the children keep the keys `Children.toArray` gives them. */
+function withEmptyBody(children: React.ReactNode, empty: React.ReactNode): React.ReactNode[] {
+  const parts = React.Children.toArray(children)
+  const foot = parts.findIndex((c) => React.isValidElement(c) && (c.type === TableFooter || c.type === "tfoot"))
+  const cut = foot < 0 ? parts.length : foot
+  return [...parts.slice(0, cut), empty, ...parts.slice(cut)]
 }
 
 function Table({
@@ -62,23 +77,30 @@ function Table({
   const [measured, setMeasured] = React.useState<number | null>(null)
   const [found, setFound] = React.useState({ shown: 0, total: 0, columns: 1 })
   const on = showsSearch(measured ?? (search ? bodyRowCount(children) : null), search)
+  // The toolbar went away (search turned off, or the table shrank to SEARCH_MIN_ROWS or fewer): drop its query, so it
+  // does not come back with the toolbar. Set during render, React's pattern for state that follows other state.
+  if (!on && query !== "") setQuery("")
   const active = on ? query : ""
 
   React.useEffect(() => {
     const table = tableRef.current
     if (!search || !table) return
-    const apply = () => {
-      const rows = Array.from(table.querySelectorAll<HTMLTableRowElement>(BODY_ROWS))
-      setMeasured(countRows(rows))
-      const { shown, total } = filterRows(rows, active)
-      const columns = columnCount(Array.from(table.rows).filter((r) => r.parentElement?.dataset.slot !== EMPTY_SLOT))
-      setFound((was) => (was.shown === shown && was.total === total && was.columns === columns ? was : { shown, total, columns }))
-    }
-    apply()
-    // Rows added, removed or re-rendered: filter again. Our own `hidden` writes are attributes, so they do not loop.
-    const observer = new MutationObserver(apply)
-    observer.observe(table, { childList: true, subtree: true, characterData: true })
-    return () => observer.disconnect()
+    // The cleanup unhides every row the filter hid, so turning `search` off never leaves rows hidden.
+    return searchTable(() => Array.from(table.querySelectorAll<HTMLTableRowElement>(BODY_ROWS)), active, {
+      // The row being edited is never hidden under the cursor; nor is a row added after the query was typed.
+      focused: () => document.activeElement,
+      // Rows added, removed or re-rendered: filter again. Our own `hidden` writes are attributes, so they do not loop.
+      observe: (apply) => {
+        const observer = new MutationObserver(apply)
+        observer.observe(table, { childList: true, subtree: true, characterData: true })
+        return () => observer.disconnect()
+      },
+      report: ({ count, shown, total }) => {
+        setMeasured(count)
+        const columns = columnCount(Array.from(table.rows).filter((r) => r.parentElement?.dataset.slot !== EMPTY_SLOT))
+        setFound((was) => (was.shown === shown && was.total === total && was.columns === columns ? was : { shown, total, columns }))
+      },
+    })
   }, [search, active])
 
   return (
@@ -103,9 +125,11 @@ function Table({
           {...props}
           ref={tableRef}
         >
-          {children}
-          {normalise(active) && found.shown === 0 && (
-            <TableSearchEmpty query={active} colSpan={found.columns} />
+          {withEmptyBody(
+            children,
+            normalise(active) && found.shown === 0 ? (
+              <TableSearchEmpty key={EMPTY_SLOT} query={active} colSpan={found.columns} />
+            ) : null
           )}
         </table>
       </div>
@@ -282,4 +306,5 @@ export {
   TableCaption,
   TableSearchField,
   TableSearchEmpty,
+  withEmptyBody,
 }

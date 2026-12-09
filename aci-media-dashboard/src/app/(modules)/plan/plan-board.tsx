@@ -198,10 +198,10 @@ function Calendar({
   );
 }
 
-function List({ campaigns, onSelect }: { campaigns: CampaignView[]; onSelect: (c: CampaignView) => void }) {
+export function List({ campaigns, onSelect }: { campaigns: CampaignView[]; onSelect: (c: CampaignView) => void }) {
   if (campaigns.length === 0) return null;
   return (
-    <div className="rounded-lg border border-gray-200 bg-white" data-testid="plan-list">
+    <div className="rounded-lg border border-gray-200 bg-white p-5" data-testid="plan-list">
       <Table>
         <TableHeader>
           <TableRow>

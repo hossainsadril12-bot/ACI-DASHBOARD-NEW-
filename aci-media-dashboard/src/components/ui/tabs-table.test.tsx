@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Tabs, TabsList, TabsTrigger } from "./tabs";
 import { Card } from "./card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSearchEmpty, TableSearchField } from "./table";
+import { Fragment } from "react";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow, TableSearchEmpty, TableSearchField, withEmptyBody } from "./table";
 
 describe("tabs", () => {
   it("underlines the active line-variant tab in green", () => {
@@ -79,11 +80,25 @@ describe("table search", () => {
     const tr = Array.from({ length: 9 }, (_, i) => <tr key={i}><td>{i}</td></tr>);
     expect(renderToStaticMarkup(<Table><tbody>{tr}</tbody></Table>)).toMatch(SEARCH);
   });
-  it("leaves rows from a child component to the count after mount", () => {
+  it("counts rows that come from a row component, so the toolbar is in the first HTML", () => {
     function Line({ n }: { n: number }) {
       return <TableRow><TableCell>{n}</TableCell></TableRow>;
     }
-    expect(table(Array.from({ length: 12 }, (_, i) => <Line key={i} n={i} />))).not.toMatch(SEARCH);
+    expect(table(Array.from({ length: 9 }, (_, i) => <Line key={i} n={i} />))).toMatch(SEARCH);
+    expect(table(Array.from({ length: 8 }, (_, i) => <Line key={i} n={i} />))).not.toMatch(SEARCH);
+  });
+  it("counts the children of a Fragment, not the Fragment", () => {
+    const pairs = Array.from({ length: 5 }, (_, i) => (
+      <Fragment key={i}><TableRow><TableCell>a{i}</TableCell></TableRow><TableRow><TableCell>b{i}</TableCell></TableRow></Fragment>
+    ));
+    expect(table(pairs)).toMatch(SEARCH);
+    expect(table(pairs.slice(0, 4))).not.toMatch(SEARCH);
+  });
+  it("leaves a body from another component to the count after mount", () => {
+    function Body() {
+      return <TableBody>{rows(12)}</TableBody>;
+    }
+    expect(renderToStaticMarkup(<Table><Body /></Table>)).not.toMatch(SEARCH);
   });
   it("puts the container props on the scroll box and the toolbar outside it", () => {
     const html = table(rows(9), { container: { role: "region", "aria-label": "Brands", tabIndex: 0, className: "max-h-[640px] overflow-auto", "data-testid": "box" } });
@@ -118,5 +133,29 @@ describe("table search parts", () => {
   it("keeps the no-match cell shown when a Columns menu hides the first column", () => {
     const html = renderToStaticMarkup(<table><TableSearchEmpty query="lux" colSpan={5} /></table>);
     expect(classesOf(html, /<td[^>]*class="([^"]*)"/)).toContain("table-cell!");
+  });
+});
+
+describe("table search no-match body", () => {
+  const empty = <TableSearchEmpty key="e" query="lux" colSpan={2} />;
+  it("goes before the tfoot, the valid order", () => {
+    const html = renderToStaticMarkup(
+      <table>{withEmptyBody([<TableBody key="b">{rows(2)}</TableBody>, <TableFooter key="f"><TableRow><TableCell>F</TableCell></TableRow></TableFooter>], empty)}</table>,
+    );
+    expect(html.indexOf("table-search-empty")).toBeGreaterThan(-1);
+    expect(html.indexOf("table-search-empty")).toBeLessThan(html.indexOf("<tfoot"));
+  });
+  it("goes before a plain tfoot too", () => {
+    const html = renderToStaticMarkup(<table>{withEmptyBody([<tbody key="b" />, <tfoot key="f" />], empty)}</table>);
+    expect(html.indexOf("table-search-empty")).toBeLessThan(html.indexOf("<tfoot"));
+  });
+  it("goes last when there is no tfoot", () => {
+    const html = renderToStaticMarkup(<table>{withEmptyBody(<TableBody>{rows(2)}</TableBody>, empty)}</table>);
+    expect(html.indexOf("table-search-empty")).toBeGreaterThan(html.indexOf("Row 1"));
+  });
+  it("leaves the children as they are when there is no empty body", () => {
+    const html = renderToStaticMarkup(<table>{withEmptyBody(<TableBody>{rows(2)}</TableBody>, null)}</table>);
+    expect(html).not.toContain("table-search-empty");
+    expect(html).toContain("Row 1");
   });
 });

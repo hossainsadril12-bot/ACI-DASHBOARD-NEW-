@@ -48,19 +48,58 @@ export function rowText(row: SearchRow): string {
 const isTotal = (row: SearchRow) => row.dataset.totalRow !== undefined;
 
 /** Hides the rows that do not match and shows the rest. Total rows are hidden while a query is typed, since they sum
- *  rows that may be hidden, and are never counted. Only writes `hidden` where it changes. */
-export function filterRows(rows: readonly SearchRow[], query: string): { shown: number; total: number } {
+ *  rows that may be hidden, and are never counted. A row `keep` returns true for is always shown. Only writes `hidden`
+ *  where it changes. */
+export function filterRows<R extends SearchRow>(
+  rows: readonly R[],
+  query: string,
+  keep: (row: R) => boolean = () => false,
+): { shown: number; total: number } {
   const active = words(query).length > 0;
   let shown = 0;
   let total = 0;
   for (const row of rows) {
-    const keep = isTotal(row) ? !active : rowMatches(rowText(row), query);
-    if (row.hidden === keep) row.hidden = !keep;
+    const show = keep(row) || (isTotal(row) ? !active : rowMatches(rowText(row), query));
+    if (row.hidden === show) row.hidden = !show;
     if (isTotal(row)) continue;
     total++;
-    if (keep) shown++;
+    if (show) shown++;
   }
   return { shown, total };
+}
+
+/** A row the keep rule can ask whether it holds a node (a `<tr>` does). */
+export type LiveRow = SearchRow & { contains(other: unknown): boolean };
+
+/** The rows a filter must never hide while someone works in them: the row that holds the focus, and any row that was
+ *  not there when the query was typed (a blank row from "+ Add"). `known` is the rows present at that moment. */
+export function keepRule(known: { has(row: object): boolean }, focused: unknown): (row: LiveRow) => boolean {
+  return (row) => !known.has(row) || (focused != null && row.contains(focused));
+}
+
+/** What `searchTable` needs from the page: the focused node, a watcher that calls `apply` when rows change (it returns
+ *  its own stop), and where to send the counts. */
+export type SearchEnv = {
+  focused: () => unknown;
+  observe: (apply: () => void) => () => void;
+  report: (found: { count: number; shown: number; total: number }) => void;
+};
+
+/** Filters the body rows for one query, then again whenever they change, and returns the cleanup: it stops watching
+ *  and unhides every row it hid, so turning the search off or dropping the toolbar never leaves rows hidden. */
+export function searchTable<R extends LiveRow>(bodyRows: () => R[], query: string, env: SearchEnv): () => void {
+  const known = new WeakSet<object>(bodyRows());
+  const apply = () => {
+    const rows = bodyRows();
+    const { shown, total } = filterRows(rows, query, keepRule(known, env.focused()));
+    env.report({ count: countRows(rows), shown, total });
+  };
+  apply();
+  const stop = env.observe(apply);
+  return () => {
+    stop();
+    for (const row of bodyRows()) if (row.hidden) row.hidden = false;
+  };
 }
 
 /** The number of data rows (total rows left out), for the toolbar rule. */
