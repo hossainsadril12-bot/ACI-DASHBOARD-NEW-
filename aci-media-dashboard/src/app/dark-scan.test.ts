@@ -28,10 +28,16 @@ const ALLOW: { file: string; token: string; line: string; why: string }[] = [
     why: "the white Quick actions pill sits on the navy sidebar, which looks the same in both themes",
   })),
   {
-    file: "src/components/shell/sidebar.tsx",
+    file: "src/components/ui/animated-sidebar.tsx",
     token: "hover:bg-white/5",
-    line: "relative flex min-h-10",
-    why: "a white tint on the navy sidebar row; the sidebar is the same navy in both themes",
+    line: "const ROW_HOVER_BG =",
+    why: "a white tint on a navy sidebar row outside a menu list; the sidebar is the same navy in both themes",
+  },
+  {
+    file: "src/components/ui/animated-sidebar.tsx",
+    token: "bg-white/5",
+    line: "pillClassName=",
+    why: "the soft white hover highlight on the navy sidebar; the sidebar is the same navy in both themes",
   },
   ...[
     { file: "src/components/data/stat-card.tsx", token: "bg-gray-300", line: "neutral: { dot:" },

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { CalendarDays, ChevronRight } from "lucide-react";
 import { todayDhaka, weekdayDayLabel } from "@/lib/month";
+import { SidebarToggles } from "./app-sidebar";
 import { OLD_PAGE_TITLES, activeHref, prdPage } from "./nav-items";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -27,17 +28,17 @@ function CurrentPageCrumb() {
   if (!title) return null;
   return (
     <>
-      <ChevronRight className="size-4 text-muted-foreground/60" aria-hidden />
+      <ChevronRight className="size-4 text-muted-foreground/60 md:max-xl:hidden" aria-hidden />
       <span data-testid="topbar-page" className="truncate font-medium text-foreground">{title}</span>
     </>
   );
 }
 
 /**
- * Card-coloured bar above every page: the phone Menu and where you are on the left; date, light and dark mode, money
+ * Card-coloured bar above every page: the sidebar toggle (the Menu on phones) and where you are on the left; date, light and dark mode, money
  * rule and the Login / Sign out slot on the right, Login last.
  */
-export function TopBar({ adminSlot, menuSlot }: { adminSlot?: ReactNode; menuSlot?: ReactNode }) {
+export function TopBar({ adminSlot }: { adminSlot?: ReactNode }) {
   // The layout is prerendered, so the date is read on the client only (null on the server).
   const today = useSyncExternalStore(noop, todayDhaka, () => null);
 
@@ -45,9 +46,11 @@ export function TopBar({ adminSlot, menuSlot }: { adminSlot?: ReactNode; menuSlo
     <div className="sticky top-0 z-30 border-b border-border bg-card/90 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 md:px-10">
         <div className="flex min-w-0 items-center gap-2">
-          {menuSlot}
+          <SidebarToggles />
           <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
-            <Link href="/" className="truncate text-muted-foreground hover:text-foreground">ACI Media</Link>
+            {/* Owner's call (9 Dec): from md to xl the open sidebar leaves too little room, so the root crumb hides and the
+                page name reads in full. The sidebar's ACI Media logo still links home. */}
+            <Link href="/" className="truncate text-muted-foreground hover:text-foreground md:max-xl:hidden">ACI Media</Link>
             <Suspense fallback={null}>
               <CurrentPageCrumb />
             </Suspense>

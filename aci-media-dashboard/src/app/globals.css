@@ -161,3 +161,42 @@
     scrollbar-gutter: stable;
   }
 }
+
+/* Before React hydrates, a folded sidebar (remembered in localStorage) paints as the icon rail. */
+@media (min-width: 768px) {
+  html[data-sidebar-boot="collapsed"] [data-slot="sidebar"] {
+    width: var(--sidebar-width-icon) !important;
+  }
+  /* ...and looks folded too (the aside is still rendered expanded until hydration): no labels, codes, brand text,
+     chevrons, pages or footer; icons and the quick-actions square where the rail puts them. */
+  html[data-sidebar-boot="collapsed"] [data-slot="sidebar"] :is([data-slot="sidebar-menu-chevron"], [data-slot="sidebar-brand-text"], [data-slot="sidebar-menu-sub"], [data-slot="sidebar-footer"]) {
+    display: none;
+  }
+  /* The labels name the rail's rows (they carry no aria-label until React folds them), so they are clipped out of
+     sight, not removed: screen readers still read them. */
+  html[data-sidebar-boot="collapsed"] [data-slot="sidebar"] [data-slot="sidebar-menu-label"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html[data-sidebar-boot="collapsed"] [data-slot="sidebar"] [data-slot="sidebar-content"] {
+    padding-inline: 0.875rem;
+  }
+  html[data-sidebar-boot="collapsed"] [data-slot="sidebar"] [data-slot="sidebar-menu-item"] > :is(a, button) {
+    padding-inline: 11px;
+  }
+  html[data-sidebar-boot="collapsed"] [data-slot="sidebar"] [data-slot="sidebar-quick-actions"] {
+    padding-inline: 0.875rem;
+  }
+  html[data-sidebar-boot="collapsed"] [data-slot="sidebar"] [data-slot="sidebar-quick-actions"] button {
+    width: 2.5rem;
+    gap: 0;
+    font-size: 0;
+  }
+  html[data-sidebar-boot="collapsed"] [data-slot="sidebar"] [data-slot="sidebar-quick-actions"] button > svg:not(:first-child) {
+    display: none;
+  }
+}
