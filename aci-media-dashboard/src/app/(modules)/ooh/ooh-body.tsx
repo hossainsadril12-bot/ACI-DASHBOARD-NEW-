@@ -1,7 +1,7 @@
 import { StackedColumns, type StackSeries } from "@/components/data/stacked-columns";
 import { CARD_GRID, StatCard, UnitValue } from "@/components/data/stat-card";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { mnText } from "@/lib/pages/mn-format";
 import { NONE, OTHER, type OohView } from "@/lib/pages/ooh";
 import { cn } from "@/lib/utils";
@@ -64,9 +64,13 @@ function CostByMonth({ view }: { view: OohView }) {
             <StackedColumns title={title} testId="ooh-cost-chart" series={series} columns={c.columns} valueText={mnText} unit="BDT Mn"
               empty={`No billboard cost in ${view.fyLabel}`} />
           </div>
-          {/* A focusable region, so a keyboard can scroll the table if a long business name widens it on a phone. */}
-          <div data-testid="ooh-cost-business" tabIndex={0} role="region" aria-label={`Billboard cost by business, ${view.fyLabel}`} className="min-w-0 self-start overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-sm">
+          {/* A focusable region, so a keyboard can scroll the table if a long business name widens it on a phone. The
+              outer div is the grid cell, so the table search (on a long list) sits above the region in the same cell. */}
+          <div className="min-w-0 self-start">
+            <Table className="w-full border-separate border-spacing-0 text-sm" container={{
+              "data-testid": "ooh-cost-business", tabIndex: 0, role: "region", "aria-label": `Billboard cost by business, ${view.fyLabel}`,
+              className: "min-w-0 overflow-x-auto",
+            }}>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead>Business</TableHead>
@@ -95,7 +99,7 @@ function CostByMonth({ view }: { view: OohView }) {
                   <TableCell className={cn("font-semibold text-foreground", RIGHT)}>{c.totalMn ? "100%" : "–"}</TableCell>
                 </TableRow>
               </TableFooter>
-            </table>
+            </Table>
           </div>
         </div>
         {c.unspread && <p className="text-xs text-muted-foreground">{c.unspread}</p>}

@@ -61,7 +61,8 @@ function Lines({ view }: { view: SheetView }) {
           <p className="py-6 text-center text-sm text-muted-foreground">{TABLE_EMPTY}</p>
         ) : (
           <SheetColumnsScope>
-            <ScrollTable label={title}>
+            {/* The search box above already searches these lines on the server (q), so no table search. */}
+            <ScrollTable label={title} search={false}>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   {view.columns.map((c, i) => (

@@ -101,12 +101,12 @@ export function Sheet({ view, params }: { view: CalendarView; params: CalendarPa
                     <Numbers line={b} className="text-gray-700 dark:text-foreground" />
                   </TableRow>
                 )),
-                <TableRow key={`${gi}-total`} data-testid="sheet-total-row" className="bg-amber-50 font-semibold text-foreground hover:bg-amber-50 dark:bg-amber-950/40 dark:hover:bg-amber-950/40">
+                <TableRow key={`${gi}-total`} data-testid="sheet-total-row" data-total-row className="bg-amber-50 font-semibold text-foreground hover:bg-amber-50 dark:bg-amber-950/40 dark:hover:bg-amber-950/40">
                   <TableCell colSpan={2}>Total</TableCell>
                   <Numbers line={g.total} />
                 </TableRow>,
               ])}
-              <TableRow data-testid="sheet-grand-total" className="bg-emerald-100 font-bold text-foreground hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-950/60">
+              <TableRow data-testid="sheet-grand-total" data-total-row className="bg-emerald-100 font-bold text-foreground hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-950/60">
                 <TableCell colSpan={2}>Grand Total</TableCell>
                 <Numbers line={sheet.grand} className="font-bold" />
               </TableRow>

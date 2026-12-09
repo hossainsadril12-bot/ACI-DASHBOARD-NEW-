@@ -107,7 +107,8 @@ export function BillboardEditor({ versionId, data, businesses, brandNames, readO
       </CardHeader>
       <CardContent className="min-w-0 space-y-3">
         {billFilterActive(query, range) && <p className="text-sm text-muted-foreground">{billsCount(matching, data.rows.length)}</p>}
-        <Table data-testid="manual-bills-table">
+        {/* The bills toolbar above has its own search, so no table search. */}
+        <Table data-testid="manual-bills-table" search={false}>
           <TableHeader>
             <TableRow>
               <TableHead className="text-right">SL</TableHead>

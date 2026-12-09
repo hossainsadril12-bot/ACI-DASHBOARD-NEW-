@@ -59,7 +59,8 @@ export function BillsTable({
           <EmptyState title={filtered ? "No bills match" : "No bills yet"} message={filtered ? "Change or clear the filters." : "Add a bill by hand or upload the bills file below."} />
         ) : (
           <div className="overflow-x-auto">
-            <Table data-testid="bills-table">
+            {/* The page has its own server search (q) above, so no table search. */}
+            <Table data-testid="bills-table" search={false}>
               <TableHeader>
                 <TableRow>
                   <TableHead>Bill no</TableHead><TableHead>Vendor · brand</TableHead>

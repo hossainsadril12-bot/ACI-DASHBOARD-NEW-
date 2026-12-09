@@ -24,6 +24,7 @@ function Row({ line, kind, maxCell }: { line: FyLine; kind: "brand" | "total" | 
   return (
     <TableRow
       data-testid={kind === "grand" ? "fy-grand-total" : undefined}
+      data-total-row={kind === "brand" ? undefined : true}
       className={cn(
         kind === "brand" && "group hover:bg-gray-50 dark:hover:bg-muted",
         kind === "total" && "bg-muted font-medium hover:bg-muted",

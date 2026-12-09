@@ -126,7 +126,7 @@ function SetTable({ detail }: { detail: Detail }) {
                   </TableRow>
                 );
               })}
-              <TableRow data-testid="atl-set-total" className="bg-muted-strong font-semibold hover:bg-muted-strong">
+              <TableRow data-testid="atl-set-total" data-total-row className="bg-muted-strong font-semibold hover:bg-muted-strong">
                 <TableCell className={cn(brandCol, "bg-muted-strong text-foreground")}>Total</TableCell>
                 <TableCell className={right}>{grpText(t.grp)}</TableCell>
                 <TableCell />

@@ -1,20 +1,188 @@
 "use client"
 
 import * as React from "react"
+import { SearchIcon, XIcon } from "lucide-react"
 import { cn } from "cn"
+import { Input } from "./input"
+import {
+  columnCount,
+  countRows,
+  filterRows,
+  liveMessage,
+  noMatchText,
+  normalise,
+  showsSearch,
+} from "./table-search"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+type ContainerProps = React.ComponentProps<"div"> & {
+  [key: `data-${string}`]: string | undefined
+}
+
+type TableProps = React.ComponentProps<"table"> & {
+  /** The search field above a long table. On by default; turn it off with a one-line reason. */
+  search?: boolean
+  searchLabel?: string
+  /** Props for the scroll box around the table, e.g. a focusable region with its own max height. The search
+   *  toolbar stays outside it, so it never scrolls away. */
+  container?: ContainerProps
+}
+
+const EMPTY_SLOT = "table-search-empty"
+const BODY_ROWS = `:scope > tbody:not([data-slot=${EMPTY_SLOT}]) > tr`
+const SECTIONS: unknown[] = ["thead", "tfoot", "caption", "colgroup"]
+
+/** Body rows counted from the children, so the toolbar is in the first HTML. Null when a row (or a section) comes
+ *  from another component: then the rows are counted in the DOM after mount. */
+function bodyRowCount(children: React.ReactNode): number | null {
+  let count: number | null = null
+  for (const child of React.Children.toArray(children)) {
+    if (!React.isValidElement(child)) continue
+    if (child.type === TableHeader || child.type === TableFooter || child.type === TableCaption || SECTIONS.includes(child.type)) continue
+    if (child.type !== TableBody && child.type !== "tbody") return null
+    count ??= 0
+    for (const row of React.Children.toArray((child.props as { children?: React.ReactNode }).children)) {
+      if (!React.isValidElement(row)) continue
+      if (row.type !== TableRow && row.type !== "tr") return null
+      if ((row.props as Record<string, unknown>)["data-total-row"] === undefined) count++
+    }
+  }
+  return count
+}
+
+function Table({
+  className,
+  search = true,
+  searchLabel = "Search table",
+  container,
+  children,
+  ...props
+}: TableProps) {
+  const tableRef = React.useRef<HTMLTableElement>(null)
+  const [query, setQuery] = React.useState("")
+  const [measured, setMeasured] = React.useState<number | null>(null)
+  const [found, setFound] = React.useState({ shown: 0, total: 0, columns: 1 })
+  const on = showsSearch(measured ?? (search ? bodyRowCount(children) : null), search)
+  const active = on ? query : ""
+
+  React.useEffect(() => {
+    const table = tableRef.current
+    if (!search || !table) return
+    const apply = () => {
+      const rows = Array.from(table.querySelectorAll<HTMLTableRowElement>(BODY_ROWS))
+      setMeasured(countRows(rows))
+      const { shown, total } = filterRows(rows, active)
+      const columns = columnCount(Array.from(table.rows).filter((r) => r.parentElement?.dataset.slot !== EMPTY_SLOT))
+      setFound((was) => (was.shown === shown && was.total === total && was.columns === columns ? was : { shown, total, columns }))
+    }
+    apply()
+    // Rows added, removed or re-rendered: filter again. Our own `hidden` writes are attributes, so they do not loop.
+    const observer = new MutationObserver(apply)
+    observer.observe(table, { childList: true, subtree: true, characterData: true })
+    return () => observer.disconnect()
+  }, [search, active])
+
   return (
-    <div
-      data-slot="table-container"
-      className="relative w-full overflow-x-auto"
-    >
-      <table
-        data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
-        {...props}
-      />
+    <>
+      {on && (
+        <TableSearchField
+          label={searchLabel}
+          query={query}
+          onQueryChange={setQuery}
+          shown={found.shown}
+          total={found.total}
+        />
+      )}
+      <div
+        data-slot="table-container"
+        {...container}
+        className={cn("relative w-full overflow-x-auto", container?.className)}
+      >
+        <table
+          data-slot="table"
+          className={cn("w-full caption-bottom text-sm", className)}
+          {...props}
+          ref={tableRef}
+        >
+          {children}
+          {normalise(active) && found.shown === 0 && (
+            <TableSearchEmpty query={active} colSpan={found.columns} />
+          )}
+        </table>
+      </div>
+    </>
+  )
+}
+
+/** The toolbar above a long table: the search field, its clear button and the polite live count. */
+function TableSearchField({
+  label,
+  query,
+  onQueryChange,
+  shown,
+  total,
+}: {
+  label: string
+  query: string
+  onQueryChange: (query: string) => void
+  shown: number
+  total: number
+}) {
+  const inputRef = React.useRef<HTMLInputElement>(null)
+  return (
+    <div data-slot="table-search" className="flex justify-end pb-3">
+      <div className="relative w-full sm:w-64">
+        <SearchIcon
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          ref={inputRef}
+          type="search"
+          aria-label={label}
+          placeholder="Search…"
+          autoComplete="off"
+          value={query}
+          onChange={(e) => onQueryChange(e.currentTarget.value)}
+          className={cn(
+            "pl-9 [&::-webkit-search-cancel-button]:appearance-none",
+            query && "pr-9"
+          )}
+        />
+        {query && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => {
+              onQueryChange("")
+              inputRef.current?.focus()
+            }}
+            className="absolute top-1/2 right-1.5 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/20"
+          >
+            <XIcon aria-hidden className="size-4" />
+          </button>
+        )}
+        <span aria-live="polite" className="sr-only">
+          {liveMessage(shown, total, query)}
+        </span>
+      </div>
     </div>
+  )
+}
+
+/** The one full-width row shown when no row matches. Its own tbody, so it never mixes with the table's rows.
+ *  `table-cell!`: a Columns menu hides a column with `tr>:nth-child(n)`, which would hide this lone cell too. */
+function TableSearchEmpty({ query, colSpan }: { query: string; colSpan: number }) {
+  return (
+    <tbody data-slot={EMPTY_SLOT}>
+      <tr>
+        <td
+          colSpan={colSpan}
+          className="table-cell! px-3 py-6 text-center text-sm whitespace-normal text-muted-foreground"
+        >
+          {noMatchText(query)}
+        </td>
+      </tr>
+    </tbody>
   )
 }
 
@@ -112,4 +280,6 @@ export {
   TableRow,
   TableCell,
   TableCaption,
+  TableSearchField,
+  TableSearchEmpty,
 }

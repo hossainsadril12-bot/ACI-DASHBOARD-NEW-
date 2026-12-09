@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Table } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { formatTaka } from "@/lib/money";
 import { normName } from "@/lib/names-normal";
@@ -41,25 +42,23 @@ export function PastePreview({ result }: { result: PasteResult }) {
       {rows.length > 0 && (
         <section className="space-y-2">
           <h3 className="text-sm font-medium text-foreground">{`${rows.length} ${plural(rows.length, "row", "rows")} to add`}</h3>
-          <div className="max-h-64 overflow-auto rounded-lg border border-border">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-gray-50 dark:bg-muted">
-                <tr>{["SL", "Location", "Brand", "Start", "End"].map((h) => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Cost (BDT)</th></tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {rows.map((r, i) => (
-                  <tr key={i}>
-                    <td className={cn(TD, "tabular-nums text-muted-foreground")}>{r.sl ?? ""}</td>
-                    <td className={cn(TD, "min-w-32 break-words text-foreground")}>{r.location}</td>
-                    <td className={cn(TD, "min-w-28 break-words")}>{r.brand}</td>
-                    <td className={cn(TD, "tabular-nums whitespace-nowrap")}>{r.start}</td>
-                    <td className={cn(TD, "tabular-nums whitespace-nowrap")}>{r.end}</td>
-                    <td className={cn(TD, "text-right tabular-nums")}>{r.cost === null ? "" : formatTaka(r.cost)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table className="w-full text-sm" container={{ className: "max-h-64 overflow-auto rounded-lg border border-border" }}>
+            <thead className="sticky top-0 bg-gray-50 dark:bg-muted">
+              <tr>{["SL", "Location", "Brand", "Start", "End"].map((h) => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Cost (BDT)</th></tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {rows.map((r, i) => (
+                <tr key={i}>
+                  <td className={cn(TD, "tabular-nums text-muted-foreground")}>{r.sl ?? ""}</td>
+                  <td className={cn(TD, "min-w-32 break-words text-foreground")}>{r.location}</td>
+                  <td className={cn(TD, "min-w-28 break-words")}>{r.brand}</td>
+                  <td className={cn(TD, "tabular-nums whitespace-nowrap")}>{r.start}</td>
+                  <td className={cn(TD, "tabular-nums whitespace-nowrap")}>{r.end}</td>
+                  <td className={cn(TD, "text-right tabular-nums")}>{r.cost === null ? "" : formatTaka(r.cost)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
         </section>
       )}
       {skipped.length > 0 && (

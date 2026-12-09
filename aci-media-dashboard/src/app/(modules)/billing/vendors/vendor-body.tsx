@@ -49,7 +49,7 @@ function Statement({ view }: { view: VendorView }) {
                 <TableCell className={cn("border-b font-medium text-foreground", RIGHT)}>{statementCell(l.running)}</TableCell>
               </TableRow>
             ))}
-            <TableRow data-testid="vs-total-row" className={TOTAL_ROW}>
+            <TableRow data-testid="vs-total-row" data-total-row className={TOTAL_ROW}>
               <TableCell colSpan={6} className={TOTAL_CELL}>Total</TableCell>
               <TableCell className={cn(TOTAL_CELL, RIGHT)}>{statementCell(t.poAmount)}</TableCell>
               <TableCell className={cn(TOTAL_CELL, RIGHT)}>{statementCell(t.billed)}</TableCell>
