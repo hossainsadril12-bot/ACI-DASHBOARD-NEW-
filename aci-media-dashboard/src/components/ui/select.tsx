@@ -56,6 +56,16 @@ function SelectTrigger({
   )
 }
 
+// At least the trigger's width, grows to the longest label up to a cap; height capped, scrolls inside.
+export const SELECT_POPUP = cn(
+  "relative isolate z-50 max-h-[min(var(--available-height),20rem)] w-auto min-w-(--anchor-width) max-w-[min(22rem,var(--available-width))] origin-(--transform-origin) overflow-x-hidden overflow-y-auto",
+  MENU_POPUP,
+  "duration-100 data-[align-trigger=true]:animate-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
+)
+
+// block (not flex) so text-overflow works; min-w-0 lets it shrink inside the item's pr-8 check gutter.
+export const SELECT_ITEM_TEXT = "block min-w-0 flex-1 truncate"
+
 function SelectContent({
   className,
   children,
@@ -83,7 +93,7 @@ function SelectContent({
         <SelectPrimitive.Popup
           data-slot="select-content"
           data-align-trigger={alignItemWithTrigger}
-          className={cn("relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto", MENU_POPUP, "duration-100 data-[align-trigger=true]:animate-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95", className )}
+          className={cn(SELECT_POPUP, className)}
           {...props}
         >
           <SelectScrollUpButton />
@@ -122,7 +132,10 @@ function SelectItem({
       )}
       {...props}
     >
-      <SelectPrimitive.ItemText className="flex flex-1 shrink-0 gap-2 whitespace-nowrap">
+      <SelectPrimitive.ItemText
+        className={SELECT_ITEM_TEXT}
+        title={typeof children === "string" ? children : undefined}
+      >
         {children}
       </SelectPrimitive.ItemText>
       <SelectPrimitive.ItemIndicator
