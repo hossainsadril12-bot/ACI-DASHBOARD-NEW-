@@ -9,6 +9,8 @@ import {
   AnimatedSidebarMenuButton,
   AnimatedSidebarMenuItem,
   AnimatedSidebarProvider,
+  AnimatedSidebarTrigger,
+  useAnimatedSidebar,
 } from "./animated-sidebar";
 
 const root = join(process.cwd(), "src/components/ui");
@@ -70,5 +72,35 @@ describe("animated sidebar", () => {
     expect(html).toContain('data-state="collapsed"');
     expect(html).toContain('aria-label="Home"');
     expect(html).toContain('title="Home"');
+  });
+
+  it("hands a toggle to onToggle first and skips the built-in flip when it is taken", () => {
+    let toggle = () => {};
+    function Capture() {
+      toggle = useAnimatedSidebar().toggleSidebar;
+      return null;
+    }
+    const changes: boolean[] = [];
+    const render = (taken: boolean) =>
+      renderToStaticMarkup(
+        <AnimatedSidebarProvider open onOpenChange={(o) => changes.push(o)} onToggle={() => taken}>
+          <Capture />
+        </AnimatedSidebarProvider>,
+      );
+    render(true);
+    toggle();
+    expect(changes, "taken: the provider does nothing").toEqual([]);
+    render(false);
+    toggle();
+    expect(changes, "not taken: the usual flip").toEqual([false]);
+  });
+
+  it("a trigger keeps an aria-expanded given by its owner", () => {
+    const html = renderToStaticMarkup(
+      <AnimatedSidebarProvider open>
+        <AnimatedSidebarTrigger aria-expanded={false} />
+      </AnimatedSidebarProvider>,
+    );
+    expect(html).toContain('aria-expanded="false"');
   });
 });

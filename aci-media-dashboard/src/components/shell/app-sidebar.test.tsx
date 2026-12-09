@@ -87,8 +87,7 @@ describe("app sidebar (folded)", () => {
     // /calendar sits in the Media Spend group, so it is open in state but its list is not rendered in the rail.
     const group = html.match(/<button[^>]*aria-label="Media Spend"[^>]*>/)![0];
     expect(group).toContain('aria-expanded="false"');
-    const controls = group.match(/aria-controls="([^"]+)"/)?.[1];
-    if (controls) expect(html).not.toContain(`id="${controls}"`);
+    expect(group, "no aria-controls pointing at a list that is not there").not.toContain("aria-controls=");
   });
 
   it("the rail toggle is a mouse-only strip, hidden from assistive tech", () => {

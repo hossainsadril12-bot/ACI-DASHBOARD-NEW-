@@ -17,6 +17,32 @@ const stored = (page: Page) => page.evaluate(() => localStorage.getItem("aci-sid
  * (see stream-settled.ts).
  */
 const ready = (page: Page) => expect(page.locator("html")).toHaveAttribute("data-sidebar-ready", "", { timeout: 30_000 });
+/**
+ * Holds the page before it settles, deterministically: the app settles in an idle callback (stream-settled.ts), so
+ * idle callbacks are held from the start of every document until `releaseSettle`. Hydration is not held.
+ */
+const holdSettle = (page: Page) =>
+  page.addInitScript(() => {
+    const real = window.requestIdleCallback.bind(window);
+    const held: [IdleRequestCallback, IdleRequestOptions | undefined][] = [];
+    let open = false;
+    window.requestIdleCallback = (callback, options) => {
+      if (open) return real(callback, options);
+      held.push([callback, options]);
+      return 0;
+    };
+    (window as unknown as { __releaseSettle: () => void }).__releaseSettle = () => {
+      open = true;
+      for (const [callback, options] of held.splice(0)) real(callback, options);
+    };
+  });
+const releaseSettle = (page: Page) => page.evaluate(() => (window as unknown as { __releaseSettle: () => void }).__releaseSettle());
+/** Waits until React has hydrated `selector` (its props are on the element), so a click reaches the app. */
+const hydrated = (page: Page, selector: string) =>
+  page.waitForFunction((sel) => {
+    const el = document.querySelector(sel);
+    return !!el && Object.keys(el).some((k) => k.startsWith("__reactProps"));
+  }, selector);
 
 test.describe("desktop", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
@@ -62,23 +88,51 @@ test.describe("desktop", () => {
         };
         requestAnimationFrame(tick);
       });
+      await holdSettle(page);
       await page.reload({ waitUntil: "domcontentloaded" });
-      // Before waiting for idle: the boot script has already marked the page, and the sidebar is the rail.
-      await expect.poll(() => page.evaluate(() => (window as unknown as { __frames: unknown[] }).__frames.length)).toBeGreaterThan(0);
-      expect(await width(page)).toBe(68);
-      // Still before the shell has synced: the rail already looks folded (no clipped expanded content), icons in place.
-      expect(await page.locator("html").getAttribute("data-sidebar-ready"), "checked before settle").toBeNull();
-      await expect(page.getByRole("link", { name: "ACI Media home" }).getByText("Consumer Brands")).toBeHidden();
-      await expect(nav(page).getByText("Campaign Performance", { exact: true })).toBeHidden();
-      const iconX = () => nav(page).locator("a, button").first().locator("span[aria-hidden=true]").first().evaluate((e) => Math.round(e.getBoundingClientRect().x));
-      const bootX = await iconX();
+      // Computed styles need the stylesheets in; they are what the first frame paints with.
+      await page.waitForFunction(() => [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].every((l) => l.sheet));
+      // One synchronous look at the page before it settles (settle is held, so this cannot race it): the boot rule is
+      // on, the shell has not synced, and the rail already looks folded (no clipped expanded content).
+      const boot = await page.evaluate(() => {
+        const aside = document.querySelector('[data-slot="sidebar"]')!;
+        const look = (sel: string) => {
+          const el = aside.querySelector(sel);
+          if (!el) return "missing";
+          const cs = getComputedStyle(el);
+          return cs.display === "none" || cs.visibility === "hidden" ? "hidden" : "shown (display " + cs.display + ")";
+        };
+        const icon = aside.querySelector('nav[aria-label="Main"] :is(a, button) svg');
+        return {
+          ready: document.documentElement.getAttribute("data-sidebar-ready"),
+          boot: document.documentElement.getAttribute("data-sidebar-boot"),
+          width: Math.round(aside.getBoundingClientRect().width),
+          brand: look('[data-slot="sidebar-brand-text"]'),
+          label: look('[data-slot="sidebar-menu-label"]'),
+          chevron: look('[data-slot="sidebar-menu-chevron"]'),
+          footer: look('[data-slot="sidebar-footer"]'),
+          iconX: icon ? Math.round(icon.getBoundingClientRect().x) : null,
+        };
+      });
+      expect(boot, "before settle: the rail look from the boot rule alone").toEqual({
+        ready: null,
+        boot: "collapsed",
+        width: 68,
+        brand: "hidden",
+        label: "hidden",
+        chevron: "hidden",
+        footer: "hidden",
+        iconX: expect.any(Number),
+      });
+      await releaseSettle(page);
       await ready(page);
       // The shell syncs the stored state, then hands the width back to React.
       await expect(page.locator("html")).not.toHaveAttribute("data-sidebar-boot", /.*/);
       await page.waitForTimeout(500);
       expect(await width(page)).toBe(68);
       const frames = await page.evaluate(() => (window as unknown as { __frames: [number, string | null][] }).__frames);
-      expect(Math.abs((await iconX()) - bootX), "first nav icon does not move at settle").toBeLessThanOrEqual(1);
+      const iconX = await nav(page).locator(":is(a, button) svg").first().evaluate((e) => Math.round(e.getBoundingClientRect().x));
+      expect(Math.abs(iconX - boot.iconX!), "first nav icon does not move at settle").toBeLessThanOrEqual(1);
       expect(frames[0], "the first painted frame: the boot rule is on and the sidebar is the rail").toEqual([68, "collapsed"]);
       expect(new Set(frames.map(([w]) => w)), "every painted frame shows the rail").toEqual(new Set([68]));
       expect(await stored(page)).toBe("collapsed");
@@ -116,6 +170,52 @@ test.describe("desktop", () => {
     });
 
     expect(mismatches, "React reported no hydration mismatch").toEqual([]);
+  });
+
+  test("a toggle made before the page settles acts on what is on screen", async ({ page }) => {
+    const desktopToggle = 'button[data-slot="sidebar-trigger"][title*="Ctrl+B"]';
+    await page.goto("/");
+    await ready(page);
+    await page.evaluate(() => localStorage.setItem("aci-sidebar", "collapsed"));
+    await holdSettle(page);
+
+    await test.step("remembered fold: the rail says Expand, and a click before settle expands it", async () => {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await hydrated(page, desktopToggle);
+      const expand = page.getByRole("button", { name: "Expand sidebar", exact: true });
+      await expect(expand, "named after what is on screen before settle").toHaveAttribute("aria-expanded", "false");
+      expect(await page.locator("html").getAttribute("data-sidebar-ready"), "still before settle").toBeNull();
+      await expand.click();
+      await releaseSettle(page);
+      await ready(page);
+      await expect.poll(() => width(page)).toBe(256);
+      expect(await stored(page)).toBe("expanded");
+      await expect(page.getByRole("button", { name: "Collapse sidebar", exact: true })).toHaveAttribute("aria-expanded", "true");
+    });
+
+    await test.step("expanded: a click before settle folds it, instantly (no spring under the first-paint rule)", async () => {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await hydrated(page, desktopToggle);
+      await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
+      // Record every frame's width from the release on.
+      await page.evaluate(() => {
+        const seen: number[] = [];
+        (window as unknown as { __w: number[] }).__w = seen;
+        const el = document.querySelector('[data-slot="sidebar"]')!;
+        const tick = () => {
+          seen.push(Math.round(el.getBoundingClientRect().width));
+          if (seen.length < 40) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+      await releaseSettle(page);
+      await ready(page);
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __w: number[] }).__w.length)).toBe(40);
+      const widths = await page.evaluate(() => (window as unknown as { __w: number[] }).__w);
+      expect(widths.filter((w) => w > 68 && w < 256), "no in-between widths").toEqual([]);
+      expect(widths.at(-1)).toBe(68);
+      expect(await stored(page)).toBe("collapsed");
+    });
   });
 
   test("7. with reduced motion the fold completes within one frame", async ({ page }) => {
@@ -156,5 +256,17 @@ test.describe("phone", () => {
     await expect(page).toHaveURL(/\/billing\/overview$/);
     await expect(drawer).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  });
+
+  test("Menu tapped before the page settles opens the drawer at settle and saves no fold", async ({ page }) => {
+    await holdSettle(page);
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await hydrated(page, 'button[data-slot="sidebar-trigger"][aria-label="Menu"]');
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    expect(await page.locator("html").getAttribute("data-sidebar-ready"), "tapped before settle").toBeNull();
+    await releaseSettle(page);
+    await ready(page);
+    await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
+    expect(await stored(page), "a phone tap is not a desktop fold").toBeNull();
   });
 });

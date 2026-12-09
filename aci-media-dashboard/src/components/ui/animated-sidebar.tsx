@@ -43,7 +43,8 @@ type SidebarSide = "left" | "right";
 type SidebarVariant = "sidebar" | "floating" | "inset";
 type SidebarCollapsible = "offcanvas" | "icon" | "none";
 
-const MOBILE_QUERY = "(max-width: 767px)";
+/** Phone widths: the sidebar is a drawer here. */
+export const MOBILE_QUERY = "(max-width: 767px)";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
 const PANEL_TRANSITION = {
@@ -218,6 +219,11 @@ export interface AnimatedSidebarProviderProps extends HTMLAttributes<HTMLDivElem
   openMobile?: boolean;
   defaultOpenMobile?: boolean;
   onOpenMobileChange?: (open: boolean) => void;
+  /**
+   * Called first on every toggle (trigger, rail strip, Ctrl+B). Return true to take the toggle over (the provider then
+   * does nothing), e.g. while the owner resolves it against state the provider cannot show yet.
+   */
+  onToggle?: () => boolean;
   instant?: boolean;
   style?: SidebarProviderStyle;
 }
@@ -230,6 +236,7 @@ export function AnimatedSidebarProvider({
   openMobile,
   defaultOpenMobile = false,
   onOpenMobileChange,
+  onToggle,
   instant = false,
   className,
   style,
@@ -262,9 +269,10 @@ export function AnimatedSidebarProvider({
   );
 
   const toggleSidebar = useCallback(() => {
+    if (onToggle?.()) return;
     if (isMobile) setOpenMobile(!mobileOpen);
     else setOpen(!desktopOpen);
-  }, [desktopOpen, isMobile, mobileOpen, setOpen, setOpenMobile]);
+  }, [desktopOpen, isMobile, mobileOpen, onToggle, setOpen, setOpenMobile]);
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -604,7 +612,7 @@ export const AnimatedSidebarTrigger = forwardRef<
       }}
       type={type}
       aria-label={props["aria-label"] ?? "Toggle sidebar"}
-      aria-expanded={expanded}
+      aria-expanded={props["aria-expanded"] ?? expanded}
       data-slot="sidebar-trigger"
       data-state={expanded ? "expanded" : "collapsed"}
       onClick={(event) => {

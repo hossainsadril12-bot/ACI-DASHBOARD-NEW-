@@ -111,7 +111,7 @@ function NavList({ active }: { active: string | null }) {
           <AnimatedSidebarMenuItem key={section.code}>
             <AnimatedSidebarMenuButton
               ariaExpanded={isOpen && !collapsed}
-              ariaControls={listId}
+              ariaControls={collapsed ? undefined : listId}
               onSelect={() => select(section.code)}
               icon={<SectionIcon code={section.code} active={holdsActive} />}
               label={section.label}
