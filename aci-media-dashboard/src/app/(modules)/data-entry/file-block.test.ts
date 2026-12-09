@@ -1,9 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { FilePreview } from "@/server/ingest";
 import { FileBlock, SkeletonBlock, type FileBlockProps } from "./file-block";
 import { emptyDraft } from "./logic";
+import { renderSpied } from "@/lib/test-support/form-select-spy";
+
+vi.mock("@/components/ui/form-select", async () => (await import("@/lib/test-support/form-select-spy")).spyModule());
 
 const preview = (over: Partial<FilePreview> = {}): FilePreview => ({
   index: 0, fileName: "digital.xlsx", sizeBytes: 10, sha256: "x",
@@ -24,21 +27,21 @@ describe("FileBlock", () => {
     expect(render()).toContain('aria-label="Business for digital.xlsx"');
   });
   it("offers only pickBusinesses for the file's business when given", () => {
-    const html = render({
+    const r = renderSpied(() => render({
       businesses: [{ slug: "salt", name: "Salt" }, { slug: "hygiene", name: "Hygiene" }], pickBusinesses: [{ slug: "salt", name: "Salt" }],
       preview: preview({ business: null, needsBusiness: true, canPublish: false }),
-    });
-    const select = html.slice(html.indexOf('aria-label="Business for digital.xlsx"'), html.indexOf("</select>"));
-    expect(select).toContain('value="salt"');
-    expect(select).not.toContain('value="hygiene"');
+    }));
+    const values = r.options("Business for digital.xlsx").map(([v]) => v);
+    expect(values).toContain("salt");
+    expect(values).not.toContain("hygiene");
   });
   it("still shows the business the server took from the brands, even one left out of pickBusinesses", () => {
-    const html = render({
+    const r = renderSpied(() => render({
       businesses: [{ slug: "salt", name: "Salt" }, { slug: "hygiene", name: "Hygiene" }], pickBusinesses: [{ slug: "hygiene", name: "Hygiene" }],
       preview: preview({ businessSource: "brands" }),
-    });
-    const select = html.slice(html.indexOf('aria-label="Business for digital.xlsx"'), html.indexOf("</select>"));
-    expect(select).toContain('<option value="salt" selected="">Salt</option>');
+    }));
+    expect(r.options("Business for digital.xlsx")).toContainEqual(["salt", "Salt"]);
+    expect(r.props("Business for digital.xlsx").value).toBe("salt");
   });
   it("never asks for the business on a business's own Digital card", () => {
     expect(render({ fixedBusiness: true })).not.toContain("Business for digital.xlsx");

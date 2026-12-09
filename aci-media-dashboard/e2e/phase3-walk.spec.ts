@@ -16,7 +16,7 @@ import { normName } from "../src/lib/names-normal";
 import { NOTHING_YET } from "../src/app/(modules)/data-entry/cards-state";
 import { PRD_SECTIONS } from "../src/components/shell/nav-items";
 import {
-  addAtlCategory, addBusinessesAsNew, card, chooseBusiness, escapeRegExp, fileOf, historyRows, openUpload, pickBusiness, publishBtn, ready, settled, uploadToCard, listOptions, pickOption, pickValue,
+  addAtlCategory, addBusinessesAsNew, card, chooseBusiness, escapeRegExp, fileOf, historyRows, openUpload, pickBusiness, publishBtn, ready, settled, uploadToCard, listOptions, pickOption, pickValue, exactly,
 } from "./helpers";
 
 // Phase 3 walk (tracker p3-90): the Phase 3 user flow as the admin and a viewer use it, with his files in the store.
@@ -604,7 +604,7 @@ test("the admin walks Phase 3: Home, the Business filter, sections 2 to 5, Manua
         await expect(section).toBeVisible({ timeout: 2_000 });
       }).toPass({ timeout: 30_000 });
       await expect(async () => {
-        await section.getByLabel("FY brand").selectOption({ label: EDIT.brand });
+        await pickOption(page, exactly("FY brand"), exactly(EDIT.brand));
         await expect(section.getByText(`FY media spend · ${EDIT.brand}`, { exact: true })).toBeVisible({ timeout: 2_000 });
       }).toPass({ timeout: 30_000 });
       const q1 = section.getByRole("group", { name: "Quarter" }).getByRole("button", { name: "Q1 Jul–Sep", exact: true });

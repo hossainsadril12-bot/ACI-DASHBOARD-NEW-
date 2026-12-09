@@ -77,6 +77,13 @@ export function FormSelect({
     </SelectItem>
   )
 
+  // Base UI treats "" as no value and marks the trigger as a placeholder. A real option with value "" ("All brands")
+  // is a choice, so it reads in the normal colour.
+  const [picked, setPicked] = React.useState(defaultValue)
+  const current = value ?? picked
+  const emptyOption = current === "" ? all.find((o) => o.value === "") : undefined
+  const emptyChoice = emptyOption !== undefined
+
   return (
     <Select
       name={name}
@@ -87,6 +94,7 @@ export function FormSelect({
       required={required}
       form={form}
       onValueChange={(v) => {
+        setPicked(v as string)
         onValueChange?.(v as string)
         if (submitOnChange) submitOwningForm(triggerRef.current, form)
       }}
@@ -96,9 +104,9 @@ export function FormSelect({
         id={id}
         aria-label={ariaLabel}
         size={size}
-        className={cn(size === "sm" ? "h-8" : "h-10", className)}
+        className={cn(size === "sm" ? "h-8" : "h-10", emptyChoice && "data-placeholder:text-foreground", className)}
       >
-        <SelectValue placeholder={placeholder} />
+        <SelectValue placeholder={placeholder}>{emptyOption?.label}</SelectValue>
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false}>
         {groups

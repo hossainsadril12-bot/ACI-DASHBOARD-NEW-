@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { FormSelect } from "@/components/ui/form-select";
 import { Input } from "@/components/ui/input";
 import type { FilePreview } from "@/server/ingest";
 import {
@@ -13,7 +14,7 @@ import {
 
 // The Part C questions for one file (business, new businesses, new category, new brands). Moved from upload-box.tsx unchanged.
 
-const SELECT_BASE = "h-9 w-full min-w-0 max-w-full shrink-0 rounded-lg border border-gray-300 bg-card px-2 text-sm dark:border-input";
+const SELECT_BASE = "w-full min-w-0 max-w-full shrink-0";
 const SELECT = `${SELECT_BASE} md:w-56`;
 
 /** A grey box under the row for list questions, lined up with the row's controls. */
@@ -28,12 +29,13 @@ export function BusinessSelect({ label, newLabel, pick, businesses, disabled, on
 }) {
   return (
     <div className="flex w-full min-w-0 flex-col gap-2 md:w-auto md:flex-row">
-      <select aria-label={label} value={pick.value} disabled={disabled} className={SELECT}
-        onChange={(e) => onPick({ value: e.target.value, newName: e.target.value === NEW_BUSINESS ? pick.newName : "" })}>
-        <option value="">Pick the business…</option>
-        {businesses.map((b) => <option key={b.slug} value={b.slug}>{b.name}</option>)}
-        <option value={NEW_BUSINESS}>New business…</option>
-      </select>
+      <FormSelect aria-label={label} value={pick.value} disabled={disabled} className={SELECT} placeholder="Pick the business…"
+        onValueChange={(v) => onPick({ value: v, newName: v === NEW_BUSINESS ? pick.newName : "" })}
+        options={[
+          { value: "", label: "Pick the business…" },
+          ...businesses.map((b) => ({ value: b.slug, label: b.name })),
+          { value: NEW_BUSINESS, label: "New business…" },
+        ]} />
       {pick.value === NEW_BUSINESS && (
         <Input aria-label={newLabel} value={pick.newName} maxLength={MAX_NEW_BUSINESS_NAME} disabled={disabled} className="md:w-56"
           onChange={(e) => onTyping({ value: NEW_BUSINESS, newName: e.target.value })}
@@ -92,11 +94,10 @@ export function NewBusinesses({ preview: p, draft, businesses, disabled, onDraft
           <li key={n} className={`${ROW} ${state === "new" ? ORANGE_ROW : GREEN_ROW}`}>
             <NameTag name={n} tag={TAG[state]} green={state !== "new"} listName={listName} />
             {state !== "known" && (
-              <select aria-label={`Decision for ${n}`} value={decisionValue(draft.businesses, n)} disabled={disabled} className={`${SELECT} order-3 md:order-2`}
-                onChange={(e) => onDraft({ ...draft, businesses: setBusinessDecision(draft.businesses, draft.bizNames, n, e.target.value) })}>
-                <option value="">Decide…</option>
-                {sameAsOptions(n, draft, businesses).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
+              <FormSelect aria-label={`Decision for ${n}`} value={decisionValue(draft.businesses, n)} disabled={disabled} size="sm"
+                className={`${SELECT} order-3 md:order-2`} placeholder="Decide…"
+                onValueChange={(v) => onDraft({ ...draft, businesses: setBusinessDecision(draft.businesses, draft.bizNames, n, v) })}
+                options={[{ value: "", label: "Decide…" }, ...sameAsOptions(n, draft, businesses).map((o) => ({ value: o.value, label: o.label }))]} />
             )}
           </li>
         ))}
@@ -193,13 +194,14 @@ export function NewBrands({ draft, known, businesses, disabled, fileBusiness, on
               {business !== null ? (
                 <p className="order-4 w-full min-w-0 truncate text-sm text-muted-foreground md:order-3 md:w-24 md:shrink-0" title={business}>{business}</p>
               ) : (
-                <select aria-label={`Business for ${b.name}`} value={brandPickValue(b.pick, draft)} disabled={disabled}
-                  className={`${SELECT_BASE} order-4 md:order-3 md:w-40`}
-                  onChange={(e) => set(k, { pick: e.target.value })}>
-                  <option value="">Pick the business…</option>
-                  {businesses.map((x) => <option key={x.slug} value={x.slug}>{x.name}</option>)}
-                  {adding.map((n) => <option key={n} value={`new:${n}`}>{n}</option>)}
-                </select>
+                <FormSelect aria-label={`Business for ${b.name}`} value={brandPickValue(b.pick, draft)} disabled={disabled} size="sm"
+                  className={`${SELECT_BASE} order-4 md:order-3 md:w-40`} placeholder="Pick the business…"
+                  onValueChange={(v) => set(k, { pick: v })}
+                  options={[
+                    { value: "", label: "Pick the business…" },
+                    ...businesses.map((x) => ({ value: x.slug, label: x.name })),
+                    ...adding.map((n) => ({ value: `new:${n}`, label: n })),
+                  ]} />
               )}
             </li>
           );

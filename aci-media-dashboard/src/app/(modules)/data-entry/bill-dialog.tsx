@@ -4,14 +4,13 @@ import { useState, useTransition, type ComponentProps } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DialogClose, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FormSelect } from "@/components/ui/form-select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { BillboardRow } from "@/lib/ingest/readers/billboard";
 import { dhakaDate } from "@/lib/manual/rules";
 import { changeBillboardAction } from "./actions";
 import { billForm, billInput, newBillForm, withCurrent, type BillForm, type ManualBusiness } from "./manual-drafts";
-
-const SELECT = "h-9 w-full rounded-lg border border-gray-300 bg-card px-2 text-sm dark:border-input";
 
 /** Add bill / Edit bill · SL n (design 3.3). Each save publishes the whole bill list; errors show in red here. */
 export function BillDialogForm({ versionId, legend, businesses, row, onDone }: {
@@ -67,10 +66,9 @@ export function BillDialogForm({ versionId, legend, businesses, row, onDone }: {
         {field("st", "Start Date", { type: "date" })}
         {field("en", "End Date", { type: "date" })}
         <label className="flex min-w-0 flex-col gap-1 font-medium">Business
-          <select aria-label="Business" className={SELECT} value={f.biz} onChange={set("biz")} disabled={pending}>
-            <option value="">Not set</option>
-            {withCurrent(businesses.map((b) => b.name), row?.biz ?? "").map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
+          <FormSelect aria-label="Business" className="w-full" value={f.biz} disabled={pending}
+            onValueChange={(v) => setF((x) => ({ ...x, biz: v }))}
+            options={[{ value: "", label: "Not set" }, ...withCurrent(businesses.map((b) => b.name), row?.biz ?? "").map((n) => ({ value: n, label: n }))]} />
         </label>
         {field("b", "Brand", { maxLength: 500 })}
         {field("sb", "Submit Date", { type: "date" })}
@@ -79,9 +77,9 @@ export function BillDialogForm({ versionId, legend, businesses, row, onDone }: {
         {field("chq", "Cheque", { maxLength: 500 })}
         {field("loc", "Location", { maxLength: 500 })}
         <label className="flex min-w-0 flex-col gap-1 font-medium">Status
-          <select aria-label="Status" className={SELECT} value={f.status} onChange={set("status")} disabled={pending}>
-            {withCurrent(legend, row?.status ?? "").map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
+          <FormSelect aria-label="Status" className="w-full" value={f.status} disabled={pending}
+            onValueChange={(v) => setF((x) => ({ ...x, status: v }))}
+            options={withCurrent(legend, row?.status ?? "").map((n) => ({ value: n, label: n }))} />
         </label>
         <label className="flex min-w-0 flex-col gap-1 font-medium sm:col-span-2">Comments
           <Textarea aria-label="Comments" value={f.cm} onChange={set("cm")} maxLength={2000} disabled={pending} />

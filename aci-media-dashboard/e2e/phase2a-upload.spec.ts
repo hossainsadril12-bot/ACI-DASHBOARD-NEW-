@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { clientFile, hasClientFiles, makeXlsx } from "../src/lib/ingest/test-workbooks";
 import { UPLOAD_CARDS, notThisFileMessage, wrongCardMessage, type CardKey } from "../src/lib/ingest/cards";
-import { XLSX_TYPE, card, checkDialog, fileOf, historyRows, openUpload, publishBtn, ready, sheetFile, uploadToCard } from "./helpers";
+import { XLSX_TYPE, card, checkDialog, fileOf, exactly, historyRows, openUpload, pickOption, publishBtn, ready, sheetFile, uploadToCard } from "./helpers";
 
 // Phase 2 Part A user flow, every path, through the Upload Data cards (Part D). Serial: paths 7 to 9 build on each other.
 test.describe.configure({ mode: "serial" });
@@ -70,7 +70,7 @@ test("4. an unsure file on its card is read as that type: Ready with a warning",
   // The list starts empty: the file's business is new, and must be decided first.
   await expect(row.getByText("New business", { exact: true })).toBeVisible();
   await expect(publishBtn(page)).toBeDisabled();
-  await page.getByLabel("Decision for E2E Care 2a").selectOption({ label: "Add as new" });
+  await pickOption(page, exactly("Decision for E2E Care 2a"), exactly("Add as new"));
   await expect(ready(row)).toBeVisible();
   await expect(row.getByText(`Sheet "Nov'26" has no Grand Total row; read to the last row.`)).toBeVisible();
   await expect(publishBtn(page)).toBeEnabled();

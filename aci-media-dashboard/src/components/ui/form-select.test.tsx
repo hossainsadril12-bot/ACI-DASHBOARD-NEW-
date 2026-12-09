@@ -36,6 +36,23 @@ describe("FormSelect markup", () => {
   it("shows the placeholder when nothing is chosen", () => {
     expect(renderToStaticMarkup(<FormSelect options={OPTIONS} placeholder="Pick one" />)).toContain("Pick one");
   });
+  it("an empty-value option that is in the list reads as a real choice, not a placeholder", () => {
+    const opts = [{ value: "", label: "All brands" }, ...OPTIONS];
+    const html = renderToStaticMarkup(<FormSelect name="brand" defaultValue="" options={opts} placeholder="Pick" />);
+    const btn = /<button[^>]*>/.exec(html)![0];
+    // Base UI marks "" as no value (data-placeholder); the real option must still read in the normal colour.
+    expect(btn).toMatch(/data-placeholder/);
+    expect(triggerClasses(html)).toContain("data-placeholder:text-foreground");
+    expect(triggerClasses(html)).not.toContain("data-placeholder:text-muted-foreground");
+    expect(html).toContain("All brands");
+    expect(html).toMatch(/<input[^>]*name="brand"[^>]*value=""|<input[^>]*value=""[^>]*name="brand"/);
+  });
+  it("a value with no matching option stays a placeholder", () => {
+    const html = renderToStaticMarkup(<FormSelect defaultValue="" options={OPTIONS} placeholder="Pick" />);
+    expect(/<button[^>]*>/.exec(html)![0]).toMatch(/data-placeholder/);
+    expect(triggerClasses(html)).toContain("data-placeholder:text-muted-foreground");
+    expect(triggerClasses(html)).not.toContain("data-placeholder:text-foreground");
+  });
   it("passes id and aria-label to the trigger", () => {
     const html = renderToStaticMarkup(<FormSelect id="f1" aria-label="Pick" options={OPTIONS} />);
     expect(/<button[^>]*\bid="f1"/.test(html)).toBe(true);

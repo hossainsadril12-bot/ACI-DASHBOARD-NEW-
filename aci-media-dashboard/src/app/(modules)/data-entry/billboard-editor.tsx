@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { FormSelect } from "@/components/ui/form-select";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { BillboardData, BillboardRow } from "@/lib/ingest/readers/billboard";
@@ -15,8 +16,6 @@ import {
   ANY_MONTH, BILL_COLUMNS, DEFAULT_BILL_COLUMNS, billFilterActive, brandLabel, billsCaption, billsCount, billsToShow, parseBillColumns, readStoredColumns,
   submitMonthOptions, toggleBillColumn, writeBillColumns, type BillColumn, type BillRange, type ManualBusiness,
 } from "./manual-drafts";
-
-const SELECT = "h-9 max-w-full min-w-0 rounded-lg border border-gray-300 bg-card px-2 text-sm dark:border-input";
 
 /** The cells the Columns menu can hide (view controls design 1.3). */
 const CELLS: Record<BillColumn, { right: boolean; cell: (r: BillboardRow, brandNames: Record<string, string>) => ReactNode }> = {
@@ -73,6 +72,7 @@ export function BillboardEditor({ versionId, data, businesses, brandNames, readO
   const toId = useId();
   const { shown, matching } = billsToShow(data.rows, query, showAll, range);
   const months = submitMonthOptions(data.rows, range);
+  const monthOptions = [{ value: ANY_MONTH, label: "Any" }, ...months.map((m) => ({ value: m.value, label: m.label }))];
   const visible = BILL_COLUMNS.filter((c) => columns.includes(c.key));
   const span = 3 + visible.length + (readOnly ? 0 : 1); // SL, Vendor, Status, the ticked columns, and Edit for the admin
   return (
@@ -87,15 +87,9 @@ export function BillboardEditor({ versionId, data, businesses, brandNames, readO
             onChange={(e) => onQuery(e.target.value)} />
           <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-gray-600 dark:text-muted-foreground">
             <label htmlFor={fromId}>Submitted from</label>
-            <select id={fromId} className={SELECT} value={range.from} onChange={(e) => onRange({ ...range, from: e.target.value })}>
-              <option value={ANY_MONTH}>Any</option>
-              {months.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </select>
+            <FormSelect id={fromId} className="max-w-full min-w-0" value={range.from} onValueChange={(v) => onRange({ ...range, from: v })} options={monthOptions} />
             <label htmlFor={toId}>to</label>
-            <select id={toId} className={SELECT} value={range.to} onChange={(e) => onRange({ ...range, to: e.target.value })}>
-              <option value={ANY_MONTH}>Any</option>
-              {months.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </select>
+            <FormSelect id={toId} className="max-w-full min-w-0" value={range.to} onValueChange={(v) => onRange({ ...range, to: v })} options={monthOptions} />
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger className={cn(buttonVariants({ variant: "outline" }))}>Columns</DropdownMenuTrigger>

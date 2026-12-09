@@ -1,6 +1,6 @@
 import { test, expect, type Dialog, type Locator, type Page } from "@playwright/test";
 import { makeXlsx } from "../src/lib/ingest/test-workbooks";
-import { XLSX_TYPE, historyRows } from "./helpers";
+import { XLSX_TYPE, chosen, dropdown, exactly, historyRows, listOptions, pickOption } from "./helpers";
 import { currentFyStart, dhakaDate, fyMonthLabels } from "../src/lib/manual/rules";
 
 // Phase 2 Part E: Manual Entry. Serial: one shared temp store; later tests use what earlier ones saved.
@@ -120,8 +120,8 @@ test("2. FY: add a brand with a new name, Save & publish, and it is on Businesse
   const fy = await showView(page, "FY media spend", "manual-fy");
   await fy.getByRole("button", { name: "+ Add brand" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Business", { exact: true }).selectOption({ label: FY_BIZ });
-  await dialog.getByLabel("Brand", { exact: true }).selectOption({ label: "New brand…" });
+  await pickOption(page, exactly("Business"), exactly(FY_BIZ));
+  await pickOption(page, exactly("Brand"), exactly("New brand…"));
   await dialog.getByLabel("New brand name").fill(FY_BRAND);
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -132,7 +132,7 @@ test("2. FY: add a brand with a new name, Save & publish, and it is on Businesse
   await fy.getByLabel(/^TV Jul'\d\d$/).fill("1.5");
   await fy.getByRole("button", { name: "Save & publish" }).click();
   await expect(fy.getByText("All saved")).toBeVisible();
-  await expect(fy.getByLabel("FY brand").locator("option:checked")).toHaveText(FY_BRAND);
+  await expect(chosen(dropdown(fy, "FY brand"))).toHaveText(FY_BRAND);
 
   await page.goto("/businesses");
   await page.getByRole("link", { name: FY_BIZ, exact: true }).click();
@@ -149,7 +149,10 @@ test("3. bills: add, edit and delete a bill; delete asks first; a missing vendor
 
   await bills.getByRole("button", { name: "+ Add bill" }).click();
   await expect(dialog.getByText("Add bill", { exact: true })).toBeVisible();
-  await expect(dialog.getByLabel("Status", { exact: true })).toHaveValue("Finance/Audit");
+  await expect(chosen(dropdown(dialog, "Status"))).toHaveText("Finance/Audit");
+  // The popup of a dropdown inside the dialog opens above it, and a pick lands (bill dialog).
+  await pickOption(page, exactly("Business"), exactly("Not set"));
+  await expect(chosen(dropdown(dialog, "Business"))).toHaveText("Not set");
   await expect(dialog.getByLabel("Submit Date", { exact: true })).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
   await dialog.getByRole("button", { name: "Save & publish" }).click();
   await expect(dialog.getByRole("alert")).toHaveText("Enter the name of the media / vendor.");
@@ -168,7 +171,8 @@ test("3. bills: add, edit and delete a bill; delete asks first; a missing vendor
   const diffBox = dialog.getByLabel("Bill Difference (blank = PO − Bill)", { exact: true });
   await expect(diffBox).toHaveValue(""); // 1000 - 800 is the derived value, so it shows blank
   await dialog.getByLabel("Bill Amount", { exact: true }).fill("900");
-  await dialog.getByLabel("Status", { exact: true }).selectOption("Payment Done");
+  await pickOption(page, exactly("Status"), exactly("Payment Done"));
+  await expect(chosen(dropdown(dialog, "Status"))).toHaveText("Payment Done");
   await dialog.getByRole("button", { name: "Save & publish" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(row).toContainText("Payment Done");
@@ -330,32 +334,36 @@ test("5. bills: the Submit Date range narrows the list and the count", async ({ 
   const rowA = table.locator("tbody tr").filter({ hasText: "E2E-RANGE-A" });
   const rowB = table.locator("tbody tr").filter({ hasText: "E2E-RANGE-B" });
   const count = bills.getByText(/^\d+ of \d+ bills$/);
-  const from = bills.getByLabel("Submitted from", { exact: true });
-  const to = bills.getByLabel("to", { exact: true });
+  const from = dropdown(bills, "Submitted from");
+  const to = dropdown(bills, "to");
+  const pickFrom = (l: string) => pickOption(page, exactly("Submitted from"), exactly(l));
+  const pickTo = (l: string) => pickOption(page, exactly("to"), exactly(l));
   await expect(count).toHaveCount(0); // Any to Any and no search: no count line
-  await expect(from).toHaveValue("");
-  await expect(to).toHaveValue("");
-  await expect(from.locator("option").first()).toHaveText("Any");
-  await expect(from.locator("option")).toContainText(["Any", "Aug'26", "Oct'26"]);
-  await expect(to.locator("option")).toContainText(["Any", "Aug'26", "Oct'26"]);
+  await expect(chosen(from)).toHaveText("Any");
+  await expect(chosen(to)).toHaveText("Any");
+  for (const name of ["Submitted from", "to"]) {
+    const labels = (await listOptions(page, exactly(name))).map(([, l]) => l);
+    expect(labels[0]).toBe("Any");
+    expect(labels).toEqual(expect.arrayContaining(["Any", "Aug'26", "Oct'26"]));
+  }
 
   await bills.getByLabel("Search bills").fill("E2E-RANGE");
   await expect(count).toHaveText(/^2 of \d+ bills$/);
-  await from.selectOption({ label: "Oct'26" });
+  await pickFrom("Oct'26");
   await expect(count).toHaveText(/^1 of \d+ bills$/);
   await expect(rowB).toHaveCount(1);
   await expect(rowA).toHaveCount(0);
-  await from.selectOption({ label: "Any" });
-  await to.selectOption({ label: "Aug'26" });
+  await pickFrom("Any");
+  await pickTo("Aug'26");
   await expect(count).toHaveText(/^1 of \d+ bills$/);
   await expect(rowA).toHaveCount(1);
   await expect(rowB).toHaveCount(0);
-  await from.selectOption({ label: "Oct'26" }); // From later than To: nothing matches
+  await pickFrom("Oct'26"); // From later than To: nothing matches
   await expect(count).toHaveText(/^0 of \d+ bills$/);
   await expect(table.getByText("No bills match.", { exact: true })).toBeVisible();
 
-  await from.selectOption({ label: "Any" });
-  await to.selectOption({ label: "Any" });
+  await pickFrom("Any");
+  await pickTo("Any");
   await expect(count).toHaveText(/^2 of \d+ bills$/); // the search alone still counts
   await bills.getByLabel("Search bills").fill("");
   await expect(count).toHaveCount(0);
@@ -438,7 +446,7 @@ test.describe("viewer", () => {
     await expect(bills.getByLabel("Search bills")).toBeEnabled();
     await expect(bills.getByLabel("Submitted from", { exact: true })).toBeEnabled();
     await expect(bills.getByLabel("to", { exact: true })).toBeEnabled();
-    await bills.getByLabel("Submitted from", { exact: true }).selectOption({ label: "Oct'26" });
+    await pickOption(page, exactly("Submitted from"), exactly("Oct'26"));
     await expect(bills.getByText(/^\d+ of \d+ bills$/)).toBeVisible();
     await expect(bills.getByRole("button", { name: "Columns", exact: true })).toBeEnabled();
   });

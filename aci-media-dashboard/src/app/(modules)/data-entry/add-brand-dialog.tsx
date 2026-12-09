@@ -4,10 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FormSelect } from "@/components/ui/form-select";
 import { Input } from "@/components/ui/input";
 import { NEW_BRAND, brandChoices, brandToAdd, type BrandToAdd, type FyDraft, type ManualBusiness } from "./manual-drafts";
-
-const SELECT = "h-9 w-full rounded-lg border border-gray-300 bg-card px-2 text-sm disabled:opacity-50 dark:border-input";
 
 /** "+ Add brand" (design 3.2): a business from the list, then one of its brands or a new name (added to the list on save). */
 export function AddBrandDialog({ open, onOpenChange, draft, businesses, onAdd }: {
@@ -40,19 +39,18 @@ function AddBrandForm({ draft, businesses, onAdd }: { draft: FyDraft; businesses
       ) : (
         <div className="grid gap-4">
           <label className="flex flex-col gap-1.5 font-medium">Business
-            <select aria-label="Business" className={SELECT} value={pick.businessSlug}
-              onChange={(e) => setPick({ businessSlug: e.target.value, brand: "", newName: "" })}>
-              <option value="">Pick the business…</option>
-              {businesses.map((b) => <option key={b.slug} value={b.slug}>{b.name}</option>)}
-            </select>
+            <FormSelect aria-label="Business" className="w-full" value={pick.businessSlug} placeholder="Pick the business…"
+              onValueChange={(v) => setPick({ businessSlug: v, brand: "", newName: "" })}
+              options={[{ value: "", label: "Pick the business…" }, ...businesses.map((b) => ({ value: b.slug, label: b.name }))]} />
           </label>
           <label className="flex flex-col gap-1.5 font-medium">Brand
-            <select aria-label="Brand" className={SELECT} value={pick.brand} disabled={!business}
-              onChange={(e) => setPick((p) => ({ ...p, brand: e.target.value }))}>
-              <option value="">Pick a brand…</option>
-              {business && brandChoices(draft, business).map((n) => <option key={n} value={n}>{n}</option>)}
-              <option value={NEW_BRAND}>New brand…</option>
-            </select>
+            <FormSelect aria-label="Brand" className="w-full" value={pick.brand} disabled={!business} placeholder="Pick a brand…"
+              onValueChange={(v) => setPick((p) => ({ ...p, brand: v }))}
+              options={[
+                { value: "", label: "Pick a brand…" },
+                ...(business ? brandChoices(draft, business) : []).map((n) => ({ value: n, label: n })),
+                { value: NEW_BRAND, label: "New brand…" },
+              ]} />
           </label>
           {pick.brand === NEW_BRAND && (
             <label className="flex flex-col gap-1.5 font-medium">New brand name
