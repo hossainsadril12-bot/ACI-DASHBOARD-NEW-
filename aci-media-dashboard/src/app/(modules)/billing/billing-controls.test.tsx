@@ -10,6 +10,7 @@ describe("billing filter rows on a phone", () => {
     );
     expect(FIELD.split(" ")).toEqual(expect.arrayContaining(["max-sm:w-full"]));
     expect(SELECT.split(" ")).toEqual(expect.arrayContaining(["max-sm:w-full"]));
+    expect(html).toMatch(/data-slot="select-trigger"[^>]*class="[^"]*max-sm:w-full/);
     const form = html.match(/^<form[^>]*class="([^"]*)"/)![1].split(" ");
     expect(form).toContain("max-sm:contents");
     expect(html).toContain(`<label class="${FIELD}">`);

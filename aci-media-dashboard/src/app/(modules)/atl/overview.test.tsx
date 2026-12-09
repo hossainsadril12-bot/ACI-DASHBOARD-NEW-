@@ -4,8 +4,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Overview } from "./overview";
 import { opensRow } from "./row-link";
 import { testView } from "./test-view";
+import { hiddenValue, renderSpied } from "@/lib/test-support/form-select-spy";
 
 // The row's click handler needs the app router; markup tests only draw it. Link is drawn plainly, showing its prefetch.
+vi.mock("@/components/ui/form-select", async () => (await import("@/lib/test-support/form-select-spy")).spyModule());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 vi.mock("next/link", () => ({
   default: ({ href, prefetch, children, ...p }: { href: string; prefetch?: boolean; children?: ReactNode }) =>
@@ -35,11 +37,13 @@ describe("Overview", () => {
     const form = html.match(/<form[^>]*>[\s\S]*?<\/form>/)![0];
     expect(form).toMatch(/action="\/atl"/);
     expect(form).not.toMatch(/method="post"/i);
-    const opts = [...form.matchAll(/<option value="([^"]+)"( selected="")?>([^<]+)</g)].map((m) => [m[1], !!m[2], m[3].replace(/&#x27;/g, "'")]);
-    expect(opts).toEqual([["2026-10", false, "Oct'26"], ["2026-09", true, "Sep'26"], ["2026-08", false, "Aug'26"]]);
-    expect(form).toMatch(/<select[^>]*name="month"[^>]*class="[^"]*\bh-10\b/);
+    const r = renderSpied(() => render({ month: "2026-09", cat: "septex" }));
+    expect(r.options("month").map(([v, l]) => [v, v === "2026-09", String(l).replace(/&#x27;/g, "'")])).toEqual([["2026-10", false, "Oct'26"], ["2026-09", true, "Sep'26"], ["2026-08", false, "Aug'26"]]);
+    expect(hiddenValue(form, "month")).toBe("2026-09");
+    expect(form).not.toContain("<select");
+    expect(form).toMatch(/<button[^>]*data-slot="select-trigger"[^>]*aria-label="Overview month"[^>]*class="[^"]*\bh-10\b/);
     // distinct names from the detail form's month and Show; the visible words stay "Month" and "Show"
-    expect(form).toMatch(/<label[^>]*>\s*Month\s*<select[^>]*aria-label="Overview month"/);
+    expect(form).toMatch(/<label[^>]*>\s*Month\s*<button[^>]*aria-label="Overview month"/);
     expect(form).toContain('<input type="hidden" name="cat" value="septex"/>');
     expect(form).toContain('<input type="hidden" name="cmonth" value="2026-09"/>');
     expect(form).not.toContain('name="focus"'); // ours is the default, left out

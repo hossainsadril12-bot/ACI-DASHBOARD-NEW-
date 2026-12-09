@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import * as XLSX from "xlsx";
 import { TEMPLATES } from "../src/lib/upload/templates";
+import { pickOption } from "./helpers";
 
 function mediaXlsx(brand: string): Buffer {
   const wb = XLSX.utils.book_new();
@@ -27,14 +28,14 @@ test("compare a brand with its rivals, log an ad, save a YouTube snapshot and a 
 
   await page.goto("/competitors?month=2031-04");
   const filters = page.getByRole("form", { name: "Filters" });
-  await filters.getByLabel("Brand").selectOption({ label: brand });
+  await pickOption(page, /^Brand$/, new RegExp(`^${brand}$`));
   await filters.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByTestId("rivals-line")).toContainText(`${brand} vs Rival A, Rival B`);
 
   // Own TV spend by hand
   await page.getByRole("button", { name: "Add row" }).click();
   let dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Media name").selectOption({ label: brand });
+  await pickOption(page, "Media name", new RegExp(`^${brand}$`));
   await dialog.getByLabel("Media spend").fill("3,000,000");
   await dialog.getByLabel("Media spots").fill("30");
   await dialog.getByRole("button", { name: "Save row" }).click();
@@ -56,8 +57,8 @@ test("compare a brand with its rivals, log an ad, save a YouTube snapshot and a 
   // Ad log
   await page.getByRole("button", { name: "Add ad" }).click();
   dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Ad rival").selectOption({ label: "Rival B" });
-  await dialog.getByLabel("Ad platform choice").selectOption("TikTok");
+  await pickOption(page, "Ad rival", /^Rival B$/);
+  await pickOption(page, "Ad platform choice", /^TikTok$/);
   await dialog.getByLabel("Ad link").fill("https://www.tiktok.com/@rival/video/1");
   await dialog.getByLabel(/^Ad Hook/).fill("Kills 99.9% germs");
   await dialog.getByRole("button", { name: "Save ad" }).click();

@@ -180,7 +180,8 @@ export function Gantt({ view, params: asked }: { view: CalendarView; params: Cal
           </ParamForm>
         </div>
 
-        <Table>
+        {/* Not a row list: a month grid of business, brand and total rows, so no table search. */}
+        <Table search={false}>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className={cn(sticky, "bg-gray-50 dark:bg-muted")}>Brand</TableHead>

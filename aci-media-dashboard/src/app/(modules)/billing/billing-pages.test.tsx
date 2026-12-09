@@ -7,8 +7,10 @@ import { BillingControls } from "./billing-controls";
 import { OverviewBody } from "./overview/overview-body";
 import { VendorBody } from "./vendors/vendor-body";
 import { SALT, overviewView, vendorView } from "./test-view";
+import { hiddenValue, renderSpied } from "@/lib/test-support/form-select-spy";
 import { allByTestId, byTestId, cellTags, cells, headings, rows, text } from "./test-html";
 
+vi.mock("@/components/ui/form-select", async () => (await import("@/lib/test-support/form-select-spy")).spyModule());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 vi.mock("next/link", () => ({
   default: ({ href, prefetch, children, ...p }: { href: string; prefetch?: boolean; children?: ReactNode }) =>
@@ -19,28 +21,29 @@ vi.mock("next/link", () => ({
 
 
 describe("BillingControls", () => {
-  const opts = (html: string, name: string) => {
-    const select = html.match(new RegExp(`<select[^>]*name="${name}"[^>]*>[\\s\\S]*?</select>`))![0];
-    return [...select.matchAll(/<option value="([^"]*)"( selected="")?>([^<]+)</g)].map((m) => [m[1], !!m[2], text(m[3])]);
-  };
+  const draw = (el: () => ReactNode) => renderSpied(() => renderToStaticMarkup(<>{el()}</>));
+  const opts = (r: ReturnType<typeof draw>, name: string) =>
+    r.options(name).map(([v, l]) => [v, hiddenValue(r.html, name) === v, String(l)]);
   it("5.1: one GET form to /billing/overview with a 40px Financial year select and a Show button", () => {
     const v = overviewView();
-    const html = renderToStaticMarkup(<BillingControls path="/billing/overview" fy={v.fy} fyOptions={v.fyOptions} />);
+    const r = draw(() => <BillingControls path="/billing/overview" fy={v.fy} fyOptions={v.fyOptions} />);
+    const html = r.html;
     expect(html).toMatch(/<form[^>]*action="\/billing\/overview"/);
     expect(html).not.toMatch(/method="post"/i);
-    expect(opts(html, "fy")).toEqual([["all", false, "All years"], ["2026", true, "FY 2026-27"], ["2025", false, "FY 2025-26"]]);
-    expect(html).toMatch(/<label[^>]*>\s*Financial year\s*<select[^>]*class="[^"]*\bh-10\b/);
+    expect(html).not.toContain("<select");
+    expect(opts(r, "fy")).toEqual([["all", false, "All years"], ["2026", true, "FY 2026-27"], ["2025", false, "FY 2025-26"]]);
+    expect(html).toMatch(/<label[^>]*>\s*Financial year\s*<button[^>]*data-slot="select-trigger"[^>]*class="[^"]*\bh-10\b/);
     expect(html).not.toContain('name="vendor"');
     expect(html).toMatch(/<button type="submit" class="[^"]*\bh-10\b[^"]*">Show<\/button>/);
   });
   it("5.2: adds a Vendor select, largest PO value first, the chosen vendor selected; names stay text", () => {
     const v = vendorView({ fy: "all", vendor: "Alpha Media" });
-    const html = renderToStaticMarkup(<BillingControls path="/billing/vendors" fy={v.fy} fyOptions={v.fyOptions} vendors={v.vendors.map((x) => x.name)} vendor={v.vendor} />);
-    expect(html).toMatch(/<form[^>]*action="\/billing\/vendors"/);
-    expect(opts(html, "fy")[0]).toEqual(["all", true, "All years"]);
-    expect(opts(html, "vendor")).toEqual([["Beta Ads", false, "Beta Ads"], ["Alpha Media", true, "Alpha Media"], ["Gamma &lt;b&gt;Ads&lt;/b&gt;", false, "Gamma <b>Ads</b>"]]);
-    expect(html).not.toContain("<b>");
-    expect(html).toMatch(/<label[^>]*>\s*Vendor\s*<select[^>]*class="[^"]*\bh-10\b/);
+    const r = draw(() => <BillingControls path="/billing/vendors" fy={v.fy} fyOptions={v.fyOptions} vendors={v.vendors.map((x) => x.name)} vendor={v.vendor} />);
+    expect(r.html).toMatch(/<form[^>]*action="\/billing\/vendors"/);
+    expect(opts(r, "fy")[0]).toEqual(["all", true, "All years"]);
+    expect(opts(r, "vendor")).toEqual([["Beta Ads", false, "Beta Ads"], ["Alpha Media", true, "Alpha Media"], ["Gamma <b>Ads</b>", false, "Gamma <b>Ads</b>"]]);
+    expect(r.html).not.toContain("<b>");
+    expect(r.html).toMatch(/<label[^>]*>\s*Vendor\s*<button[^>]*data-slot="select-trigger"[^>]*class="[^"]*\bh-10\b/);
   });
 });
 

@@ -1,8 +1,10 @@
 import { SegmentedLinks } from "@/components/data/segmented";
 import type { OohView } from "@/lib/pages/ooh";
-import { FIELD, formKey, HiddenFields, SELECT, SHOW } from "../atl/controls";
+import { FormSelect } from "@/components/ui/form-select";
+import { FIELD, formKey, HiddenFields, SELECT_W, SHOW } from "../atl/controls";
 
-// The 2.3 view choices as links (or a GET form), shared by the map card and the cost card. They work without script.
+// The 2.3 view choices as links (or a GET form), shared by the map card and the cost card. The links work without
+// script; the form's FormSelect needs JavaScript to change its value, so without it the form submits the defaults.
 
 /** A link picker up to this many FYs; more go in a select. */
 const MAX_LINKS = 4;
@@ -25,9 +27,8 @@ export function FyPicker({ view, label = "Financial year" }: { view: OohView; la
       <HiddenFields pairs={keep} />
       <label className={FIELD}>
         {label}
-        <select name="fy" defaultValue={String(view.fyStart)} className={SELECT}>
-          {view.fyOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        <FormSelect name="fy" aria-label={label} defaultValue={String(view.fyStart)} className={SELECT_W}
+          options={view.fyOptions.map((o) => ({ value: String(o.value), label: o.label }))} />
       </label>
       <button type="submit" className={SHOW}>Show</button>
     </form>

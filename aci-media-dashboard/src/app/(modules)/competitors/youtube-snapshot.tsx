@@ -32,7 +32,7 @@ export function YoutubeSnapshot({ brandId, month, rows }: { brandId: number; mon
       </CardHeader>
       <CardContent>
         <div className="overflow-x-auto">
-          <Table data-testid="youtube-snapshot">
+          <Table data-testid="youtube-snapshot" searchLabel="Search YouTube snapshot">
             <TableHeader>
               <TableRow>
                 <TableHead>Channel</TableHead><TableHead className="text-right">Subscribers</TableHead>
@@ -102,32 +102,30 @@ function SnapshotForm({ brandId, month, rows, onDone }: { brandId: number; month
   return (
     <>
       <DialogHeader><DialogTitle>YouTube snapshot · {formatMonth(month)}</DialogTitle></DialogHeader>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-gray-500">
-              <th className="py-1 font-normal">Channel</th>
-              {NUMBERS.map((n) => <th key={n.key} className="py-1 font-normal">{n.label}</th>)}
-              <th className="py-1 font-normal">Latest upload</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.key}>
-                <td className="py-1 pr-2">{r.name}</td>
-                {NUMBERS.map((n) => (
-                  <td key={n.key} className="py-1 pr-2">
-                    <Input aria-label={`${r.name} ${n.label.toLowerCase()}`} inputMode="numeric" value={grid[r.key][n.key]} onChange={set(r.key, n.key)} />
-                  </td>
-                ))}
-                <td className="py-1">
-                  <Input aria-label={`${r.name} latest upload`} type="date" value={grid[r.key].latestUploadOn} onChange={set(r.key, "latestUploadOn")} />
+      <Table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-gray-500">
+            <th className="py-1 font-normal">Channel</th>
+            {NUMBERS.map((n) => <th key={n.key} className="py-1 font-normal">{n.label}</th>)}
+            <th className="py-1 font-normal">Latest upload</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key}>
+              <td className="py-1 pr-2">{r.name}</td>
+              {NUMBERS.map((n) => (
+                <td key={n.key} className="py-1 pr-2">
+                  <Input aria-label={`${r.name} ${n.label.toLowerCase()}`} inputMode="numeric" value={grid[r.key][n.key]} onChange={set(r.key, n.key)} />
                 </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+              ))}
+              <td className="py-1">
+                <Input aria-label={`${r.name} latest upload`} type="date" value={grid[r.key].latestUploadOn} onChange={set(r.key, "latestUploadOn")} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
       <p className="text-xs text-gray-500">Leave a row blank to remove it for this month.</p>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <DialogFooter>

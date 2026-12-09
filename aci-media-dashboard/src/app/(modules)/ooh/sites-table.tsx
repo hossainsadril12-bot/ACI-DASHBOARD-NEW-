@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { OohSiteView } from "@/lib/pages/ooh";
 import { DASH, NO_DATES } from "@/lib/pages/ooh-texts";
 import { cn } from "@/lib/utils";
@@ -30,10 +30,12 @@ export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: 
   const money = ["Contract cost (BDT)", "Per month", `FY ${fyShort} (BDT)`];
   return (
     // A focusable region, so a keyboard can scroll the wide table on a phone; the page itself never scrolls sideways.
-    <div data-testid="ooh-sites-table" tabIndex={0} role="region" aria-label="All billboard sites"
-      className="min-w-0 overflow-x-auto rounded-md focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none">
-      <OohColumnsScope>
-      <table className="w-full border-separate border-spacing-0 text-sm">
+    // The Columns scope wraps the region and the table search above it.
+    <OohColumnsScope>
+      <Table searchLabel="Search billboard sites" className="w-full border-separate border-spacing-0 text-sm" container={{
+        "data-testid": "ooh-sites-table", tabIndex: 0, role: "region", "aria-label": "All billboard sites",
+        className: "min-w-0 overflow-x-auto rounded-md focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none",
+      }}>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             {heads.map((h) => <TableHead key={h}>{h}</TableHead>)}
@@ -96,8 +98,7 @@ export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: 
             </TableRow>
           ))}
         </TableBody>
-      </table>
-      </OohColumnsScope>
-    </div>
+      </Table>
+    </OohColumnsScope>
   );
 }

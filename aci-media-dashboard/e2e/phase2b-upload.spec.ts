@@ -1,7 +1,7 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { hasClientFiles, makeXlsx } from "../src/lib/ingest/test-workbooks";
 import { OOH_MASTER_MESSAGE } from "../src/lib/ingest/cards";
-import { XLSX_TYPE, addBusinessesAsNew, card, dropOnCard, fileOf, historyRows, openUpload, pickBusiness, publishBtn, ready, settled, uploadToCard, type Upload } from "./helpers";
+import { XLSX_TYPE, addBusinessesAsNew, card, chosen, dropOnCard, dropdown, fileOf, historyRows, openUpload, pickBusiness, publishBtn, ready, settled, uploadToCard, type Upload } from "./helpers";
 
 // Phase 2 Part B user flow, through the Upload Data cards (Part D): the new file types and the Digital cards.
 // Serial: one shared temp store.
@@ -45,7 +45,7 @@ const addHygieneAsDigital = async (page: Page) => {
   const row = dialog.getByTestId("preview-row");
   await expect(row.getByText(/^Digital, Hygiene, /)).toBeVisible();
   await expect(ready(row)).toBeVisible();
-  await expect(page.getByLabel("Business for digital.xlsx").locator("option:checked")).toHaveText("Hygiene");
+  await expect(chosen(dropdown(page, "Business for digital.xlsx"))).toHaveText("Hygiene");
   return row;
 };
 
@@ -88,7 +88,7 @@ test("3. Digital unclear: pick Salt, publish, and Salt gets its own card", async
   const dialog = await uploadToCard(page, "digital", [digitalFile("digital.xlsx")]);
   const row = dialog.getByTestId("preview-row");
   await expect(row.getByText("Needs a business")).toBeVisible();
-  await expect(page.getByLabel("Business for digital.xlsx")).toHaveValue("");
+  await expect(chosen(dropdown(page, "Business for digital.xlsx"))).toHaveText("Pick the business…");
   await expect(publishBtn(page)).toBeDisabled();
 
   await pickFileBusiness(page, "digital.xlsx", "Salt");
@@ -181,11 +181,11 @@ test.describe("phone width (375 px)", () => {
   test("1 on a phone: the Digital file with its business select fits with no side scroll", async ({ page }) => {
     test.skip(!hasClientFiles, "client files not present");
     const row = await addHygieneAsDigital(page);
-    await expect(page.getByLabel("Business for digital.xlsx")).toBeVisible();
+    await expect(dropdown(page, "Business for digital.xlsx")).toBeVisible();
     await page.waitForLoadState("networkidle");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     expect(await row.evaluate((el) => el.getBoundingClientRect().right <= 375 && el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-    const box = (await page.getByLabel("Business for digital.xlsx").boundingBox())!;
+    const box = (await dropdown(page, "Business for digital.xlsx").boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(375);
   });
 });

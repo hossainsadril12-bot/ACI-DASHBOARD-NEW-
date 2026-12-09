@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SegmentedLinks } from "@/components/data/segmented";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { digitalHref, showToggle, tabLabel, tableEmptyText, tableSub, TOTAL_NOTE, type Cell, type DigitalView } from "@/lib/pages/digital";
 import { cn } from "@/lib/utils";
 
@@ -50,40 +50,39 @@ export function AdTable({ view }: { view: DigitalView }) {
           <>
             {/* The table scrolls inside its card both ways with its header kept on top; the page never scrolls
                 sideways. A focusable region, so a keyboard can scroll it. */}
-            <div tabIndex={0} role="region" aria-label={t.title} className="max-h-[640px] overflow-auto rounded-md">
-              <table data-testid="dg-table" data-platform={t.platform} className="w-full caption-bottom border-separate border-spacing-0 text-sm">
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    {t.columns.map((h, i) => (
-                      <TableHead key={h} className={cn("sticky top-0 z-20 bg-gray-50 dark:bg-muted", i === 0 && cn(brandCol, "z-30"), i >= FIRST_FIGURE && "text-right")}>{h}</TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {t.rows.map((r, k) => (
-                    <TableRow key={k} data-testid="dg-row" className="group hover:bg-gray-50 dark:hover:bg-muted">
-                      {r.cells.map((c, i) =>
-                        i === 0 ? (
-                          <TableCell key={i} className={cn(brandCol, "z-10 border-b bg-card group-hover:bg-gray-50 dark:group-hover:bg-muted")}>
-                            <span className="font-semibold text-foreground">{c.text}</span>
-                            {view.showBusiness && <span className="block text-xs text-muted-foreground">{r.business}</span>}
-                          </TableCell>
-                        ) : (
-                          <TableCell key={i} className={cn("border-b", i >= FIRST_FIGURE && "text-right")}>
-                            {i === link ? <LinkCell c={c} /> : c.text}
-                          </TableCell>
-                        ),
-                      )}
-                    </TableRow>
+            <Table data-testid="dg-table" data-platform={t.platform} className="w-full caption-bottom border-separate border-spacing-0 text-sm"
+              container={{ tabIndex: 0, role: "region", "aria-label": t.title, className: "max-h-[640px] overflow-auto rounded-md" }}>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  {t.columns.map((h, i) => (
+                    <TableHead key={h} className={cn("sticky top-0 z-20 bg-gray-50 dark:bg-muted", i === 0 && cn(brandCol, "z-30"), i >= FIRST_FIGURE && "text-right")}>{h}</TableHead>
                   ))}
-                  <TableRow data-testid="dg-total-row" className="bg-muted-strong font-semibold hover:bg-muted-strong">
-                    {t.totalCells.map((v, i) => (
-                      <TableCell key={i} className={cn(i === 0 && cn(brandCol, "z-10 bg-muted-strong text-foreground"), i >= FIRST_FIGURE && "text-right")}>{v}</TableCell>
-                    ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {t.rows.map((r, k) => (
+                  <TableRow key={k} data-testid="dg-row" className="group hover:bg-gray-50 dark:hover:bg-muted">
+                    {r.cells.map((c, i) =>
+                      i === 0 ? (
+                        <TableCell key={i} className={cn(brandCol, "z-10 border-b bg-card group-hover:bg-gray-50 dark:group-hover:bg-muted")}>
+                          <span className="font-semibold text-foreground">{c.text}</span>
+                          {view.showBusiness && <span className="block text-xs text-muted-foreground">{r.business}</span>}
+                        </TableCell>
+                      ) : (
+                        <TableCell key={i} className={cn("border-b", i >= FIRST_FIGURE && "text-right")}>
+                          {i === link ? <LinkCell c={c} /> : c.text}
+                        </TableCell>
+                      ),
+                    )}
                   </TableRow>
-                </TableBody>
-              </table>
-            </div>
+                ))}
+                <TableRow data-testid="dg-total-row" data-total-row className="bg-muted-strong font-semibold hover:bg-muted-strong">
+                  {t.totalCells.map((v, i) => (
+                    <TableCell key={i} className={cn(i === 0 && cn(brandCol, "z-10 bg-muted-strong text-foreground"), i >= FIRST_FIGURE && "text-right")}>{v}</TableCell>
+                  ))}
+                </TableRow>
+              </TableBody>
+            </Table>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">{TOTAL_NOTE}</p>
               {toggle && (

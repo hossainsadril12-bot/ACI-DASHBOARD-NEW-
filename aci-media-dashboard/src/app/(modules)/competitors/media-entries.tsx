@@ -15,11 +15,11 @@ import { formatCount, formatTaka, parseAmount } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import type { CompetitorMediaView } from "@/server/competitors";
 import { deleteMediaAction, saveMediaAction } from "./actions";
+import { FormSelect } from "@/components/ui/form-select";
 
 export type Subject = { rivalId: number | null; name: string };
 
 const MEDIA = ["TV", "Press", "Radio"] as const;
-const selectClass = "h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-sm";
 const subjectValue = (rivalId: number | null) => (rivalId === null ? "own" : String(rivalId));
 
 export function MediaEntries({ brandId, month, rows, subjects }: { brandId: number; month: string; rows: CompetitorMediaView[]; subjects: Subject[] }) {
@@ -50,7 +50,7 @@ export function MediaEntries({ brandId, month, rows, subjects }: { brandId: numb
           <EmptyState title="No rows this month" message="Add spend and spots for the brand and its rivals, or upload the competitor file below." />
         ) : (
           <div className="overflow-x-auto">
-            <Table data-testid="competitor-media-entries">
+            <Table data-testid="competitor-media-entries" searchLabel="Search TV, Press and Radio rows">
               <TableHeader>
                 <TableRow>
                   <TableHead>Name</TableHead><TableHead>Media</TableHead><TableHead className="text-right">Spend (BDT)</TableHead>
@@ -92,7 +92,7 @@ export function MediaEntries({ brandId, month, rows, subjects }: { brandId: numb
   );
 }
 
-function MediaForm({ entry, brandId, month, subjects, onDone }: { entry: CompetitorMediaView | null; brandId: number; month: string; subjects: Subject[]; onDone: () => void }) {
+export function MediaForm({ entry, brandId, month, subjects, onDone }: { entry: CompetitorMediaView | null; brandId: number; month: string; subjects: Subject[]; onDone: () => void }) {
   const [f, setF] = useState({
     subject: entry ? subjectValue(entry.rivalId) : subjectValue(subjects[1]?.rivalId ?? null),
     media: entry?.media ?? "TV",
@@ -103,6 +103,7 @@ function MediaForm({ entry, brandId, month, subjects, onDone }: { entry: Competi
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const pick = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
 
   function save() {
     setError(null);
@@ -122,14 +123,12 @@ function MediaForm({ entry, brandId, month, subjects, onDone }: { entry: Competi
       <DialogHeader><DialogTitle>{entry ? "Edit row" : "Add row"} · {formatMonth(entry?.month ?? month)}</DialogTitle></DialogHeader>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1">Brand or rival
-          <select aria-label="Media name" className={selectClass} value={f.subject} onChange={set("subject")}>
-            {subjects.map((s) => <option key={subjectValue(s.rivalId)} value={subjectValue(s.rivalId)}>{s.name}</option>)}
-          </select>
+          <FormSelect aria-label="Media name" className="w-full" value={f.subject} onValueChange={pick("subject")}
+            options={subjects.map((s) => ({ value: subjectValue(s.rivalId), label: s.name }))} />
         </label>
         <label className="flex flex-col gap-1">Media
-          <select aria-label="Media type" className={selectClass} value={f.media} onChange={set("media")}>
-            {MEDIA.map((m) => <option key={m} value={m}>{m}</option>)}
-          </select>
+          <FormSelect aria-label="Media type" className="w-full" value={f.media} onValueChange={pick("media")}
+            options={MEDIA.map((m) => ({ value: m, label: m }))} />
         </label>
         <label className="flex flex-col gap-1">Spend (BDT)
           <Input aria-label="Media spend" inputMode="numeric" value={f.spend} onChange={set("spend")} />

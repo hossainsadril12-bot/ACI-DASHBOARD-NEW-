@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { addDays, todayDhaka } from "../src/lib/month";
+import { exactly, pickOption } from "./helpers";
 
 test("home shows an overdue bill alert, reminds it, and lists a campaign starting soon", async ({ page }) => {
   const stamp = Date.now();
@@ -24,7 +25,7 @@ test("home shows an overdue bill alert, reminds it, and lists a campaign startin
   await page.goto(`/plan?month=${today.slice(0, 7)}`);
   await page.getByRole("button", { name: "Add campaign" }).click();
   dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Campaign brand").selectOption({ label: brand });
+  await pickOption(page, exactly("Campaign brand"), exactly(brand));
   await dialog.getByLabel("Campaign name").fill(`Soon ${stamp}`);
   await dialog.getByLabel("Start date").fill(addDays(today, 5));
   await dialog.getByLabel("End date").fill(addDays(today, 20));

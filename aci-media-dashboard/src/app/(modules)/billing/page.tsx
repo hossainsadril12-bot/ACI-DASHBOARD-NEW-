@@ -18,12 +18,11 @@ import { parseBillFilter } from "@/server/filters";
 import { getThresholds, listBrandsWithRivals, listVendors } from "@/server/master-data";
 import { BillsTable } from "./bills-table";
 import { PageSkeleton } from "@/components/data/page-skeleton";
+import { FormSelect } from "@/components/ui/form-select";
 
 export const metadata: Metadata = { title: "Billing" };
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
-
-const selectClass = "h-10 rounded-lg border border-border bg-card px-3 text-sm shadow-xs";
 
 export default function BillingPage({ searchParams }: { searchParams: Search }) {
   return (
@@ -97,21 +96,18 @@ async function BillingContent({ searchParams }: { searchParams: Search }) {
                 <input name="q" defaultValue={filter.search ?? ""} placeholder="Search bill no, PO, vendor, note" aria-label="Search bills"
                   className="h-8 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-gray-400 dark:placeholder:text-muted-foreground" />
               </label>
-              <select name="status" aria-label="Status" defaultValue={filter.status ?? ""} className={selectClass}>
-                <option value="">Any status</option>
-                {BILL_STATUSES.map((s) => <option key={s} value={s}>{BILL_STATUS_LABELS[s]}</option>)}
-              </select>
-              <select name="brand" aria-label="Brand" defaultValue={filter.brandId ? String(filter.brandId) : ""} className={selectClass}>
-                <option value="">All brands</option>
-                {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-              </select>
-              <select name="age" aria-label="Age" defaultValue={filter.age ?? ""} className={selectClass}>
-                <option value="">Any age</option>
-                <option value="fresh">0–{t.billYellowDays - 1} days</option>
-                <option value="yellow">{t.billYellowDays}–{t.billRedDays - 1} days</option>
-                <option value="red">{t.billRedDays}+ days</option>
-                <option value="paid">Paid</option>
-              </select>
+              <FormSelect name="status" aria-label="Status" defaultValue={filter.status ?? ""}
+                options={[{ value: "", label: "Any status" }, ...BILL_STATUSES.map((s) => ({ value: s, label: BILL_STATUS_LABELS[s] }))]} />
+              <FormSelect name="brand" aria-label="Brand" defaultValue={filter.brandId ? String(filter.brandId) : ""}
+                options={[{ value: "", label: "All brands" }, ...brands.map((b) => ({ value: String(b.id), label: b.name }))]} />
+              <FormSelect name="age" aria-label="Age" defaultValue={filter.age ?? ""}
+                options={[
+                  { value: "", label: "Any age" },
+                  { value: "fresh", label: `0–${t.billYellowDays - 1} days` },
+                  { value: "yellow", label: `${t.billYellowDays}–${t.billRedDays - 1} days` },
+                  { value: "red", label: `${t.billRedDays}+ days` },
+                  { value: "paid", label: "Paid" },
+                ]} />
               <Button type="submit" variant="outline">Apply</Button>
               {filtered && <Link href="/billing" className="text-sm text-gray-600 underline dark:text-muted-foreground">Clear</Link>}
               <a href={`/api/export/bills?${exportQuery}`} download className={cn(buttonVariants({ variant: "secondary" }), "ml-auto")}><Download aria-hidden />Export to Excel</a>

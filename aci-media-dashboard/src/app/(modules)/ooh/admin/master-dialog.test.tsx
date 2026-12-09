@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { MasterPreview } from "@/server/ooh-sites";
+import { renderSpied } from "@/lib/test-support/form-select-spy";
 import { MasterDropZone, MasterPreviewView, masterSummary, updateLabel, updatedMessage } from "./master-dialog";
 
+vi.mock("@/components/ui/form-select", async () => (await import("@/lib/test-support/form-select-spy")).spyModule());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 // The Upload master sheet preview: what publishing would change, the reader's warnings (8 at most, then a count), and the
@@ -68,9 +70,9 @@ describe("master sheet preview", () => {
   });
 
   it("a brand being added shows its business select with the pick", () => {
-    const html = render([{ name: "Mojo", businessSlug: "snacks" }]);
-    expect(html).toMatch(/<select[^>]*aria-label="Business for Mojo"/);
-    expect(html).toMatch(/<option value="snacks" selected="">Snacks &amp; Beverages<\/option>/);
+    const r = renderSpied(() => render([{ name: "Mojo", businessSlug: "snacks" }]));
+    expect(r.props("Business for Mojo").value).toBe("snacks");
+    expect(r.options("Business for Mojo")).toContainEqual(["snacks", "Snacks & Beverages"]);
   });
 
   it("names the button and the success line by the rows read", () => {

@@ -25,7 +25,7 @@ function Statement({ view }: { view: VendorView }) {
         <CardDescription>One line per PO and invoice · running unbilled balance on the right</CardDescription>
       </CardHeader>
       <CardContent>
-        <ScrollTable label={st.title}>
+        <ScrollTable label={st.title} searchLabel="Search statement">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               {TEXTS.map((h) => <Head key={h}>{h}</Head>)}
@@ -49,7 +49,7 @@ function Statement({ view }: { view: VendorView }) {
                 <TableCell className={cn("border-b font-medium text-foreground", RIGHT)}>{statementCell(l.running)}</TableCell>
               </TableRow>
             ))}
-            <TableRow data-testid="vs-total-row" className={TOTAL_ROW}>
+            <TableRow data-testid="vs-total-row" data-total-row className={TOTAL_ROW}>
               <TableCell colSpan={6} className={TOTAL_CELL}>Total</TableCell>
               <TableCell className={cn(TOTAL_CELL, RIGHT)}>{statementCell(t.poAmount)}</TableCell>
               <TableCell className={cn(TOTAL_CELL, RIGHT)}>{statementCell(t.billed)}</TableCell>
@@ -77,7 +77,7 @@ function AllVendors({ view }: { view: VendorView }) {
         {view.vendors.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">{TABLE_EMPTY}</p>
         ) : (
-          <ScrollTable label={title}>
+          <ScrollTable label={title} searchLabel="Search vendors">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <Head>Vendor</Head>

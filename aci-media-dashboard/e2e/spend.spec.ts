@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import * as XLSX from "xlsx";
 import { TEMPLATES } from "../src/lib/upload/templates";
+import { pickOption } from "./helpers";
 
 function spendXlsx(brand: string, station: string, total: number): Buffer {
   const wb = XLSX.utils.book_new();
@@ -53,8 +54,8 @@ test("upload spend with a total mismatch, see it everywhere, block duplicates, a
   // Manual entry adds to the month
   await page.getByRole("button", { name: "Add entry" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Spend brand").selectOption({ label: brand });
-  await dialog.getByLabel("Spend channel").selectOption({ label: "OOH" });
+  await pickOption(page, "Spend brand", new RegExp(`^${brand}$`));
+  await pickOption(page, "Spend channel", /^OOH$/);
   await dialog.getByLabel("Spend amount").fill("500,000");
   await dialog.getByRole("button", { name: "Save entry" }).click();
   await expect(dialog).toBeHidden();

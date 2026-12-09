@@ -16,12 +16,11 @@ import {
 import { PageSkeleton } from "@/components/data/page-skeleton";
 import { SAMPLE_FILE_NOTES, sampleStatus } from "@/server/samples";
 import { SampleDataCard } from "./sample-data-card";
+import { FormSelect } from "@/components/ui/form-select";
 
 export const metadata: Metadata = { title: "Settings" };
 // Loading sample data runs many database writes; allow up to a minute on Vercel.
 export const maxDuration = 60;
-
-const selectClass = "h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm";
 
 export default function SettingsPage() {
   return (
@@ -50,9 +49,8 @@ async function SettingsContent() {
           <CardContent className="space-y-4">
             <ActionForm action={createBrandAction} className="flex flex-wrap gap-2">
               <Input name="name" placeholder="Brand name" aria-label="Brand name" className="w-56" required />
-              <select name="businessId" aria-label="Business" className={selectClass} required>
-                {businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-              </select>
+              <FormSelect name="businessId" aria-label="Business" required defaultValue={businesses[0] ? String(businesses[0].id) : undefined}
+                options={businesses.map((b) => ({ value: String(b.id), label: b.name }))} />
               <Button type="submit">Add brand</Button>
             </ActionForm>
             {brands.length === 0 ? (
@@ -112,11 +110,8 @@ async function SettingsContent() {
           <CardContent className="space-y-3">
             <ActionForm action={createVendorAction} className="flex flex-wrap gap-2">
               <Input name="name" placeholder="Vendor name" aria-label="Vendor name" className="w-56" required />
-              <select name="kind" aria-label="Vendor type" className={selectClass}>
-                <option value="agency">Agency</option>
-                <option value="media">Media owner</option>
-                <option value="other">Other</option>
-              </select>
+              <FormSelect name="kind" aria-label="Vendor type" defaultValue="agency"
+                options={[{ value: "agency", label: "Agency" }, { value: "media", label: "Media owner" }, { value: "other", label: "Other" }]} />
               <Button type="submit">Add vendor</Button>
             </ActionForm>
             <p className="text-sm text-gray-600">{vendors.length ? vendors.map((v) => v.name).join(", ") : "No vendors yet."}</p>

@@ -3,14 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { FormSelect } from "@/components/ui/form-select";
 import { MAX_NAME_CHARS } from "@/lib/names-normal";
 import type { NewBrand } from "@/server/ooh-sites";
 import type { AdminBusiness } from "./admin-context";
 
 // The shared "Not on your list" list (master sheet, paste, the site form): brands the Brands list doesn't know. They never
 // block a save. Add it gives a business select; each picked business adds that brand to the list with the save.
-
-const SELECT = "h-8 w-full min-w-0 rounded-lg border border-gray-300 bg-card px-2 text-sm disabled:opacity-50 sm:w-56 dark:border-input dark:bg-input/30";
 
 export function BrandPicks({ names, businesses, picks, onChange, disabled }: {
   names: string[]; businesses: AdminBusiness[]; picks: NewBrand[]; onChange(p: NewBrand[]): void; disabled: boolean;
@@ -48,11 +47,9 @@ export function BrandPicks({ names, businesses, picks, onChange, disabled }: {
                 <span className="text-xs text-muted-foreground">{`Too long for the Brands list (${MAX_NAME_CHARS} characters at most).`}</span>
               ) : open ? (
                 <span className="flex w-full items-center gap-2 sm:w-auto">
-                  <select aria-label={`Business for ${n}`} className={SELECT} value={pickOf(n)} disabled={disabled}
-                    onChange={(e) => set(n, e.target.value)}>
-                    <option value="">Pick the business…</option>
-                    {businesses.map((b) => <option key={b.slug} value={b.slug}>{b.name}</option>)}
-                  </select>
+                  <FormSelect aria-label={`Business for ${n}`} size="sm" className="w-full min-w-0 sm:w-56" value={pickOf(n)} disabled={disabled}
+                    placeholder="Pick the business…" onValueChange={(v) => set(n, v)}
+                    options={[{ value: "", label: "Pick the business…" }, ...businesses.map((b) => ({ value: b.slug, label: b.name }))]} />
                   <Button type="button" size="xs" variant="ghost" disabled={disabled} onClick={() => stop(n)}>Cancel</Button>
                 </span>
               ) : (

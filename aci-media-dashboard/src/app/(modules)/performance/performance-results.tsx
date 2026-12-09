@@ -15,6 +15,7 @@ import { formatCount, formatTaka, parseAmount } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import type { PerformanceView } from "@/server/performance";
 import { savePerformanceAction } from "./actions";
+import { FormSelect } from "@/components/ui/form-select";
 
 type Option = { id: number; name: string };
 type Channel = Option & { code: string };
@@ -29,7 +30,6 @@ const TV_INPUTS = [
 
 type RowState = { spend: string; peopleReached: string } & Record<(typeof TV_INPUTS)[number]["key"], string>;
 
-const selectClass = "h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm";
 const text = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(v));
 
 export function PerformanceResults({
@@ -53,7 +53,7 @@ export function PerformanceResults({
           <EmptyState title="No results this month" message="Enter spend and people reached for each channel, or upload the performance file below." />
         ) : (
           <div className="overflow-x-auto">
-            <Table data-testid="performance-entries">
+            <Table data-testid="performance-entries" searchLabel="Search results">
               <TableHeader>
                 <TableRow>
                   <TableHead>Brand</TableHead><TableHead>Channel</TableHead><TableHead className="text-right">Spend (BDT)</TableHead>
@@ -140,9 +140,8 @@ function ResultsForm({
     <>
       <DialogHeader><DialogTitle>Results for {formatMonth(month)}</DialogTitle></DialogHeader>
       <label className="flex items-center gap-2 text-sm">Brand
-        <select aria-label="Results brand" className={selectClass} value={brandId} onChange={(e) => changeBrand(Number(e.target.value))}>
-          {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-        </select>
+        <FormSelect aria-label="Results brand" value={String(brandId)} onValueChange={(v) => changeBrand(Number(v))}
+          options={brands.map((b) => ({ value: String(b.id), label: b.name }))} />
       </label>
       <div className="max-h-[50vh] overflow-y-auto">
         <table className="w-full text-sm">

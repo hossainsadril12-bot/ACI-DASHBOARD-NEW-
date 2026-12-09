@@ -152,7 +152,7 @@ export function UploadPanel({ kind, viewMonth }: { kind: UploadKind; viewMonth?:
 
             {preview.errors.length > 0 && (
               <div className="max-h-60 overflow-auto rounded border border-red-200 dark:border-red-900">
-                <Table aria-label="Row problems">
+                <Table aria-label="Row problems" searchLabel="Search row problems">
                   <TableHeader><TableRow><TableHead>Row</TableHead><TableHead>Column</TableHead><TableHead>Problem</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {preview.errors.map((e, i) => (

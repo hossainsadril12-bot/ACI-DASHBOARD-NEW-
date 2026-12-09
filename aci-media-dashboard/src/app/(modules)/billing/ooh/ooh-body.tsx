@@ -163,7 +163,8 @@ function Statement({ view }: { view: OohView }) {
         {view.empty ? (
           <p className="py-6 text-center text-sm text-muted-foreground">{OOH_EMPTY}</p>
         ) : (
-          <ScrollTable label={title}>
+          // The search box above already searches these bills on the server (q), so no table search.
+          <ScrollTable label={title} search={false}>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 {OOH_HEADINGS.map((h, i) => <Head key={h} right={[0, 4, 5, 6].includes(i)}>{h}</Head>)}

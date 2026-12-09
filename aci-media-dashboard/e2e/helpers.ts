@@ -69,17 +69,24 @@ export const ready = (row: Locator) => row.getByText("Ready", { exact: true });
 /** Waits until no preview request is running, so the block controls are enabled again. */
 export const settled = (page: Page) => expect(page.locator("ul[aria-busy=true]")).toHaveCount(0);
 
+/** A string as an exact-match RegExp, for names that other names contain ("Business for a.xlsx" in "Business for aa.xlsx"). */
+export const exactly = (s: string) => new RegExp(`^${escapeRegExp(s)}$`);
+/** The design-system dropdown (FormSelect) whose accessible name is exactly `name`. */
+export const dropdown = (scope: Page | Locator, name: string) => scope.getByRole("combobox", { name: exactly(name) });
+/** The text a dropdown shows (its trigger also holds the arrow glyph). */
+export const chosen = (dd: Locator) => dd.locator('[data-slot="select-value"]');
+
 /**
  * Picks `name` in a Business select when it is on the list, else "New business…" with the name typed in its box
  * and Enter (which sends it on a Digital file, and does nothing in the New category block).
  */
 export const pickBusiness = async (page: Page, selectLabel: string, boxLabel: string, name: string) => {
-  const select = page.getByLabel(selectLabel, { exact: true });
-  if (await select.locator("option", { hasText: new RegExp(`^${escapeRegExp(name)}$`) }).count()) {
-    await select.selectOption({ label: name });
+  const onList = (await listOptions(page, exactly(selectLabel))).some(([, label]) => label === name);
+  if (onList) {
+    await pickOption(page, exactly(selectLabel), exactly(name));
     return;
   }
-  await select.selectOption({ label: "New business…" });
+  await pickOption(page, exactly(selectLabel), exactly("New business…"));
   const box = page.getByLabel(boxLabel, { exact: true });
   await box.fill(name);
   await box.press("Enter");
@@ -97,7 +104,7 @@ export const addAtlCategory = async (page: Page, row: Locator, business: string)
     await settled(page);
     const title = (await ask.textContent())!.replace(/^New category found: /, "");
     const select = `Business for category ${title}`;
-    if ((await page.getByLabel(select, { exact: true }).inputValue()) === "") await pickBusiness(page, select, `New business name for ${title}`, business);
+    if ((await chosen(dropdown(page, select)).textContent())?.trim() === "Pick the business…") await pickBusiness(page, select, `New business name for ${title}`, business);
     await row.getByRole("button", { name: "Add category" }).click();
   }
   await expect(ready(row)).toBeVisible({ timeout: 30_000 });
@@ -125,8 +132,12 @@ export const addBusinessesAsNew = async (page: Page, row: Locator) => {
   const all = row.getByRole("button", { name: "Add all as new" });
   if (await all.isVisible()) await all.click();
   else {
-    for (const select of await row.getByLabel(/^Decision for /).all()) {
-      if ((await select.inputValue()) === "") await select.selectOption({ label: "Add as new" });
+    for (const select of await row.getByRole("combobox", { name: /^Decision for / }).all()) {
+      if ((await chosen(select).textContent())?.trim() === "Decide…") {
+        await select.click();
+        await page.getByRole("option", { name: "Add as new", exact: true }).click();
+        await expect(page.getByRole("listbox")).toHaveCount(0);
+      }
     }
   }
   await expect(ready(row)).toBeVisible();
@@ -154,4 +165,28 @@ export const cardValueFits = async (cardBox: Locator, what: string, opts: { oneL
   expect(r.left, `${what}: the value inside the card's padding`).toBeGreaterThanOrEqual(r.inLeft - 0.5);
   expect(r.right, `${what}: the value inside the card's padding`).toBeLessThanOrEqual(r.inRight + 0.5);
   if (opts.oneLine) expect(r.lines, `${what}: figure and unit on one line`).toBe(1);
+};
+
+/** Picks `option` in the design-system dropdown named `name` (FormSelect), and waits for its list to close. */
+export const pickOption = async (page: Page, name: string | RegExp, option: string | RegExp) => {
+  await page.getByRole("combobox", { name }).click();
+  await page.getByRole("option", { name: option }).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+};
+
+/** Value and label of every option of the dropdown named `name` (opens its list, reads it, closes it). */
+export const listOptions = async (page: Page, name: string | RegExp) => {
+  await page.getByRole("combobox", { name }).click();
+  await expect(page.getByRole("option").first()).toBeVisible();
+  const opts = await page.getByRole("option").evaluateAll((os) => os.map((o) => [o.getAttribute("data-option-value") ?? "", o.textContent!.trim()]));
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  return opts as [string, string][];
+};
+
+/** Picks the option whose submitted value is `value` in the dropdown named `name` (when the label is not at hand). */
+export const pickValue = async (page: Page, name: string | RegExp, value: string) => {
+  await page.getByRole("combobox", { name }).click();
+  await page.locator(`[role="option"][data-option-value=${JSON.stringify(value)}]`).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
 };

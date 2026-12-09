@@ -1,7 +1,7 @@
 import { SegmentedLinks } from "@/components/data/segmented";
 import { CARD_GRID, StatCard, UnitValue } from "@/components/data/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PLATFORMS, type PlatformChoice } from "@/lib/pages/digital";
 import { mnText } from "@/lib/pages/fy-spend";
 import {
@@ -47,39 +47,38 @@ function Posts({ posts }: { posts: InfluencerView["posts"] }) {
         ) : (
           // The table scrolls inside its card both ways with its header kept on top; the page never scrolls sideways.
           // A focusable region, so a keyboard can scroll it.
-          <div tabIndex={0} role="region" aria-label="Influencer posts" className="max-h-[640px] overflow-auto rounded-md">
-            <table data-testid="inf-table" className="w-full caption-bottom border-separate border-spacing-0 text-sm">
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  {HEADS.map((h, i) => (
-                    <TableHead key={h} className={cn("sticky top-0 z-20 bg-gray-50 dark:bg-muted", i === 0 && cn(brandCol, "z-30"), i >= FIRST_FIGURE && "text-right")}>{h}</TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {posts.map((p, k) => {
-                  const c = postCells(p);
-                  const figures = [c.spend, c.reach, c.views, c.cpv, c.ctr];
-                  return (
-                    <TableRow key={k} data-testid="inf-row" className="group hover:bg-gray-50 dark:hover:bg-muted">
-                      <TableCell className={cn(brandCol, "z-10 border-b bg-card font-semibold text-foreground group-hover:bg-gray-50 dark:group-hover:bg-muted")}>{c.brand}</TableCell>
-                      <TableCell className="border-b">{c.platform}</TableCell>
-                      <TableCell className="border-b">{c.month}</TableCell>
-                      <TableCell className="max-w-72 border-b whitespace-normal">
-                        {/* A link only when the builder vouched for it (http or https); his text is React text. */}
-                        {p.href ? (
-                          <a href={p.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center text-primary underline-offset-2 hover:underline">{c.content}</a>
-                        ) : (
-                          c.content
-                        )}
-                      </TableCell>
-                      {figures.map((v, i) => <TableCell key={i} className="border-b text-right">{v}</TableCell>)}
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </table>
-          </div>
+          <Table data-testid="inf-table" className="w-full caption-bottom border-separate border-spacing-0 text-sm"
+            container={{ tabIndex: 0, role: "region", "aria-label": "Influencer posts", className: "max-h-[640px] overflow-auto rounded-md" }}>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                {HEADS.map((h, i) => (
+                  <TableHead key={h} className={cn("sticky top-0 z-20 bg-gray-50 dark:bg-muted", i === 0 && cn(brandCol, "z-30"), i >= FIRST_FIGURE && "text-right")}>{h}</TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {posts.map((p, k) => {
+                const c = postCells(p);
+                const figures = [c.spend, c.reach, c.views, c.cpv, c.ctr];
+                return (
+                  <TableRow key={k} data-testid="inf-row" className="group hover:bg-gray-50 dark:hover:bg-muted">
+                    <TableCell className={cn(brandCol, "z-10 border-b bg-card font-semibold text-foreground group-hover:bg-gray-50 dark:group-hover:bg-muted")}>{c.brand}</TableCell>
+                    <TableCell className="border-b">{c.platform}</TableCell>
+                    <TableCell className="border-b">{c.month}</TableCell>
+                    <TableCell className="max-w-72 border-b whitespace-normal">
+                      {/* A link only when the builder vouched for it (http or https); his text is React text. */}
+                      {p.href ? (
+                        <a href={p.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center text-primary underline-offset-2 hover:underline">{c.content}</a>
+                      ) : (
+                        c.content
+                      )}
+                    </TableCell>
+                    {figures.map((v, i) => <TableCell key={i} className="border-b text-right">{v}</TableCell>)}
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         )}
         <p className="text-xs text-muted-foreground">{INFLUENCER_NOTE}</p>
       </CardContent>

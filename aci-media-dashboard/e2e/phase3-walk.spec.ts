@@ -16,8 +16,7 @@ import { normName } from "../src/lib/names-normal";
 import { NOTHING_YET } from "../src/app/(modules)/data-entry/cards-state";
 import { PRD_SECTIONS } from "../src/components/shell/nav-items";
 import {
-  addAtlCategory, addBusinessesAsNew, card, chooseBusiness, escapeRegExp, fileOf, historyRows, openUpload, pickBusiness, publishBtn,
-  ready, settled, uploadToCard,
+  addAtlCategory, addBusinessesAsNew, card, chooseBusiness, escapeRegExp, fileOf, historyRows, openUpload, pickBusiness, publishBtn, ready, settled, uploadToCard, listOptions, pickOption, pickValue, exactly,
 } from "./helpers";
 
 // Phase 3 walk (tracker p3-90): the Phase 3 user flow as the admin and a viewer use it, with his files in the store.
@@ -282,7 +281,7 @@ const hisFilesInStore = async (page: Page, atlTitle: string) => {
   await page.goto("/atl");
   await chooseBusiness(page, ALL);
   await contentIn(page, tid(page, "atl-overview").or(page.getByText("No data yet", { exact: true })), "2.1");
-  if (!(await tid(page, "atl-detail").locator(`select[name="cat"] option`, { hasText: new RegExp(`^${escapeRegExp(atlTitle)}$`) }).count())) {
+  if (!(await page.getByRole("combobox", { name: /^Category$/ }).count() && (await listOptions(page, /^Category$/)).some(([, label]) => label === atlTitle))) {
     const dialog = await uploadToCard(page, "atl", [fileOf(ATL)]);
     await addAtlCategory(page, dialog.getByTestId("preview-row"), OTHERS);
     await publish(page, /^Published 1 file/);
@@ -457,13 +456,13 @@ test("the admin walks Phase 3: Home, the Business filter, sections 2 to 5, Manua
     await test.step("3. Campaign Performance: a 2.1 category detail and an earlier month, 2.2 Platform Meta, 2.4 influencer posts", async () => {
       await viaSidebar(page, "Campaign Performance", "ATL Media Performance");
       await contentIn(page, tid(page, "atl-overview"), "2.1");
-      const slug = await tid(page, "atl-detail").locator(`select[name="cat"] option`, { hasText: new RegExp(`^${escapeRegExp(atl.title)}$`) }).getAttribute("value");
+      const slug = (await listOptions(page, /^Category$/)).find(([, label]) => label === atl.title)![0];
       const row = page.locator(`[data-testid="atl-overview-row"][data-slug="${slug}"]`).filter({ visible: true });
       await row.locator("td").first().click();
       await expect(page).toHaveURL(new RegExp(`[?&]cat=${slug}(&|#|$)`));
       const detail = tid(page, "atl-detail");
       await expect(detail.getByText(`${atl.title} · TV competitive monitoring`, { exact: true })).toBeVisible();
-      await detail.getByLabel("Detail month").selectOption(atl.prev);
+      await pickValue(page, "Detail month", atl.prev);
       await detail.getByRole("button", { name: "Show detail", exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`[?&]cmonth=${atl.prev}(&|#|$)`));
       await expect(tid(page, "atl-card-grp"), "the GRP card is our brands' GRP that month in his file")
@@ -474,7 +473,7 @@ test("the admin walks Phase 3: Home, the Business filter, sections 2 to 5, Manua
       await contentIn(page, tid(page, "dg-card-spend"), "2.2");
       const allSpend = parseFigure((await statValue(tid(page, "dg-card-spend")).textContent())!);
       const form = page.locator('form[action="/digital-performance"]').filter({ visible: true });
-      await form.getByLabel("Platform").selectOption("Meta");
+      await pickOption(page, "Platform", /^Meta$/);
       await form.getByRole("button", { name: "Show", exact: true }).click();
       await expect(page).toHaveURL(/[?&]platform=Meta(&|#|$)/);
       await expect(tid(page, "dg-table")).toHaveAttribute("data-platform", "Meta");
@@ -527,7 +526,7 @@ test("the admin walks Phase 3: Home, the Business filter, sections 2 to 5, Manua
       await viaSidebar(page, "Billing & Statement", "Billing Overview");
       await contentIn(page, tid(page, "bo-card-po"), "5.1");
       await expect(tid(page, "bo-card-po"), "the newest FY's PO value").toContainText(mn(bill.poNewest / 1e6));
-      await page.locator('select[name="fy"]').filter({ visible: true }).selectOption("all");
+      await pickValue(page, /^Financial year/, "all");
       await page.getByRole("button", { name: "Show", exact: true }).click();
       await expect(page).toHaveURL(/[?&]fy=all\b/);
       await expect(tid(page, "bo-card-po"), "All years: every line's PO value").toContainText(mn(bill.poAll / 1e6));
@@ -569,7 +568,7 @@ test("the admin walks Phase 3: Home, the Business filter, sections 2 to 5, Manua
 
       await viaSidebar(page, "Billing & Statement", "OOH Media Bill Details");
       await contentIn(page, tid(page, "ob-table"), "5.4");
-      await page.locator('select[name="fy"]').filter({ visible: true }).selectOption("all");
+      await pickValue(page, /^Financial year/, "all");
       await page.getByRole("button", { name: "Show", exact: true }).click();
       await expect(page).toHaveURL(/[?&]fy=all\b/);
       const ooh = tid(page, "ob-table");
@@ -605,7 +604,7 @@ test("the admin walks Phase 3: Home, the Business filter, sections 2 to 5, Manua
         await expect(section).toBeVisible({ timeout: 2_000 });
       }).toPass({ timeout: 30_000 });
       await expect(async () => {
-        await section.getByLabel("FY brand").selectOption({ label: EDIT.brand });
+        await pickOption(page, exactly("FY brand"), exactly(EDIT.brand));
         await expect(section.getByText(`FY media spend · ${EDIT.brand}`, { exact: true })).toBeVisible({ timeout: 2_000 });
       }).toPass({ timeout: 30_000 });
       const q1 = section.getByRole("group", { name: "Quarter" }).getByRole("button", { name: "Q1 Jul–Sep", exact: true });

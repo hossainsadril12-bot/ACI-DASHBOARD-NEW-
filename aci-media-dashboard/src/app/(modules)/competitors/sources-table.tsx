@@ -17,7 +17,7 @@ export function SourcesTable({ rows, staleDays }: { rows: SourceRow[]; staleDays
         <p className="text-xs text-gray-500">Who keeps each source up to date. A source turns stale after {staleDays} days without an update.</p>
       </CardHeader>
       <CardContent>
-        <Table data-testid="sources-table">
+        <Table data-testid="sources-table" searchLabel="Search sources">
           <TableHeader>
             <TableRow><TableHead>Source</TableHead><TableHead>Owner</TableHead><TableHead>Last updated</TableHead><TableHead>Status</TableHead></TableRow>
           </TableHeader>

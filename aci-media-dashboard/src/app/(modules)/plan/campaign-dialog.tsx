@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { FormSelect } from "@/components/ui/form-select";
 import { Input } from "@/components/ui/input";
 import { formatMillion, formatTaka } from "@/lib/money";
 import type { CampaignStatus, CampaignView } from "@/server/plan";
@@ -11,8 +12,6 @@ import { deleteCampaignAction, saveCampaignAction } from "./actions";
 
 type Option = { id: number; name: string };
 type Line = { channelId: string; amount: string };
-
-const selectClass = "h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-sm";
 
 export function CampaignDialog({
   open,
@@ -119,9 +118,8 @@ function CampaignForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1">
           Brand
-          <select aria-label="Campaign brand" className={selectClass} value={brandId} onChange={(e) => setBrandId(e.target.value)}>
-            {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>
+          <FormSelect aria-label="Campaign brand" className="w-full" value={brandId} onValueChange={setBrandId}
+            options={brands.map((b) => ({ value: String(b.id), label: b.name }))} />
         </label>
         <label className="flex flex-col gap-1">
           Campaign name
@@ -137,11 +135,8 @@ function CampaignForm({
         </label>
         <label className="flex flex-col gap-1">
           Status
-          <select aria-label="Status" className={selectClass} value={status} onChange={(e) => setStatus(e.target.value as CampaignStatus)}>
-            <option value="planned">Planned</option>
-            <option value="live">Live</option>
-            <option value="done">Done</option>
-          </select>
+          <FormSelect aria-label="Status" className="w-full" value={status} onValueChange={(v) => setStatus(v as CampaignStatus)}
+            options={[{ value: "planned", label: "Planned" }, { value: "live", label: "Live" }, { value: "done", label: "Done" }]} />
         </label>
         <label className="flex flex-col gap-1">
           Notes
@@ -153,9 +148,8 @@ function CampaignForm({
         <legend className="mb-1 font-medium">Planned cost by channel (BDT, with VAT)</legend>
         {lines.map((l, i) => (
           <div key={i} className="flex gap-2">
-            <select aria-label={`Channel ${i + 1}`} className={selectClass} value={l.channelId} onChange={(e) => setLine(i, { channelId: e.target.value })}>
-              {channels.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+            <FormSelect aria-label={`Channel ${i + 1}`} className="min-w-0 flex-1" value={l.channelId} onValueChange={(v) => setLine(i, { channelId: v })}
+              options={channels.map((c) => ({ value: String(c.id), label: c.name }))} />
             <Input
               aria-label={`Amount ${i + 1}`}
               inputMode="numeric"

@@ -5,7 +5,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { acdNum, bdtText, cardNotes, grpText, mnNum, notOnAirText, pctText, wholePct, ZERO, type AtlView } from "@/lib/pages/atl";
 import { cn } from "@/lib/utils";
 import { GrpChart, SovChart, SovRanking } from "./atl-charts";
-import { FIELD, formKey, HiddenFields, SELECT, SHOW } from "./controls";
+import { FormSelect } from "@/components/ui/form-select";
+import { FIELD, formKey, HiddenFields, SELECT_W, SHOW } from "./controls";
 import { OURS_TAG, TAG } from "./overview";
 
 // 2.1 section B: one category in detail. Only maps atlView's detail to markup.
@@ -27,25 +28,18 @@ function Controls({ view, detail }: { view: AtlView; detail: Detail }) {
     <form key={formKey(view.overview.month, detail.slug, detail.month, detail.focus.key)} action="/atl#atl-detail" className="flex flex-wrap items-end gap-2">
       <HiddenFields pairs={[["month", view.overview.month], ["from", detail.slug]]} />
       <Field label="Category">
-        <select name="cat" defaultValue={detail.slug} className={SELECT}>
-          {detail.categories.map((g) => (
-            <optgroup key={g.business} label={g.business}>
-              {g.items.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
-            </optgroup>
-          ))}
-        </select>
+        <FormSelect name="cat" aria-label="Category" defaultValue={detail.slug} className={SELECT_W}
+          groups={detail.categories.map((g) => ({ label: g.business, options: g.items.map((c) => ({ value: c.slug, label: c.name })) }))} />
       </Field>
       {detail.months.length > 0 && (
         <Field label="Month">
-          <select name="cmonth" aria-label="Detail month" defaultValue={detail.month} className={SELECT}>
-            {detail.months.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
-          </select>
+          <FormSelect name="cmonth" aria-label="Detail month" defaultValue={detail.month} className={SELECT_W}
+            options={detail.months.map((m) => ({ value: m.key, label: m.label }))} />
         </Field>
       )}
       <Field label="Focus brand">
-        <select name="focus" defaultValue={detail.focus.key} className={SELECT}>
-          {detail.focusOptions.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
-        </select>
+        <FormSelect name="focus" aria-label="Focus brand" defaultValue={detail.focus.key} className={SELECT_W}
+          options={detail.focusOptions.map((o) => ({ value: o.key, label: o.label }))} />
       </Field>
       <button type="submit" aria-label="Show detail" className={SHOW}>Show</button>
     </form>
@@ -102,7 +96,7 @@ function SetTable({ detail }: { detail: Detail }) {
         {!detail.set.length ? (
           <p className="py-6 text-center text-sm text-muted-foreground">No brand was on air this month.</p>
         ) : (
-          <Table data-testid="atl-set">
+          <Table data-testid="atl-set" searchLabel="Search competitive set">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className={cn(brandCol, "bg-gray-50 dark:bg-muted")}>Brand</TableHead>
@@ -132,7 +126,7 @@ function SetTable({ detail }: { detail: Detail }) {
                   </TableRow>
                 );
               })}
-              <TableRow data-testid="atl-set-total" className="bg-muted-strong font-semibold hover:bg-muted-strong">
+              <TableRow data-testid="atl-set-total" data-total-row className="bg-muted-strong font-semibold hover:bg-muted-strong">
                 <TableCell className={cn(brandCol, "bg-muted-strong text-foreground")}>Total</TableCell>
                 <TableCell className={right}>{grpText(t.grp)}</TableCell>
                 <TableCell />

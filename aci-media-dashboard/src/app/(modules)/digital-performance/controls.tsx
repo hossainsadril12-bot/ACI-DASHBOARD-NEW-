@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { PLATFORMS, type DigitalView } from "@/lib/pages/digital";
-import { FIELD, formKey, SELECT, SHOW } from "../atl/controls";
+import { FormSelect } from "@/components/ui/form-select";
+import { FIELD, formKey, SELECT_W, SHOW } from "../atl/controls";
 
 // The 2.2 view controls: one GET form that works without script. Choosing again starts at the first table and the
 // first 50 rows, so tab and all are not carried.
@@ -15,22 +16,16 @@ export function DigitalControls({ view }: { view: DigitalView }) {
   return (
     <form key={formKey(platform, brand ?? "", month ?? "")} action="/digital-performance" className="flex min-w-0 max-w-full flex-wrap items-end gap-2 max-sm:contents">
       <Field label="Platform">
-        <select name="platform" defaultValue={platform} className={SELECT}>
-          <option value="all">All platforms</option>
-          {PLATFORMS.map((p) => <option key={p} value={p}>{p}</option>)}
-        </select>
+        <FormSelect name="platform" aria-label="Platform" defaultValue={platform} className={SELECT_W}
+          options={[{ value: "all", label: "All platforms" }, ...PLATFORMS.map((p) => ({ value: p, label: p }))]} />
       </Field>
       <Field label="Brand">
-        <select name="brand" defaultValue={brand ?? ""} className={SELECT}>
-          <option value="">All brands</option>
-          {view.brands.map((b) => <option key={b} value={b}>{b}</option>)}
-        </select>
+        <FormSelect name="brand" aria-label="Brand" defaultValue={brand ?? ""} className={SELECT_W}
+          options={[{ value: "", label: "All brands" }, ...view.brands.map((b) => ({ value: b, label: b }))]} />
       </Field>
       <Field label="Month">
-        <select name="month" defaultValue={month ?? ""} className={SELECT}>
-          <option value="">All months</option>
-          {view.months.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
-        </select>
+        <FormSelect name="month" aria-label="Month" defaultValue={month ?? ""} className={SELECT_W}
+          options={[{ value: "", label: "All months" }, ...view.months.map((m) => ({ value: m.key, label: m.label }))]} />
       </Field>
       <button type="submit" className={SHOW}>Show</button>
     </form>

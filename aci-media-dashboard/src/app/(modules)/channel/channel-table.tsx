@@ -61,7 +61,7 @@ export function ChannelTable({ view, noun }: { view: ChannelView; noun: string }
                 <TableCell className={right}>{r.total === 0 ? ZERO : mnNum(r.mn)}</TableCell>
               </TableRow>
             ))}
-            <TableRow data-testid="ch-total-row" className="bg-muted-strong font-semibold hover:bg-muted-strong">
+            <TableRow data-testid="ch-total-row" data-total-row className="bg-muted-strong font-semibold hover:bg-muted-strong">
               <TableCell className={cn(slCol, "bg-muted-strong")} />
               <TableCell className={cn(nameCol, "bg-muted-strong text-foreground")}>Total</TableCell>
               <Months m={view.totals.m} />

@@ -184,8 +184,8 @@ test("his billing and billboard files on 5.1 to 5.4: cards, statement, sheet tot
 
     // 3. 5.2 by default: the newest FY, and the vendor with the largest PO value; its statement totals are his sums.
     await page.goto("/billing/vendors");
-    await expect(page.locator('select[name="fy"]')).toHaveValue(String(bl.newestFy));
-    await expect(page.locator('select[name="vendor"]')).toHaveValue(bl.topVendor);
+    await expect(page.locator('input[name="fy"]')).toHaveValue(String(bl.newestFy));
+    await expect(page.locator('input[name="vendor"]')).toHaveValue(bl.topVendor);
     const statement = page.getByTestId("vs-statement");
     await expect(statement).toContainText(`${bl.topVendor} · statement · FY `);
     const total = page.getByTestId("vs-total-row").locator("td");

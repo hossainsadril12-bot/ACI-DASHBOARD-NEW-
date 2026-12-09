@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import * as XLSX from "xlsx";
 import { addDays, todayDhaka } from "../src/lib/month";
 import { TEMPLATES } from "../src/lib/upload/templates";
+import { pickOption } from "./helpers";
 
 // Bills upload month is 2031-05 so a run never replaces real uploaded bills (see global-setup).
 function billsXlsx(billNo: string, vendor: string, billDate: string): Buffer {
@@ -68,7 +69,7 @@ test("add an old bill, remind, note, mark paid; upload a bill and change its sta
 
   await uploaded.getByRole("button", { name: newBill, exact: true }).click();
   dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Bill status").selectOption({ label: "Bill Error" });
+  await pickOption(page, "Bill status", /^Bill Error$/);
   await dialog.getByRole("button", { name: "Save bill" }).click();
   await expect(dialog).toBeHidden();
   await expect(uploaded).toContainText("Bill Error");

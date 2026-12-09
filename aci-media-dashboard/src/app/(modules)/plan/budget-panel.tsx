@@ -1,6 +1,7 @@
 import { ActionForm } from "@/components/data/action-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormSelect } from "@/components/ui/form-select";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatMillion } from "@/lib/money";
@@ -25,7 +26,7 @@ export function BudgetPanel({ month, rows }: { month: string; rows: BudgetRow[] 
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="overflow-x-auto">
-          <Table data-testid="budget-table">
+          <Table data-testid="budget-table" searchLabel="Search budget">
             <TableHeader>
               <TableRow>
                 <TableHead>Brand</TableHead>
@@ -64,9 +65,8 @@ export function BudgetPanel({ month, rows }: { month: string; rows: BudgetRow[] 
           <input type="hidden" name="month" value={month} />
           <label className="flex flex-col gap-1 text-sm">
             Brand
-            <select name="brandId" aria-label="Budget brand" className="h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm" required>
-              {rows.map((r) => <option key={r.brandId} value={r.brandId}>{r.brandName}</option>)}
-            </select>
+            <FormSelect name="brandId" aria-label="Budget brand" required defaultValue={rows[0] ? String(rows[0].brandId) : undefined} className="w-56 max-w-full"
+              options={rows.map((r) => ({ value: String(r.brandId), label: r.brandName }))} />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             Budget for {formatMonth(month)} (BDT)

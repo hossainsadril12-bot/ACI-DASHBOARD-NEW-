@@ -1,6 +1,6 @@
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { hasClientFiles } from "../src/lib/ingest/test-workbooks";
-import { card, checkDialog, fileOf, pickBusiness, publishBtn, ready, settled, sheetFile, uploadToCard, type Upload } from "./helpers";
+import { card, checkDialog, chosen, dropdown, exactly, fileOf, pickBusiness, pickOption, publishBtn, ready, settled, sheetFile, uploadToCard, type Upload } from "./helpers";
 
 // Phase 2 Part C user flow, through the Upload Data cards (Part D): the business, brand and ATL category lists start
 // empty and uploads ask about new names. Runs first, as the "fresh-store" project (playwright.config.ts), so the
@@ -40,11 +40,12 @@ const listedBusinesses = async (page: Page) => {
 const businessRow = (page: Page, name: string) =>
   page.getByTestId("businesses-table").locator("tbody tr").filter({ has: page.getByRole("link", { name, exact: true }) });
 
-const decision = (row: Locator, name: string) => row.getByLabel(`Decision for ${name}`, { exact: true });
+const decision = (row: Locator, name: string) => dropdown(row, `Decision for ${name}`);
+const decide = (page: Page, name: string, option: string) => pickOption(page, exactly(`Decision for ${name}`), exactly(option));
 
 /** The names a file's New business block asks about, from its "Decision for <name>" selects. */
 const askedNames = async (row: Locator) => {
-  const labels = await row.getByLabel(/^Decision for /).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));
+  const labels = await row.getByRole("combobox", { name: /^Decision for / }).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));
   return labels.map((l) => l.replace(/^Decision for /, ""));
 };
 
@@ -70,13 +71,13 @@ test("2. real Billing file on its card: decide 13 new businesses with Add all as
   await row.getByRole("button", { name: "Add all as new" }).click();
   await expect(ready(row)).toBeVisible();
   await settled(page);
-  for (const n of BILLING_NAMES) await expect(decision(row, n), n).toHaveValue("add");
+  for (const n of BILLING_NAMES) await expect(chosen(decision(row, n)), n).toHaveText("Add as new");
 
   // ACI Salt is the same business as Salt, which this file adds.
-  await decision(row, "ACI Salt").selectOption({ label: "Same as Salt" });
-  await expect(decision(row, "ACI Salt")).toHaveValue("same:new:Salt");
+  await decide(page, "ACI Salt", "Same as Salt");
+  await expect(chosen(decision(row, "ACI Salt"))).toHaveText("Same as Salt");
   await settled(page);
-  await expect(decision(row, "Salt")).toHaveValue("add"); // Salt itself stays new
+  await expect(chosen(decision(row, "Salt"))).toHaveText("Add as new"); // Salt itself stays new
   await expect(ready(row)).toBeVisible();
   await expect(brandWarning(row)).toBeVisible(); // brands are never pre-ticked: they stay flagged
   await expect(row.getByRole("button", { name: "Review and add" })).toBeVisible();
@@ -134,7 +135,7 @@ test("4. Review and add: Savlon HW is added as Savlon Handwash, and the same fil
   await expect(row.getByText("Businesses in this file", { exact: true })).toBeVisible();
   await expect(row.getByRole("button", { name: "Add all as new" })).toHaveCount(0); // one name only: the button says Add as new
   await row.getByRole("button", { name: "Add as new", exact: true }).click();
-  await expect(decision(row, BIZ)).toHaveValue("add");
+  await expect(chosen(decision(row, BIZ))).toHaveText("Add as new");
   await expect(ready(row)).toBeVisible();
   await settled(page);
 
@@ -171,7 +172,7 @@ test("5. Cancel after deciding a new business changes nothing on the list", asyn
   const dialog = await uploadToCard(page, "calendar", [file]);
   const row = dialog.getByTestId("preview-row");
   await expect(newBusinessChip(row)).toBeVisible();
-  await decision(row, BIZ).selectOption({ label: "Add as new" });
+  await decide(page, BIZ, "Add as new");
   await expect(ready(row)).toBeVisible();
   await settled(page);
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -181,7 +182,7 @@ test("5. Cancel after deciding a new business changes nothing on the list", asyn
   // The decision was dropped too: the same file asks again.
   await uploadToCard(page, "calendar", [file]);
   await expect(newBusinessChip(row)).toBeVisible();
-  await expect(decision(row, BIZ)).toHaveValue("");
+  await expect(chosen(decision(row, BIZ))).toHaveText("Decide…");
 });
 
 const HIDDEN_BIZ = "E2E Hidden Co";

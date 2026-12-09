@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { PRD_PAGES } from "../src/components/shell/nav-items";
+import { pickOption } from "./helpers";
 
 test("sidebar shows every PRD page", async ({ page }) => {
   await page.goto("/data-entry");
@@ -15,7 +16,7 @@ test("add a brand and a rival in settings", async ({ page }) => {
   const brand = `E2E Brand ${Date.now()}`;
   await page.goto("/old-settings");
   await page.getByLabel("Brand name").fill(brand);
-  await page.getByLabel("Business").selectOption({ label: "Hygiene" });
+  await pickOption(page, "Business", /^Hygiene$/);
   await page.getByRole("button", { name: "Add brand" }).click();
   const row = page.getByTestId(`brand-${brand}`);
   await expect(row).toBeVisible();

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { exactly, pickOption } from "./helpers";
 
 test("plan a campaign, see it on timeline, calendar and list, then set a budget", async ({ page }) => {
   const stamp = Date.now();
@@ -13,14 +14,14 @@ test("plan a campaign, see it on timeline, calendar and list, then set a budget"
   await page.goto("/plan?month=2026-10");
   await page.getByRole("button", { name: "Add campaign" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Campaign brand").selectOption({ label: brand });
+  await pickOption(page, exactly("Campaign brand"), exactly(brand));
   await dialog.getByLabel("Campaign name").fill(campaign);
   await dialog.getByLabel("Start date").fill("2026-10-22");
   await dialog.getByLabel("End date").fill("2026-11-10");
-  await dialog.getByLabel("Channel 1", { exact: true }).selectOption({ label: "TV" });
+  await pickOption(page, exactly("Channel 1"), exactly("TV"));
   await dialog.getByLabel("Amount 1", { exact: true }).fill("1,000,000");
   await dialog.getByRole("button", { name: "Add channel" }).click();
-  await dialog.getByLabel("Channel 2", { exact: true }).selectOption({ label: "Meta" });
+  await pickOption(page, exactly("Channel 2"), exactly("Meta"));
   await dialog.getByLabel("Amount 2", { exact: true }).fill("200000");
   await expect(dialog.getByText("Total: 12,00,000 BDT (1.20M)")).toBeVisible();
   await dialog.getByRole("button", { name: "Save campaign" }).click();
@@ -40,7 +41,7 @@ test("plan a campaign, see it on timeline, calendar and list, then set a budget"
   await expect(budgetRow).toContainText("0.60");
   await expect(budgetRow).toContainText("No budget set");
 
-  await page.getByLabel("Budget brand").selectOption({ label: brand });
+  await pickOption(page, exactly("Budget brand"), exactly(brand));
   await page.getByLabel("Budget amount").fill("500000");
   await page.getByLabel("Budget reason").fill("E2E test budget");
   await page.getByRole("button", { name: "Set budget" }).click();

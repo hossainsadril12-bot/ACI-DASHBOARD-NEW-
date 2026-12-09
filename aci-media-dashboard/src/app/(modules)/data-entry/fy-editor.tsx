@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormSelect } from "@/components/ui/form-select";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { FyRow } from "@/lib/ingest/readers/fy";
@@ -15,8 +16,6 @@ import {
 } from "./manual-drafts";
 import { QuarterButtons } from "./quarter-buttons";
 import { SaveBar } from "./save-bar";
-
-const SELECT = "h-9 max-w-full min-w-0 rounded-lg border border-gray-300 bg-card px-2 text-sm dark:border-input";
 
 /**
  * FY media spend (design 3.2). Edits to several brands stay in one draft until Save & publish or Discard changes.
@@ -55,13 +54,8 @@ export function FyEditor({ versionId, fyStart, rows, businesses, brandNames, rea
       <CardHeader className="gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {groups.length > 0 && (
-            <select aria-label="FY brand" className={SELECT} value={selected ? fyBrandKey(selected) : ""} onChange={(e) => onBrand(e.target.value)}>
-              {groups.map((g) => (
-                <optgroup key={g.biz} label={g.biz}>
-                  {g.brands.map((x) => <option key={fyBrandKey(x)} value={fyBrandKey(x)}>{brandLabel(brandNames, x.b)}</option>)}
-                </optgroup>
-              ))}
-            </select>
+            <FormSelect aria-label="FY brand" className="max-w-full min-w-0" value={selected ? fyBrandKey(selected) : ""} onValueChange={onBrand}
+              groups={groups.map((g) => ({ label: g.biz, options: g.brands.map((x) => ({ value: fyBrandKey(x), label: brandLabel(brandNames, x.b) })) }))} />
           )}
           {!readOnly && <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)}>+ Add brand</Button>}
         </div>
@@ -73,7 +67,7 @@ export function FyEditor({ versionId, fyStart, rows, businesses, brandNames, rea
       </CardHeader>
       <CardContent className="min-w-0">
         {selected ? (
-          <Table data-testid="fy-table">
+          <Table data-testid="fy-table" searchLabel="Search FY media spend">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-px whitespace-nowrap">Media</TableHead>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { FigureValue, StatCard, StatGrid, UnitValue } from "@/components/data/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MEDIUM_BG, MEDIUM_EDGE } from "@/lib/channel-colors";
 import { ZERO } from "@/lib/pages/atl";
 import { barScale } from "@/lib/pages/channel";
@@ -134,31 +134,30 @@ function Brands({ fy, business }: { fy: Fy; business: string | null }) {
         ) : (
           // The table scrolls inside its card both ways with its header kept on top; the page never scrolls sideways.
           // A focusable region, so a keyboard can scroll it.
-          <div tabIndex={0} role="region" aria-label={TABLE_TITLE} className="max-h-[640px] overflow-auto rounded-md">
-            <table className="w-full caption-bottom border-separate border-spacing-0 text-sm">
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  {heads.map((h, i) => (
-                    <TableHead key={h} className={cn("sticky top-0 z-20 bg-gray-50 dark:bg-muted", i === 0 && cn(brandCol, "z-30"), i >= 2 && "text-right")}>{h}</TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {fy.brands.map((r) => (
-                  <TableRow key={`${r.business}\u0000${r.brand}`} data-testid="home-brand-row" className="group hover:bg-gray-50 dark:hover:bg-muted">
-                    <TableCell className={cn(brandCol, "z-10 border-b bg-card font-semibold text-foreground group-hover:bg-gray-50 dark:group-hover:bg-muted")}>{r.brand}</TableCell>
-                    <TableCell className="border-b">{r.business}</TableCell>
-                    {fy.shownMedia.map((m) => <TableCell key={m} className={RIGHT}>{r[m] ?? ZERO}</TableCell>)}
-                    <TableCell className={cn(RIGHT, "font-semibold text-foreground")}>{r.fytd}</TableCell>
-                    <TableCell className={RIGHT}>{r.py}</TableCell>
-                    <TableCell className={RIGHT}>
-                      {r.isNew ? <span className="rounded-sm bg-blue-50 px-1.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">new</span> : r.pct}
-                    </TableCell>
-                  </TableRow>
+          <Table className="w-full caption-bottom border-separate border-spacing-0 text-sm"
+            container={{ tabIndex: 0, role: "region", "aria-label": TABLE_TITLE, className: "max-h-[640px] overflow-auto rounded-md" }}>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                {heads.map((h, i) => (
+                  <TableHead key={h} className={cn("sticky top-0 z-20 bg-gray-50 dark:bg-muted", i === 0 && cn(brandCol, "z-30"), i >= 2 && "text-right")}>{h}</TableHead>
                 ))}
-              </TableBody>
-            </table>
-          </div>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {fy.brands.map((r) => (
+                <TableRow key={`${r.business}\u0000${r.brand}`} data-testid="home-brand-row" className="group hover:bg-gray-50 dark:hover:bg-muted">
+                  <TableCell className={cn(brandCol, "z-10 border-b bg-card font-semibold text-foreground group-hover:bg-gray-50 dark:group-hover:bg-muted")}>{r.brand}</TableCell>
+                  <TableCell className="border-b">{r.business}</TableCell>
+                  {fy.shownMedia.map((m) => <TableCell key={m} className={RIGHT}>{r[m] ?? ZERO}</TableCell>)}
+                  <TableCell className={cn(RIGHT, "font-semibold text-foreground")}>{r.fytd}</TableCell>
+                  <TableCell className={RIGHT}>{r.py}</TableCell>
+                  <TableCell className={RIGHT}>
+                    {r.isNew ? <span className="rounded-sm bg-blue-50 px-1.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">new</span> : r.pct}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
       </CardContent>
     </Card>
