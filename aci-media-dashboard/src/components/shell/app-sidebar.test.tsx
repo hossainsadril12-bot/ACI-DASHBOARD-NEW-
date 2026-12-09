@@ -18,6 +18,14 @@ const render = (open: boolean, footer = true) =>
     </AnimatedSidebarProvider>,
   );
 
+/** The phone drawer's menu, open. */
+const renderMobileNav = () =>
+  renderToStaticMarkup(
+    <AnimatedSidebarProvider open={false} openMobile>
+      <Sidebar />
+    </AnimatedSidebarProvider>,
+  );
+
 /** The Home row: the link to "/" inside the Main nav (the brand link to "/" sits above the nav). */
 const homeRow = (html: string) => html.slice(html.indexOf('aria-label="Main"')).match(/<a[^>]*href="\/"[^>]*>[\s\S]*?<\/a>/)?.[0];
 
@@ -30,12 +38,21 @@ describe("app sidebar (expanded)", () => {
     expect(html).toContain("Consumer Brands");
   });
 
-  it("the Home row links to / and hides its code from the name", () => {
+  it("the Home row links to / and shows the label only", () => {
     const home = homeRow(html);
     expect(home).toBeDefined();
     expect(home).not.toContain("aria-label=");
-    expect(home).toMatch(/<span[^>]*aria-hidden="true"[^>]*>1<\/span>/);
     expect(home).toContain(">Home<");
+    expect(home).not.toMatch(/>1</);
+  });
+
+  it("shows no PRD code before any label (sections, groups, sub-pages)", () => {
+    const nav = html.slice(html.indexOf('aria-label="Main"'), html.indexOf("</nav>"));
+    const texts = [...nav.matchAll(/>([^<>]+)</g)].map((m) => m[1].trim()).filter(Boolean);
+    expect(texts).toContain("Monthly Activity Calendar");
+    expect(texts).toContain("Campaign Performance");
+    expect(texts.filter((t) => /^\d+(\.\d+)?$/.test(t))).toEqual([]);
+    expect(renderMobileNav()).not.toMatch(/>\d+(\.\d+)?</);
   });
 
   it("opens the group holding the active page and points it at its sub list", () => {
@@ -47,11 +64,11 @@ describe("app sidebar (expanded)", () => {
     expect(html.slice(html.indexOf(`id="${controls}"`))).toContain('href="/calendar"');
   });
 
-  it("marks the active page and keeps its green code hidden from the name", () => {
+  it("marks the active page, named by its plain label", () => {
     const link = html.match(/<a[^>]*href="\/calendar"[^>]*>[\s\S]*?<\/a>/)?.[0];
     expect(link).toContain('aria-current="page"');
-    expect(link).toMatch(/<span[^>]*aria-hidden="true"[^>]*text-sidebar-primary[^>]*>3\.1<\/span>|<span[^>]*text-sidebar-primary[^>]*aria-hidden="true"[^>]*>3\.1<\/span>/);
     expect(link).toContain("Monthly Activity Calendar");
+    expect(link).not.toMatch(/3\.1/);
   });
 
   it("shows the footer and no theme switch outside a phone", () => {

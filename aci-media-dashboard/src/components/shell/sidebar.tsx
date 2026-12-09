@@ -49,14 +49,9 @@ function SectionIcon({ code, active }: { code: string; active: boolean }) {
   return Icon ? <Icon className={cn("size-[18px]", active && "text-white")} aria-hidden /> : null;
 }
 
-/** "2  Campaign Performance": the code in a narrow muted column, then the label (wrapping, as long names need). */
-function CodeLabel({ code, label, codeWidth, hideCode, active = false }: { code: string; label: string; codeWidth: string; hideCode: boolean; active?: boolean }) {
-  return (
-    <span className="flex min-w-0 gap-1.5 whitespace-normal">
-      <span aria-hidden={hideCode || undefined} className={cn(codeWidth, "shrink-0 text-xs leading-5 tabular-nums", active ? "text-sidebar-primary" : "opacity-60")}>{code}</span>
-      <span className="min-w-0">{label}</span>
-    </span>
-  );
+/** The label alone, wrapping as long names need. */
+function NavLabel({ label }: { label: string }) {
+  return <span className="block min-w-0 whitespace-normal">{label}</span>;
 }
 
 /**
@@ -99,7 +94,7 @@ function NavList({ active }: { active: string | null }) {
                 label={page.label}
                 className={RAIL_ROW}
               >
-                <CodeLabel code={page.code} label={page.label} codeWidth="w-2.5" hideCode active={isActive} />
+                <NavLabel label={page.label} />
               </AnimatedSidebarMenuButton>
             </AnimatedSidebarMenuItem>
           );
@@ -117,7 +112,7 @@ function NavList({ active }: { active: string | null }) {
               label={section.label}
               className={cn(RAIL_ROW, holdsActive && cn("text-white", RAIL_ACTIVE))}
             >
-              <CodeLabel code={section.code} label={section.label} codeWidth="w-2.5" hideCode={false} />
+              <NavLabel label={section.label} />
             </AnimatedSidebarMenuButton>
             <AnimatedSidebarMenuSub id={listId} open={isOpen}>
               {section.pages.map((page) => {
@@ -125,7 +120,7 @@ function NavList({ active }: { active: string | null }) {
                 return (
                   <AnimatedSidebarMenuSubItem key={page.href}>
                     <AnimatedSidebarMenuSubButton href={page.href} isActive={isActive} label={page.label} className="py-2">
-                      <CodeLabel code={page.code} label={page.label} codeWidth="w-6" hideCode active={isActive} />
+                      <NavLabel label={page.label} />
                     </AnimatedSidebarMenuSubButton>
                   </AnimatedSidebarMenuSubItem>
                 );
