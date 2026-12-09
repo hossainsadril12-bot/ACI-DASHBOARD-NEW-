@@ -27,7 +27,10 @@ describe("Delta Navy final review fixes (source class pins)", () => {
   it("billing page search and status select are 40px, 8px corners", () => {
     const s = read(M + "billing/page.tsx");
     expect(s).not.toContain("h-9 ");
-    expect(s).toMatch(/selectClass = "h-10 rounded-lg/);
+    // the selects are the design-system FormSelect: 40px by default, so no size="sm" and no hand-made field class
+    expect(s).toContain('<FormSelect name="status"');
+    expect(s).not.toContain('size="sm"');
+    expect(s).not.toContain("<select");
   });
 
   it("ATL focus bar is navy foreground, aci stays emerald", () => {

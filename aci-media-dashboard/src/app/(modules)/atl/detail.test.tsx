@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Detail } from "./detail";
 import { testView } from "./test-view";
+import { hiddenValue, renderSpied } from "@/lib/test-support/form-select-spy";
+
+vi.mock("@/components/ui/form-select", async () => (await import("@/lib/test-support/form-select-spy")).spyModule());
 
 // The detail section only renders atlView's detail; these check the markup contract.
 
@@ -39,19 +42,22 @@ describe("Detail", () => {
     expect(form).toMatch(/action="\/atl#atl-detail"/);
     expect(form).toContain('<input type="hidden" name="month" value="2026-09"/>');
     expect(form).toContain('<input type="hidden" name="from" value="soap"/>');
-    const groups = [...form.matchAll(/<optgroup label="([^"]+)">([\s\S]*?)<\/optgroup>/g)].map((m) => [m[1], [...m[2].matchAll(/value="([^"]+)"/g)].map((x) => x[1])]);
+    const r = renderSpied(() => render({ month: "2026-09" }));
+    const groups = r.props("cat").groups!.map((g) => [g.label, g.options.map((o) => o.value)]);
     expect(groups).toEqual([["Toiletries", ["soap", "septex"]], ["Hygiene", ["freedom", "dead"]]]);
-    const select = (name: string) => form.match(new RegExp(`<select[^>]*name="${name}"[^>]*>[\\s\\S]*?</select>`))![0];
-    expect(select("cat")).toContain('<option value="soap" selected="">Savlon Soap</option>');
-    expect([...select("cmonth").matchAll(/value="([^"]+)"/g)].map((m) => m[1])).toEqual(["2026-10", "2026-09", "2026-08"]);
-    expect([...select("focus").matchAll(/<option value="([^"]*)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]])).toEqual([
+    expect(hiddenValue(form, "cat")).toBe("soap");
+    expect(r.options("cmonth").map(([v]) => v)).toEqual(["2026-10", "2026-09", "2026-08"]);
+    expect(hiddenValue(form, "cmonth")).toBe("2026-10");
+    expect(r.options("focus")).toEqual([
       ["", "Savlon Soap (ours)"], ["Lux", "Lux"], ["Septex", "Septex"], ["Savlon Soap", "Savlon Soap"], ["Dettol", "Dettol"],
     ]);
-    for (const n of ["cat", "cmonth", "focus"]) expect(select(n)).toMatch(/class="[^"]*\bh-10\b/);
-    expect(form).toMatch(/<label[^>]*>[\s\S]*?Category[\s\S]*?<select[^>]*name="cat"/);
-    expect(form).toMatch(/<label[^>]*>[\s\S]*?Month[\s\S]*?<select[^>]*name="cmonth"/);
-    expect(select("cmonth")).toMatch(/aria-label="Detail month"/);
-    expect(form).toMatch(/<label[^>]*>[\s\S]*?Focus brand[\s\S]*?<select[^>]*name="focus"/);
+    expect(hiddenValue(form, "focus")).toBe("");
+    // three comboboxes, each a 40px design-system trigger, labelled for the page and for a screen reader
+    expect([...form.matchAll(/<button[^>]*data-slot="select-trigger"[^>]*class="[^"]*\bh-10\b/g)]).toHaveLength(3);
+    expect(form).not.toContain("<select");
+    expect(form).toMatch(/<label[^>]*>[\s\S]*?Category[\s\S]*?data-slot="select-trigger"/);
+    expect(form).toMatch(/<label[^>]*>[\s\S]*?Month[\s\S]*?aria-label="Detail month"/);
+    expect(form).toMatch(/<label[^>]*>[\s\S]*?Focus brand[\s\S]*?data-slot="select-trigger"/);
     expect(form).toMatch(/<button type="submit" aria-label="Show detail" class="[^"]*\bh-10\b[^"]*">Show<\/button>/);
   });
 

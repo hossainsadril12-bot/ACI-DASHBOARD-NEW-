@@ -26,7 +26,8 @@ describe("5.4 FY form", () => {
       <BillingControls path="/billing/ooh" fy={v.fy} fyOptions={v.fyOptions} fyLabel="Financial year (by submit date)" keep={[["q", v.q], ["status", "open"]]} />,
     );
     expect(html).toMatch(/<form[^>]*action="\/billing\/ooh"/);
-    expect(html).toMatch(/<label[^>]*>\s*Financial year \(by submit date\)\s*<select[^>]*name="fy"/);
+    expect(html).toMatch(/<label[^>]*>\s*Financial year \(by submit date\)\s*<button[^>]*data-slot="select-trigger"/);
+    expect(html).toMatch(/<input[^>]*name="fy" value="2026"/);
     expect(html).toContain('<input type="hidden" name="q" value="vision"/>');
     expect(html).toContain('<input type="hidden" name="status" value="open"/>');
   });

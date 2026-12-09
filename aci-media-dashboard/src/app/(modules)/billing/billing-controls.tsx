@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import type { FyChoice } from "@/lib/pages/billing-params";
 import { cn } from "@/lib/utils";
-import { FIELD, formKey, HiddenFields, SELECT, SHOW } from "../atl/controls";
+import { FormSelect } from "@/components/ui/form-select";
+import { FIELD, formKey, HiddenFields, SELECT, SELECT_W, SHOW } from "../atl/controls";
 
 // The billing view controls: one GET form that works without script. The Financial year select, and on 5.2 the Vendor
 // select (largest PO value first, the builder's order). Vendor names are his text and stay React text. 5.3 and 5.4 add
@@ -27,15 +28,13 @@ export function BillingControls({ path, fy, fyOptions, vendors, vendor, keep = [
     <form key={formKey(String(fy), vendor ?? "")} action={path} className="flex min-w-0 max-w-full flex-wrap items-end gap-2 max-sm:contents">
       <HiddenFields pairs={keep} />
       <Field label={fyLabel}>
-        <select name="fy" defaultValue={String(fy)} className={SELECT}>
-          {fyOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        <FormSelect name="fy" aria-label={fyLabel} defaultValue={String(fy)} className={SELECT_W}
+          options={fyOptions.map((o) => ({ value: o.value, label: o.label }))} />
       </Field>
       {vendors && vendors.length > 0 && (
         <Field label="Vendor">
-          <select name="vendor" defaultValue={vendor ?? ""} className={cn(SELECT, "sm:max-w-64")}>
-            {vendors.map((v) => <option key={v} value={v}>{v}</option>)}
-          </select>
+          <FormSelect name="vendor" aria-label="Vendor" defaultValue={vendor ?? ""} className={cn(SELECT_W, "sm:max-w-64")}
+            options={vendors.map((v) => ({ value: v, label: v }))} />
         </Field>
       )}
       <button type="submit" className={SHOW}>Show</button>

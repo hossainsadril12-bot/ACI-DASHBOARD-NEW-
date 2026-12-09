@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import * as XLSX from "xlsx";
 import { TEMPLATES } from "../src/lib/upload/templates";
+import { pickOption } from "./helpers";
 
 function digitalXlsx(brand: string): Buffer {
   const wb = XLSX.utils.book_new();
@@ -22,14 +23,14 @@ test("add Meta results by hand, block a duplicate, upload YouTube, delete", asyn
 
   await page.goto("/digital?month=2031-03");
   const filters = page.getByRole("form", { name: "Filters" });
-  await filters.getByLabel("Brand").selectOption({ label: brand });
+  await pickOption(page, /^Brand$/, new RegExp(`^${brand}$`));
   await filters.getByRole("button", { name: "Apply" }).click();
   await expect(page).toHaveURL(/brand=\d+/);
 
   const addMeta = async () => {
     await page.getByRole("button", { name: "Add results" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Digital platform").selectOption({ label: "Meta" });
+    await pickOption(page, "Digital platform", /^Meta$/);
     await dialog.getByLabel("Digital spend").fill("50,000");
     await dialog.getByLabel("Digital reach").fill("400,000");
     await dialog.getByLabel("Digital impressions").fill("1,000,000");

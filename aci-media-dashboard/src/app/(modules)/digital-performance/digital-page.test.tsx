@@ -6,6 +6,9 @@ import { digitalView, type DigitalParams } from "@/lib/pages/digital";
 import { SOURCES, T, ad, brandOf, data } from "@/lib/pages/digital-test-data";
 import { DigitalControls } from "./controls";
 import { DigitalPage } from "./digital-page";
+import { hiddenValue, renderSpied } from "@/lib/test-support/form-select-spy";
+
+vi.mock("@/components/ui/form-select", async () => (await import("@/lib/test-support/form-select-spy")).spyModule());
 
 // Links drawn plainly, showing their prefetch.
 vi.mock("next/link", () => ({
@@ -37,16 +40,17 @@ const byTestId = (html: string, id: string) => {
 
 describe("DigitalControls", () => {
   it("is one GET form to /digital-performance with Platform, Brand and Month selects and a 40px Show button", () => {
-    const html = renderToStaticMarkup(<DigitalControls view={view({ platform: "Meta", brand: "Savlon Soap", month: "2026-08" })} />);
+    const r = renderSpied(() => renderToStaticMarkup(<DigitalControls view={view({ platform: "Meta", brand: "Savlon Soap", month: "2026-08" })} />));
+    const html = r.html;
     expect(html).toMatch(/<form[^>]*action="\/digital-performance"/);
     expect(html).not.toMatch(/method="post"/i);
-    const select = (name: string) => html.match(new RegExp(`<select[^>]*name="${name}"[^>]*>[\\s\\S]*?</select>`))![0];
-    const opts = (name: string) => [...select(name).matchAll(/<option value="([^"]*)"( selected="")?>([^<]+)</g)].map((m) => [m[1], !!m[2], m[3].replace(/&#x27;/g, "'")]);
+    expect(html).not.toContain("<select");
+    const opts = (name: string) => r.options(name).map(([v, l]) => [v, hiddenValue(html, name) === v, String(l)]);
     expect(opts("platform")).toEqual([["all", false, "All platforms"], ["Meta", true, "Meta"], ["YouTube", false, "YouTube"], ["TikTok", false, "TikTok"]]);
     expect(opts("brand")).toEqual([["", false, "All brands"], ["Freedom Sanitary Napkin", false, "Freedom Sanitary Napkin"], ["Savlon Soap", true, "Savlon Soap"], ["SkinZen Shower Gel", false, "SkinZen Shower Gel"]]);
     expect(opts("month")).toEqual([["", false, "All months"], ["2026-07", false, "Jul'26"], ["2026-08", true, "Aug'26"], ["2026-09", false, "Sep'26"]]);
-    for (const name of ["platform", "brand", "month"]) expect(select(name), name).toMatch(/class="[^"]*\bh-10\b/);
-    for (const label of ["Platform", "Brand", "Month"]) expect(html).toMatch(new RegExp(`<label[^>]*>\\s*${label}\\s*<select`));
+    expect([...html.matchAll(/<button[^>]*data-slot="select-trigger"[^>]*class="[^"]*\bh-10\b/g)]).toHaveLength(3);
+    for (const label of ["Platform", "Brand", "Month"]) expect(html).toMatch(new RegExp(`<label[^>]*>\s*${label}\s*<button[^>]*aria-label="${label}"`));
     expect(html).toMatch(/<button type="submit" class="[^"]*\bh-10\b[^"]*">Show<\/button>/);
   });
 });

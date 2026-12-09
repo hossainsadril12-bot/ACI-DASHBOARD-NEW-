@@ -6,7 +6,7 @@ import { clientFile, hasClientFiles } from "../src/lib/ingest/test-workbooks";
 import { openWorkbook } from "../src/lib/ingest/workbook";
 import { readDigital } from "../src/lib/ingest/readers/digital";
 import { formatMn } from "../src/lib/pages/fy-spend";
-import { cardValueFits, chooseBusiness, escapeRegExp, fileOf, pickBusiness, publishBtn, ready, settled, uploadToCard } from "./helpers";
+import { cardValueFits, chooseBusiness, escapeRegExp, fileOf, pickBusiness, publishBtn, ready, settled, uploadToCard, pickOption } from "./helpers";
 
 // 2.2 Digital Media Performance and 2.4 Influencer Campaign Performance, end to end with his 3 Digital files.
 // Expected numbers are plain sums over the reader's rows (his workbook cells), never the page builders.
@@ -102,7 +102,7 @@ test("his 3 Digital files on 2.2 and 2.4: spend, Meta filter and total, show all
 
   // 3. Platform Meta, chosen in the form: the Spend card narrows to the Meta sum, and the Meta table's Total spend is it.
   const form = page.locator('form[action="/digital-performance"]');
-  await form.getByLabel("Platform").selectOption("Meta");
+  await pickOption(page, "Platform", /^Meta$/);
   await form.getByRole("button", { name: "Show", exact: true }).click();
   await expect(page).toHaveURL(/[?&]platform=Meta(&|#|$)/);
   await expect(spendCard).toHaveText(new RegExp(`^Spend\\s*${escapeRegExp(usd(spendOf(meta), 0))}\\s*${count(meta.length)} ads / placements$`));

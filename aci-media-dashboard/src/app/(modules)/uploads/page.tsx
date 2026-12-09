@@ -13,6 +13,7 @@ import { TEMPLATES } from "@/lib/upload/templates";
 import { cn } from "@/lib/utils";
 import { listHistory, listUploads } from "@/server/uploads";
 import { RestoreButton } from "./restore-button";
+import { FormSelect } from "@/components/ui/form-select";
 import { PageSkeleton } from "@/components/data/page-skeleton";
 
 export const metadata: Metadata = { title: "Uploads & History" };
@@ -109,9 +110,8 @@ async function UploadsContent({ searchParams }: { searchParams: Search }) {
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle>History log</CardTitle>
           <form method="get" className="flex items-center gap-2">
-            <select name="entity" defaultValue={entity} aria-label="Show changes to" className="h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm">
-              {ENTITIES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-            </select>
+            <FormSelect name="entity" defaultValue={entity} aria-label="Show changes to" size="sm"
+              options={ENTITIES.map(([k, label]) => ({ value: k, label }))} />
             <Button type="submit" size="sm" variant="outline">Filter</Button>
           </form>
         </CardHeader>

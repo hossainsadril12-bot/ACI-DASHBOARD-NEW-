@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import * as XLSX from "xlsx";
 import { TEMPLATES } from "../src/lib/upload/templates";
+import { pickOption } from "./helpers";
 
 function perfXlsx(brand: string): Buffer {
   const wb = XLSX.utils.book_new();
@@ -22,13 +23,13 @@ test("enter channel results, compare cost per 1,000 reached, upload more", async
 
   await page.goto("/performance?month=2031-02");
   const filters = page.getByRole("form", { name: "Filters" });
-  await filters.getByLabel("Brand").selectOption({ label: brand });
+  await pickOption(page, /^Brand$/, new RegExp(`^${brand}$`));
   await filters.getByRole("button", { name: "Apply" }).click();
   await expect(page).toHaveURL(/brand=\d+/);
 
   await page.getByRole("button", { name: "Enter results" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByLabel("Results brand")).toHaveValue(/\d+/);
+  await expect(dialog.getByLabel("Results brand")).toContainText(brand);
   await dialog.getByLabel("TV spend").fill("4,000,000");
   await dialog.getByLabel("TV people reached").fill("2,000,000");
   await dialog.getByLabel("TV GRP").fill("310");

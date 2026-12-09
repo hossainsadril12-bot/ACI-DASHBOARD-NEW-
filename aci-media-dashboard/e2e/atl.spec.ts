@@ -7,7 +7,7 @@ import { atlBrands, readAtl, readAtlTitle } from "../src/lib/ingest/readers/atl"
 import { suggestAtlCategory, suggestOwnBrands } from "../src/lib/ingest/suggestions";
 import { normName } from "../src/lib/names-normal";
 import { formatMn } from "../src/lib/pages/fy-spend";
-import { addAtlCategory, chooseBusiness, publishBtn, uploadToCard, XLSX_TYPE } from "./helpers";
+import { addAtlCategory, chooseBusiness, publishBtn, uploadToCard, XLSX_TYPE, listOptions, pickOption, escapeRegExp, pickValue } from "./helpers";
 
 // 2.1 ATL Media Performance, end to end with his 13 TV category files. Expected numbers are plain sums over the
 // reader's rows (his workbook cells), never the page's builder.
@@ -67,7 +67,7 @@ test("his 13 TV files on 2.1: overview order, Savlon Soap's cells, row to detail
   let soapSlug = "";
   try {
     await expect(page.getByTestId("atl-overview")).toBeVisible();
-    const names = new Map((await page.locator('select[name="cat"] option').evaluateAll((opts) => opts.map((o) => [(o as HTMLOptionElement).value, o.textContent!.trim()]))) as [string, string][]);
+    const names = new Map(await listOptions(page, /^Category$/));
     const shown = async () => (await page.getByTestId("atl-overview-row").evaluateAll((rs) => rs.map((r) => r.getAttribute("data-slug")!))).map((s) => names.get(s) ?? s);
     const titles = new Set(order);
     expect((await shown()).filter((n) => titles.has(n))).toEqual(order);
@@ -76,7 +76,7 @@ test("his 13 TV files on 2.1: overview order, Savlon Soap's cells, row to detail
     // 3. Savlon Soap in the latest month: our GRP and spend equal the sums of his cells for our rows.
     const soap = his.find((f) => f.fileNo === 1)!;
     const latest = Object.keys(soap.data.months).sort().pop()!;
-    await expect(page.getByTestId("atl-overview").locator('select[name="month"]')).toHaveValue(latest);
+    await expect(page.getByTestId("atl-overview").locator('input[name="month"]')).toHaveValue(latest);
     const rows = soap.data.months[latest];
     const ours = rows.filter((r) => soap.own.has(normName(r.b)));
     expect(ours.length, "Savlon Soap on air in its latest month").toBeGreaterThan(0);
@@ -118,7 +118,7 @@ test("his 13 TV files on 2.1: overview order, Savlon Soap's cells, row to detail
 
     // 6. Focus on the biggest competitor by GRP that month: the GRP card shows its row.
     const rival = rows.filter((r) => !soap.own.has(normName(r.b))).reduce((a, r) => (r.grp > a.grp ? r : a));
-    await detail.getByLabel("Focus brand").selectOption({ label: rival.b });
+    await pickOption(page, "Focus brand", new RegExp(`^${escapeRegExp(rival.b)}$`));
     await detail.getByRole("button", { name: "Show detail", exact: true }).click();
     await expect(page).toHaveURL(/[?&]focus=/);
     await expect(page.getByTestId("atl-grp-chart")).toContainText(`${rival.b} · GRP by month`);
@@ -131,15 +131,15 @@ test("his 13 TV files on 2.1: overview order, Savlon Soap's cells, row to detail
     expect(prev, "an earlier month with Savlon Soap on air").toBeTruthy();
     const prevOurs = soap.data.months[prev].filter((r) => soap.own.has(normName(r.b)));
     const overview = page.getByTestId("atl-overview");
-    await overview.getByLabel("Overview month").selectOption(prev);
+    await pickValue(page, "Overview month", prev);
     await overview.getByRole("button", { name: "Show month", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`[?&]month=${prev}(&|#|$)`));
     await expect(row.locator("td").nth(2), `GRP ${prev}`).toHaveText(whole(sumOf(prevOurs.map((r) => r.grp))));
     await expect(row.locator("td").nth(3), `spend ${prev}`).toHaveText(mn(sumOf(prevOurs.map((r) => r.sp))));
 
     // 8. The same earlier month in the detail form (cmonth), back on our brand: the GRP card shows that month's sum.
-    await detail.getByLabel("Focus brand").selectOption({ index: 0 }); // "<category> (ours)"
-    await detail.getByLabel("Detail month").selectOption(prev);
+    await pickOption(page, "Focus brand", /\(ours\)$/); // "<category> (ours)"
+    await pickValue(page, "Detail month", prev);
     await detail.getByRole("button", { name: "Show detail", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`[?&]cmonth=${prev}(&|#|$)`));
     await expect(page.getByTestId("atl-card-grp")).toHaveText(new RegExp(`^GRP${whole(sumOf(prevOurs.map((r) => r.grp)))}NGRP`));

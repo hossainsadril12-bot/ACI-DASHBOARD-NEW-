@@ -20,12 +20,11 @@ import { AgeChip, StatusChip } from "./chips";
 import {
   billHistoryAction, deleteBillAction, markPaidAction, remindAction, saveBillAction, setNoteAction,
 } from "./actions";
+import { FormSelect } from "@/components/ui/form-select";
 
 type Option = { id: number; name: string };
 type History = Awaited<ReturnType<typeof billHistoryAction>>;
 type Mode = { kind: "bill"; bill: BillView | null } | { kind: "note"; bill: BillView } | null;
-
-const selectClass = "h-9 w-full rounded-lg border border-gray-300 bg-card px-2 text-sm dark:border-input";
 
 export function BillsTable({
   rows, vendors, brands, month, filtered, autoOpen = false, toolbar, unpaidNote,
@@ -156,6 +155,7 @@ function BillForm({ bill, vendors, brands, month, onDone }: { bill: BillView | n
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const pick = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
 
   useEffect(() => {
     if (bill) billHistoryAction(bill.id).then(setHistory, () => setHistory([]));
@@ -192,24 +192,19 @@ function BillForm({ bill, vendors, brands, month, onDone }: { bill: BillView | n
         <label className="flex flex-col gap-1">PO no<Input aria-label="PO no" value={f.poNo} onChange={set("poNo")} /></label>
         <label className="flex flex-col gap-1">Month<Input aria-label="Bill month" type="month" value={f.month} onChange={set("month")} /></label>
         <label className="flex flex-col gap-1">Vendor
-          <select aria-label="Bill vendor" className={selectClass} value={f.vendorId} onChange={set("vendorId")}>
-            <option value="">Not set</option>
-            {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-          </select>
+          <FormSelect aria-label="Bill vendor" value={f.vendorId} onValueChange={pick("vendorId")}
+            options={[{ value: "", label: "Not set" }, ...vendors.map((v) => ({ value: String(v.id), label: v.name }))]} />
         </label>
         <label className="flex flex-col gap-1">Brand
-          <select aria-label="Bill brand" className={selectClass} value={f.brandId} onChange={set("brandId")}>
-            <option value="">Not set</option>
-            {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>
+          <FormSelect aria-label="Bill brand" value={f.brandId} onValueChange={pick("brandId")}
+            options={[{ value: "", label: "Not set" }, ...brands.map((b) => ({ value: String(b.id), label: b.name }))]} />
         </label>
         <label className="flex flex-col gap-1">Bill date<Input aria-label="Bill date" type="date" value={f.billDate} onChange={set("billDate")} /></label>
         <label className="flex flex-col gap-1">Amount (BDT, with VAT)<Input aria-label="Bill amount" inputMode="numeric" value={f.amount} onChange={set("amount")} /></label>
         <label className="flex flex-col gap-1">VAT (BDT)<Input aria-label="Bill VAT" inputMode="numeric" value={f.vatAmount} onChange={set("vatAmount")} /></label>
         <label className="flex flex-col gap-1">Status
-          <select aria-label="Bill status" className={selectClass} value={f.status} onChange={set("status")}>
-            {BILL_STATUSES.map((s) => <option key={s} value={s}>{BILL_STATUS_LABELS[s]}</option>)}
-          </select>
+          <FormSelect aria-label="Bill status" value={f.status} onValueChange={pick("status")}
+            options={BILL_STATUSES.map((s) => ({ value: s, label: BILL_STATUS_LABELS[s] }))} />
         </label>
         {f.status === "payment_done" && (
           <label className="flex flex-col gap-1">Paid on<Input aria-label="Bill paid on" type="date" value={f.paidAt} onChange={set("paidAt")} /></label>

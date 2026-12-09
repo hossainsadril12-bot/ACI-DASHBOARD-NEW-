@@ -29,7 +29,8 @@ describe("5.3 FY form", () => {
     expect(html).toMatch(/<form[^>]*action="\/billing\/sheet"/);
     expect(html).toContain('<input type="hidden" name="q" value="alpha"/>');
     expect(html).toContain('<input type="hidden" name="unbilled" value="1"/>');
-    expect(html).toMatch(/<label[^>]*>\s*Financial year\s*<select[^>]*name="fy"/);
+    expect(html).toMatch(/<label[^>]*>\s*Financial year\s*<button[^>]*data-slot="select-trigger"/);
+    expect(html).toMatch(/<input[^>]*name="fy" value="2026"/);
     expect(html).toMatch(/<button type="submit"[^>]*>Show<\/button>/);
   });
 });

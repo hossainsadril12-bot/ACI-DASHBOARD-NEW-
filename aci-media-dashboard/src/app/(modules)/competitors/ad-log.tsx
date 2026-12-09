@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/data/empty-state";
 import type { CompetitorAdView } from "@/server/competitors";
 import { deleteAdAction, saveAdAction } from "./actions";
 import { SegmentedButtons } from "@/components/data/segmented";
+import { FormSelect } from "@/components/ui/form-select";
 
 type Rival = { id: number; name: string };
 
@@ -24,8 +25,6 @@ const TEXT_FIELDS = [
   { key: "visualStyle", label: "Visual style" },
   { key: "tone", label: "Tone" },
 ] as const;
-const selectClass = "h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-sm";
-
 export function AdLog({ brandId, rows, rivals }: { brandId: number; rows: CompetitorAdView[]; rivals: Rival[] }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<CompetitorAdView | null>(null);
@@ -118,6 +117,7 @@ function AdForm({ entry, brandId, rivals, onDone }: { entry: CompetitorAdView | 
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const pick = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
 
   function save() {
     setError(null);
@@ -134,14 +134,12 @@ function AdForm({ entry, brandId, rivals, onDone }: { entry: CompetitorAdView | 
       <DialogHeader><DialogTitle>{entry ? "Edit ad" : "Log a rival ad"}</DialogTitle></DialogHeader>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1">Rival
-          <select aria-label="Ad rival" className={selectClass} value={f.rivalId} onChange={set("rivalId")}>
-            {rivals.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>
+          <FormSelect aria-label="Ad rival" value={f.rivalId} onValueChange={pick("rivalId")}
+            options={rivals.map((r) => ({ value: String(r.id), label: r.name }))} />
         </label>
         <label className="flex flex-col gap-1">Platform
-          <select aria-label="Ad platform choice" className={selectClass} value={f.platform} onChange={set("platform")}>
-            {PLATFORMS.map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
+          <FormSelect aria-label="Ad platform choice" value={f.platform} onValueChange={pick("platform")}
+            options={PLATFORMS.map((p) => ({ value: p, label: p }))} />
         </label>
         <label className="flex flex-col gap-1 sm:col-span-2">Ad link
           <Input aria-label="Ad link" type="url" placeholder="https://www.facebook.com/ads/library/?id=…" value={f.adUrl} onChange={set("adUrl")} />

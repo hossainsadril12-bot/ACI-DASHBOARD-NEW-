@@ -6,7 +6,7 @@ import { clientFile, hasClientFiles } from "../src/lib/ingest/test-workbooks";
 import { openWorkbook } from "../src/lib/ingest/workbook";
 import { readDigital } from "../src/lib/ingest/readers/digital";
 import { readFy } from "../src/lib/ingest/readers/fy";
-import { addAtlCategory, addBusinessesAsNew, cardValueFits, chooseBusiness, escapeRegExp, fileOf, pickBusiness, publishBtn, ready, settled, uploadToCard } from "./helpers";
+import { addAtlCategory, addBusinessesAsNew, cardValueFits, chooseBusiness, escapeRegExp, fileOf, pickBusiness, publishBtn, ready, settled, uploadToCard, listOptions } from "./helpers";
 
 // 1 Home, 7.2 Data Sources and USD rate and 7.3 My Access, end to end with his FY file, his first ATL file and his
 // Toiletries Digital file. Expected numbers are his workbook cells or plain sums over the readers' rows, worked out here,
@@ -215,7 +215,7 @@ test("his files on Home: cards match 3.2 and his cells, the ATL snapshot names 2
     await page.goto("/atl");
     await expect(page.getByTestId("atl-overview")).toBeVisible();
     const firstSlug = await page.getByTestId("atl-overview-row").first().getAttribute("data-slug");
-    const name = await page.locator(`select[name="cat"] option[value="${firstSlug}"]`).textContent();
+    const name = (await listOptions(page, /^Category$/)).find(([value]) => value === firstSlug)?.[1];
     expect(name, "2.1's first category").toBeTruthy();
     await expect(page.getByTestId("atl-detail")).toHaveAttribute("aria-label", `${name!.trim()} · TV competitive monitoring`);
     await page.goto("/");

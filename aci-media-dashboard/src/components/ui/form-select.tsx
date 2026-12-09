@@ -72,7 +72,7 @@ export function FormSelect({
   const items = React.useMemo(() => all.map((o) => ({ value: o.value, label: o.label })), [all])
 
   const renderItem = (o: FormSelectOption) => (
-    <SelectItem key={o.value} value={o.value} disabled={o.disabled}>
+    <SelectItem key={o.value} value={o.value} disabled={o.disabled} data-option-value={o.value}>
       {o.label}
     </SelectItem>
   )

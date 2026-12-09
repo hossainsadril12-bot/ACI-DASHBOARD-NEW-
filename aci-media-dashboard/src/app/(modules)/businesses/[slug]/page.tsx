@@ -18,12 +18,11 @@ import {
 } from "../actions";
 import { FormDialog, HideToggle } from "../catalog-controls";
 import { HiddenTag, NameField } from "../fields";
+import { FormSelect } from "@/components/ui/form-select";
 
 export const metadata: Metadata = { title: "Businesses & Brands" };
 
 type Params = Promise<{ slug: string }>;
-
-const selectClass = "h-9 rounded-lg border border-gray-300 bg-card px-2 text-sm font-normal dark:border-input";
 
 export default function BusinessPage({ params }: { params: Params }) {
   return (
@@ -162,9 +161,8 @@ async function BusinessContent({ params }: { params: Params }) {
                               >
                                 <label className="flex flex-col gap-1.5 font-medium">
                                   Business
-                                  <select name="businessSlug" defaultValue={a.businessSlug} className={selectClass}>
-                                    {targets.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}
-                                  </select>
+                                  <FormSelect name="businessSlug" aria-label="Business" defaultValue={a.businessSlug} className="font-normal"
+                                    options={targets.map((t) => ({ value: t.slug, label: t.name }))} />
                                 </label>
                                 <label className="flex flex-col gap-1.5 font-medium">
                                   Our brands

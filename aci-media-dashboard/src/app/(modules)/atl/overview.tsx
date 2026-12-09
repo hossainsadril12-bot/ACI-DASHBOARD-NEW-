@@ -3,7 +3,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { atlHref, grpText, mnNum, noDataText, pctText, wholePct, ZERO, type AtlView } from "@/lib/pages/atl";
 import { cn } from "@/lib/utils";
-import { FIELD, formKey, HiddenFields, SELECT, SHOW } from "./controls";
+import { FormSelect } from "@/components/ui/form-select";
+import { FIELD, formKey, HiddenFields, SELECT_W, SHOW } from "./controls";
 import { ClickableRow } from "./row-link";
 
 // 2.1 section A: every category for one month. Only maps atlView's overview to markup.
@@ -99,9 +100,8 @@ export function Overview({ view }: { view: AtlView }) {
           <form key={formKey(overview.month, detail?.slug ?? "", detail?.month ?? "", detail?.focus.key ?? "")} action="/atl" className="flex flex-wrap items-end gap-2">
             <label className={FIELD}>
               Month
-              <select name="month" aria-label="Overview month" defaultValue={overview.month} className={SELECT}>
-                {overview.months.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
-              </select>
+              <FormSelect name="month" aria-label="Overview month" defaultValue={overview.month} className={SELECT_W}
+                options={overview.months.map((m) => ({ value: m.key, label: m.label }))} />
             </label>
             {detail && <HiddenFields pairs={[["cat", detail.slug], ["cmonth", detail.month], ["focus", detail.focus.key]]} />}
             <button type="submit" aria-label="Show month" className={SHOW}>Show</button>

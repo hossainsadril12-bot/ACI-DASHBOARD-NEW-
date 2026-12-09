@@ -1,7 +1,8 @@
 "use client";
 
-import { CalendarDays, Tag } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FormSelect } from "@/components/ui/form-select";
 
 const field = "flex h-10 items-center gap-2 rounded-lg border border-border bg-card pr-1 pl-3 text-sm text-muted-foreground shadow-xs focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20";
 const control = "h-9 border-0 bg-transparent pr-2 text-sm text-foreground outline-none";
@@ -24,9 +25,9 @@ export function FilterBar({
   /** False when the page always needs one brand chosen. */
   allowAll?: boolean;
 }) {
-  const apply = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const apply = (e: React.ChangeEvent<HTMLInputElement>) => {
     // A half-typed month is empty until complete; only submit real values.
-    if (e.currentTarget.value || e.currentTarget.tagName === "SELECT") e.currentTarget.form?.requestSubmit();
+    if (e.currentTarget.value) e.currentTarget.form?.requestSubmit();
   };
   return (
     <form method="get" className="flex flex-wrap items-center gap-2" aria-label="Filters">
@@ -38,16 +39,14 @@ export function FilterBar({
         <span className="sr-only">Month</span>
         <input type="month" name="month" aria-label="Month" defaultValue={month} onChange={apply} className={control} required />
       </label>
-      <label className={field}>
-        <Tag className="size-4" aria-hidden />
-        <span className="sr-only">Brand</span>
-        <select name="brand" aria-label="Brand" defaultValue={brandId ? String(brandId) : ""} onChange={apply} className={control}>
-          {allowAll && <option value="">All brands</option>}
-          {brands.map((b) => (
-            <option key={b.id} value={b.id}>{b.name}</option>
-          ))}
-        </select>
-      </label>
+      <FormSelect
+        name="brand"
+        aria-label="Brand"
+        defaultValue={brandId ? String(brandId) : ""}
+        submitOnChange
+        className="min-w-40"
+        options={[...(allowAll ? [{ value: "", label: "All brands" }] : []), ...brands.map((b) => ({ value: String(b.id), label: b.name }))]}
+      />
       <Button type="submit" variant="outline" size="lg">Apply</Button>
     </form>
   );

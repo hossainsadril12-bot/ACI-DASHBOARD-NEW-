@@ -162,3 +162,19 @@ export const pickOption = async (page: Page, name: string | RegExp, option: stri
   await page.getByRole("option", { name: option }).click();
   await expect(page.getByRole("listbox")).toHaveCount(0);
 };
+
+/** Value and label of every option of the dropdown named `name` (opens its list, reads it, closes it). */
+export const listOptions = async (page: Page, name: string | RegExp) => {
+  await page.getByRole("combobox", { name }).click();
+  const opts = await page.getByRole("option").evaluateAll((os) => os.map((o) => [o.getAttribute("data-option-value") ?? "", o.textContent!.trim()]));
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  return opts as [string, string][];
+};
+
+/** Picks the option whose submitted value is `value` in the dropdown named `name` (when the label is not at hand). */
+export const pickValue = async (page: Page, name: string | RegExp, value: string) => {
+  await page.getByRole("combobox", { name }).click();
+  await page.locator(`[role="option"][data-option-value=${JSON.stringify(value)}]`).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+};

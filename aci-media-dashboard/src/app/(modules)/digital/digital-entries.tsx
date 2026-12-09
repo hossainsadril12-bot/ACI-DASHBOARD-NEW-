@@ -15,6 +15,7 @@ import { formatCount, formatRate, formatTaka, parseAmount } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import type { DigitalView } from "@/server/digital";
 import { deleteDigitalAction, saveDigitalAction } from "./actions";
+import { FormSelect } from "@/components/ui/form-select";
 
 type Option = { id: number; name: string };
 
@@ -29,7 +30,6 @@ const FIELDS = [
 ] as const;
 type FieldKey = (typeof FIELDS)[number]["key"];
 
-const selectClass = "h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-sm";
 const count = (v: number | null) => (v === null ? "–" : formatCount(v));
 const derived = (v: number | null, isDerived: boolean) =>
   v === null ? "–" : <span title={isDerived ? "Worked out from spend" : undefined}>{formatRate(v)}{isDerived && <span className="text-gray-400">*</span>}</span>;
@@ -136,6 +136,7 @@ function EntryForm({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const pick = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
 
   function save() {
     setError(null);
@@ -155,17 +156,15 @@ function EntryForm({
       <DialogHeader><DialogTitle>{entry ? "Edit digital results" : "Add digital results"}</DialogTitle></DialogHeader>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="flex flex-col gap-1">Brand
-          <select aria-label="Digital brand" className={selectClass} value={f.brandId} onChange={set("brandId")}>
-            {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>
+          <FormSelect aria-label="Digital brand" value={f.brandId} onValueChange={pick("brandId")}
+            options={brands.map((b) => ({ value: String(b.id), label: b.name }))} />
         </label>
         <label className="flex flex-col gap-1">Month
           <Input aria-label="Digital month" type="month" value={f.month} onChange={set("month")} />
         </label>
         <label className="flex flex-col gap-1">Platform
-          <select aria-label="Digital platform" className={selectClass} value={f.platformId} onChange={set("platformId")}>
-            {platforms.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+          <FormSelect aria-label="Digital platform" value={f.platformId} onValueChange={pick("platformId")}
+            options={platforms.map((p) => ({ value: String(p.id), label: p.name }))} />
         </label>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">

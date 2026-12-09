@@ -15,6 +15,7 @@ import { formatMonth } from "@/lib/month";
 import { formatTaka } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { deleteSpendAction, saveSpendAction } from "./actions";
+import { FormSelect } from "@/components/ui/form-select";
 
 type Option = { id: number; name: string };
 export type SpendRow = {
@@ -33,8 +34,6 @@ export type SpendRow = {
   note: string | null;
   source: "upload" | "manual";
 };
-
-const selectClass = "h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-sm";
 
 export function SpendEntries({
   month, rows, brands, channels, stations, vendors, brandId, autoOpen = false,
@@ -129,6 +128,7 @@ function EntryForm({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const pick = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
 
   function save() {
     setError(null);
@@ -149,32 +149,26 @@ function EntryForm({
       <DialogHeader><DialogTitle>{entry ? "Edit spend entry" : "Add spend entry"}</DialogTitle></DialogHeader>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1">Brand
-          <select aria-label="Spend brand" className={selectClass} value={f.brandId} onChange={set("brandId")}>
-            {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>
+          <FormSelect aria-label="Spend brand" value={f.brandId} onValueChange={pick("brandId")}
+            options={brands.map((b) => ({ value: String(b.id), label: b.name }))} />
         </label>
         <label className="flex flex-col gap-1">Month
           <Input aria-label="Spend month" type="month" value={f.month} onChange={set("month")} />
         </label>
         <label className="flex flex-col gap-1">Channel
-          <select aria-label="Spend channel" className={selectClass} value={f.channelId} onChange={set("channelId")}>
-            {channels.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          <FormSelect aria-label="Spend channel" value={f.channelId} onValueChange={pick("channelId")}
+            options={channels.map((c) => ({ value: String(c.id), label: c.name }))} />
         </label>
         <label className="flex flex-col gap-1">Date (optional)
           <Input aria-label="Spend date" type="date" value={f.entryDate} onChange={set("entryDate")} />
         </label>
         <label className="flex flex-col gap-1">TV station (optional)
-          <select aria-label="Spend TV station" className={selectClass} value={f.tvStationId} onChange={set("tvStationId")}>
-            <option value="">None</option>
-            {stations.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
+          <FormSelect aria-label="Spend TV station" value={f.tvStationId} onValueChange={pick("tvStationId")}
+            options={[{ value: "", label: "None" }, ...stations.map((s) => ({ value: String(s.id), label: s.name }))]} />
         </label>
         <label className="flex flex-col gap-1">Agency or vendor (optional)
-          <select aria-label="Spend vendor" className={selectClass} value={f.vendorId} onChange={set("vendorId")}>
-            <option value="">None</option>
-            {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-          </select>
+          <FormSelect aria-label="Spend vendor" value={f.vendorId} onValueChange={pick("vendorId")}
+            options={[{ value: "", label: "None" }, ...vendors.map((v) => ({ value: String(v.id), label: v.name }))]} />
         </label>
         <label className="flex flex-col gap-1">Amount (BDT, with VAT)
           <Input aria-label="Spend amount" inputMode="numeric" value={f.amount} onChange={set("amount")} placeholder="4,430,000" />
