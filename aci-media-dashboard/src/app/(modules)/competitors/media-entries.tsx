@@ -92,7 +92,7 @@ export function MediaEntries({ brandId, month, rows, subjects }: { brandId: numb
   );
 }
 
-function MediaForm({ entry, brandId, month, subjects, onDone }: { entry: CompetitorMediaView | null; brandId: number; month: string; subjects: Subject[]; onDone: () => void }) {
+export function MediaForm({ entry, brandId, month, subjects, onDone }: { entry: CompetitorMediaView | null; brandId: number; month: string; subjects: Subject[]; onDone: () => void }) {
   const [f, setF] = useState({
     subject: entry ? subjectValue(entry.rivalId) : subjectValue(subjects[1]?.rivalId ?? null),
     media: entry?.media ?? "TV",
@@ -123,11 +123,11 @@ function MediaForm({ entry, brandId, month, subjects, onDone }: { entry: Competi
       <DialogHeader><DialogTitle>{entry ? "Edit row" : "Add row"} · {formatMonth(entry?.month ?? month)}</DialogTitle></DialogHeader>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1">Brand or rival
-          <FormSelect aria-label="Media name" value={f.subject} onValueChange={pick("subject")}
+          <FormSelect aria-label="Media name" className="w-full" value={f.subject} onValueChange={pick("subject")}
             options={subjects.map((s) => ({ value: subjectValue(s.rivalId), label: s.name }))} />
         </label>
         <label className="flex flex-col gap-1">Media
-          <FormSelect aria-label="Media type" value={f.media} onValueChange={pick("media")}
+          <FormSelect aria-label="Media type" className="w-full" value={f.media} onValueChange={pick("media")}
             options={MEDIA.map((m) => ({ value: m, label: m }))} />
         </label>
         <label className="flex flex-col gap-1">Spend (BDT)

@@ -116,7 +116,7 @@ export function DigitalEntries({
   );
 }
 
-function EntryForm({
+export function EntryForm({
   entry, month, brands, platforms, brandId, onDone,
 }: { entry: DigitalView | null; month: string; brands: Option[]; platforms: Option[]; brandId?: number; onDone: () => void }) {
   // Derived CPM / cost per view are display-only, so the form starts from what was stored.
@@ -156,14 +156,14 @@ function EntryForm({
       <DialogHeader><DialogTitle>{entry ? "Edit digital results" : "Add digital results"}</DialogTitle></DialogHeader>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="flex flex-col gap-1">Brand
-          <FormSelect aria-label="Digital brand" value={f.brandId} onValueChange={pick("brandId")}
+          <FormSelect aria-label="Digital brand" className="w-full" value={f.brandId} onValueChange={pick("brandId")}
             options={brands.map((b) => ({ value: String(b.id), label: b.name }))} />
         </label>
         <label className="flex flex-col gap-1">Month
           <Input aria-label="Digital month" type="month" value={f.month} onChange={set("month")} />
         </label>
         <label className="flex flex-col gap-1">Platform
-          <FormSelect aria-label="Digital platform" value={f.platformId} onValueChange={pick("platformId")}
+          <FormSelect aria-label="Digital platform" className="w-full" value={f.platformId} onValueChange={pick("platformId")}
             options={platforms.map((p) => ({ value: String(p.id), label: p.name }))} />
         </label>
       </div>

@@ -102,7 +102,7 @@ export function AdLog({ brandId, rows, rivals }: { brandId: number; rows: Compet
   );
 }
 
-function AdForm({ entry, brandId, rivals, onDone }: { entry: CompetitorAdView | null; brandId: number; rivals: Rival[]; onDone: () => void }) {
+export function AdForm({ entry, brandId, rivals, onDone }: { entry: CompetitorAdView | null; brandId: number; rivals: Rival[]; onDone: () => void }) {
   const [f, setF] = useState({
     rivalId: String(entry?.rivalId ?? rivals[0]?.id ?? ""),
     platform: entry?.platform ?? "Meta",
@@ -134,11 +134,11 @@ function AdForm({ entry, brandId, rivals, onDone }: { entry: CompetitorAdView | 
       <DialogHeader><DialogTitle>{entry ? "Edit ad" : "Log a rival ad"}</DialogTitle></DialogHeader>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1">Rival
-          <FormSelect aria-label="Ad rival" value={f.rivalId} onValueChange={pick("rivalId")}
+          <FormSelect aria-label="Ad rival" className="w-full" value={f.rivalId} onValueChange={pick("rivalId")}
             options={rivals.map((r) => ({ value: String(r.id), label: r.name }))} />
         </label>
         <label className="flex flex-col gap-1">Platform
-          <FormSelect aria-label="Ad platform choice" value={f.platform} onValueChange={pick("platform")}
+          <FormSelect aria-label="Ad platform choice" className="w-full" value={f.platform} onValueChange={pick("platform")}
             options={PLATFORMS.map((p) => ({ value: p, label: p }))} />
         </label>
         <label className="flex flex-col gap-1 sm:col-span-2">Ad link

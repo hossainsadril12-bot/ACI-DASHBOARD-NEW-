@@ -161,7 +161,7 @@ async function BusinessContent({ params }: { params: Params }) {
                               >
                                 <label className="flex flex-col gap-1.5 font-medium">
                                   Business
-                                  <FormSelect name="businessSlug" aria-label="Business" defaultValue={a.businessSlug} className="font-normal"
+                                  <FormSelect name="businessSlug" aria-label="Business" defaultValue={a.businessSlug} className="w-full font-normal"
                                     options={targets.map((t) => ({ value: t.slug, label: t.name }))} />
                                 </label>
                                 <label className="flex flex-col gap-1.5 font-medium">
