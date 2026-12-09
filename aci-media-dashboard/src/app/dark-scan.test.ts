@@ -30,8 +30,8 @@ const ALLOW: { file: string; token: string; line: string; why: string }[] = [
   {
     file: "src/components/ui/animated-sidebar.tsx",
     token: "hover:bg-white/5",
-    line: "relative flex min-h-10",
-    why: "a white tint on the navy sidebar sub row; the sidebar is the same navy in both themes",
+    line: "const ROW_HOVER_BG =",
+    why: "a white tint on a navy sidebar row outside a menu list; the sidebar is the same navy in both themes",
   },
   {
     file: "src/components/ui/animated-sidebar.tsx",

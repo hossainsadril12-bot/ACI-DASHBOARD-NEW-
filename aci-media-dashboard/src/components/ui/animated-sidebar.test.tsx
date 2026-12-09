@@ -8,6 +8,9 @@ import {
   AnimatedSidebarMenu,
   AnimatedSidebarMenuButton,
   AnimatedSidebarMenuItem,
+  AnimatedSidebarMenuSub,
+  AnimatedSidebarMenuSubButton,
+  AnimatedSidebarMenuSubItem,
   AnimatedSidebarProvider,
   AnimatedSidebarTrigger,
   isSidebarShortcut,
@@ -66,6 +69,47 @@ describe("animated sidebar", () => {
     expect(html).toContain("min-h-10");
     expect(html).toContain("rounded-lg");
     expect(html).toContain('aria-expanded="false"');
+  });
+
+  it("inside a menu the rows paint no hover background of their own (the gliding highlight does); outside one they do", () => {
+    const sub = (
+      <AnimatedSidebarMenuSubItem>
+        <AnimatedSidebarMenuSubButton href="/x">Sub</AnimatedSidebarMenuSubButton>
+      </AnimatedSidebarMenuSubItem>
+    );
+    const row = (
+      <AnimatedSidebarMenuButton href="/y" icon={<svg />}>
+        Row
+      </AnimatedSidebarMenuButton>
+    );
+    const inMenu = renderToStaticMarkup(
+      <AnimatedSidebarProvider defaultOpen>
+        <AnimatedSidebar>
+          <AnimatedSidebarContent>
+            <AnimatedSidebarMenu>
+              <AnimatedSidebarMenuItem>
+                {row}
+                <AnimatedSidebarMenuSub open>{sub}</AnimatedSidebarMenuSub>
+              </AnimatedSidebarMenuItem>
+            </AnimatedSidebarMenu>
+          </AnimatedSidebarContent>
+        </AnimatedSidebar>
+      </AnimatedSidebarProvider>,
+    );
+    expect(inMenu).toContain('href="/x"');
+    expect(inMenu).not.toContain("hover:bg-white/5");
+    expect(inMenu).toContain("hover:text-white");
+    const outside = renderToStaticMarkup(
+      <AnimatedSidebarProvider defaultOpen>
+        <AnimatedSidebar>
+          <AnimatedSidebarContent>
+            <ul>{sub}</ul>
+            {row}
+          </AnimatedSidebarContent>
+        </AnimatedSidebar>
+      </AnimatedSidebarProvider>,
+    );
+    expect(outside.match(/hover:bg-white\/5/g)?.length, "both rows keep a hover background").toBe(2);
   });
 
   it("collapsed state labels the link", () => {

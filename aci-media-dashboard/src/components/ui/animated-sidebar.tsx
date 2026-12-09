@@ -26,7 +26,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
-import { SharedLayoutBg } from "@/components/ui/animated-sidebar-utils/shared-layout-bg";
+import { SharedLayoutBg, SharedLayoutBgContext } from "@/components/ui/animated-sidebar-utils/shared-layout-bg";
 import {
   EASE_DRAWER,
   EASE_OUT,
@@ -866,6 +866,12 @@ export const AnimatedSidebarGroupContent = forwardRef<
   );
 });
 
+/**
+ * A row's own hover background, used only outside a menu list: inside one, the list's gliding highlight is the single
+ * hover background (two would flicker out of step).
+ */
+const ROW_HOVER_BG = "hover:bg-white/5";
+
 export const AnimatedSidebarMenu = forwardRef<
   HTMLUListElement,
   HTMLAttributes<HTMLUListElement>
@@ -993,6 +999,7 @@ export function AnimatedSidebarMenuSubButton({
   label,
 }: AnimatedSidebarMenuSubButtonProps) {
   const context = useAnimatedSidebar();
+  const inHoverList = useContext(SharedLayoutBgContext);
 
   const select = (
     event: React.MouseEvent<HTMLAnchorElement | HTMLButtonElement>,
@@ -1020,7 +1027,8 @@ export function AnimatedSidebarMenuSubButton({
   );
 
   const interactiveClassName = cn(
-    "relative flex min-h-10 w-full min-w-0 items-center gap-2 rounded-lg px-2.5 text-left text-sm leading-5 outline-none text-sidebar-foreground transition-colors hover:bg-white/5 hover:text-white focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+    "relative flex min-h-10 w-full min-w-0 items-center gap-2 rounded-lg px-2.5 text-left text-sm leading-5 outline-none text-sidebar-foreground transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+    !inHoverList && ROW_HOVER_BG,
     isActive &&
       "bg-sidebar-accent hover:bg-sidebar-accent font-semibold text-white before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-sm before:bg-sidebar-primary",
     disabled && "cursor-not-allowed opacity-40",
@@ -1093,6 +1101,7 @@ export function AnimatedSidebarMenuButton({
   label,
 }: AnimatedSidebarMenuButtonProps) {
   const context = useAnimatedSidebar();
+  const inHoverList = useContext(SharedLayoutBgContext);
   const panel = useAnimatedSidebarPanel();
   const textLabel = label ?? (typeof children === "string" ? children : undefined);
 
@@ -1187,6 +1196,7 @@ export function AnimatedSidebarMenuButton({
 
   const interactiveClassName = cn(
     "relative flex min-h-10 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-lg px-3 text-left text-sm leading-5 outline-none text-sidebar-foreground transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+    !inHoverList && ROW_HOVER_BG,
     isActive && "font-semibold text-white",
     disabled && "cursor-not-allowed opacity-40",
     className,

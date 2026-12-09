@@ -232,6 +232,65 @@ test.describe("desktop", () => {
     });
   });
 
+  test("hover: one highlight glides down the whole list (open group included) without blinking, and fades out on leave", async ({ page }) => {
+    await page.goto("/");
+    await ready(page);
+    const menu = nav(page).locator('[data-slot="sidebar-menu"]').first();
+    const pill = menu.locator(':scope > [role="presentation"]');
+    const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
+    // An open group, so the sweep also crosses its sub-page rows.
+    await nav(page).getByRole("button", { name: /Media Spend$/ }).click();
+    await expect(nav(page).getByRole("link", { name: "Monthly Activity Calendar", exact: true })).toBeVisible();
+    await page.mouse.move(900, 450);
+    await page.waitForTimeout(600);
+
+    const rows = menu.locator(":is(a, button)");
+    const first = (await rows.first().boundingBox())!;
+    const last = (await rows.last().boundingBox())!;
+    const x = first.x + 120;
+    // Record the highlight's opacity on every frame, from before the pointer arrives.
+    await pill.evaluate((el) => {
+      const seen: number[] = [];
+      const w = window as unknown as { __op: number[]; __opStop: boolean };
+      w.__op = seen;
+      w.__opStop = false;
+      const tick = () => {
+        seen.push(parseFloat(getComputedStyle(el).opacity));
+        if (!w.__opStop) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    // A slow sweep, 2 px per frame, from the first row to the last: it crosses every 2 px gap between rows.
+    for (let y = first.y + 4; y <= last.y + last.height - 4; y += 2) {
+      await page.mouse.move(x, y);
+      await frame();
+    }
+    await frame();
+    const seen = await page.evaluate(() => (window as unknown as { __op: number[] }).__op.slice());
+    const shown = seen.findIndex((o) => o >= 0.95);
+    expect(shown, "the highlight appeared").toBeGreaterThanOrEqual(0);
+    const dips = seen.slice(shown).filter((o) => o < 0.95);
+    expect(dips, `no frame dims the highlight after it appears (${seen.length - shown} frames)`).toEqual([]);
+
+    await test.step("only the highlight paints: a hovered row (top row and sub-page row) has no background of its own", async () => {
+      const own = (name: string) =>
+        nav(page).getByRole("link", { name, exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor);
+      await rows.last().hover();
+      await page.waitForTimeout(300);
+      expect(await rows.last().evaluate((el) => getComputedStyle(el).backgroundColor), "last row").toBe("rgba(0, 0, 0, 0)");
+      await nav(page).getByRole("link", { name: "Monthly Activity Calendar", exact: true }).hover();
+      await page.waitForTimeout(300);
+      expect(await own("Monthly Activity Calendar"), "sub-page row").toBe("rgba(0, 0, 0, 0)");
+      expect(parseFloat(await pill.evaluate((el) => getComputedStyle(el).opacity)), "the highlight is on it").toBeGreaterThanOrEqual(0.95);
+    });
+
+    await test.step("leaving the list fades the highlight out", async () => {
+      await page.mouse.move(900, 450);
+      await expect.poll(() => pill.evaluate((el) => parseFloat(getComputedStyle(el).opacity))).toBe(0);
+      await page.evaluate(() => { (window as unknown as { __opStop: boolean }).__opStop = true; });
+    });
+  });
+
   test("7. with reduced motion the fold completes within one frame", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
