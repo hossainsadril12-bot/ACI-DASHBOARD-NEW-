@@ -8,7 +8,9 @@
 // - new blocks inside the page body (a part that streamed in later): fade in, opacity only, no delay.
 // A fade keeps the page ease: a CSS animation carries its easing on each keyframe, so the new first keyframe takes it.
 // Next keeps a few past pages hidden by their style and shows one again on Back; a shown page sets the address, so its
-// own fallback swap later is not taken for a new page. Reduced motion has no animations to adjust, and a hidden page
+// own fallback swap later is not taken for a new page. (Real flows in Next today also re-insert the hidden nodes of the
+// page being left, which resets the address too; the style branch is a defence for a Back with no insert, proven by the
+// unit test in page-enter-script.test.ts.) Reduced motion has no animations to adjust, and a hidden page
 // shown again gets new CSS animations, so both are left as they are. An inline script right after the container, so it
 // runs before content streamed in on the first load. Plain ES2017, self-contained, no interpolated values.
 // A future script-src CSP would need a hash or nonce for this inline script and the sidebar boot script.
@@ -34,9 +36,6 @@ export const PAGE_ENTER_SCRIPT = `(function () {
       try {
         var top = [], inner = [], headerGone = false;
         records.forEach(function (r) {
-          // In Next 16.4.6 real flows also re-insert the hidden nodes of the page being left at the new address, which
-          // already resets the address; this branch is a defence for a "Back to a kept page" with no insert. The proof is
-          // the unit test in page-enter-script.test.ts.
           if (r.type === "attributes") {
             if (r.target.parentNode === box && r.target.style.display !== "none") page = here();
             return;

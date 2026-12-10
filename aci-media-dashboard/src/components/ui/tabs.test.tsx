@@ -114,9 +114,13 @@ describe("tabs sliding marker", () => {
       }
       renderToStaticMarkup(<Trigger value="a" render={<Probe ref={own} />}>A</Trigger>);
       const node = {};
-      (seen[0] as (n: unknown) => void)(node);
+      const cleanup = (seen[0] as (n: unknown) => () => void)(node);
       expect(own).toHaveBeenCalledWith(node);
       expect(baseRef).toHaveBeenCalledWith(node);
+      // React 19 runs the returned cleanup on detach: both refs let go of the node.
+      cleanup();
+      expect(own).toHaveBeenLastCalledWith(null);
+      expect(baseRef).toHaveBeenLastCalledWith(null);
     });
   });
   it("sets an object ref the caller put on a render element", async () => {
@@ -129,9 +133,11 @@ describe("tabs sliding marker", () => {
       }
       renderToStaticMarkup(<Trigger value="a" render={<Probe ref={own as React.Ref<HTMLAnchorElement>} />}>A</Trigger>);
       const node = {};
-      (seen[0] as (n: unknown) => void)(node);
+      const cleanup = (seen[0] as (n: unknown) => () => void)(node);
       expect(own.current).toBe(node);
       expect(baseRef).toHaveBeenCalledWith(node);
+      cleanup();
+      expect(own.current).toBeNull();
     });
   });
   it("renders through a lazy-wrapped render element, as a Server Component caller's arrives, and keeps the marker", () => {
