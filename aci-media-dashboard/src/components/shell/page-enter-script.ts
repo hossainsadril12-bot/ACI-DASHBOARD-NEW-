@@ -6,9 +6,12 @@
 // - at the same address: content replacing its fallback. A header replacing a header shows at once (it was on screen);
 //   every other block fades in, opacity only, with no delay;
 // - new blocks inside the page body (a part that streamed in later): fade in, opacity only, no delay.
-// Reduced motion has no animations to adjust, and a hidden page shown again gets new CSS animations, so both are left
-// as they are. An inline script right after the container, so it runs before content streamed in on the first load.
-// Plain ES2017, self-contained, no interpolated values.
+// A fade keeps the page ease: a CSS animation carries its easing on each keyframe, so the new first keyframe takes it.
+// Next keeps a few past pages hidden by their style and shows one again on Back; a shown page sets the address, so its
+// own fallback swap later is not taken for a new page. Reduced motion has no animations to adjust, and a hidden page
+// shown again gets new CSS animations, so both are left as they are. An inline script right after the container, so it
+// runs before content streamed in on the first load. Plain ES2017, self-contained, no interpolated values.
+// A future script-src CSP would need a hash or nonce for this inline script and the sidebar boot script.
 export const PAGE_ENTER_SCRIPT = `(function () {
   try {
     var box = document.querySelector("[data-page-enter]");
@@ -20,13 +23,21 @@ export const PAGE_ENTER_SCRIPT = `(function () {
       el.getAnimations().forEach(function (a) { if (a.animationName === "page-enter") fn(a); });
     };
     var fade = function (el) {
-      each(el, function (a) { a.effect.setKeyframes([{ opacity: 0 }, { opacity: 1 }]); a.effect.updateTiming({ delay: 0 }); });
+      each(el, function (a) {
+        var k = a.effect.getKeyframes();
+        a.effect.setKeyframes([{ opacity: 0, easing: (k[0] && k[0].easing) || "linear" }, { opacity: 1 }]);
+        a.effect.updateTiming({ delay: 0 });
+      });
     };
     var show = function (el) { each(el, function (a) { a.finish(); }); };
     new MutationObserver(function (records) {
       try {
         var top = [], inner = [], headerGone = false;
         records.forEach(function (r) {
+          if (r.type === "attributes") {
+            if (r.target.parentNode === box && r.target.style.display !== "none") page = here();
+            return;
+          }
           if (r.type !== "childList") return;
           if (r.target === box) {
             r.addedNodes.forEach(function (n) { if (n.nodeType === 1) top.push(n); });
@@ -43,6 +54,6 @@ export const PAGE_ENTER_SCRIPT = `(function () {
         });
         inner.forEach(fade);
       } catch (e) {}
-    }).observe(box, { childList: true, subtree: true });
+    }).observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
   } catch (e) {}
 })();`;
