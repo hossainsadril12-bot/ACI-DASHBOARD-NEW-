@@ -4,9 +4,9 @@ import * as React from "react"
 import { SearchIcon, XIcon } from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
 import { cn } from "cn"
-import { HIDDEN, nextHover, pillTransition } from "./animated-sidebar-utils/hover-box"
+import { HIDDEN, nextHover } from "./animated-sidebar-utils/hover-box"
 import { Input } from "./input"
-import { glidesOnRow, ignoresPointer, rowBoxIn } from "./table-hover"
+import { glidesOnRow, ignoresPointer, rowBoxIn, rowGlideAnimate, rowGlideTransition } from "./table-hover"
 import {
   columnCount,
   liveMessage,
@@ -95,6 +95,7 @@ function Table({
   container,
   children,
   onPointerOver,
+  onPointerMove,
   onPointerLeave,
   ...props
 }: TableProps) {
@@ -106,6 +107,27 @@ function Table({
   const [hover, setHover] = React.useState(HIDDEN)
   const [width, setWidth] = React.useState(0)
   const hideHover = () => setHover((prev) => nextHover(prev, null))
+  // The box scrolled under a resting pointer: the highlight hid. The next pointer move over a row brings it back,
+  // without the pointer having to enter another element. Moves do no work otherwise.
+  const scrolled = React.useRef(false)
+
+  // The row under the pointer: highlight it, or hide the highlight (a row it never takes). A gap keeps it.
+  const follow = (event: React.PointerEvent<HTMLTableElement>) => {
+    const box = boxRef.current
+    if (!box || ignoresPointer(event.pointerType)) return
+    const row = hoverRow(event.currentTarget, event.target)
+    if (row === undefined) return
+    scrolled.current = false
+    if (row === null) return hideHover()
+    const next = rowBoxIn(
+      row.getBoundingClientRect(),
+      box.getBoundingClientRect(),
+      { top: box.scrollTop, left: box.scrollLeft },
+      { top: box.clientTop, left: box.clientLeft }
+    )
+    setWidth(next.width)
+    setHover((prev) => nextHover(prev, next))
+  }
   const [query, setQuery] = React.useState("")
   const [measured, setMeasured] = React.useState<number | null>(null)
   const [found, setFound] = React.useState({ shown: 0, total: 0, columns: 1 })
@@ -159,6 +181,7 @@ function Table({
           container?.onScroll?.(event)
           // A row scrolled under a sticky header must not carry the highlight over it; the next row entered brings it back.
           hideHover()
+          scrolled.current = true
         }}
         className={cn("relative w-full overflow-x-auto", container?.className)}
       >
@@ -170,19 +193,11 @@ function Table({
           ref={tableRef}
           onPointerOver={(event) => {
             onPointerOver?.(event)
-            const box = boxRef.current
-            if (!box || ignoresPointer(event.pointerType)) return
-            const row = hoverRow(event.currentTarget, event.target)
-            if (row === undefined) return
-            if (row === null) return hideHover()
-            const next = rowBoxIn(
-              row.getBoundingClientRect(),
-              box.getBoundingClientRect(),
-              { top: box.scrollTop, left: box.scrollLeft },
-              { top: box.clientTop, left: box.clientLeft }
-            )
-            setWidth(next.width)
-            setHover((prev) => nextHover(prev, next))
+            follow(event)
+          }}
+          onPointerMove={(event) => {
+            onPointerMove?.(event)
+            if (scrolled.current) follow(event)
           }}
           onPointerLeave={(event) => {
             onPointerLeave?.(event)
@@ -203,8 +218,8 @@ function Table({
           aria-hidden
           data-slot="table-row-hover"
           initial={false}
-          animate={hover.box ? { opacity: 1, top: hover.box.top, left: hover.box.left, height: hover.box.height } : { opacity: 0 }}
-          transition={pillTransition(reduce, hover.appear)}
+          animate={rowGlideAnimate(hover.box)}
+          transition={rowGlideTransition(reduce, hover.appear)}
           style={{ width }}
           className="pointer-events-none absolute top-0 left-0 z-15 bg-foreground/[0.04] dark:bg-foreground/[0.08]"
         />
