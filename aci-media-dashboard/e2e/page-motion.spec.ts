@@ -144,8 +144,12 @@ test("4. with reduced motion the page blocks are at opacity 1 on the first frame
 
 // --- Table: one gliding highlight over the rows -------------------------------------------------------------------
 
-/** Savlon Soap's row on the ATL overview (other ATL categories, such as phase2c's Lux Soap, may be there too). */
-const savlonRow = (page: Page) => page.getByTestId("atl-overview-row").filter({ hasText: /savlon/i });
+/**
+ * Savlon Soap's row on the ATL overview, by its category slug (`aci-savlon-soap`, from his Savlon Soap file). Other
+ * ATL categories may be listed too: phase2c's Lux Soap, and after atl.spec his other files, among them Savlon Hand
+ * Wash, Savlon Antiseptic, Savlon Baby Wipes and rows whose cells name Savlon Soap as the leading brand.
+ */
+const savlonRow = (page: Page) => page.locator('[data-testid="atl-overview-row"][data-slug$="savlon-soap"]');
 
 /** /atl with its body streamed in: the loading skeleton gone, so the overview's rows (if any) are rendered. */
 const gotoAtl = async (page: Page) => {
@@ -159,8 +163,9 @@ const gotoAtl = async (page: Page) => {
 const openSet = async (page: Page) => {
   await page.setViewportSize({ width: 1280, height: 1400 });
   await gotoAtl(page);
-  const row = savlonRow(page);
-  await expect(row, "Savlon Soap is on the ATL overview (the seed)").toHaveCount(1);
+  // The right table is guarded by check 2's "a long table" (more than 8 rows).
+  const row = savlonRow(page).first();
+  await expect(row, "Savlon Soap is on the ATL overview (the seed)").toBeVisible();
   const slug = (await row.getAttribute("data-slug"))!;
   await row.locator("td").nth(4).click();
   await expect.poll(() => new URL(page.url()).searchParams.get("cat"), { message: "Savlon Soap's detail opened" }).toBe(slug);
@@ -215,7 +220,7 @@ test.describe("the table glide, on Savlon Soap's seeded ATL file", () => {
     await publishBtn(page).click();
     await expect(page.getByText(/^Published 1 file/)).toBeVisible({ timeout: 60_000 });
     await gotoAtl(page);
-    await expect(savlonRow(page), "Savlon Soap is on the ATL overview").toHaveCount(1);
+    await expect(savlonRow(page).first(), "Savlon Soap is on the ATL overview").toBeVisible();
   });
 
   test("2. a sweep down a long table keeps the row highlight at opacity >= 0.95 on every frame; it ends on the last row", async ({ page }) => {
