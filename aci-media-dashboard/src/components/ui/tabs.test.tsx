@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Tabs, TabsList, TabsTrigger } from "./tabs";
 
 const list = (variant?: "default" | "line") =>
@@ -83,7 +83,33 @@ describe("tabs sliding marker", () => {
         </TabsList>
       </Tabs>,
     );
-    expect(html).toMatch(/<a[^>]*data-own=""[^>]*>A<span[^>]*data-slot="tabs-marker"|<a[^>]*href="#a"[^>]*data-own[^>]*>A<span[^>]*data-slot="tabs-marker"/);
+    expect(html).toMatch(/<a[^>]*href="#a"[^>]*data-own=""[^>]*>A<span[^>]*data-slot="tabs-marker"[^>]*><\/span><\/a>/);
+  });
+  it("keeps base-ui's ref on a caller's render element, so the tab stays registered with its list", async () => {
+    // base-ui composes its tab ref only on the client (not in server markup), so stand in for its Tab: it hands the render
+    // callback a ref of its own, as it does in the browser.
+    const baseRef = () => {};
+    const own = () => {};
+    vi.resetModules();
+    vi.doMock("@base-ui/react/tabs", async (importOriginal) => {
+      const actual = await importOriginal<typeof import("@base-ui/react/tabs")>();
+      const Tab = ({ render }: { render: (props: object, state: object) => React.ReactElement }) =>
+        render({ ref: baseRef, children: "A" }, { active: false });
+      return { ...actual, Tabs: { ...actual.Tabs, Tab } };
+    });
+    try {
+      const { TabsTrigger: Trigger } = await import("./tabs");
+      const seen: unknown[] = [];
+      function Probe({ ref, children }: React.ComponentProps<"a">) {
+        seen.push(ref);
+        return <a>{children}</a>;
+      }
+      renderToStaticMarkup(<Trigger value="a" render={<Probe ref={own} />}>A</Trigger>);
+      expect(seen).toEqual([baseRef]);
+    } finally {
+      vi.doUnmock("@base-ui/react/tabs");
+      vi.resetModules();
+    }
   });
   it("needs no shared fallback marker group: base-ui refuses a tab outside a tab list", () => {
     // So every trigger's marker group comes from its own TabsList (no constant id two groups could share).

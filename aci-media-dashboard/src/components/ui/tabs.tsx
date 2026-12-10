@@ -94,7 +94,11 @@ function TabsTrigger({ className, render, ...props }: TabsPrimitive.Tab.Props) {
         const marker = state.active && list ? <SlidingMarker layoutId={list.layoutId} slot="tabs-marker" className={MARKER[list.variant]} /> : null
         const children = <>{tabProps.children}{marker}</>
         if (typeof render === "function") return render({ ...tabProps, children }, state)
-        if (isValidElement(render)) return cloneElement(render, mergeProps(tabProps, render.props as object), children)
+        if (isValidElement<Record<string, unknown>>(render)) {
+          // Like base-ui's own render-prop handling: the caller's ref must not replace base-ui's composed tab ref.
+          const merged = mergeProps(tabProps, render.props)
+          return cloneElement(render, { ...merged, ref: tabProps.ref }, children)
+        }
         return <button {...tabProps}>{children}</button>
       }}
     />
