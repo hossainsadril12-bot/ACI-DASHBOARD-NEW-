@@ -3,7 +3,8 @@
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
-import { createContext, useContext, useId } from "react"
+import { mergeProps } from "@base-ui/react/merge-props"
+import { cloneElement, createContext, isValidElement, useContext, useId } from "react"
 import { SlidingMarker } from "./sliding-marker"
 
 function Tabs({
@@ -72,17 +73,11 @@ function TabsList({
   )
 }
 
-function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
+function TabsTrigger({ className, render, ...props }: TabsPrimitive.Tab.Props) {
   const list = useContext(TabsListContext)
   return (
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
-      render={(tabProps, state) => (
-        <button {...tabProps}>
-          {tabProps.children}
-          {state.active && list ? <SlidingMarker layoutId={list.layoutId} slot="tabs-marker" className={MARKER[list.variant]} /> : null}
-        </button>
-      )}
       className={cn(
         "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-all group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-active:bg-transparent dark:group-data-[variant=line]/tabs-list:data-active:border-transparent dark:group-data-[variant=line]/tabs-list:data-active:bg-transparent",
@@ -93,6 +88,15 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
         className
       )}
       {...props}
+      // Ours wraps the caller's and comes last so nothing in props replaces it: the caller's element or function still
+      // renders the tab, and the active tab gets the sliding marker after its children either way.
+      render={(tabProps, state) => {
+        const marker = state.active && list ? <SlidingMarker layoutId={list.layoutId} slot="tabs-marker" className={MARKER[list.variant]} /> : null
+        const children = <>{tabProps.children}{marker}</>
+        if (typeof render === "function") return render({ ...tabProps, children }, state)
+        if (isValidElement(render)) return cloneElement(render, mergeProps(tabProps, render.props as object), children)
+        return <button {...tabProps}>{children}</button>
+      }}
     />
   )
 }

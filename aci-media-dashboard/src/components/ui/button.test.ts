@@ -51,6 +51,12 @@ describe("buttonVariants press", () => {
       expect(cls.filter((c) => /(^|:)(scale|translate)-/.test(c) && !c.startsWith("motion-safe:")), variant).toEqual([]);
     }
   });
+  it("with reduced motion has no transitions: colours change at once, like every other motion in the app", () => {
+    const cls = buttonVariants().split(/\s+/);
+    expect(cls).toContain("motion-reduce:transition-none");
+    // The press scale stays motion-safe only.
+    expect(cls.some((c) => c.startsWith("motion-safe:active:") && c.includes("scale-[0.97]"))).toBe(true);
+  });
   it("presses in 120ms ease-out while hover tints keep 150ms ease, and nothing else animates", () => {
     const cls = buttonVariants().split(/\s+/);
     expect(cls).not.toContain("transition-all");

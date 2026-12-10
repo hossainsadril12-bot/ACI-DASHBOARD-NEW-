@@ -61,6 +61,30 @@ describe("tabs sliding marker", () => {
     expect(markerClasses(html)).toEqual(expect.arrayContaining(["absolute", "inset-x-0", "bottom-0", "h-0.5", "-z-10", "bg-primary"]));
     expect(markerClasses(html)).not.toContain("bg-card");
   });
+  it("keeps the sliding marker when a caller renders the tab as its own element", () => {
+    const html = renderToStaticMarkup(
+      <Tabs defaultValue="a">
+        <TabsList>
+          <TabsTrigger value="a" render={<a href="#a" />}>A</TabsTrigger>
+          <TabsTrigger value="b" render={<a href="#b" />}>B</TabsTrigger>
+        </TabsList>
+      </Tabs>,
+    );
+    // The caller's element renders the tab, and the active one still holds the marker.
+    expect(html).toMatch(/<a[^>]*href="#a"[^>]*>A<span[^>]*data-slot="tabs-marker"/);
+    expect(html).not.toMatch(/<a[^>]*href="#b"[^>]*>B<span/);
+    expect(html.match(/data-slot="tabs-marker"/g)).toHaveLength(1);
+  });
+  it("keeps the sliding marker when a caller renders the tab with a function", () => {
+    const html = renderToStaticMarkup(
+      <Tabs defaultValue="a">
+        <TabsList>
+          <TabsTrigger value="a" render={(props) => <a {...props} href="#a" data-own="" />}>A</TabsTrigger>
+        </TabsList>
+      </Tabs>,
+    );
+    expect(html).toMatch(/<a[^>]*data-own=""[^>]*>A<span[^>]*data-slot="tabs-marker"|<a[^>]*href="#a"[^>]*data-own[^>]*>A<span[^>]*data-slot="tabs-marker"/);
+  });
   it("needs no shared fallback marker group: base-ui refuses a tab outside a tab list", () => {
     // So every trigger's marker group comes from its own TabsList (no constant id two groups could share).
     expect(() => renderToStaticMarkup(<Tabs defaultValue="a"><TabsTrigger value="a">A</TabsTrigger></Tabs>)).toThrow(/Tabs\.List/);
