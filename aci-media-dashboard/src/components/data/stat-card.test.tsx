@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CARD_GRID, FigureValue, StatCard, StatGrid, UnitValue } from "./stat-card";
+import { CARD_LIFT } from "./card-link";
 
 const text = (html: string) => html.replace(/<[^>]+>/g, "");
 
@@ -62,8 +63,14 @@ describe("StatCard", () => {
 
 describe("StatCard edge", () => {
   it("has a green top edge only for the accent tone", () => {
-    expect(renderToStaticMarkup(<StatCard label="A" value="1" tone="accent" />)).toContain("shadow-[inset_0_3px_0_#00A55D]");
-    expect(renderToStaticMarkup(<StatCard label="A" value="1" />)).not.toContain("inset_0_3px_0");
+    expect(renderToStaticMarkup(<StatCard label="A" value="1" tone="accent" />)).toContain("inset-shadow-[0_3px_0_#00A55D]");
+    expect(renderToStaticMarkup(<StatCard label="A" value="1" />)).not.toContain("0_3px_0_#00A55D");
+  });
+
+  it("keeps the green edge under the hover shadow: an inset shadow, not the shadow the hover replaces", () => {
+    const html = renderToStaticMarkup(<StatCard label="A" value="1" tone="accent" href="/a" />);
+    expect(html).toContain("inset-shadow-[0_3px_0_#00A55D]");
+    expect(html).not.toMatch(/(^|[\s"])shadow-\[inset/);
   });
 });
 
@@ -78,5 +85,16 @@ describe("card grid", () => {
     const html = renderToStaticMarkup(<StatCard label="A very long label that wraps onto two lines" value="1" />);
     const dot = html.match(/<span class="([^"]*)" aria-hidden="true"><\/span>/)![1].split(" ");
     expect(dot).toEqual(expect.arrayContaining(["size-2", "shrink-0"]));
+  });
+});
+
+describe("StatCard lift", () => {
+  it("lifts only when the whole card is a link", () => {
+    const linked = renderToStaticMarkup(<StatCard label="A" value="1" href="/a" />);
+    for (const c of CARD_LIFT.split(/\s+/)) expect(linked).toContain(c);
+    const still = renderToStaticMarkup(<StatCard label="A" value="1" />);
+    expect(still).not.toContain("translate");
+    expect(still).not.toContain("hover:");
+    expect(still).not.toContain("transition");
   });
 });

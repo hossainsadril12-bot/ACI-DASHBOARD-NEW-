@@ -40,3 +40,22 @@ describe("buttonVariants", () => {
     }
   });
 });
+
+describe("buttonVariants press", () => {
+  const variants = ["default", "outline", "secondary", "ghost", "destructive", "link"] as const;
+  it("scales to 0.97 while pressed, not a 1px drop, and only when motion is allowed", () => {
+    for (const variant of variants) {
+      const cls = buttonVariants({ variant }).split(/\s+/);
+      expect(cls, variant).toContain("motion-safe:active:not-aria-[haspopup]:scale-[0.97]");
+      // A bare active scale would beat motion-reduce:active:scale-100 on specificity, so none may exist.
+      expect(cls.filter((c) => /(^|:)(scale|translate)-/.test(c) && !c.startsWith("motion-safe:")), variant).toEqual([]);
+    }
+  });
+  it("presses in 120ms ease-out while hover tints keep 150ms ease, and nothing else animates", () => {
+    const cls = buttonVariants().split(/\s+/);
+    expect(cls).not.toContain("transition-all");
+    expect(cls).toContain(
+      "[transition:color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease,box-shadow_150ms_ease,opacity_150ms_ease,scale_120ms_ease-out]",
+    );
+  });
+});
