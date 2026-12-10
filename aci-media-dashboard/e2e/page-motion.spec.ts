@@ -1,0 +1,434 @@
+import { test, expect, type Locator, type Page } from "@playwright/test";
+import { hasClientFiles } from "../src/lib/ingest/test-workbooks";
+import { addAtlCategory, fileOf, publishBtn, uploadToCard } from "./helpers";
+
+// Page motion and premium hover (spec docs/spine/specs/2026-12-09-page-motion-design.md, Proof), sampled on every
+// animation frame as in animated-sidebar.spec.ts: pages appear (and replay), the table row highlight glides without
+// blinking and skips rows it never takes, menu highlights glide from the keyboard, segmented markers slide one group at
+// a time, and a linked card lifts only without reduced motion. Seeds Savlon Soap's ATL file for a long table with a
+// total row, as table-search.spec.ts does.
+test.describe.configure({ mode: "serial" });
+test.use({ viewport: { width: 1440, height: 900 }, actionTimeout: 20_000, navigationTimeout: 60_000 });
+
+const SAVLON = "atl/1._2026_Dash_Board_-_Savlon_Soap_-_Oct26.xlsx";
+type Box = { x: number; y: number; width: number; height: number };
+type Win = Window & Record<string, unknown>;
+
+const nav = (page: Page) => page.getByRole("navigation", { name: "Main" });
+/** The page's streamed content is revealed and hydrated (the app marks it on <html>), so a click reaches the app. */
+const ready = (page: Page) => expect(page.locator("html")).toHaveAttribute("data-sidebar-ready", "", { timeout: 30_000 });
+const frame = (page: Page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
+const rect = (l: Locator): Promise<Box> =>
+  l.evaluate((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+const opacity = (l: Locator) => l.evaluate((el) => parseFloat(getComputedStyle(el).opacity));
+const near = (a: number, b: number, tol = 1) => Math.abs(a - b) <= tol;
+
+// --- Page blocks: the page-enter motion on `[data-page-enter]`'s blocks, recorded on every frame -------------------
+
+/**
+ * Starts a frame sampler over the page blocks (`[data-page-enter] > :not(div)` and `[data-page-enter] > div > *`) that
+ * are on screen. Per block it keeps the time it was first seen and the time its computed opacity first reached 1; per
+ * frame the lowest block opacity and the page heading. A loading skeleton's block runs its own pulse, not page-enter,
+ * and is left out.
+ */
+const startBlocks = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as Win;
+    const first = new Map<Element, number>();
+    const done = new Map<Element, number>();
+    const frames: { min: number; head: string }[] = [];
+    w.__blocks = { first, done, frames };
+    w.__blocksStop = false;
+    const tick = (t: number) => {
+      let min = 1;
+      for (const el of document.querySelectorAll("[data-page-enter] > :not(div), [data-page-enter] > div > *")) {
+        if (!el.checkVisibility()) continue;
+        const cs = getComputedStyle(el);
+        if (cs.animationName !== "none" && cs.animationName !== "page-enter") continue;
+        const o = parseFloat(cs.opacity);
+        if (!first.has(el)) first.set(el, t);
+        if (o >= 1 && !done.has(el)) done.set(el, t);
+        min = Math.min(min, o);
+      }
+      const h1 = [...document.querySelectorAll("[data-page-enter] h1")].find((h) => h.checkVisibility());
+      frames.push({ min, head: h1?.textContent?.trim() ?? "" });
+      if (!w.__blocksStop) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+
+/** Stops the sampler. `slow`: blocks still on screen that took over 600 ms (or never) to reach opacity 1. */
+const readBlocks = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as Win;
+    w.__blocksStop = true;
+    const { first, done, frames } = w.__blocks as { first: Map<Element, number>; done: Map<Element, number>; frames: { min: number; head: string }[] };
+    const slow: string[] = [];
+    let worst = 0;
+    for (const [el, seen] of first) {
+      const at = done.get(el);
+      if (at === undefined) {
+        // A block that left (a fallback replaced by the content) need not finish; one still on screen must.
+        if (el.isConnected && el.checkVisibility()) slow.push(`${el.tagName.toLowerCase()} never reached 1 (opacity ${getComputedStyle(el).opacity})`);
+        continue;
+      }
+      worst = Math.max(worst, at - seen);
+      if (at - seen > 600) slow.push(`${el.tagName.toLowerCase()} took ${Math.round(at - seen)} ms`);
+    }
+    return { frames, slow, worst: Math.round(worst), blocks: first.size };
+  });
+
+/** The lowest computed opacity of the page blocks on screen now. */
+const blocksNow = (page: Page) =>
+  page.evaluate(() => Math.min(1, ...[...document.querySelectorAll("[data-page-enter] > :not(div), [data-page-enter] > div > *")]
+    .filter((el) => el.checkVisibility() && ["none", "page-enter"].includes(getComputedStyle(el).animationName))
+    .map((el) => parseFloat(getComputedStyle(el).opacity))));
+
+/** Page blocks kept in the DOM but hidden (Next's Activity keeps a visited page hidden for Back). */
+const hiddenBlocks = (page: Page) =>
+  page.evaluate(() => [...document.querySelectorAll("[data-page-enter] > *")].filter((el) => !el.checkVisibility()).length);
+
+/** From Home, a sidebar link to the calendar: a client-side navigation. */
+const sidebarToCalendar = async (page: Page) => {
+  await nav(page).getByRole("button", { name: /Media Spend$/ }).click();
+  const link = nav(page).getByRole("link", { name: "Monthly Activity Calendar", exact: true });
+  await expect(link).toBeVisible();
+  await page.evaluate(() => { (window as unknown as Win).__marker = 42; });
+  await link.click();
+  await expect(page).toHaveURL(/\/calendar$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/calendar/i);
+  expect(await page.evaluate(() => (window as unknown as Win).__marker), "no full reload").toBe(42);
+};
+
+test("1. after a sidebar navigation every page block reaches opacity 1 within 600 ms; Back to a kept page ends at 1", async ({ page }) => {
+  await page.goto("/");
+  await ready(page);
+  await startBlocks(page);
+  await sidebarToCalendar(page);
+  await expect.poll(() => blocksNow(page), { message: "the calendar's blocks end at opacity 1" }).toBe(1);
+  await page.waitForTimeout(700);
+  const forward = await readBlocks(page);
+  // Positive control: the motion is really there (a frame with a block below opacity 1).
+  expect(forward.frames.some((f) => f.min < 1), "the blocks animated in").toBe(true);
+  expect(forward.slow, `every block reached opacity 1 within 600 ms (slowest ${forward.worst} ms of ${forward.blocks})`).toEqual([]);
+
+  const kept = await hiddenBlocks(page);
+  test.info().annotations.push({ type: "home kept hidden", description: `${kept} hidden page blocks while on /calendar` });
+  await startBlocks(page);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+  await expect.poll(() => blocksNow(page), { message: "Home's blocks end at opacity 1" }).toBe(1);
+  await page.waitForTimeout(700);
+  const back = await readBlocks(page);
+  expect(back.slow, `after Back every block reaches opacity 1 (slowest ${back.worst} ms)`).toEqual([]);
+  const replayed = back.frames.some((f) => f.head === "Home" && f.min < 1);
+  test.info().annotations.push({ type: "back replay", description: replayed ? "the appear motion replayed on Back" : "no replay on Back (blocks shown at opacity 1)" });
+  console.log(`[page-motion] home kept hidden: ${kept} blocks; Back replayed: ${replayed}; forward slowest ${forward.worst} ms, back slowest ${back.worst} ms`);
+});
+
+test("4. with reduced motion the page blocks are at opacity 1 on the first frame after navigation", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await ready(page);
+  await startBlocks(page);
+  await sidebarToCalendar(page);
+  await page.waitForTimeout(700);
+  const { frames } = await readBlocks(page);
+  const shown = frames.filter((f) => /calendar/i.test(f.head));
+  expect(shown.length, "frames with the calendar on screen").toBeGreaterThan(5);
+  expect(shown[0].min, "the first frame of the new page").toBe(1);
+  expect(frames.filter((f) => f.min < 1), "no frame shows a block below opacity 1").toEqual([]);
+});
+
+// --- Table: one gliding highlight over the rows -------------------------------------------------------------------
+
+test("seed: Savlon Soap's ATL file (a long table with a total row)", async ({ page }) => {
+  test.skip(!hasClientFiles, "client files not present");
+  test.setTimeout(120_000);
+  await page.goto("/atl");
+  // Already in the store (table-search.spec.ts seeds the same file): nothing to do.
+  if (await page.getByTestId("atl-overview-row").count()) return;
+  const dialog = await uploadToCard(page, "atl", [fileOf(SAVLON)]);
+  await addAtlCategory(page, dialog.getByTestId("preview-row").first(), "Others");
+  await expect(publishBtn(page)).toBeEnabled();
+  await publishBtn(page).click();
+  await expect(page.getByText(/^Published 1 file/)).toBeVisible({ timeout: 60_000 });
+});
+
+/** The ATL detail for the first overview row, its competitive set table and that table's gliding highlight. */
+const openSet = async (page: Page) => {
+  await page.setViewportSize({ width: 1280, height: 1400 });
+  await page.goto("/atl");
+  const row = page.getByTestId("atl-overview-row").first();
+  await expect(row).toBeVisible();
+  await row.locator("td").nth(4).click();
+  await expect(page).toHaveURL(/[?&]cat=/);
+  await ready(page);
+  const detail = page.getByTestId("atl-detail").filter({ visible: true });
+  const table = detail.getByTestId("atl-set");
+  await expect(table).toBeVisible();
+  // Hydrated (React's props are on the visible table), so the table's pointer handlers are attached.
+  await page.waitForFunction(() => {
+    const el = [...document.querySelectorAll('[data-testid="atl-set"]')].find((t) => t.checkVisibility());
+    return !!el && Object.keys(el).some((k) => k.startsWith("__reactProps"));
+  });
+  const highlight = page.locator('[data-slot="table-container"]:has([data-testid="atl-set"]) > [data-slot="table-row-hover"]');
+  await expect(highlight).toHaveCount(1);
+  // The table near the top of the viewport, so every row can be swept.
+  await table.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 120));
+  await page.waitForTimeout(300);
+  return { detail, table, rows: detail.getByTestId("atl-set-row"), total: detail.getByTestId("atl-set-total"), highlight };
+};
+
+/**
+ * Moves the pointer to the middle of an on-screen row. Not `hover()`: its scrollIntoView fires a scroll event on the
+ * table's scroll box even when nothing moves, and a scroll of the box rightly drops the highlight.
+ */
+const pointAt = async (page: Page, row: Locator) => {
+  const r = await rect(row);
+  await page.mouse.move(r.x + Math.min(60, r.width / 2), r.y + r.height / 2);
+};
+
+/** The highlight's box sits on the row's box (within 1 px). */
+const onRow = async (highlight: Locator, row: Locator) => {
+  const [h, r, o] = [await rect(highlight), await rect(row), await opacity(highlight)];
+  return near(h.y, r.y) && near(h.height, r.height) && near(h.x, r.x) && o >= 0.95 ? true : `highlight ${JSON.stringify(h)} o=${o}, row ${JSON.stringify(r)}`;
+};
+
+test("2. a sweep down a long table keeps the row highlight at opacity >= 0.95 on every frame; it ends on the last row", async ({ page }) => {
+  test.skip(!hasClientFiles, "client files not present");
+  const { rows, highlight } = await openSet(page);
+  const n = await rows.count();
+  expect(n, "a long table").toBeGreaterThan(8);
+  await page.mouse.move(1200, 60);
+  await page.waitForTimeout(300);
+  const firstRow = await rect(rows.first());
+  const lastRow = await rect(rows.nth(n - 1));
+  expect(lastRow.y + lastRow.height, "every row is on screen").toBeLessThan(1400);
+
+  await highlight.evaluate((el) => {
+    const w = window as unknown as Win;
+    const seen: number[] = [];
+    w.__hl = seen;
+    w.__hlStop = false;
+    const tick = () => {
+      seen.push(parseFloat(getComputedStyle(el).opacity));
+      if (!w.__hlStop) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  // About one row per frame, from the first row's middle to the last row's middle.
+  const x = firstRow.x + 60;
+  const step = Math.max(8, Math.round(firstRow.height * 0.9));
+  let y = firstRow.y + firstRow.height / 2;
+  const end = lastRow.y + lastRow.height / 2;
+  for (; y < end; y += step) {
+    await page.mouse.move(x, y);
+    await frame(page);
+  }
+  await page.mouse.move(x, end);
+  await frame(page);
+  await frame(page);
+  const seen = await page.evaluate(() => { (window as unknown as Win).__hlStop = true; return ((window as unknown as Win).__hl as number[]).slice(); });
+  const shown = seen.findIndex((o) => o >= 0.95);
+  expect(shown, "the highlight appeared").toBeGreaterThanOrEqual(0);
+  expect(seen.slice(shown).filter((o) => o < 0.95), `no frame dims the highlight (${seen.length - shown} frames)`).toEqual([]);
+  await expect.poll(() => onRow(highlight, rows.nth(n - 1)), { message: "the highlight ends on the last hovered row" }).toBe(true);
+});
+
+test("5. the highlight never takes a total row, a row hidden by search, or the No rows match row", async ({ page }) => {
+  test.skip(!hasClientFiles, "client files not present");
+  const { detail, rows, total, highlight } = await openSet(page);
+  const n = await rows.count();
+
+  await test.step("the total row", async () => {
+    await pointAt(page, rows.nth(n - 1));
+    await expect.poll(() => onRow(highlight, rows.nth(n - 1)), { message: "positive control: on the last row" }).toBe(true);
+    await pointAt(page, total);
+    await expect.poll(() => opacity(highlight), { message: "faded out over the total row" }).toBe(0);
+  });
+
+  await test.step("a row hidden by search", async () => {
+    const search = detail.getByRole("searchbox", { name: "Search competitive set" });
+    // A piece of a brand name that two or more rows, but not all, contain.
+    const texts = (await rows.allTextContents()).map((t) => t.toLowerCase());
+    const names = await rows.evaluateAll((rs) => rs.map((r) => (r.querySelector("td")?.textContent ?? "").trim().toLowerCase()));
+    const pieces = names.flatMap((name) => [...name.matchAll(/[a-z]{3,}/g)].flatMap(([w]) => [w, w.slice(0, 3)]));
+    const word = pieces.find((p) => { const hits = texts.filter((t) => t.includes(p)).length; return hits >= 2 && hits < texts.length; });
+    expect(word, "a query that keeps some rows").toBeTruthy();
+    await search.fill(word!);
+    const hidden = rows.and(page.locator("tr[hidden]"));
+    const visible = rows.and(page.locator("tr:not([hidden])"));
+    expect(await hidden.count(), "some rows hidden").toBeGreaterThan(0);
+    expect(await visible.count(), "some rows stay").toBeGreaterThan(1);
+    await pointAt(page, visible.first());
+    await expect.poll(() => onRow(highlight, visible.first()), { message: "positive control: on a visible row" }).toBe(true);
+    // A hidden row has no box to put a pointer on: send it the pointerover the table listens to, as a pointer would.
+    const over = (row: Locator) => row.evaluate((el) => el.querySelector("td")!.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" })));
+    await over(visible.nth(1));
+    await expect.poll(() => onRow(highlight, visible.nth(1)), { message: "positive control: a sent pointerover moves it" }).toBe(true);
+    await over(hidden.first());
+    await expect.poll(() => opacity(highlight), { message: "faded out on a hidden row" }).toBe(0);
+    await page.mouse.move(1200, 60);
+  });
+
+  await test.step("the No rows match row", async () => {
+    const search = detail.getByRole("searchbox", { name: "Search competitive set" });
+    await detail.getByRole("button", { name: "Clear search" }).click();
+    await pointAt(page, rows.first());
+    await expect.poll(() => onRow(highlight, rows.first()), { message: "positive control: on the first row" }).toBe(true);
+    await search.fill("zzqxj-no-such-text");
+    const none = detail.getByText("No rows match", { exact: false });
+    await expect(none).toBeVisible();
+    await expect.poll(() => opacity(highlight)).toBe(0);
+    const box = await rect(none);
+    const seen: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      await page.mouse.move(box.x + 10 + i * 20, box.y + box.height / 2);
+      await frame(page);
+      seen.push(await opacity(highlight));
+    }
+    await page.waitForTimeout(300);
+    seen.push(await opacity(highlight));
+    expect(seen.filter((o) => o > 0), "no highlight over the No rows match row").toEqual([]);
+  });
+});
+
+// --- Menus: one gliding highlight, from the keyboard ---------------------------------------------------------------
+
+/** The popup's glider sits on its highlighted item: left and top within 1 px, width within 2 px. */
+const gliderOnItem = async (popup: Locator) => {
+  const item = popup.locator("[data-highlighted]");
+  if ((await item.count()) !== 1) return "no single highlighted item";
+  const [g, i] = [await rect(popup.locator('[data-slot="list-glider"]')), await rect(item)];
+  const o = await opacity(popup.locator('[data-slot="list-glider"]'));
+  return near(g.x, i.x) && near(g.y, i.y) && near(g.width, i.width, 2) && o > 0.9 ? "on the item" : `glider ${JSON.stringify(g)} o=${o}, item ${JSON.stringify(i)}`;
+};
+
+/** Opens a popup from its focused trigger with `key`, retrying until hydrated, and checks the glider follows ArrowDown. */
+const keyboardGlide = async (page: Page, trigger: Locator, key: string, popup: Locator) => {
+  await expect(async () => {
+    await trigger.focus();
+    await page.keyboard.press(key);
+    await expect(popup).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await expect.poll(() => gliderOnItem(popup), { message: "opened from the keyboard: the glider is on the highlighted item" }).toBe("on the item");
+  const before = await rect(popup.locator("[data-highlighted]"));
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(async () => (await rect(popup.locator("[data-highlighted]"))).y, { message: "ArrowDown moves the highlight" }).not.toBe(before.y);
+  await expect.poll(() => gliderOnItem(popup), { message: "the glider follows to the next item" }).toBe("on the item");
+  await page.keyboard.press("Escape");
+  await expect(popup).toBeHidden();
+};
+
+test("6. a FormSelect and a DropdownMenu opened from the keyboard: the glider sits on the item and follows ArrowDown", async ({ page }) => {
+  await page.goto("/billing");
+  await ready(page);
+  await test.step("FormSelect (Status)", async () => {
+    await keyboardGlide(page, page.getByRole("combobox", { name: "Status" }), "ArrowDown", page.locator('[data-slot="select-content"]'));
+  });
+  await test.step("DropdownMenu (Quick actions)", async () => {
+    await keyboardGlide(page, page.locator('[data-slot="sidebar"]').getByRole("button", { name: "Quick actions" }), "Enter", page.locator('[data-slot="dropdown-menu-content"]'));
+  });
+});
+
+// --- Segmented controls: one sliding marker per group --------------------------------------------------------------
+
+/** Records, on every frame, each named group's marker box (null when the group has none on screen). */
+const startMarkers = (page: Page, groups: string[]) =>
+  page.evaluate((names) => {
+    const w = window as unknown as Win;
+    const seen: Record<string, ({ x: number; y: number; width: number } | null)[]> = Object.fromEntries(names.map((n) => [n, []]));
+    w.__mk = seen;
+    w.__mkStop = false;
+    const groupOf = (name: string) => [...document.querySelectorAll(`[aria-label="${name}"]`)].find((g) => g.checkVisibility());
+    const tick = () => {
+      for (const name of names) {
+        const m = groupOf(name)?.querySelector('[data-slot="segment-marker"]');
+        const r = m?.getBoundingClientRect();
+        seen[name].push(r ? { x: Math.round(r.x * 10) / 10, y: Math.round(r.y * 10) / 10, width: Math.round(r.width * 10) / 10 } : null);
+      }
+      if (!w.__mkStop) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, groups);
+const readMarkers = (page: Page) =>
+  page.evaluate(() => { const w = window as unknown as Win; w.__mkStop = true; return w.__mk as Record<string, ({ x: number; y: number; width: number } | null)[]>; });
+
+/** Clicks `option` in `group`: its marker slides (frames in between) onto the option; the `still` groups' markers never move. */
+const slideOne = async (page: Page, group: string, option: string, still: string[]) => {
+  const target = page.getByRole("group", { name: group, exact: true }).getByRole("button", { name: option, exact: true });
+  const marker = () => page.getByRole("group", { name: group, exact: true }).locator('[data-slot="segment-marker"]');
+  const from = await rect(marker());
+  await startMarkers(page, [group, ...still]);
+  await target.click();
+  await expect(target).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => { const [m, t] = [await rect(marker()), await rect(target)]; return near(m.x, t.x) && near(m.width, t.width) && near(m.y, t.y); },
+    { message: `the ${group} marker ends on ${option}` }).toBe(true);
+  await page.waitForTimeout(300);
+  const seen = await readMarkers(page);
+  const to = await rect(target);
+  const between = seen[group].filter((b) => b && Math.abs(b.x - from.x) > 1 && Math.abs(b.x - to.x) > 1);
+  expect(between.length, `the ${group} marker slid (frames between ${Math.round(from.x)} and ${Math.round(to.x)})`).toBeGreaterThan(0);
+  for (const name of still) {
+    const boxes = seen[name];
+    expect(boxes.length, `${name} sampled`).toBeGreaterThan(5);
+    expect(boxes[0], `${name} has a marker`).not.toBeNull();
+    const moved = boxes.filter((b) => !b || Math.abs(b.x - boxes[0]!.x) > 0.5 || Math.abs(b.y - boxes[0]!.y) > 0.5 || Math.abs(b.width - boxes[0]!.width) > 0.5);
+    expect(moved, `${name}'s marker never moves while ${group} slides (${boxes.length} frames)`).toEqual([]);
+  }
+};
+
+test("3 and 7. a segmented marker slides to the clicked option; the other groups on the page never move", async ({ page }) => {
+  // Data Entry > Manual Entry has four groups on one page: the Data Entry sections links, the Manual Entry sections
+  // buttons, and the Channel cost editor's sheet and quarter buttons.
+  await page.goto("/data-entry?tab=manual");
+  await ready(page);
+  await expect(page.getByRole("group", { name: "Channel cost sheets", exact: true })).toBeVisible();
+  const sheets = page.getByRole("group", { name: "Channel cost sheets", exact: true }).getByRole("button");
+  const quarters = page.getByRole("group", { name: "Quarter", exact: true }).getByRole("button");
+  const otherOf = async (buttons: Locator) => {
+    const all = await buttons.all();
+    for (const b of all.reverse()) if ((await b.getAttribute("aria-pressed")) !== "true") return (await b.textContent())!.trim();
+    throw new Error("no other option");
+  };
+  await test.step("Channel cost sheets slides; Quarter, Manual Entry sections and Data Entry sections stay", async () => {
+    await slideOne(page, "Channel cost sheets", await otherOf(sheets), ["Quarter", "Manual Entry sections", "Data Entry sections"]);
+  });
+  await test.step("Quarter slides; Channel cost sheets and Manual Entry sections stay", async () => {
+    await slideOne(page, "Quarter", await otherOf(quarters), ["Channel cost sheets", "Manual Entry sections"]);
+  });
+  await test.step("Manual Entry sections slides; Data Entry sections stays", async () => {
+    await slideOne(page, "Manual Entry sections", "FY media spend", ["Data Entry sections"]);
+  });
+});
+
+// --- Linked card lift ----------------------------------------------------------------------------------------------
+
+const translateOf = (l: Locator) => l.evaluate((el) => getComputedStyle(el).translate);
+
+test("8. a linked StatCard lifts 2 px on hover; with reduced motion it never moves", async ({ page }) => {
+  const card = page.getByTestId("counter-fresh");
+  await test.step("normal motion: it reaches 0px -2px", async () => {
+    await page.goto("/billing");
+    await ready(page);
+    await page.mouse.move(5, 5);
+    expect(await translateOf(card)).toBe("none");
+    await card.hover();
+    await expect.poll(() => translateOf(card)).toBe("0px -2px");
+  });
+  await test.step("reduced motion: translate stays none on every sampled frame", async () => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/billing");
+    await ready(page);
+    await page.mouse.move(5, 5);
+    await card.hover();
+    const seen: string[] = [];
+    for (let i = 0; i < 20; i++) {
+      await frame(page);
+      seen.push(await translateOf(card));
+    }
+    expect(seen.filter((t) => t !== "none" && t !== "0px 0px" && t !== "0px"), "no lift under reduced motion").toEqual([]);
+  });
+});
