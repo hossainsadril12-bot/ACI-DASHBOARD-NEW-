@@ -25,7 +25,7 @@ function Tabs({
 }
 
 const tabsListVariants = cva(
-  "group/tabs-list inline-flex w-fit items-center justify-center rounded-lg p-[3px] text-muted-foreground group-data-horizontal/tabs:h-10 group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col data-[variant=line]:rounded-none",
+  "group/tabs-list isolate inline-flex w-fit items-center justify-center rounded-lg p-[3px] text-muted-foreground group-data-horizontal/tabs:h-10 group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col data-[variant=line]:rounded-none",
   {
     variants: {
       variant: {
@@ -41,8 +41,11 @@ const tabsListVariants = cva(
 
 type TabsVariant = NonNullable<VariantProps<typeof tabsListVariants>["variant"]>
 
-/** The list's marker group (one `layoutId` per list) and its variant, for the triggers' sliding marker. */
-const TabsListContext = createContext<{ layoutId: string; variant: TabsVariant }>({ layoutId: "tabs-marker", variant: "default" })
+/**
+ * The list's marker group (one `layoutId` per list) and its variant, for the triggers' sliding marker. No fallback:
+ * base-ui refuses a tab outside a Tabs.List (it throws), so every trigger has its own list's group.
+ */
+const TabsListContext = createContext<{ layoutId: string; variant: TabsVariant } | null>(null)
 
 // The active fill: a raised card in the track, or a 2 px green underline in the line variant.
 const MARKER: Record<TabsVariant, string> = {
@@ -70,20 +73,21 @@ function TabsList({
 }
 
 function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
-  const { layoutId, variant } = useContext(TabsListContext)
+  const list = useContext(TabsListContext)
   return (
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       render={(tabProps, state) => (
         <button {...tabProps}>
           {tabProps.children}
-          {state.active ? <SlidingMarker layoutId={layoutId} slot="tabs-marker" className={MARKER[variant]} /> : null}
+          {state.active && list ? <SlidingMarker layoutId={list.layoutId} slot="tabs-marker" className={MARKER[list.variant]} /> : null}
         </button>
       )}
       className={cn(
-        "relative isolate inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-all group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-all group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-active:bg-transparent dark:group-data-[variant=line]/tabs-list:data-active:border-transparent dark:group-data-[variant=line]/tabs-list:data-active:bg-transparent",
-        // The active fill and shadow (or underline) are the sliding marker; the tab keeps the active text colour.
+        // The active fill and shadow (or underline) are the sliding marker; the tab keeps the active text colour. The tab
+        // is `relative`, the list `isolate` (not each tab), so a fill sliding over another tab stays under its label.
         "data-active:text-foreground",
         "group-data-[variant=line]/tabs-list:h-auto group-data-[variant=line]/tabs-list:flex-none group-data-[variant=line]/tabs-list:rounded-none group-data-[variant=line]/tabs-list:px-0 group-data-[variant=line]/tabs-list:pb-3 group-data-[variant=line]/tabs-list:font-semibold group-data-[variant=line]/tabs-list:text-muted-foreground group-data-[variant=line]/tabs-list:data-active:text-foreground",
         className

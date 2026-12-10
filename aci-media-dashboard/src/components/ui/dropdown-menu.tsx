@@ -68,12 +68,13 @@ function DropdownMenuLabel({
 }: MenuPrimitive.GroupLabel.Props & {
   inset?: boolean
 }) {
+  // Positioned, like the items, so it paints above the glider passing under it.
   return (
     <MenuPrimitive.GroupLabel
       data-slot="dropdown-menu-label"
       data-inset={inset}
       className={cn(
-        "px-2.5 pt-2 pb-1 text-xs font-semibold text-muted-foreground data-inset:pl-7",
+        "relative px-2.5 pt-2 pb-1 text-xs font-semibold text-muted-foreground data-inset:pl-7",
         className
       )}
       {...props}
@@ -235,7 +236,7 @@ function DropdownMenuSeparator({
   return (
     <MenuPrimitive.Separator
       data-slot="dropdown-menu-separator"
-      className={cn("-mx-1.5 my-1.5 h-px bg-border", className)}
+      className={cn("relative -mx-1.5 my-1.5 h-px bg-border", className)}
       {...props}
     />
   )

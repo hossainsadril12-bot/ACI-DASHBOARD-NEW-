@@ -23,7 +23,9 @@ describe("dropdown menu", () => {
   it("leaves the item highlight to the glider: no item paints its own focus or highlighted background", () => {
     expect(src).not.toMatch(/focus:bg-|data-highlighted:bg-/);
   });
-  it("keeps the highlighted item's text colour, so keyboard focus stays visible on the text too", () => {
+  // The text colour on focus equals the resting colour, so the glider alone shows keyboard focus (it re-measures
+  // and follows data-highlighted: glide.test.ts trackHighlight).
+  it("keeps the items' text tokens on focus (destructive stays destructive)", () => {
     expect(src.match(/focus:text-accent-foreground/g)?.length).toBeGreaterThanOrEqual(4);
     expect(src).toContain("data-[variant=destructive]:focus:text-destructive");
   });
@@ -32,6 +34,10 @@ describe("dropdown menu", () => {
     expect(src).toMatch(/"z-50 relative /);
     // The sub trigger is positioned, so it paints above the glider like the other items.
     expect(src).toMatch(/data-slot="dropdown-menu-sub-trigger"[\s\S]*?"relative flex/);
+  });
+  it("positions labels and separators, so they paint above the glider passing under them", () => {
+    expect(src).toMatch(/data-slot="dropdown-menu-label"(?:(?!data-slot=)[\s\S])*?className=\{cn\(\s*"relative /);
+    expect(src).toMatch(/data-slot="dropdown-menu-separator"(?:(?!data-slot=)[\s\S])*?className=\{cn\("relative /);
   });
 });
 
@@ -43,5 +49,9 @@ describe("select", () => {
   });
   it("puts the glider inside the list, which is the scroll box when the popup aligns to the trigger", () => {
     expect(src).toMatch(/<SelectPrimitive\.List className="relative">\s*(\{\/\*[^*]*\*\/\}\s*)?<ListGlider \/>\s*\{children\}/);
+  });
+  it("positions labels and separators, so they paint above the glider passing under them", () => {
+    expect(src).toMatch(/data-slot="select-label"(?:(?!data-slot=)[\s\S])*?className=\{cn\("relative /);
+    expect(src).toMatch(/data-slot="select-separator"(?:(?!data-slot=)[\s\S])*?className=\{cn\("relative /);
   });
 });

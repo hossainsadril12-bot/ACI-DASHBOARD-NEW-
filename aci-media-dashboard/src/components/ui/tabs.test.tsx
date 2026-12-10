@@ -27,15 +27,42 @@ describe("tabs sliding marker", () => {
     expect(html).not.toContain("data-active:shadow-xs");
     expect(markerClasses(html)).toEqual(expect.arrayContaining(["absolute", "-inset-px", "-z-10", "rounded-md", "bg-card", "shadow-xs", "pointer-events-none"]));
   });
-  it("keeps the active text colour on the tab, which isolates the marker under its label", () => {
+  it("keeps the active text colour on the tab", () => {
     const [a] = triggers(list());
     const cls = /class="([^"]*)"/.exec(a)![1].split(" ");
-    expect(cls).toEqual(expect.arrayContaining(["relative", "isolate", "data-active:text-foreground"]));
+    expect(cls).toEqual(expect.arrayContaining(["relative", "data-active:text-foreground"]));
+  });
+  it("stacks every tab's fill under every label: one stacking context on the list, none per tab", () => {
+    // A per-tab context lets a later tab's fill, sliding over an earlier tab, paint over its label.
+    const html = list();
+    const listClasses = /<div[^>]*data-slot="tabs-list"[^>]*class="([^"]*)"|<div[^>]*class="([^"]*)"[^>]*data-slot="tabs-list"/.exec(html)!.slice(1).find(Boolean)!.split(" ");
+    expect(listClasses).toContain("isolate");
+    for (const t of triggers(html)) expect(/class="([^"]*)"/.exec(t)![1].split(" ")).not.toContain("isolate");
+  });
+  it("gives each tab list its own marker group, so two lists on one page slide independently", () => {
+    const html = renderToStaticMarkup(
+      <>
+        <Tabs defaultValue="a">
+          <TabsList><TabsTrigger value="a">A</TabsTrigger></TabsList>
+          <TabsList><TabsTrigger value="b">B</TabsTrigger></TabsList>
+        </Tabs>
+        <Tabs defaultValue="a">
+          <TabsList><TabsTrigger value="a">A</TabsTrigger></TabsList>
+        </Tabs>
+      </>,
+    );
+    const ids = [...html.matchAll(/data-slot="tabs-marker"[^>]*data-layout-id="([^"]+)"|data-layout-id="([^"]+)"[^>]*data-slot="tabs-marker"/g)].map((m) => m[1] ?? m[2]);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(ids.length);
   });
   it("slides a 2 px green underline in the line variant", () => {
     const html = list("line");
     expect(html).not.toContain("data-active:shadow-[inset_0_-2px_0_var(--color-primary)]");
     expect(markerClasses(html)).toEqual(expect.arrayContaining(["absolute", "inset-x-0", "bottom-0", "h-0.5", "-z-10", "bg-primary"]));
     expect(markerClasses(html)).not.toContain("bg-card");
+  });
+  it("needs no shared fallback marker group: base-ui refuses a tab outside a tab list", () => {
+    // So every trigger's marker group comes from its own TabsList (no constant id two groups could share).
+    expect(() => renderToStaticMarkup(<Tabs defaultValue="a"><TabsTrigger value="a">A</TabsTrigger></Tabs>)).toThrow(/Tabs\.List/);
   });
 });

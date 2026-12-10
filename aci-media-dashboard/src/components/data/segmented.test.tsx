@@ -19,7 +19,7 @@ describe("segmented controls", () => {
   it("marks the chosen item bold and the others muted", () => {
     for (const [html, tag] of [[links(), "a"], [buttons(), "button"]] as const) {
       const on = classesOf(html, tag, "A");
-      expect(on).toEqual(expect.arrayContaining(["h-8", "rounded-md", "text-foreground", "font-semibold", "relative", "isolate"]));
+      expect(on).toEqual(expect.arrayContaining(["h-8", "rounded-md", "text-foreground", "font-semibold", "relative"]));
       const off = classesOf(html, tag, "B");
       expect(off).toEqual(expect.arrayContaining(["h-8", "rounded-md", "text-muted-foreground"]));
       expect(off).not.toContain("bg-card");
@@ -40,5 +40,30 @@ describe("segmented controls", () => {
       );
       expect(html).toMatch(new RegExp(`<${tag}[^>]*>B</${tag}>`));
     }
+  });
+
+  it("stacks every option's fill under every label: one stacking context on the group, none per option", () => {
+    // A per-option context lets a later option's fill, sliding over an earlier option, paint over its label.
+    for (const [html, groupTag, tag] of [[links(), "nav", "a"], [buttons(), "div", "button"]] as const) {
+      expect(classesOf(html, groupTag)).toContain("isolate");
+      for (const label of ["A", "B"]) {
+        const option = new RegExp(`<${tag}[^>]*class="([^"]*)"[^>]*>${label}<`).exec(html)![1].split(" ");
+        expect(option).toContain("relative");
+        expect(option, `${tag} ${label}`).not.toContain("isolate");
+      }
+    }
+  });
+
+  it("gives each group its own sliding marker, so two groups on one page move independently", () => {
+    const html = renderToStaticMarkup(
+      <>
+        <SegmentedButtons label="One" value="a" onChange={() => {}} items={[{ key: "a", label: "A" }, { key: "b", label: "B" }]} />
+        <SegmentedButtons label="Two" value="b" onChange={() => {}} items={[{ key: "a", label: "A" }, { key: "b", label: "B" }]} />
+        <SegmentedLinks label="Three" value="a" items={[{ key: "a", label: "A", href: "/a" }]} />
+      </>,
+    );
+    const ids = [...html.matchAll(/data-layout-id="([^"]+)"/g)].map((m) => m[1]);
+    expect(ids).toHaveLength(3);
+    expect(new Set(ids).size).toBe(3);
   });
 });
