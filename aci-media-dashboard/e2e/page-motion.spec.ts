@@ -6,8 +6,7 @@ import { addAtlCategory, fileOf, publishBtn, uploadToCard } from "./helpers";
 // animation frame as in animated-sidebar.spec.ts: pages appear (and replay), the table row highlight glides without
 // blinking and skips rows it never takes, menu highlights glide from the keyboard, segmented markers slide one group at
 // a time, and a linked card lifts only without reduced motion. Seeds Savlon Soap's ATL file for a long table with a
-// total row, as table-search.spec.ts does.
-test.describe.configure({ mode: "serial" });
+// total row, as table-search.spec.ts does; only the table checks depend on it (a serial group), the others stand alone.
 test.use({ viewport: { width: 1440, height: 900 }, actionTimeout: 20_000, navigationTimeout: 60_000 });
 
 const SAVLON = "atl/1._2026_Dash_Board_-_Savlon_Soap_-_Oct26.xlsx";
@@ -112,7 +111,9 @@ test("1. after a sidebar navigation every page block reaches opacity 1 within 60
   expect(forward.frames.some((f) => f.min < 1), "the blocks animated in").toBe(true);
   expect(forward.slow, `every block reached opacity 1 within 600 ms (slowest ${forward.worst} ms of ${forward.blocks})`).toEqual([]);
 
+  // Precondition for the Back check: Next keeps Home in the DOM, hidden in Activity, while /calendar shows.
   const kept = await hiddenBlocks(page);
+  expect(kept, "Home's page blocks are kept hidden (Activity) while on /calendar").toBeGreaterThan(0);
   test.info().annotations.push({ type: "home kept hidden", description: `${kept} hidden page blocks while on /calendar` });
   await startBlocks(page);
   await page.goBack();
@@ -143,31 +144,31 @@ test("4. with reduced motion the page blocks are at opacity 1 on the first frame
 
 // --- Table: one gliding highlight over the rows -------------------------------------------------------------------
 
-test("seed: Savlon Soap's ATL file (a long table with a total row)", async ({ page }) => {
-  test.skip(!hasClientFiles, "client files not present");
-  test.setTimeout(120_000);
-  await page.goto("/atl");
-  // Already in the store (table-search.spec.ts seeds the same file): nothing to do.
-  if (await page.getByTestId("atl-overview-row").count()) return;
-  const dialog = await uploadToCard(page, "atl", [fileOf(SAVLON)]);
-  await addAtlCategory(page, dialog.getByTestId("preview-row").first(), "Others");
-  await expect(publishBtn(page)).toBeEnabled();
-  await publishBtn(page).click();
-  await expect(page.getByText(/^Published 1 file/)).toBeVisible({ timeout: 60_000 });
-});
+/** Savlon Soap's row on the ATL overview (other ATL categories, such as phase2c's Lux Soap, may be there too). */
+const savlonRow = (page: Page) => page.getByTestId("atl-overview-row").filter({ hasText: /savlon/i });
 
-/** The ATL detail for the first overview row, its competitive set table and that table's gliding highlight. */
+/** /atl with its body streamed in: the loading skeleton gone, so the overview's rows (if any) are rendered. */
+const gotoAtl = async (page: Page) => {
+  await page.goto("/atl");
+  await ready(page);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/ATL Media Performance/);
+  await expect(page.getByRole("status", { name: /^Loading/ })).toHaveCount(0);
+};
+
+/** The ATL detail for Savlon Soap, its competitive set table and that table's gliding highlight. */
 const openSet = async (page: Page) => {
   await page.setViewportSize({ width: 1280, height: 1400 });
-  await page.goto("/atl");
-  const row = page.getByTestId("atl-overview-row").first();
-  await expect(row).toBeVisible();
+  await gotoAtl(page);
+  const row = savlonRow(page);
+  await expect(row, "Savlon Soap is on the ATL overview (the seed)").toHaveCount(1);
+  const slug = (await row.getAttribute("data-slug"))!;
   await row.locator("td").nth(4).click();
-  await expect(page).toHaveURL(/[?&]cat=/);
+  await expect.poll(() => new URL(page.url()).searchParams.get("cat"), { message: "Savlon Soap's detail opened" }).toBe(slug);
   await ready(page);
   const detail = page.getByTestId("atl-detail").filter({ visible: true });
   const table = detail.getByTestId("atl-set");
   await expect(table).toBeVisible();
+  await expect(detail.getByTestId("atl-set-row").first()).toBeVisible();
   // Hydrated (React's props are on the visible table), so the table's pointer handlers are attached.
   await page.waitForFunction(() => {
     const el = [...document.querySelectorAll('[data-testid="atl-set"]')].find((t) => t.checkVisibility());
@@ -182,8 +183,9 @@ const openSet = async (page: Page) => {
 };
 
 /**
- * Moves the pointer to the middle of an on-screen row. Not `hover()`: its scrollIntoView fires a scroll event on the
- * table's scroll box even when nothing moves, and a scroll of the box rightly drops the highlight.
+ * Moves the pointer to the middle of an on-screen row. Not `hover()`: the table's box overflows sideways, so hover()'s
+ * scrollIntoView scrolls that box to bring the wide row into view, and the box's scroll event (rightly) hides the
+ * highlight. A second hover, with nothing left to scroll, would keep it; a plain mouse move never scrolls.
  */
 const pointAt = async (page: Page, row: Locator) => {
   const r = await rect(row);
@@ -196,102 +198,123 @@ const onRow = async (highlight: Locator, row: Locator) => {
   return near(h.y, r.y) && near(h.height, r.height) && near(h.x, r.x) && o >= 0.95 ? true : `highlight ${JSON.stringify(h)} o=${o}, row ${JSON.stringify(r)}`;
 };
 
-test("2. a sweep down a long table keeps the row highlight at opacity >= 0.95 on every frame; it ends on the last row", async ({ page }) => {
-  test.skip(!hasClientFiles, "client files not present");
-  const { rows, highlight } = await openSet(page);
-  const n = await rows.count();
-  expect(n, "a long table").toBeGreaterThan(8);
-  await page.mouse.move(1200, 60);
-  await page.waitForTimeout(300);
-  const firstRow = await rect(rows.first());
-  const lastRow = await rect(rows.nth(n - 1));
-  expect(lastRow.y + lastRow.height, "every row is on screen").toBeLessThan(1400);
+// Checks 2 and 5 need the seed: they run in order after it, and a failed seed skips them. The other checks stand alone.
+test.describe("the table glide, on Savlon Soap's seeded ATL file", () => {
+  test.describe.configure({ mode: "serial" });
 
-  await highlight.evaluate((el) => {
-    const w = window as unknown as Win;
-    const seen: number[] = [];
-    w.__hl = seen;
-    w.__hlStop = false;
-    const tick = () => {
-      seen.push(parseFloat(getComputedStyle(el).opacity));
-      if (!w.__hlStop) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  });
-  // About one row per frame, from the first row's middle to the last row's middle.
-  const x = firstRow.x + 60;
-  const step = Math.max(8, Math.round(firstRow.height * 0.9));
-  let y = firstRow.y + firstRow.height / 2;
-  const end = lastRow.y + lastRow.height / 2;
-  for (; y < end; y += step) {
-    await page.mouse.move(x, y);
-    await frame(page);
-  }
-  await page.mouse.move(x, end);
-  await frame(page);
-  await frame(page);
-  const seen = await page.evaluate(() => { (window as unknown as Win).__hlStop = true; return ((window as unknown as Win).__hl as number[]).slice(); });
-  const shown = seen.findIndex((o) => o >= 0.95);
-  expect(shown, "the highlight appeared").toBeGreaterThanOrEqual(0);
-  expect(seen.slice(shown).filter((o) => o < 0.95), `no frame dims the highlight (${seen.length - shown} frames)`).toEqual([]);
-  await expect.poll(() => onRow(highlight, rows.nth(n - 1)), { message: "the highlight ends on the last hovered row" }).toBe(true);
-});
-
-test("5. the highlight never takes a total row, a row hidden by search, or the No rows match row", async ({ page }) => {
-  test.skip(!hasClientFiles, "client files not present");
-  const { detail, rows, total, highlight } = await openSet(page);
-  const n = await rows.count();
-
-  await test.step("the total row", async () => {
-    await pointAt(page, rows.nth(n - 1));
-    await expect.poll(() => onRow(highlight, rows.nth(n - 1)), { message: "positive control: on the last row" }).toBe(true);
-    await pointAt(page, total);
-    await expect.poll(() => opacity(highlight), { message: "faded out over the total row" }).toBe(0);
+  test("seed: Savlon Soap's ATL file (a long table with a total row)", async ({ page }) => {
+    test.skip(!hasClientFiles, "client files not present");
+    test.setTimeout(120_000);
+    await gotoAtl(page);
+    // Savlon already in the store (table-search.spec.ts seeds the same file): nothing to do. Any other category (such
+    // as phase2c's Lux Soap, two rows) is no stand-in for its long table.
+    if (await savlonRow(page).count()) return;
+    const dialog = await uploadToCard(page, "atl", [fileOf(SAVLON)]);
+    await addAtlCategory(page, dialog.getByTestId("preview-row").first(), "Others");
+    await expect(publishBtn(page)).toBeEnabled();
+    await publishBtn(page).click();
+    await expect(page.getByText(/^Published 1 file/)).toBeVisible({ timeout: 60_000 });
+    await gotoAtl(page);
+    await expect(savlonRow(page), "Savlon Soap is on the ATL overview").toHaveCount(1);
   });
 
-  await test.step("a row hidden by search", async () => {
-    const search = detail.getByRole("searchbox", { name: "Search competitive set" });
-    // A piece of a brand name that two or more rows, but not all, contain.
-    const texts = (await rows.allTextContents()).map((t) => t.toLowerCase());
-    const names = await rows.evaluateAll((rs) => rs.map((r) => (r.querySelector("td")?.textContent ?? "").trim().toLowerCase()));
-    const pieces = names.flatMap((name) => [...name.matchAll(/[a-z]{3,}/g)].flatMap(([w]) => [w, w.slice(0, 3)]));
-    const word = pieces.find((p) => { const hits = texts.filter((t) => t.includes(p)).length; return hits >= 2 && hits < texts.length; });
-    expect(word, "a query that keeps some rows").toBeTruthy();
-    await search.fill(word!);
-    const hidden = rows.and(page.locator("tr[hidden]"));
-    const visible = rows.and(page.locator("tr:not([hidden])"));
-    expect(await hidden.count(), "some rows hidden").toBeGreaterThan(0);
-    expect(await visible.count(), "some rows stay").toBeGreaterThan(1);
-    await pointAt(page, visible.first());
-    await expect.poll(() => onRow(highlight, visible.first()), { message: "positive control: on a visible row" }).toBe(true);
-    // A hidden row has no box to put a pointer on: send it the pointerover the table listens to, as a pointer would.
-    const over = (row: Locator) => row.evaluate((el) => el.querySelector("td")!.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" })));
-    await over(visible.nth(1));
-    await expect.poll(() => onRow(highlight, visible.nth(1)), { message: "positive control: a sent pointerover moves it" }).toBe(true);
-    await over(hidden.first());
-    await expect.poll(() => opacity(highlight), { message: "faded out on a hidden row" }).toBe(0);
+  test("2. a sweep down a long table keeps the row highlight at opacity >= 0.95 on every frame; it ends on the last row", async ({ page }) => {
+    test.skip(!hasClientFiles, "client files not present");
+    const { rows, highlight } = await openSet(page);
+    const n = await rows.count();
+    expect(n, "a long table").toBeGreaterThan(8);
     await page.mouse.move(1200, 60);
+    await page.waitForTimeout(300);
+    const firstRow = await rect(rows.first());
+    const lastRow = await rect(rows.nth(n - 1));
+    expect(lastRow.y + lastRow.height, "every row is on screen").toBeLessThan(1400);
+
+    await highlight.evaluate((el) => {
+      const w = window as unknown as Win;
+      const seen: number[] = [];
+      w.__hl = seen;
+      w.__hlStop = false;
+      const tick = () => {
+        seen.push(parseFloat(getComputedStyle(el).opacity));
+        if (!w.__hlStop) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    // About one row per frame, from the first row's middle to the last row's middle.
+    const x = firstRow.x + 60;
+    const step = Math.max(8, Math.round(firstRow.height * 0.9));
+    let y = firstRow.y + firstRow.height / 2;
+    const end = lastRow.y + lastRow.height / 2;
+    for (; y < end; y += step) {
+      await page.mouse.move(x, y);
+      await frame(page);
+    }
+    await page.mouse.move(x, end);
+    await frame(page);
+    await frame(page);
+    const seen = await page.evaluate(() => { (window as unknown as Win).__hlStop = true; return ((window as unknown as Win).__hl as number[]).slice(); });
+    const shown = seen.findIndex((o) => o >= 0.95);
+    expect(shown, "the highlight appeared").toBeGreaterThanOrEqual(0);
+    expect(seen.slice(shown).filter((o) => o < 0.95), `no frame dims the highlight (${seen.length - shown} frames)`).toEqual([]);
+    await expect.poll(() => onRow(highlight, rows.nth(n - 1)), { message: "the highlight ends on the last hovered row" }).toBe(true);
   });
 
-  await test.step("the No rows match row", async () => {
-    const search = detail.getByRole("searchbox", { name: "Search competitive set" });
-    await detail.getByRole("button", { name: "Clear search" }).click();
-    await pointAt(page, rows.first());
-    await expect.poll(() => onRow(highlight, rows.first()), { message: "positive control: on the first row" }).toBe(true);
-    await search.fill("zzqxj-no-such-text");
-    const none = detail.getByText("No rows match", { exact: false });
-    await expect(none).toBeVisible();
-    await expect.poll(() => opacity(highlight)).toBe(0);
-    const box = await rect(none);
-    const seen: number[] = [];
-    for (let i = 0; i < 6; i++) {
-      await page.mouse.move(box.x + 10 + i * 20, box.y + box.height / 2);
-      await frame(page);
+  test("5. the highlight never takes a total row, a row hidden by search, or the No rows match row", async ({ page }) => {
+    test.skip(!hasClientFiles, "client files not present");
+    const { detail, rows, total, highlight } = await openSet(page);
+    const n = await rows.count();
+
+    await test.step("the total row", async () => {
+      await pointAt(page, rows.nth(n - 1));
+      await expect.poll(() => onRow(highlight, rows.nth(n - 1)), { message: "positive control: on the last row" }).toBe(true);
+      await pointAt(page, total);
+      await expect.poll(() => opacity(highlight), { message: "faded out over the total row" }).toBe(0);
+    });
+
+    await test.step("a row hidden by search", async () => {
+      const search = detail.getByRole("searchbox", { name: "Search competitive set" });
+      // A piece of a brand name that two or more rows, but not all, contain.
+      const texts = (await rows.allTextContents()).map((t) => t.toLowerCase());
+      const names = await rows.evaluateAll((rs) => rs.map((r) => (r.querySelector("td")?.textContent ?? "").trim().toLowerCase()));
+      const pieces = names.flatMap((name) => [...name.matchAll(/[a-z]{3,}/g)].flatMap(([w]) => [w, w.slice(0, 3)]));
+      const word = pieces.find((p) => { const hits = texts.filter((t) => t.includes(p)).length; return hits >= 2 && hits < texts.length; });
+      expect(word, "a query that keeps some rows").toBeTruthy();
+      await search.fill(word!);
+      const hidden = rows.and(page.locator("tr[hidden]"));
+      const visible = rows.and(page.locator("tr:not([hidden])"));
+      expect(await hidden.count(), "some rows hidden").toBeGreaterThan(0);
+      expect(await visible.count(), "some rows stay").toBeGreaterThan(1);
+      await pointAt(page, visible.first());
+      await expect.poll(() => onRow(highlight, visible.first()), { message: "positive control: on a visible row" }).toBe(true);
+      // A hidden row has no box to put a pointer on: send it the pointerover the table listens to, as a pointer would.
+      const over = (row: Locator) => row.evaluate((el) => el.querySelector("td")!.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" })));
+      await over(visible.nth(1));
+      await expect.poll(() => onRow(highlight, visible.nth(1)), { message: "positive control: a sent pointerover moves it" }).toBe(true);
+      await over(hidden.first());
+      await expect.poll(() => opacity(highlight), { message: "faded out on a hidden row" }).toBe(0);
+      await page.mouse.move(1200, 60);
+    });
+
+    await test.step("the No rows match row", async () => {
+      const search = detail.getByRole("searchbox", { name: "Search competitive set" });
+      await detail.getByRole("button", { name: "Clear search" }).click();
+      await pointAt(page, rows.first());
+      await expect.poll(() => onRow(highlight, rows.first()), { message: "positive control: on the first row" }).toBe(true);
+      await search.fill("zzqxj-no-such-text");
+      const none = detail.getByText("No rows match", { exact: false });
+      await expect(none).toBeVisible();
+      await expect.poll(() => opacity(highlight)).toBe(0);
+      const box = await rect(none);
+      const seen: number[] = [];
+      for (let i = 0; i < 6; i++) {
+        await page.mouse.move(box.x + 10 + i * 20, box.y + box.height / 2);
+        await frame(page);
+        seen.push(await opacity(highlight));
+      }
+      await page.waitForTimeout(300);
       seen.push(await opacity(highlight));
-    }
-    await page.waitForTimeout(300);
-    seen.push(await opacity(highlight));
-    expect(seen.filter((o) => o > 0), "no highlight over the No rows match row").toEqual([]);
+      expect(seen.filter((o) => o > 0), "no highlight over the No rows match row").toEqual([]);
+    });
   });
 });
 
@@ -424,6 +447,8 @@ test("8. a linked StatCard lifts 2 px on hover; with reduced motion it never mov
     await ready(page);
     await page.mouse.move(5, 5);
     await card.hover();
+    // Precondition: the pointer is on the card, so a lift would show if reduced motion did not stop it.
+    await expect.poll(() => card.evaluate((el) => el.matches(":hover")), { message: "the pointer is on the card" }).toBe(true);
     const seen: string[] = [];
     for (let i = 0; i < 20; i++) {
       await frame(page);

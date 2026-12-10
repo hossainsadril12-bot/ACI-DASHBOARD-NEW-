@@ -82,7 +82,12 @@ const fyCostCard = (page: Page) => page.getByTestId("ooh-kpi-fycost").filter({ v
  * mid-fade sits below opacity 1, and `readability` leaves out text under an opacity below 1.
  */
 const appeared = (page: Page) =>
-  page.waitForFunction(() => !document.getAnimations().some((a) => (a as CSSAnimation).animationName === "page-enter"));
+  expect
+    .poll(() => page.evaluate(() => document.getAnimations().filter((a) => (a as CSSAnimation).animationName === "page-enter").length), {
+      message: "the page-appear motion (page-enter) has finished on every block",
+      timeout: 5_000,
+    })
+    .toBe(0);
 const noSideScroll = async (page: Page, width: number, what: string) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth), what).toBeLessThanOrEqual(width);
 const shot = (page: Page, name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage: true });
