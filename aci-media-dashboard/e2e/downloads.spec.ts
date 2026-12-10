@@ -74,7 +74,8 @@ for (const who of ["admin", "signed out"] as const) {
     await expect(menu.getByText("Source Excel", { exact: true })).toBeVisible();
     await expect(menu.getByText("This page as shown", { exact: true })).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: OOH_MASTER })).toBeVisible();
-    // Every piece of text in the menu is readable.
+    // Every piece of text in the menu is readable, and there is text to check (the menu has finished fading in).
+    await expect.poll(async () => (await readability(menu)).texts.length).toBeGreaterThan(0);
     for (const t of (await readability(menu)).texts) expect(t.ratio, t.text).toBeGreaterThanOrEqual(4.5);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
