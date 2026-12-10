@@ -4,7 +4,7 @@ import { Tabs as TabsPrimitive } from "@base-ui/react/tabs"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 import { mergeProps } from "@base-ui/react/merge-props"
-import { cloneElement, createContext, isValidElement, useContext, useId } from "react"
+import { Children, cloneElement, createContext, isValidElement, useContext, useId, useRef, type Ref } from "react"
 import { SlidingMarker } from "./sliding-marker"
 
 function Tabs({
@@ -73,7 +73,41 @@ function TabsList({
   )
 }
 
-function TabsTrigger({ className, render, ...props }: TabsPrimitive.Tab.Props) {
+/**
+ * One ref callback that feeds every given ref (function or object). It returns a cleanup, as React 19 allows: a
+ * function ref that returned its own cleanup has that run, any other ref is reset to null.
+ */
+function mergeRefs(...refs: Array<Ref<unknown> | undefined>) {
+  return (node: unknown) => {
+    const cleanups = refs.map((ref) => {
+      if (typeof ref === "function") {
+        const cleanup = ref(node) as unknown
+        return typeof cleanup === "function" ? (cleanup as () => void) : () => void ref(null)
+      }
+      if (ref) {
+        ;(ref as { current: unknown }).current = node
+        return () => {
+          ;(ref as { current: unknown }).current = null
+        }
+      }
+      return () => {}
+    })
+    return () => cleanups.forEach((c) => c())
+  }
+}
+
+// The Flight client hands over a lazy wrapper in place of a render element made in a Server Component. Same unwrap as
+// base-ui's own (it is not exported): Children.toArray resolves the lazy element; keep the wrapper if it is not one.
+function unwrapLazyRender<T>(render: T): T {
+  if ((render as { $$typeof?: symbol } | null)?.$$typeof !== Symbol.for("react.lazy")) return render
+  const unwrapped = Children.toArray(render as never)[0]
+  return isValidElement(unwrapped) ? (unwrapped as T) : render
+}
+
+function TabsTrigger({ className, render: renderProp, ...props }: TabsPrimitive.Tab.Props) {
+  const render = unwrapLazyRender(renderProp)
+  // Keep the merged ref's identity while its inputs hold, so React does not detach and re-attach it on every render.
+  const cache = useRef<{ own: unknown; base: unknown; merged: (node: unknown) => () => void } | null>(null)
   const list = useContext(TabsListContext)
   return (
     <TabsPrimitive.Tab
@@ -95,9 +129,15 @@ function TabsTrigger({ className, render, ...props }: TabsPrimitive.Tab.Props) {
         const children = <>{tabProps.children}{marker}</>
         if (typeof render === "function") return render({ ...tabProps, children }, state)
         if (isValidElement<Record<string, unknown>>(render)) {
-          // Like base-ui's own render-prop handling: the caller's ref must not replace base-ui's composed tab ref.
+          // Like base-ui's own render-prop handling (useRenderElement merges the element's ref into the props ref before it
+          // sets the ref): the caller's element ref and base-ui's composed tab ref both receive the node.
           const merged = mergeProps(tabProps, render.props)
-          return cloneElement(render, { ...merged, ref: tabProps.ref }, children)
+          const own = (render.props as { ref?: Ref<unknown> }).ref
+          const base = tabProps.ref as Ref<unknown> | undefined
+          const hit = cache.current
+          const entry = hit && hit.own === own && hit.base === base ? hit : { own, base, merged: mergeRefs(base, own) }
+          cache.current = entry
+          return cloneElement(render, { ...merged, ref: entry.merged }, children)
         }
         return <button {...tabProps}>{children}</button>
       }}

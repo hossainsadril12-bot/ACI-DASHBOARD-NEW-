@@ -85,31 +85,66 @@ describe("tabs sliding marker", () => {
     );
     expect(html).toMatch(/<a[^>]*href="#a"[^>]*data-own=""[^>]*>A<span[^>]*data-slot="tabs-marker"[^>]*><\/span><\/a>/);
   });
-  it("keeps base-ui's ref on a caller's render element, so the tab stays registered with its list", async () => {
-    // base-ui composes its tab ref only on the client (not in server markup), so stand in for its Tab: it hands the render
-    // callback a ref of its own, as it does in the browser.
-    const baseRef = () => {};
-    const own = () => {};
+  // base-ui composes its tab ref only on the client (not in server markup), so stand in for its Tab: it hands the render
+  // callback a ref of its own, as it does in the browser.
+  const withStubbedTab = async (run: (Trigger: typeof TabsTrigger, baseRef: (n: unknown) => void) => void) => {
+    const baseRef = vi.fn();
     vi.resetModules();
     vi.doMock("@base-ui/react/tabs", async (importOriginal) => {
       const actual = await importOriginal<typeof import("@base-ui/react/tabs")>();
       const Tab = ({ render }: { render: (props: object, state: object) => React.ReactElement }) =>
-        render({ ref: baseRef, children: "A" }, { active: false });
+        render({ ref: baseRef, children: "A" }, { active: true });
       return { ...actual, Tabs: { ...actual.Tabs, Tab } };
     });
     try {
       const { TabsTrigger: Trigger } = await import("./tabs");
+      run(Trigger, baseRef);
+    } finally {
+      vi.doUnmock("@base-ui/react/tabs");
+      vi.resetModules();
+    }
+  };
+  it("gives a caller's ref on a render element the node, and keeps base-ui's ref", async () => {
+    await withStubbedTab((Trigger, baseRef) => {
+      const own = vi.fn();
       const seen: unknown[] = [];
       function Probe({ ref, children }: React.ComponentProps<"a">) {
         seen.push(ref);
         return <a>{children}</a>;
       }
       renderToStaticMarkup(<Trigger value="a" render={<Probe ref={own} />}>A</Trigger>);
-      expect(seen).toEqual([baseRef]);
-    } finally {
-      vi.doUnmock("@base-ui/react/tabs");
-      vi.resetModules();
-    }
+      const node = {};
+      (seen[0] as (n: unknown) => void)(node);
+      expect(own).toHaveBeenCalledWith(node);
+      expect(baseRef).toHaveBeenCalledWith(node);
+    });
+  });
+  it("sets an object ref the caller put on a render element", async () => {
+    await withStubbedTab((Trigger, baseRef) => {
+      const own = { current: null as unknown };
+      const seen: unknown[] = [];
+      function Probe({ ref, children }: React.ComponentProps<"a">) {
+        seen.push(ref);
+        return <a>{children}</a>;
+      }
+      renderToStaticMarkup(<Trigger value="a" render={<Probe ref={own as React.Ref<HTMLAnchorElement>} />}>A</Trigger>);
+      const node = {};
+      (seen[0] as (n: unknown) => void)(node);
+      expect(own.current).toBe(node);
+      expect(baseRef).toHaveBeenCalledWith(node);
+    });
+  });
+  it("renders through a lazy-wrapped render element, as a Server Component caller's arrives, and keeps the marker", () => {
+    const element = <a href="#a" data-own="" />;
+    const lazy = { $$typeof: Symbol.for("react.lazy"), _payload: { status: "fulfilled", value: element }, _init: (p: { value: unknown }) => p.value };
+    const html = renderToStaticMarkup(
+      <Tabs defaultValue="a">
+        <TabsList>
+          <TabsTrigger value="a" render={lazy as unknown as React.ReactElement}>A</TabsTrigger>
+        </TabsList>
+      </Tabs>,
+    );
+    expect(html).toMatch(/<a[^>]*href="#a"[^>]*>A<span[^>]*data-slot="tabs-marker"/);
   });
   it("needs no shared fallback marker group: base-ui refuses a tab outside a tab list", () => {
     // So every trigger's marker group comes from its own TabsList (no constant id two groups could share).

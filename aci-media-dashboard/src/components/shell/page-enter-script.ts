@@ -34,6 +34,9 @@ export const PAGE_ENTER_SCRIPT = `(function () {
       try {
         var top = [], inner = [], headerGone = false;
         records.forEach(function (r) {
+          // In Next 16.4.6 real flows also re-insert the hidden nodes of the page being left at the new address, which
+          // already resets the address; this branch is a defence for a "Back to a kept page" with no insert. The proof is
+          // the unit test in page-enter-script.test.ts.
           if (r.type === "attributes") {
             if (r.target.parentNode === box && r.target.style.display !== "none") page = here();
             return;
