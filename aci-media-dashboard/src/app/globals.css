@@ -205,6 +205,7 @@
    app/layout.tsx; each page change inserts a new page subtree (or reveals a hidden one), so the motion replays.
    Pages render [PageHeader <header>, one body <div>], so the header is one block (0ms) and the body's children are
    the next blocks, 40ms apart and capped at 200ms. A non-div top-level child animates whole.
+   Content streamed into a page at the same address is adjusted by components/shell/page-enter-script.ts.
    Fill is backwards, not both: a filling animation keeps acting as will-change, so every block would stay a stacking
    context and a containing block for fixed children, and would pin its own transform (a card's hover lift) to none.
    In the base layer, so a block's own animation utility (the skeleton's animate-pulse) still wins. */
