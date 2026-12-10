@@ -166,7 +166,11 @@ type Swapped = {
 const swapPage = (page: Page, address?: string) =>
   page.evaluate(async (to): Promise<Swapped> => {
     const box = document.querySelector("[data-page-enter]")!;
-    const shown = (tag: string) => [...box.children].find((el) => el.tagName === tag && el.checkVisibility())!;
+    const shown = (tag: string) => {
+      const el = [...box.children].find((c) => c.tagName === tag && c.checkVisibility());
+      if (!el) throw new Error(`no shown ${tag.toLowerCase()} in [data-page-enter]`);
+      return el;
+    };
     const read = (el: Element): Enter[] =>
       el.getAnimations().filter((a) => (a as CSSAnimation).animationName === "page-enter").map((a) => {
         const k = (a.effect as KeyframeEffect).getKeyframes();
@@ -218,12 +222,14 @@ const expectFadeOnce = (s: Swapped) => {
   expect(s.frames.at(-1)!.blocks.filter((o) => o < 1), "every block ends at opacity 1").toEqual([]);
 };
 
+// Proves the fallback swap at the same address: the header was on screen and stays shown, the blocks fade in once.
 test("9a. content replacing its fallback at the same address: the header stays shown, the blocks fade in once with no delay", async ({ page }) => {
   await page.goto("/atl");
   await settled(page);
   expectFadeOnce(await swapPage(page));
 });
 
+// Proves the script tells a new page apart by its address: the header and the staggered blocks still appear.
 test("9b. content at a new address still gets the full appear", async ({ page }) => {
   await page.goto("/atl");
   await settled(page);
@@ -236,6 +242,7 @@ test("9b. content at a new address still gets the full appear", async ({ page })
   await page.goto("/atl");
 });
 
+// Proves a block that streams in after the page is shown fades in on its own, without waiting for the stagger.
 test("9c. a block streamed into the page body later fades in with no delay and no movement", async ({ page }) => {
   await page.goto("/atl");
   await settled(page);
@@ -260,14 +267,24 @@ test("9c. a block streamed into the page body later fades in with no delay and n
   expect(s.after.map((e) => ({ delay: e.delay, transform: e.transform, easing: e.easing }))).toEqual(s.after.map(() => ({ delay: 0, transform: false, easing: EASE })));
 });
 
-/** A sidebar link in a group (the group is opened first when its links are hidden). */
+/** A sidebar link in a group. The group is opened first when it is closed, read from its settled open state. */
 const sidebarTo = async (page: Page, group: RegExp, name: string) => {
+  const button = nav(page).getByRole("button", { name: group });
+  await expect(button).toHaveAttribute("aria-expanded", /^(true|false)$/);
+  if ((await button.getAttribute("aria-expanded")) === "false") await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
   const link = nav(page).getByRole("link", { name, exact: true });
-  if (!(await link.isVisible())) await nav(page).getByRole("button", { name: group }).click();
   await expect(link).toBeVisible();
   await link.click();
 };
 
+// Proves what the user sees when a kept page is shown again by Back and its content swaps in later: the header stays
+// shown and the blocks fade once. It does not isolate the script's style-attribute branch: in every flow tried (Home to
+// ATL then Back; Home to ATL then Home by the sidebar; Back then Forward to ATL; Home, ATL, Billing then Back; the same
+// with ATL by the sidebar; two Backs to Home; /atl to Billing then Back; Home to Calendar then Back; Home, ATL, Billing,
+// Calendar then Back) React shows the kept page by its style and also moves the page it leaves (removed and added
+// again, hidden), and that insert resets the address as well. The branch itself is covered by the unit tests in
+// src/components/shell/page-enter-script.test.ts.
 test("9d. a kept page shown again by Back, then its content swap: the header stays shown, the blocks fade once", async ({ page }) => {
   await page.goto("/");
   await ready(page);
