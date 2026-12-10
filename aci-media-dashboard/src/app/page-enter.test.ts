@@ -1,15 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
-import { isValidElement, type ReactElement } from "react";
-import { describe, expect, it, vi } from "vitest";
-
-vi.mock("next/navigation", () => ({ usePathname: () => "/billing/vendors" }));
-
-import Template from "./(modules)/template";
+import { describe, expect, it } from "vitest";
 
 // Whitespace collapsed, so the assertions read the rules and not the indentation.
 const css = fs.readFileSync(path.join(process.cwd(), "src/app/globals.css"), "utf8").replace(/\s+/g, " ");
-const templateSource = fs.readFileSync(path.join(process.cwd(), "src/app/(modules)/template.tsx"), "utf8");
+const layoutSource = fs.readFileSync(path.join(process.cwd(), "src/app/layout.tsx"), "utf8");
 
 // Pages render [PageHeader <header>, one body <div>]: the header is one block, the body's children are the next blocks.
 const BLOCKS = "[data-page-enter] > :not(div), [data-page-enter] > div > *";
@@ -44,17 +39,22 @@ describe("page appear", () => {
     expect(css).toContain(`@media (prefers-reduced-motion: reduce) { ${BLOCKS} { animation: none; } }`);
   });
 
-  it("the template is a client component", () => {
-    expect(templateSource.trimStart().startsWith('"use client";')).toBe(true);
+  // The marker sits on the root layout's page container, the direct parent of every page's header and body div (no
+  // nested layout, loading or template adds DOM in between). A new route segment mounts a new page subtree, and a
+  // bfcache reveal lifts display:none; both restart the CSS animation, so no remount key is needed.
+  it("the root layout's page container carries the marker and wraps the page output directly", () => {
+    expect(layoutSource).toMatch(/<div className="mx-auto max-w-\[1440px\][^"]*" data-page-enter="">\{children\}<\/div>/);
   });
 
-  it("the template marks the page container and keys it by pathname, so it remounts on every page change", () => {
-    const child = "page";
-    const el = Template({ children: child }) as ReactElement<Record<string, unknown>>;
-    expect(isValidElement(el)).toBe(true);
-    expect(el.type).toBe("div");
-    expect(el.key).toBe("/billing/vendors");
-    expect(el.props["data-page-enter"]).toBe("");
-    expect(el.props.children).toBe(child);
+  it("no route template or layout sits between the container and the pages, so the marker stays their direct parent", () => {
+    const extra = fs
+      .readdirSync(path.join(process.cwd(), "src/app"), { recursive: true, encoding: "utf8" })
+      .map((f) => f.replace(/\\/g, "/"))
+      .filter((f) => /(^|\/)(template|layout|loading)\.(tsx|jsx|ts|js)$/.test(f) && f !== "layout.tsx");
+    expect(extra).toEqual([]);
+  });
+
+  it("nothing keys the page by usePathname, which would remount hidden bfcache pages and wipe their state", () => {
+    expect(layoutSource).not.toMatch(/usePathname|key=\{/);
   });
 });

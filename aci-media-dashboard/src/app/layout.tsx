@@ -42,7 +42,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <AppSidebarShell sidebar={<Sidebar quickActionsSlot={sidebarQuickActions} footerSlot={sidebarFooter} />}>
             <main className="min-w-0 flex-1">
               <TopBar adminSlot={<Suspense fallback={null}><AdminStatus /></Suspense>} />
-              <div className="mx-auto max-w-[1440px] px-4 py-6 md:px-10 md:py-8">{children}</div>
+              {/* data-page-enter: the page-appear motion (globals.css). This div is the direct parent of each page's
+                  header and body div; a new route segment mounts a new subtree, so the motion replays without a key. */}
+              <div className="mx-auto max-w-[1440px] px-4 py-6 md:px-10 md:py-8" data-page-enter="">{children}</div>
             </main>
           </AppSidebarShell>
           <Toaster />
