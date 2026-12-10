@@ -6,6 +6,7 @@ import { AdminOnly } from "@/components/shell/admin-only";
 import { AdminStatus } from "@/components/shell/admin-status";
 import { AppSidebarShell } from "@/components/shell/app-sidebar";
 import { DataUpdatedLine } from "@/components/shell/data-updated-line";
+import { PAGE_ENTER_SCRIPT } from "@/components/shell/page-enter-script";
 import { Sidebar, SidebarQuickActions } from "@/components/shell/sidebar";
 import { SIDEBAR_BOOT_SCRIPT } from "@/components/shell/sidebar-state";
 import { ThemeProvider } from "@/components/shell/theme-provider";
@@ -43,8 +44,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <main className="min-w-0 flex-1">
               <TopBar adminSlot={<Suspense fallback={null}><AdminStatus /></Suspense>} />
               {/* data-page-enter: the page-appear motion (globals.css). This div is the direct parent of each page's
-                  header and body div; a new route segment mounts a new subtree, so the motion replays without a key. */}
+                  header and body div; a new route segment mounts a new subtree, so the motion replays without a key.
+                  The script after it keeps a loading fallback's swap from fading the header twice (page-enter-script.ts). */}
               <div className="mx-auto max-w-[1440px] px-4 py-6 md:px-10 md:py-8" data-page-enter="">{children}</div>
+              <script dangerouslySetInnerHTML={{ __html: PAGE_ENTER_SCRIPT }} />
             </main>
           </AppSidebarShell>
           <Toaster />

@@ -142,6 +142,186 @@ test("4. with reduced motion the page blocks are at opacity 1 on the first frame
   expect(frames.filter((f) => f.min < 1), "no frame shows a block below opacity 1").toEqual([]);
 });
 
+// --- Content replacing its fallback: the page-enter script (components/shell/page-enter-script.ts) ------------------
+// In next dev a client navigation is one request with no prefetch, so a loading fallback cannot be made to show from
+// the test. These tests do what React does on the swap, in the real browser with the real CSS and the real script.
+
+const EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
+/** A block's `page-enter` animation: its delay, whether its keyframes move it, its first keyframe's easing, its state. */
+type Enter = { delay: number; transform: boolean; easing: string; state: string };
+type Swapped = {
+  /** Right after the swap, before the script's callback ran: what the CSS alone gave the clones. */
+  before: { header: Enter[]; blocks: Enter[][] };
+  /** After the script's callback, before any frame. */
+  after: { header: Enter[]; blocks: Enter[][] };
+  /** Every frame for 600 ms: the clone header's opacity, each clone block's opacity and its page-enter animations. */
+  frames: { header: number; blocks: number[]; enter: Enter[][] }[];
+};
+
+/**
+ * In one synchronous step, as React does when content replaces its fallback, deep clones of the visible page header
+ * and body take the place of the originals (after a `pushState` to `address` first, when given). Then samples every
+ * frame for 600 ms.
+ */
+const swapPage = (page: Page, address?: string) =>
+  page.evaluate(async (to): Promise<Swapped> => {
+    const box = document.querySelector("[data-page-enter]")!;
+    const shown = (tag: string) => {
+      const el = [...box.children].find((c) => c.tagName === tag && c.checkVisibility());
+      if (!el) throw new Error(`no shown ${tag.toLowerCase()} in [data-page-enter]`);
+      return el;
+    };
+    const read = (el: Element): Enter[] =>
+      el.getAnimations().filter((a) => (a as CSSAnimation).animationName === "page-enter").map((a) => {
+        const k = (a.effect as KeyframeEffect).getKeyframes();
+        return { delay: Number(a.effect!.getTiming().delay), transform: k.some((f) => "transform" in f), easing: String(k[0]?.easing), state: a.playState };
+      });
+    const [header, body] = [shown("HEADER"), shown("DIV")];
+    const [h, b] = [header.cloneNode(true) as Element, body.cloneNode(true) as Element];
+    if (to) history.pushState(null, "", to);
+    header.replaceWith(h);
+    body.replaceWith(b);
+    const blocks = [...b.children];
+    const before = { header: read(h), blocks: blocks.map(read) };
+    // The script's MutationObserver callback was queued by the swap, so it runs before this one.
+    await new Promise<void>((r) => queueMicrotask(r));
+    const after = { header: read(h), blocks: blocks.map(read) };
+    const frames: Swapped["frames"] = [];
+    const start = performance.now();
+    await new Promise<void>((done) => {
+      const tick = () => {
+        frames.push({ header: parseFloat(getComputedStyle(h).opacity), blocks: blocks.map((el) => parseFloat(getComputedStyle(el).opacity)), enter: blocks.map(read) });
+        if (performance.now() - start < 600) requestAnimationFrame(tick);
+        else done();
+      };
+      requestAnimationFrame(tick);
+    });
+    return { before, after, frames };
+  }, address);
+
+/** The page is on screen and settled: every page block at opacity 1, no loading skeleton. */
+const settled = async (page: Page) => {
+  await ready(page);
+  await expect(page.getByRole("status", { name: /^Loading/ })).toHaveCount(0);
+  await expect.poll(() => blocksNow(page), { message: "every page block is at opacity 1" }).toBe(1);
+};
+
+/** The swap kept the page: the header never dims, the blocks fade in with no delay and no movement, all end at 1. */
+const expectFadeOnce = (s: Swapped) => {
+  // Precondition: the clones did get the appear from the CSS (with its stagger and movement), so something animated.
+  expect(s.before.header.length, "the clone header got a page-enter animation").toBeGreaterThan(0);
+  expect(s.before.blocks.length, "the page body has blocks").toBeGreaterThan(1);
+  expect(s.before.blocks.every((b) => b.length > 0), "every clone block got a page-enter animation").toBe(true);
+  expect(s.before.blocks.every((b) => b[0].delay > 0 && b[0].transform), "the CSS alone staggers and moves the blocks").toBe(true);
+  expect(s.frames.length, "frames sampled").toBeGreaterThan(10);
+  expect(Math.min(...s.frames.map((f) => f.header)), "the header never dims").toBeGreaterThanOrEqual(0.99);
+  const all = [s.after.blocks, ...s.frames.map((f) => f.enter)].flat(2);
+  expect(s.after.blocks.flat().length, "the blocks still fade after the script ran").toBeGreaterThan(0);
+  expect(all.filter((e) => e.delay !== 0 || e.transform), "every block fades with no delay and no movement").toEqual([]);
+  expect(s.after.blocks.flat().filter((e) => e.easing !== EASE), "the fade keeps the page ease").toEqual([]);
+  expect(s.frames.at(-1)!.blocks.filter((o) => o < 1), "every block ends at opacity 1").toEqual([]);
+};
+
+// Proves the fallback swap at the same address: the header was on screen and stays shown, the blocks fade in once.
+test("9a. content replacing its fallback at the same address: the header stays shown, the blocks fade in once with no delay", async ({ page }) => {
+  await page.goto("/atl");
+  await settled(page);
+  expectFadeOnce(await swapPage(page));
+});
+
+// Proves the script tells a new page apart by its address: the header and the staggered blocks still appear.
+test("9b. content at a new address still gets the full appear", async ({ page }) => {
+  await page.goto("/atl");
+  await settled(page);
+  const s = await swapPage(page, "/some-new-path?x=1");
+  expect(s.after.header.length, "the header's appear was not finished at once").toBeGreaterThan(0);
+  expect(s.frames[0].header, "the header starts below opacity 1").toBeLessThan(1);
+  expect(s.after.blocks.length, "the page body has two or more blocks").toBeGreaterThan(1);
+  expect(s.after.blocks[1][0]?.delay, "the 2nd block keeps its stagger").toBe(80);
+  expect(s.after.blocks[1][0]?.transform, "the 2nd block keeps its movement").toBe(true);
+  await page.goto("/atl");
+});
+
+// Proves a block that streams in after the page is shown fades in on its own, without waiting for the stagger.
+test("9c. a block streamed into the page body later fades in with no delay and no movement", async ({ page }) => {
+  await page.goto("/atl");
+  await settled(page);
+  const s = await page.evaluate(async () => {
+    const box = document.querySelector("[data-page-enter]")!;
+    const body = [...box.children].find((el) => el.tagName === "DIV" && el.checkVisibility())!;
+    const read = (el: Element) =>
+      el.getAnimations().filter((a) => (a as CSSAnimation).animationName === "page-enter").map((a) => {
+        const k = (a.effect as KeyframeEffect).getKeyframes();
+        return { delay: Number(a.effect!.getTiming().delay), transform: k.some((f) => "transform" in f), easing: String(k[0]?.easing) };
+      });
+    const block = body.children[0].cloneNode(true) as Element;
+    body.appendChild(block);
+    const before = read(block);
+    await new Promise<void>((r) => queueMicrotask(r));
+    return { before, after: read(block) };
+  });
+  // Precondition: the CSS alone gives the new last block a stagger and a movement.
+  expect(s.before.length, "the new block got a page-enter animation").toBeGreaterThan(0);
+  expect(s.before[0].delay > 0 && s.before[0].transform, "the CSS alone staggers and moves it").toBe(true);
+  expect(s.after.length, "it still fades in").toBeGreaterThan(0);
+  expect(s.after.map((e) => ({ delay: e.delay, transform: e.transform, easing: e.easing }))).toEqual(s.after.map(() => ({ delay: 0, transform: false, easing: EASE })));
+});
+
+/** A sidebar link in a group. The group is opened first when it is closed, read from its settled open state. */
+const sidebarTo = async (page: Page, group: RegExp, name: string) => {
+  const button = nav(page).getByRole("button", { name: group });
+  await expect(button).toHaveAttribute("aria-expanded", /^(true|false)$/);
+  if ((await button.getAttribute("aria-expanded")) === "false") await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  const link = nav(page).getByRole("link", { name, exact: true });
+  await expect(link).toBeVisible();
+  await link.click();
+};
+
+// Proves what the user sees when a kept page is shown again by Back and its content swaps in later: the header stays
+// shown and the blocks fade once. It does not isolate the script's style-attribute branch: in every flow tried (Home to
+// ATL then Back; Home to ATL then Home by the sidebar; Back then Forward to ATL; Home, ATL, Billing then Back; the same
+// with ATL by the sidebar; two Backs to Home; /atl to Billing then Back; Home to Calendar then Back; Home, ATL, Billing,
+// Calendar then Back) React shows the kept page by its style and also moves the page it leaves (removed and added
+// again, hidden), and that insert resets the address as well. The branch itself is covered by the unit tests in
+// src/components/shell/page-enter-script.test.ts.
+test("9d. a kept page shown again by Back, then its content swap: the header stays shown, the blocks fade once", async ({ page }) => {
+  await page.goto("/");
+  await ready(page);
+  await sidebarTo(page, /Campaign Performance$/, "ATL Media Performance");
+  await expect(page).toHaveURL(/\/atl$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/ATL Media Performance/);
+  await settled(page);
+  await sidebarTo(page, /Billing & Statement$/, "Billing Overview");
+  await expect(page).toHaveURL(/\/billing\/overview$/);
+  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(/ATL Media Performance/);
+  await settled(page);
+  // Keeps the hidden ATL header, and watches the container's own children during Back for a shown element added.
+  // React does move the hidden pages kept before ATL (Billing's header and body, still hidden), so those are left out.
+  const kept = await page.evaluate(() => {
+    const w = window as unknown as Win;
+    const box = document.querySelector("[data-page-enter]")!;
+    w.__atl = [...box.children].find((el) => el.tagName === "HEADER" && !el.checkVisibility() && /ATL Media Performance/.test(el.textContent ?? ""));
+    w.__shownAdded = 0;
+    new MutationObserver((rs) => rs.forEach((r) => {
+      w.__shownAdded = (w.__shownAdded as number) + [...r.addedNodes].filter((n) => n.nodeType === 1 && (n as Element).checkVisibility()).length;
+    })).observe(box, { childList: true });
+    return !!w.__atl;
+  });
+  expect(kept, "ATL's header is kept hidden while on Billing").toBe(true);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/atl$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/ATL Media Performance/);
+  await settled(page);
+  // Precondition: Next showed the kept ATL page again by its style, with no shown element inserted.
+  expect(await page.evaluate(() => {
+    const w = window as unknown as Win;
+    const shown = [...document.querySelectorAll("[data-page-enter] > header")].find((el) => el.checkVisibility());
+    return { same: shown === w.__atl, shownAdded: w.__shownAdded };
+  }), "ATL was shown again, not inserted").toEqual({ same: true, shownAdded: 0 });
+  expectFadeOnce(await swapPage(page));
+});
+
 // --- Table: one gliding highlight over the rows -------------------------------------------------------------------
 
 /**
@@ -321,6 +501,34 @@ test.describe("the table glide, on Savlon Soap's seeded ATL file", () => {
       expect(seen.filter((o) => o > 0), "no highlight over the No rows match row").toEqual([]);
     });
   });
+
+  test("10. after a sideways scroll the row highlight hides, and comes back on the next pointer move in the same row", async ({ page }) => {
+    test.skip(!hasClientFiles, "client files not present");
+    const { rows, highlight } = await openSet(page);
+    const box = page.locator('[data-slot="table-container"]:has([data-testid="atl-set"])');
+    const size = await box.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+    expect(size.scroll, "the table box scrolls sideways").toBeGreaterThan(size.client + 120);
+    const row = rows.nth(2);
+    // The pointer rests on the row's brand cell, which is sticky: a sideways scroll keeps the same cell under it, so
+    // no pointerover comes and only a pointer move can bring the highlight back.
+    const r = await rect(row);
+    const at = { x: r.x + Math.min(60, r.width / 2), y: r.y + r.height / 2 };
+    await page.mouse.move(at.x, at.y);
+    await expect.poll(() => onRow(highlight, row), { message: "positive control: on the row" }).toBe(true);
+    expect(await highlight.evaluate((el) => getComputedStyle(el).top), "placed by transform, not top").toBe("0px");
+    expect(await highlight.evaluate((el) => getComputedStyle(el).transform), "moved by transform").not.toBe("none");
+
+    await box.evaluate((el) => { el.scrollLeft += 120; });
+    await frame(page);
+    await frame(page);
+    expect(await box.evaluate((el) => el.scrollLeft), "the box scrolled").toBeGreaterThan(0);
+    await expect.poll(() => opacity(highlight), { message: "the scroll hid the highlight", timeout: 1_000 }).toBe(0);
+    expect(await row.evaluate((el) => el.matches(":hover")), "the pointer is still on the row").toBe(true);
+
+    await page.mouse.move(at.x + 2, at.y);
+    await expect.poll(() => onRow(highlight, row), { message: "back on the row after a 2 px move", timeout: 500 }).toBe(true);
+    await expect.poll(() => opacity(highlight), { timeout: 500 }).toBe(1);
+  });
 });
 
 // --- Menus: one gliding highlight, from the keyboard ---------------------------------------------------------------
@@ -461,4 +669,19 @@ test("8. a linked StatCard lifts 2 px on hover; with reduced motion it never mov
     }
     expect(seen.filter((t) => t !== "none" && t !== "0px 0px" && t !== "0px"), "no lift under reduced motion").toEqual([]);
   });
+});
+
+// --- Buttons: colour fades --------------------------------------------------------------------------------------------
+
+test("11. a button's colour fades are off under reduced motion", async ({ page }) => {
+  // The bills filter's Apply button (a Button); Home has none for the admin.
+  await page.goto("/billing");
+  await ready(page);
+  const button = page.locator('[data-slot="button"]').filter({ hasText: "Apply", visible: true });
+  await expect(button, "the Apply button is on the page").toHaveCount(1);
+  const fades = () => button.evaluate((el) => getComputedStyle(el).transitionProperty);
+  // Positive control: without reduced motion its colours fade.
+  expect(await fades()).toContain("background-color");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(fades, { message: "no transition under reduced motion" }).toBe("none");
 });

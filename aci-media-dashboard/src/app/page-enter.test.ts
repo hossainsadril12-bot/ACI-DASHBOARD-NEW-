@@ -46,6 +46,10 @@ describe("page appear", () => {
     expect(layoutSource).toMatch(/<div className="mx-auto max-w-\[1440px\][^"]*" data-page-enter="">\{children\}<\/div>/);
   });
 
+  it("the page-enter script runs right after the page container, as its sibling, so it sees content streamed in on the first load", () => {
+    expect(layoutSource).toMatch(/data-page-enter="">\{children\}<\/div>\s*<script dangerouslySetInnerHTML=\{\{ __html: PAGE_ENTER_SCRIPT \}\} \/>/);
+  });
+
   it("no route template or layout sits between the container and the pages, so the marker stays their direct parent", () => {
     const extra = fs
       .readdirSync(path.join(process.cwd(), "src/app"), { recursive: true, encoding: "utf8" })

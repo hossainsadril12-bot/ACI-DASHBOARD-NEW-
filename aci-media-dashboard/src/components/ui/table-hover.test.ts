@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { glidesOnRow, ignoresPointer, rowBoxIn, type RowFacts } from "./table-hover";
+import { SPRING_LAYOUT } from "./animated-sidebar-utils/ease";
+import { glidesOnRow, ignoresPointer, rowBoxIn, rowGlideAnimate, rowGlideTransition, type RowFacts } from "./table-hover";
 
 const body: RowFacts = { inBody: true, emptyBody: false, hidden: false, totalRow: false };
 
@@ -38,5 +39,33 @@ describe("pointers", () => {
     expect(ignoresPointer("touch")).toBe(true);
     expect(ignoresPointer("mouse")).toBe(false);
     expect(ignoresPointer("pen")).toBe(false);
+  });
+});
+
+describe("row highlight motion", () => {
+  it("moves by transform: x and y, never top or left", () => {
+    expect(rowGlideAnimate({ top: 40, left: 0, height: 36 })).toEqual({ opacity: 1, x: 0, y: 40, height: 36 });
+  });
+  it("fades out when no row is highlighted", () => {
+    expect(rowGlideAnimate(null)).toEqual({ opacity: 0 });
+  });
+  it("glides between rows on the layout spring (mass 0.8), height with it", () => {
+    const t = rowGlideTransition(false, false);
+    expect(t.x).toEqual(SPRING_LAYOUT);
+    expect(t.y).toEqual(SPRING_LAYOUT);
+    expect(t.height).toEqual(SPRING_LAYOUT);
+    expect(t.opacity).toEqual({ duration: 0.15, ease: "easeOut" });
+  });
+  it("is placed at once when it appears, and fades in", () => {
+    const t = rowGlideTransition(false, true);
+    expect(t.x).toEqual({ duration: 0 });
+    expect(t.y).toEqual({ duration: 0 });
+    expect(t.height).toEqual({ duration: 0 });
+    expect(t.opacity).toEqual({ duration: 0.15, ease: "easeOut" });
+  });
+  it("is instant with reduced motion", () => {
+    for (const appear of [true, false]) {
+      expect(rowGlideTransition(true, appear)).toEqual({ x: { duration: 0 }, y: { duration: 0 }, height: { duration: 0 }, opacity: { duration: 0 } });
+    }
   });
 });

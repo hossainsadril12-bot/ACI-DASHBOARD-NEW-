@@ -1,6 +1,10 @@
 // The table's gliding row highlight: which rows it goes to and where it sits. Pure, so it can be unit tested. The
 // state machine (gaps keep it, leaving hides it, appear vs glide) is the sidebar's: animated-sidebar-utils/hover-box.ts.
+import { SPRING_LAYOUT } from "./animated-sidebar-utils/ease"
 import type { HoverBox } from "./animated-sidebar-utils/hover-box"
+
+const NOW = { duration: 0 } as const
+const FADE = { duration: 0.15, ease: "easeOut" } as const
 
 /** The facts about the row under the pointer that decide whether the highlight goes there. */
 export type RowFacts = {
@@ -36,4 +40,17 @@ export function rowBoxIn(row: Rect, box: Rect, scroll: Offset, border: Offset): 
 /** A touch has no hover: a tap must not leave a row lit. */
 export function ignoresPointer(pointerType: string): boolean {
   return pointerType === "touch"
+}
+
+/** The highlight moves by transform: x and y spring between rows on the layout spring, height springs with them (rows
+ *  can differ in height). It is placed at once when it appears, fades in and out, and is instant with reduced motion. */
+export function rowGlideTransition(reduce: boolean, appear: boolean) {
+  if (reduce) return { x: NOW, y: NOW, height: NOW, opacity: NOW }
+  const place = appear ? NOW : SPRING_LAYOUT
+  return { x: place, y: place, height: place, opacity: FADE }
+}
+
+/** Where the highlight goes: on the row (x, y from the box's top left corner), or transparent. */
+export function rowGlideAnimate(box: HoverBox | null) {
+  return box ? { opacity: 1, x: box.left, y: box.top, height: box.height } : { opacity: 0 }
 }
