@@ -13,7 +13,8 @@ describe("tabs", () => {
     const html = renderToStaticMarkup(
       <Tabs defaultValue="a"><TabsList variant="line"><TabsTrigger value="a">A</TabsTrigger></TabsList></Tabs>,
     );
-    expect(html).toContain("data-active:shadow-[inset_0_-2px_0_var(--color-primary)]");
+    // The underline is the sliding marker now (tabs.test.tsx).
+    expect(html).toMatch(/<span[^>]*data-slot="tabs-marker"[^>]*bg-primary/);
   });
   it("makes the default list a 40 px bordered track with 3 px padding", () => {
     const html = renderToStaticMarkup(<Tabs defaultValue="a"><TabsList><TabsTrigger value="a">A</TabsTrigger></TabsList></Tabs>);

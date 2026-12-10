@@ -69,7 +69,8 @@ describe("ChannelBody: layout", () => {
 
 describe("RowsSwitch", () => {
   /** The opening tag of the link with this text. */
-  const link = (html: string, text: string) => html.split("</a>").find((a) => a.endsWith(`>${text}`))?.match(/<a [^>]*>/)?.[0] ?? "";
+  // The chosen link also holds the segmented control's sliding marker (an empty aria-hidden span): drop it first.
+  const link = (html: string, text: string) => html.replace(/<span[^>]*data-slot="segment-marker"[^>]*><\/span>/g, "").split("</a>").find((a) => a.endsWith(`>${text}`))?.match(/<a [^>]*>/)?.[0] ?? "";
   const sw = (rows: "all" | "spend", key: ChannelKey = "elec") => {
     const view = channelView({ sheet: SHEET, fyStart: 2026, rows });
     return renderToStaticMarkup(<RowsSwitch sheetKey={key} view={view} rows={rows} />);

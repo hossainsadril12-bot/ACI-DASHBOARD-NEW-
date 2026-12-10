@@ -16,13 +16,29 @@ describe("segmented controls", () => {
     expect(links()).not.toMatch(/\bh-9\b/);
   });
 
-  it("marks the chosen item with a raised card and the others muted", () => {
+  it("marks the chosen item bold and the others muted", () => {
     for (const [html, tag] of [[links(), "a"], [buttons(), "button"]] as const) {
       const on = classesOf(html, tag, "A");
-      expect(on).toEqual(expect.arrayContaining(["h-8", "rounded-md", "bg-card", "text-foreground", "font-semibold", "shadow-[0_1px_2px_rgb(14_42_71/0.14),0_0_0_1px_var(--color-border)]"]));
+      expect(on).toEqual(expect.arrayContaining(["h-8", "rounded-md", "text-foreground", "font-semibold", "relative", "isolate"]));
       const off = classesOf(html, tag, "B");
       expect(off).toEqual(expect.arrayContaining(["h-8", "rounded-md", "text-muted-foreground"]));
       expect(off).not.toContain("bg-card");
+      // The raised card is the sliding marker, not the item's own background.
+      expect(on).not.toContain("bg-card");
+    }
+  });
+
+  it("puts the raised card in one sliding marker after the chosen item's label, under it", () => {
+    for (const [html, tag] of [[links(), "a"], [buttons(), "button"]] as const) {
+      expect(html.match(/data-slot="segment-marker"/g)).toHaveLength(1);
+      const chosen = new RegExp(`<${tag}[^>]*>A<span([^>]*)>`).exec(html);
+      expect(chosen, tag).not.toBeNull();
+      expect(chosen![1]).toContain('data-slot="segment-marker"');
+      expect(chosen![1]).toContain('aria-hidden="true"');
+      expect(/class="([^"]*)"/.exec(chosen![1])![1].split(" ")).toEqual(
+        expect.arrayContaining(["pointer-events-none", "absolute", "inset-0", "-z-10", "rounded-md", "bg-card", "shadow-[0_1px_2px_rgb(14_42_71/0.14),0_0_0_1px_var(--color-border)]"]),
+      );
+      expect(html).toMatch(new RegExp(`<${tag}[^>]*>B</${tag}>`));
     }
   });
 });
