@@ -201,8 +201,8 @@
   }
 }
 
-/* Page appear: each block of a page fades in and rises 8px on the sidebar's ease. The marker sits on the container in
-   app/(modules)/template.tsx, which remounts on every page change.
+/* Page appear: each block of a page fades in and rises 8px on the sidebar's ease. The marker sits on the page container in
+   app/layout.tsx; each page change inserts a new page subtree (or reveals a hidden one), so the motion replays.
    Pages render [PageHeader <header>, one body <div>], so the header is one block (0ms) and the body's children are
    the next blocks, 40ms apart and capped at 200ms. A non-div top-level child animates whole.
    Fill is backwards, not both: a filling animation keeps acting as will-change, so every block would stay a stacking
