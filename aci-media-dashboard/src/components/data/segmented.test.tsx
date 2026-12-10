@@ -16,13 +16,54 @@ describe("segmented controls", () => {
     expect(links()).not.toMatch(/\bh-9\b/);
   });
 
-  it("marks the chosen item with a raised card and the others muted", () => {
+  it("marks the chosen item bold and the others muted", () => {
     for (const [html, tag] of [[links(), "a"], [buttons(), "button"]] as const) {
       const on = classesOf(html, tag, "A");
-      expect(on).toEqual(expect.arrayContaining(["h-8", "rounded-md", "bg-card", "text-foreground", "font-semibold", "shadow-[0_1px_2px_rgb(14_42_71/0.14),0_0_0_1px_var(--color-border)]"]));
+      expect(on).toEqual(expect.arrayContaining(["h-8", "rounded-md", "text-foreground", "font-semibold", "relative"]));
       const off = classesOf(html, tag, "B");
       expect(off).toEqual(expect.arrayContaining(["h-8", "rounded-md", "text-muted-foreground"]));
       expect(off).not.toContain("bg-card");
+      // The raised card is the sliding marker, not the item's own background.
+      expect(on).not.toContain("bg-card");
     }
+  });
+
+  it("puts the raised card in one sliding marker after the chosen item's label, under it", () => {
+    for (const [html, tag] of [[links(), "a"], [buttons(), "button"]] as const) {
+      expect(html.match(/data-slot="segment-marker"/g)).toHaveLength(1);
+      const chosen = new RegExp(`<${tag}[^>]*>A<span([^>]*)>`).exec(html);
+      expect(chosen, tag).not.toBeNull();
+      expect(chosen![1]).toContain('data-slot="segment-marker"');
+      expect(chosen![1]).toContain('aria-hidden="true"');
+      expect(/class="([^"]*)"/.exec(chosen![1])![1].split(" ")).toEqual(
+        expect.arrayContaining(["pointer-events-none", "absolute", "inset-0", "-z-10", "rounded-md", "bg-card", "shadow-[0_1px_2px_rgb(14_42_71/0.14),0_0_0_1px_var(--color-border)]"]),
+      );
+      expect(html).toMatch(new RegExp(`<${tag}[^>]*>B</${tag}>`));
+    }
+  });
+
+  it("stacks every option's fill under every label: one stacking context on the group, none per option", () => {
+    // A per-option context lets a later option's fill, sliding over an earlier option, paint over its label.
+    for (const [html, groupTag, tag] of [[links(), "nav", "a"], [buttons(), "div", "button"]] as const) {
+      expect(classesOf(html, groupTag)).toContain("isolate");
+      for (const label of ["A", "B"]) {
+        const option = new RegExp(`<${tag}[^>]*class="([^"]*)"[^>]*>${label}<`).exec(html)![1].split(" ");
+        expect(option).toContain("relative");
+        expect(option, `${tag} ${label}`).not.toContain("isolate");
+      }
+    }
+  });
+
+  it("gives each group its own sliding marker, so two groups on one page move independently", () => {
+    const html = renderToStaticMarkup(
+      <>
+        <SegmentedButtons label="One" value="a" onChange={() => {}} items={[{ key: "a", label: "A" }, { key: "b", label: "B" }]} />
+        <SegmentedButtons label="Two" value="b" onChange={() => {}} items={[{ key: "a", label: "A" }, { key: "b", label: "B" }]} />
+        <SegmentedLinks label="Three" value="a" items={[{ key: "a", label: "A", href: "/a" }]} />
+      </>,
+    );
+    const ids = [...html.matchAll(/data-layout-id="([^"]+)"/g)].map((m) => m[1]);
+    expect(ids).toHaveLength(3);
+    expect(new Set(ids).size).toBe(3);
   });
 });

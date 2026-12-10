@@ -2,8 +2,11 @@
 
 import * as React from "react"
 import { SearchIcon, XIcon } from "lucide-react"
+import { motion, useReducedMotion } from "motion/react"
 import { cn } from "cn"
+import { HIDDEN, nextHover, pillTransition } from "./animated-sidebar-utils/hover-box"
 import { Input } from "./input"
+import { glidesOnRow, ignoresPointer, rowBoxIn } from "./table-hover"
 import {
   columnCount,
   liveMessage,
@@ -14,7 +17,8 @@ import {
 } from "./table-search"
 import { TableBody, TableCaption, TableFooter, TableHeader } from "./table-parts"
 
-type ContainerProps = React.ComponentProps<"div"> & {
+/** No `ref`: the scroll box's ref is the table's own (it places the gliding highlight), so a caller's would be dropped. */
+type ContainerProps = Omit<React.ComponentProps<"div">, "ref"> & {
   [key: `data-${string}`]: string | undefined
 }
 
@@ -67,15 +71,41 @@ function withEmptyBody(children: React.ReactNode, empty: React.ReactNode): React
   return [...parts.slice(0, cut), empty, ...parts.slice(cut)]
 }
 
+/** The body row under the pointer, for the gliding highlight: the row, `null` when the pointer is on a row the
+ *  highlight never takes (a header, total, hidden or "No rows match" row: it fades out), or `undefined` when it is on
+ *  no row at all (a gap: it stays). */
+function hoverRow(table: HTMLTableElement, target: EventTarget | null): HTMLTableRowElement | null | undefined {
+  if (!(target instanceof Element)) return undefined
+  const row = target.closest("tr")
+  if (!row || !table.contains(row)) return undefined
+  const section = row.parentElement
+  const facts = {
+    inBody: section?.tagName === "TBODY" && section.parentElement === table,
+    emptyBody: section?.dataset.slot === EMPTY_SLOT,
+    hidden: row.hidden,
+    totalRow: row.hasAttribute("data-total-row"),
+  }
+  return glidesOnRow(facts) ? row : null
+}
+
 function Table({
   className,
   search = true,
   searchLabel = "Search table",
   container,
   children,
+  onPointerOver,
+  onPointerLeave,
   ...props
 }: TableProps) {
   const tableRef = React.useRef<HTMLTableElement>(null)
+  const boxRef = React.useRef<HTMLDivElement>(null)
+  const reduce = useReducedMotion() ?? false
+  // One highlight per table glides between the body rows (the sidebar's state machine and timing): placed and faded
+  // in when it appears, sprung between rows, faded out when the pointer leaves the table; instant with reduced motion.
+  const [hover, setHover] = React.useState(HIDDEN)
+  const [width, setWidth] = React.useState(0)
+  const hideHover = () => setHover((prev) => nextHover(prev, null))
   const [query, setQuery] = React.useState("")
   const [measured, setMeasured] = React.useState<number | null>(null)
   const [found, setFound] = React.useState({ shown: 0, total: 0, columns: 1 })
@@ -112,7 +142,11 @@ function Table({
         <TableSearchField
           label={searchLabel}
           query={query}
-          onQueryChange={setQuery}
+          onQueryChange={(next) => {
+            // The filter moves the rows under a resting pointer: drop the highlight rather than leave it on a stale row.
+            setQuery(next)
+            hideHover()
+          }}
           shown={found.shown}
           total={found.total}
         />
@@ -120,13 +154,40 @@ function Table({
       <div
         data-slot="table-container"
         {...container}
+        ref={boxRef}
+        onScroll={(event) => {
+          container?.onScroll?.(event)
+          // A row scrolled under a sticky header must not carry the highlight over it; the next row entered brings it back.
+          hideHover()
+        }}
         className={cn("relative w-full overflow-x-auto", container?.className)}
       >
         <table
           data-slot="table"
+          data-row-glide=""
           className={cn("w-full caption-bottom text-sm", className)}
           {...props}
           ref={tableRef}
+          onPointerOver={(event) => {
+            onPointerOver?.(event)
+            const box = boxRef.current
+            if (!box || ignoresPointer(event.pointerType)) return
+            const row = hoverRow(event.currentTarget, event.target)
+            if (row === undefined) return
+            if (row === null) return hideHover()
+            const next = rowBoxIn(
+              row.getBoundingClientRect(),
+              box.getBoundingClientRect(),
+              { top: box.scrollTop, left: box.scrollLeft },
+              { top: box.clientTop, left: box.clientLeft }
+            )
+            setWidth(next.width)
+            setHover((prev) => nextHover(prev, next))
+          }}
+          onPointerLeave={(event) => {
+            onPointerLeave?.(event)
+            hideHover()
+          }}
         >
           {withEmptyBody(
             children,
@@ -135,6 +196,18 @@ function Table({
             ) : null
           )}
         </table>
+        {/* After the table, so the table stays the box's first child. Its z-index sets where it paints: above the sticky
+            cells (z-10), so a frozen column lights up with its row, and under the sticky headers (z-20). A light tint,
+            so every row keeps its own colours; no pointer events, so every click reaches the row. */}
+        <motion.div
+          aria-hidden
+          data-slot="table-row-hover"
+          initial={false}
+          animate={hover.box ? { opacity: 1, top: hover.box.top, left: hover.box.left, height: hover.box.height } : { opacity: 0 }}
+          transition={pillTransition(reduce, hover.appear)}
+          style={{ width }}
+          className="pointer-events-none absolute top-0 left-0 z-15 bg-foreground/[0.04] dark:bg-foreground/[0.08]"
+        />
       </div>
     </>
   )

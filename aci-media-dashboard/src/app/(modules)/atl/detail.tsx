@@ -108,8 +108,8 @@ function SetTable({ detail }: { detail: Detail }) {
                 const tag = s.tag ? TAGS[s.tag] : null;
                 const bg = tag ? tag.row : "bg-card";
                 return (
-                  <TableRow key={`${i}-${s.name}`} data-testid="atl-set-row" className={cn("group", bg, "hover:bg-gray-50 dark:hover:bg-muted")}>
-                    <TableCell className={cn(brandCol, tag ? "bg-[inherit]" : "bg-card", "group-hover:bg-gray-50 dark:group-hover:bg-muted")}>
+                  <TableRow key={`${i}-${s.name}`} data-testid="atl-set-row" className={cn("group", bg)}>
+                    <TableCell className={cn(brandCol, tag ? "bg-[inherit]" : "bg-card")}>
                       <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
                         <span className={cn("text-foreground", tag && "font-semibold")}>{s.name}</span>
                         {tag && <span className={cn(TAG, tag.cls)}>{tag.label}</span>}

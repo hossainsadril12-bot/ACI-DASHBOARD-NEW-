@@ -77,6 +77,17 @@ const homeValues = async (page: Page) => {
 };
 /** 2.3's "Billboard cost FY" card: the figure and its unit, as ooh-page.spec.ts reads it. */
 const fyCostCard = (page: Page) => page.getByTestId("ooh-kpi-fycost").filter({ visible: true }).locator(":scope > div > p > span").first();
+/**
+ * The page-appear motion (globals.css `page-enter`: up to 200 ms delay plus 240 ms) has finished. Until then a block
+ * mid-fade sits below opacity 1, and `readability` leaves out text under an opacity below 1.
+ */
+const appeared = (page: Page) =>
+  expect
+    .poll(() => page.evaluate(() => document.getAnimations().filter((a) => (a as CSSAnimation).animationName === "page-enter").length), {
+      message: "the page-appear motion (page-enter) has finished on every block",
+      timeout: 5_000,
+    })
+    .toBe(0);
 const noSideScroll = async (page: Page, width: number, what: string) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth), what).toBeLessThanOrEqual(width);
 const shot = (page: Page, name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage: true });
@@ -443,6 +454,7 @@ test("12. dark mode and phone width: Home and 2.3 at 1440 and 390, light and dar
         await inTheme(dark, `Home at ${pass}`);
         await expect(oohCard(page)).toBeVisible();
         await noSideScroll(page, width, `Home at ${width}`);
+        await appeared(page);
         const { texts } = await readability(oohCard(page));
         expect(texts.length, `the OOH card's text at ${pass}`).toBeGreaterThan(0);
         for (const t of texts) expect(t.ratio, `"${t.text}" (${t.tag}) at ${pass}`).toBeGreaterThanOrEqual(4.5);

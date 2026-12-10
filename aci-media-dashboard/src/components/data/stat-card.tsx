@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { CARD_LIFT } from "./card-link";
 
 export type StatTone = "neutral" | "good" | "warn" | "bad" | "accent";
 
@@ -9,7 +10,7 @@ const TONE: Record<StatTone, { dot: string; line: string; edge: string }> = {
   good: { dot: "bg-emerald-500", line: "stroke-emerald-500", edge: "" },
   warn: { dot: "bg-amber-500", line: "stroke-amber-500", edge: "" },
   bad: { dot: "bg-red-500", line: "stroke-red-500", edge: "" },
-  accent: { dot: "bg-primary", line: "stroke-primary", edge: "shadow-[inset_0_3px_0_#00A55D]" },
+  accent: { dot: "bg-primary", line: "stroke-primary", edge: "inset-shadow-[0_3px_0_#00A55D]" },
 };
 
 /** Small trend line like the Wix key-stat boxes. Needs at least 2 points. */
@@ -49,7 +50,7 @@ export function StatCard({
   // A size container, so UnitValue sizes by this card's width rather than the screen's.
   const base = cn("@container block rounded-lg border border-border bg-card p-4 md:p-5", TONE[tone].edge, active && "border-primary ring-1 ring-primary");
   return href ? (
-    <Link href={href} data-testid={testId} className={cn(base, "transition-[border-color,box-shadow] hover:border-primary/50 hover:shadow-md")}>{body}</Link>
+    <Link href={href} data-testid={testId} className={cn(base, CARD_LIFT)}>{body}</Link>
   ) : (
     <div data-testid={testId} className={base}>{body}</div>
   );

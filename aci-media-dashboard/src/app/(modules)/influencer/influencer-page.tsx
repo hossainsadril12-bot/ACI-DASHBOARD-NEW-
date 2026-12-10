@@ -61,8 +61,8 @@ function Posts({ posts }: { posts: InfluencerView["posts"] }) {
                 const c = postCells(p);
                 const figures = [c.spend, c.reach, c.views, c.cpv, c.ctr];
                 return (
-                  <TableRow key={k} data-testid="inf-row" className="group hover:bg-gray-50 dark:hover:bg-muted">
-                    <TableCell className={cn(brandCol, "z-10 border-b bg-card font-semibold text-foreground group-hover:bg-gray-50 dark:group-hover:bg-muted")}>{c.brand}</TableCell>
+                  <TableRow key={k} data-testid="inf-row" className="group">
+                    <TableCell className={cn(brandCol, "z-10 border-b bg-card font-semibold text-foreground")}>{c.brand}</TableCell>
                     <TableCell className="border-b">{c.platform}</TableCell>
                     <TableCell className="border-b">{c.month}</TableCell>
                     <TableCell className="max-w-72 border-b whitespace-normal">

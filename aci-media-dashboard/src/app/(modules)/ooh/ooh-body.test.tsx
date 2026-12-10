@@ -60,6 +60,8 @@ const block = (html: string, id: string) => {
   }
   return null;
 };
+/** The chosen segmented link also holds the sliding marker, an empty aria-hidden span. */
+const SEGMENT_MARKER = /<span[^>]*data-slot="segment-marker"[^>]*><\/span>/g;
 const srOnly = (html: string) => [...html.matchAll(/<span class="sr-only">([^<]*)<\/span>/g)].map((m) => text(m[1]));
 const cells = (rowHtml: string) => [...rowHtml.matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map((m) => text(m[1]));
 
@@ -126,7 +128,7 @@ describe("OohBody billboard cost by month", () => {
 
   it("offers the FYs the sites touch as links that keep the map metric", () => {
     const picker = block(render(view({ params: { fy: 2025, metric: "cost" } })), "ooh-cost-month")!;
-    const links = [...picker.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [m[1].replace(/&amp;/g, "&"), m[2]]);
+    const links = [...picker.replace(SEGMENT_MARKER, "").matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [m[1].replace(/&amp;/g, "&"), m[2]]);
     expect(links).toEqual([["/ooh?fy=2026&metric=cost", "FY 2026-27"], ["/ooh?fy=2025&metric=cost", "FY 2025-26"]]);
     expect(picker).toMatch(/aria-current="page"[^>]*>FY 2025-26</);
     expect(text(picker)).toContain("Billboard cost by month · FY 2025-26");
@@ -154,7 +156,7 @@ describe("OohBody map card", () => {
 
   it("offers Sites | Cost FY as links that keep the FY, and the FY picker that keeps the metric", () => {
     const sw = block(card, "ooh-map-metric")!;
-    const links = [...sw.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [m[1].replace(/&amp;/g, "&"), m[2]]);
+    const links = [...sw.replace(SEGMENT_MARKER, "").matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [m[1].replace(/&amp;/g, "&"), m[2]]);
     expect(links).toEqual([["/ooh?fy=2026", "Sites"], ["/ooh?fy=2026&metric=cost", "Cost FY"]]);
     expect(sw).toMatch(/aria-current="page"[^>]*>Sites</);
     const cost = block(render(view({ params: { fy: 2025, metric: "cost" } })), "ooh-map")!;

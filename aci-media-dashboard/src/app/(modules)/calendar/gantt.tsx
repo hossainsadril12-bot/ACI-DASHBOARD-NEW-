@@ -49,8 +49,8 @@ function Lane({ lane }: { lane: NonNullable<Cell>["lanes"][number] }) {
 
 function BrandRow({ view, brand }: { view: CalendarView; brand: CalendarView["gantt"]["groups"][number]["brands"][number] }) {
   return (
-    <TableRow data-testid="gantt-brand-row" className="group hover:bg-gray-50 dark:hover:bg-muted">
-      <TableCell className={cn(sticky, "bg-card pl-6 font-semibold text-foreground group-hover:bg-gray-50 dark:group-hover:bg-muted")}>{brand.name}</TableCell>
+    <TableRow data-testid="gantt-brand-row" className="group">
+      <TableCell className={cn(sticky, "bg-card pl-6 font-semibold text-foreground")}>{brand.name}</TableCell>
       {brand.cells.map((cell, i) => {
         const at = monthCell(view, i, "brand");
         return (

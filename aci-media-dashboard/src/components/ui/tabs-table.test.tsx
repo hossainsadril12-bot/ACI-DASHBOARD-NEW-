@@ -13,7 +13,8 @@ describe("tabs", () => {
     const html = renderToStaticMarkup(
       <Tabs defaultValue="a"><TabsList variant="line"><TabsTrigger value="a">A</TabsTrigger></TabsList></Tabs>,
     );
-    expect(html).toContain("data-active:shadow-[inset_0_-2px_0_var(--color-primary)]");
+    // The underline is the sliding marker now (tabs.test.tsx).
+    expect(html).toMatch(/<span[^>]*data-slot="tabs-marker"[^>]*bg-primary/);
   });
   it("makes the default list a 40 px bordered track with 3 px padding", () => {
     const html = renderToStaticMarkup(<Tabs defaultValue="a"><TabsList><TabsTrigger value="a">A</TabsTrigger></TabsList></Tabs>);
@@ -42,7 +43,55 @@ describe("table", () => {
     );
     const th = html.match(/<th [^>]*class="([^"]*)"/)![1].split(" ");
     expect(th).toEqual(expect.arrayContaining(["bg-muted", "text-xs", "font-semibold", "text-muted-foreground"]));
-    expect(html.match(/<tr [^>]*class="([^"]*)"/)![1].split(" ")).toContain("hover:bg-muted/60");
+    const tr = html.match(/<tr [^>]*class="([^"]*)"/)![1].split(" ");
+    expect(tr).toContain("not-in-data-[row-glide]:hover:bg-muted/60");
+    expect(tr, "a plain hover tint would flash under the gliding highlight").not.toContain("hover:bg-muted/60");
+    expect(tr).toEqual(expect.arrayContaining(["has-aria-expanded:bg-muted/50", "data-[state=selected]:bg-muted"]));
+  });
+});
+
+describe("table row hover glide", () => {
+  const html = renderToStaticMarkup(
+    <Table data-testid="t"><TableHeader><TableRow><TableHead>H</TableHead></TableRow></TableHeader><TableBody><TableRow><TableCell>A</TableCell></TableRow></TableBody></Table>,
+  );
+  const pill = /<div([^>]*data-slot="table-row-hover"[^>]*)>/.exec(html);
+  it("marks the table as gliding, so its rows drop their own hover tint", () => {
+    expect(html).toMatch(/<table[^>]*data-row-glide=""/);
+    expect(html).toMatch(/<table[^>]*data-testid="t"/);
+  });
+  it("draws one hidden, pointer-transparent highlight in the scroll box, after the table (the table stays its first child)", () => {
+    expect(pill).not.toBeNull();
+    expect(html.match(/data-slot="table-row-hover"/g)).toHaveLength(1);
+    expect(pill![1]).toContain('aria-hidden="true"');
+    expect(pill![1]).toMatch(/opacity:\s*0/);
+    expect(html).toMatch(/<div[^>]*data-slot="table-container"[^>]*>\s*<table/);
+    expect(html).toMatch(/<\/table><div[^>]*data-slot="table-row-hover"[^>]*><\/div><\/div>/);
+  });
+  it("lies above the sticky cells (z-10) and under the sticky headers (z-20), as a light token tint", () => {
+    expect(classesOf(pill![1], /class="([^"]*)"/)).toEqual(
+      expect.arrayContaining(["pointer-events-none", "absolute", "top-0", "left-0", "z-15", "bg-foreground/[0.04]"]),
+    );
+  });
+  it("is stronger in dark mode, where a 4% tint is barely visible on the navy cards (live test 10 Dec)", () => {
+    expect(classesOf(pill![1], /class="([^"]*)"/)).toContain("dark:bg-foreground/[0.08]");
+  });
+  // The default tint's `not-in-data-[row-glide]:` variant is as specific as a caller's plain `hover:bg-*` and comes later
+  // in the CSS, so it would always win: a caller's own hover must replace it, as `cn` merged it before the glide.
+  const trOf = (row: React.ReactNode) => classesOf(renderToStaticMarkup(<table><tbody>{row}</tbody></table>), /<tr [^>]*class="([^"]*)"/);
+  it("leaves out the default hover tint when the row brings its own hover", () => {
+    const flat = trOf(<TableRow className="hover:bg-transparent"><TableCell>A</TableCell></TableRow>);
+    expect(flat).toContain("hover:bg-transparent");
+    expect(flat.filter((c) => c.includes("hover:bg-muted"))).toEqual([]);
+  });
+  it("keeps a selected row's own hover tint and its resting colour", () => {
+    const on = trOf(<TableRow className="bg-primary/10 hover:bg-primary/15"><TableCell>A</TableCell></TableRow>);
+    expect(on).toEqual(expect.arrayContaining(["bg-primary/10", "hover:bg-primary/15"]));
+    expect(on.filter((c) => c.includes("hover:bg-muted"))).toEqual([]);
+  });
+  it("keeps the default hover tint on a row with no hover of its own", () => {
+    expect(trOf(<TableRow className="bg-primary/5 group-hover:text-primary"><TableCell>A</TableCell></TableRow>)).toEqual(
+      expect.arrayContaining(["bg-primary/5", "not-in-data-[row-glide]:hover:bg-muted/60"]),
+    );
   });
 });
 

@@ -52,9 +52,9 @@ export function ChannelTable({ view, noun }: { view: ChannelView; noun: string }
           </TableHeader>
           <TableBody>
             {view.rows.map((r, k) => (
-              <TableRow key={`${k}-${r.sl}`} data-testid="ch-row" className="group hover:bg-gray-50 dark:hover:bg-muted">
-                <TableCell className={cn(slCol, "bg-card text-muted-foreground group-hover:bg-gray-50 dark:group-hover:bg-muted")}>{r.sl}</TableCell>
-                <TableCell className={cn(nameCol, "bg-card text-foreground group-hover:bg-gray-50 dark:group-hover:bg-muted")}>{r.name}</TableCell>
+              <TableRow key={`${k}-${r.sl}`} data-testid="ch-row" className="group">
+                <TableCell className={cn(slCol, "bg-card text-muted-foreground")}>{r.sl}</TableCell>
+                <TableCell className={cn(nameCol, "bg-card text-foreground")}>{r.name}</TableCell>
                 <Months m={r.m} maxCell={view.maxCell} />
                 <TableCell className={cn(right, "font-semibold text-foreground")}>{r.total === 0 ? ZERO : formatBdt(r.total)}</TableCell>
                 <TableCell className={right}>{r.total === 0 ? ZERO : pctText(r.pct)}</TableCell>

@@ -63,10 +63,10 @@ function OverviewRow({ r, href, monthLabel }: { r: Row; href: string; monthLabel
       data-testid="atl-overview-row"
       data-slug={r.slug}
       {...(r.selected ? { "data-selected": "true" } : {})}
-      className={cn("group cursor-pointer hover:bg-gray-50 dark:hover:bg-muted", r.selected && "bg-primary/5 outline-2 -outline-offset-2 outline-primary dark:bg-primary/10")}
+      className={cn("group cursor-pointer", r.selected && "bg-primary/5 outline-2 -outline-offset-2 outline-primary dark:bg-primary/10")}
     >
       {/* The selected name cell is opaque (it covers the columns scrolling under it): the row's tint mixed into the card. */}
-      <TableCell className={cn(nameCol, r.selected ? "bg-[color-mix(in_oklab,var(--primary)_5%,var(--card))] dark:bg-[color-mix(in_oklab,var(--primary)_10%,var(--card))]" : "bg-card group-hover:bg-gray-50 dark:group-hover:bg-muted")}>
+      <TableCell className={cn(nameCol, r.selected ? "bg-[color-mix(in_oklab,var(--primary)_5%,var(--card))] dark:bg-[color-mix(in_oklab,var(--primary)_10%,var(--card))]" : "bg-card")}>
         <Link
           href={href}
           prefetch={false}

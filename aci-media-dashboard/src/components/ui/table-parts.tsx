@@ -38,12 +38,23 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
   )
 }
 
+/** A row's own hover tint, only outside a gliding table (`data-row-glide`, set by `Table`): there the one gliding
+ *  highlight shows the hover, and a second, instant tint would flash out of step with it. CSS, not a context: these
+ *  parts are server-safe and have no hooks (a server page renders them before `Table` sees them). */
+const ROW_HOVER_BG = "not-in-data-[row-glide]:hover:bg-muted/60"
+
+/** A caller's own `hover:bg-*` (a header's `hover:bg-transparent`, a selected row's tint) replaces the default, as `cn`
+ *  merged it before the glide: the default's `not-in-data-[row-glide]:` variant is as specific and comes later in the
+ *  CSS, so kept beside it, it would always win. */
+const ownsHover = (className: string | undefined) => className?.split(/\s+/).some((c) => c.startsWith("hover:bg-")) ?? false
+
 function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return (
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-border transition-colors hover:bg-muted/60 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
+        "border-b border-border transition-colors has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
+        !ownsHover(className) && ROW_HOVER_BG,
         className
       )}
       {...props}
