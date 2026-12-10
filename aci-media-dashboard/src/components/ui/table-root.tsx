@@ -206,7 +206,7 @@ function Table({
           animate={hover.box ? { opacity: 1, top: hover.box.top, left: hover.box.left, height: hover.box.height } : { opacity: 0 }}
           transition={pillTransition(reduce, hover.appear)}
           style={{ width }}
-          className="pointer-events-none absolute top-0 left-0 z-15 bg-foreground/[0.04]"
+          className="pointer-events-none absolute top-0 left-0 z-15 bg-foreground/[0.04] dark:bg-foreground/[0.08]"
         />
       </div>
     </>

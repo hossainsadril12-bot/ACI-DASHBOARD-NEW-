@@ -72,6 +72,9 @@ describe("table row hover glide", () => {
       expect.arrayContaining(["pointer-events-none", "absolute", "top-0", "left-0", "z-15", "bg-foreground/[0.04]"]),
     );
   });
+  it("is stronger in dark mode, where a 4% tint is barely visible on the navy cards (live test 10 Dec)", () => {
+    expect(classesOf(pill![1], /class="([^"]*)"/)).toContain("dark:bg-foreground/[0.08]");
+  });
   // The default tint's `not-in-data-[row-glide]:` variant is as specific as a caller's plain `hover:bg-*` and comes later
   // in the CSS, so it would always win: a caller's own hover must replace it, as `cn` merged it before the glide.
   const trOf = (row: React.ReactNode) => classesOf(renderToStaticMarkup(<table><tbody>{row}</tbody></table>), /<tr [^>]*class="([^"]*)"/);
