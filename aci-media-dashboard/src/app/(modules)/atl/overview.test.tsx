@@ -90,7 +90,9 @@ describe("Overview", () => {
   it("one link per row, the name: no cover link, no relative row; the row shows it is clickable", () => {
     const r = rows(render({ month: "2026-09" }));
     for (const [slug, tr] of Object.entries(r)) {
-      expect(tr).toMatch(/^<tr [^>]*class="[^"]*\bcursor-pointer\b[^"]*\bhover:bg-gray-50\b/);
+      expect(tr).toMatch(/^<tr [^>]*class="[^"]*\bcursor-pointer\b/);
+      // the table's gliding highlight shows the hover: no instant tint of the row's own
+      expect(tr).not.toMatch(/^<tr [^>]*class="[^"]*\bhover:bg-gray-50\b/);
       expect(tr).not.toMatch(/^<tr [^>]*class="[^"]*\brelative\b/);
       expect(tr).not.toMatch(/\binset-0\b/);
       const links = [...tr.matchAll(/<a [^>]*>/g)].map((m) => m[0]);

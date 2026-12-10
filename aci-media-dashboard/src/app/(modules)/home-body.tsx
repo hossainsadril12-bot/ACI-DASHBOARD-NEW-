@@ -145,8 +145,8 @@ function Brands({ fy, business }: { fy: Fy; business: string | null }) {
             </TableHeader>
             <TableBody>
               {fy.brands.map((r) => (
-                <TableRow key={`${r.business}\u0000${r.brand}`} data-testid="home-brand-row" className="group hover:bg-gray-50 dark:hover:bg-muted">
-                  <TableCell className={cn(brandCol, "z-10 border-b bg-card font-semibold text-foreground group-hover:bg-gray-50 dark:group-hover:bg-muted")}>{r.brand}</TableCell>
+                <TableRow key={`${r.business}\u0000${r.brand}`} data-testid="home-brand-row" className="group">
+                  <TableCell className={cn(brandCol, "z-10 border-b bg-card font-semibold text-foreground")}>{r.brand}</TableCell>
                   <TableCell className="border-b">{r.business}</TableCell>
                   {fy.shownMedia.map((m) => <TableCell key={m} className={RIGHT}>{r[m] ?? ZERO}</TableCell>)}
                   <TableCell className={cn(RIGHT, "font-semibold text-foreground")}>{r.fytd}</TableCell>

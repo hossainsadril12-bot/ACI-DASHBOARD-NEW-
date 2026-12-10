@@ -172,7 +172,7 @@ function Statement({ view }: { view: OohView }) {
             </TableHeader>
             <TableBody className="text-xs">
               {view.rows.map((r) => <BillRow key={r.sl} r={r} />)}
-              <TableRow data-testid="ob-total-row" className={TOTAL_ROW}>
+              <TableRow data-testid="ob-total-row" data-total-row="" className={TOTAL_ROW}>
                 <TableCell colSpan={4} className={cn("py-2", TOTAL_CELL)}>{oohTotalLabel(t.bills)}</TableCell>
                 <TableCell className={cn("py-2", TOTAL_CELL, RIGHT)}>{statementCell(t.poAmount)}</TableCell>
                 <TableCell className={cn("py-2", TOTAL_CELL, RIGHT)}>{statementCell(t.billAmount)}</TableCell>

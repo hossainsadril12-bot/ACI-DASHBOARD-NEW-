@@ -72,9 +72,23 @@ describe("table row hover glide", () => {
       expect.arrayContaining(["pointer-events-none", "absolute", "top-0", "left-0", "z-15", "bg-foreground/[0.04]"]),
     );
   });
-  it("keeps a row's own hover and selected styling", () => {
-    const own = renderToStaticMarkup(<table><tbody><TableRow className="bg-primary/5 hover:bg-gray-50"><TableCell>A</TableCell></TableRow></tbody></table>);
-    expect(classesOf(own, /<tr [^>]*class="([^"]*)"/)).toEqual(expect.arrayContaining(["bg-primary/5", "hover:bg-gray-50"]));
+  // The default tint's `not-in-data-[row-glide]:` variant is as specific as a caller's plain `hover:bg-*` and comes later
+  // in the CSS, so it would always win: a caller's own hover must replace it, as `cn` merged it before the glide.
+  const trOf = (row: React.ReactNode) => classesOf(renderToStaticMarkup(<table><tbody>{row}</tbody></table>), /<tr [^>]*class="([^"]*)"/);
+  it("leaves out the default hover tint when the row brings its own hover", () => {
+    const flat = trOf(<TableRow className="hover:bg-transparent"><TableCell>A</TableCell></TableRow>);
+    expect(flat).toContain("hover:bg-transparent");
+    expect(flat.filter((c) => c.includes("hover:bg-muted"))).toEqual([]);
+  });
+  it("keeps a selected row's own hover tint and its resting colour", () => {
+    const on = trOf(<TableRow className="bg-primary/10 hover:bg-primary/15"><TableCell>A</TableCell></TableRow>);
+    expect(on).toEqual(expect.arrayContaining(["bg-primary/10", "hover:bg-primary/15"]));
+    expect(on.filter((c) => c.includes("hover:bg-muted"))).toEqual([]);
+  });
+  it("keeps the default hover tint on a row with no hover of its own", () => {
+    expect(trOf(<TableRow className="bg-primary/5 group-hover:text-primary"><TableCell>A</TableCell></TableRow>)).toEqual(
+      expect.arrayContaining(["bg-primary/5", "not-in-data-[row-glide]:hover:bg-muted/60"]),
+    );
   });
 });
 

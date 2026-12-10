@@ -80,7 +80,7 @@ function Lines({ view }: { view: SheetView }) {
                     ))}
                   </tr>
                 ))}
-                <TableRow data-testid="bs-total-row" className={TOTAL_ROW}>
+                <TableRow data-testid="bs-total-row" data-total-row="" className={TOTAL_ROW}>
                   {view.columns.map((c, i) => (
                     <TableCell key={i} className={cn("py-2", TOTAL_CELL, c.kind === "number" && RIGHT)}>
                       {c.kind === "number"

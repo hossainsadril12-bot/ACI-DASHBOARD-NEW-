@@ -23,13 +23,13 @@ function tint(v: number, maxCell: number): CSSProperties | undefined {
  *  render does not show the search toolbar for 8 brands plus totals and then drop it after mount. The tr gets it from
  *  `kind`, for the server HTML and the search. */
 function Row({ line, kind, maxCell }: { line: FyLine; kind: "brand" | "total" | "grand"; maxCell: number; "data-total-row"?: true }) {
-  const shade = kind === "grand" ? "bg-muted-strong" : kind === "total" ? "bg-muted" : "bg-card group-hover:bg-gray-50 dark:group-hover:bg-muted";
+  const shade = kind === "grand" ? "bg-muted-strong" : kind === "total" ? "bg-muted" : "bg-card";
   return (
     <TableRow
       data-testid={kind === "grand" ? "fy-grand-total" : undefined}
       data-total-row={kind === "brand" ? undefined : true}
       className={cn(
-        kind === "brand" && "group hover:bg-gray-50 dark:hover:bg-muted",
+        kind === "brand" && "group",
         kind === "total" && "bg-muted font-medium hover:bg-muted",
         kind === "grand" && "bg-muted-strong font-semibold hover:bg-muted-strong",
       )}

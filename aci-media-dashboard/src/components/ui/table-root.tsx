@@ -17,7 +17,8 @@ import {
 } from "./table-search"
 import { TableBody, TableCaption, TableFooter, TableHeader } from "./table-parts"
 
-type ContainerProps = React.ComponentProps<"div"> & {
+/** No `ref`: the scroll box's ref is the table's own (it places the gliding highlight), so a caller's would be dropped. */
+type ContainerProps = Omit<React.ComponentProps<"div">, "ref"> & {
   [key: `data-${string}`]: string | undefined
 }
 

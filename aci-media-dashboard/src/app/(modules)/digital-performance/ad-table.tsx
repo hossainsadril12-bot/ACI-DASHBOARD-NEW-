@@ -61,10 +61,10 @@ export function AdTable({ view }: { view: DigitalView }) {
               </TableHeader>
               <TableBody>
                 {t.rows.map((r, k) => (
-                  <TableRow key={k} data-testid="dg-row" className="group hover:bg-gray-50 dark:hover:bg-muted">
+                  <TableRow key={k} data-testid="dg-row" className="group">
                     {r.cells.map((c, i) =>
                       i === 0 ? (
-                        <TableCell key={i} className={cn(brandCol, "z-10 border-b bg-card group-hover:bg-gray-50 dark:group-hover:bg-muted")}>
+                        <TableCell key={i} className={cn(brandCol, "z-10 border-b bg-card")}>
                           <span className="font-semibold text-foreground">{c.text}</span>
                           {view.showBusiness && <span className="block text-xs text-muted-foreground">{r.business}</span>}
                         </TableCell>

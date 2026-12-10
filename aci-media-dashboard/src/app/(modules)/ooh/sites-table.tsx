@@ -47,7 +47,7 @@ export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: 
         </TableHeader>
         <TableBody>
           {sites.map((s) => (
-            <TableRow key={s.id} className="hover:bg-gray-50 dark:hover:bg-muted">
+            <TableRow key={s.id}>
               <TableCell className={cn(CELL, MUTED)}>{orDash(s.sl)}</TableCell>
               <TableCell className={CELL}>
                 {s.photos.length ? (

@@ -80,7 +80,7 @@ function CostByMonth({ view }: { view: OohView }) {
               </TableHeader>
               <TableBody>
                 {c.businesses.map((b) => (
-                  <TableRow key={b.key} className="hover:bg-gray-50 dark:hover:bg-muted">
+                  <TableRow key={b.key}>
                     <TableCell className="border-b whitespace-normal">
                       <span className="flex items-center gap-2">
                         <span className={cn("size-2.5 shrink-0 rounded-[3px]", swatch.get(b.key))} aria-hidden />
