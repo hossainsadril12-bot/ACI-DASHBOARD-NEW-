@@ -42,7 +42,38 @@ describe("table", () => {
     );
     const th = html.match(/<th [^>]*class="([^"]*)"/)![1].split(" ");
     expect(th).toEqual(expect.arrayContaining(["bg-muted", "text-xs", "font-semibold", "text-muted-foreground"]));
-    expect(html.match(/<tr [^>]*class="([^"]*)"/)![1].split(" ")).toContain("hover:bg-muted/60");
+    const tr = html.match(/<tr [^>]*class="([^"]*)"/)![1].split(" ");
+    expect(tr).toContain("not-in-data-[row-glide]:hover:bg-muted/60");
+    expect(tr, "a plain hover tint would flash under the gliding highlight").not.toContain("hover:bg-muted/60");
+    expect(tr).toEqual(expect.arrayContaining(["has-aria-expanded:bg-muted/50", "data-[state=selected]:bg-muted"]));
+  });
+});
+
+describe("table row hover glide", () => {
+  const html = renderToStaticMarkup(
+    <Table data-testid="t"><TableHeader><TableRow><TableHead>H</TableHead></TableRow></TableHeader><TableBody><TableRow><TableCell>A</TableCell></TableRow></TableBody></Table>,
+  );
+  const pill = /<div([^>]*data-slot="table-row-hover"[^>]*)>/.exec(html);
+  it("marks the table as gliding, so its rows drop their own hover tint", () => {
+    expect(html).toMatch(/<table[^>]*data-row-glide=""/);
+    expect(html).toMatch(/<table[^>]*data-testid="t"/);
+  });
+  it("draws one hidden, pointer-transparent highlight in the scroll box, after the table (the table stays its first child)", () => {
+    expect(pill).not.toBeNull();
+    expect(html.match(/data-slot="table-row-hover"/g)).toHaveLength(1);
+    expect(pill![1]).toContain('aria-hidden="true"');
+    expect(pill![1]).toMatch(/opacity:\s*0/);
+    expect(html).toMatch(/<div[^>]*data-slot="table-container"[^>]*>\s*<table/);
+    expect(html).toMatch(/<\/table><div[^>]*data-slot="table-row-hover"[^>]*><\/div><\/div>/);
+  });
+  it("lies above the sticky cells (z-10) and under the sticky headers (z-20), as a light token tint", () => {
+    expect(classesOf(pill![1], /class="([^"]*)"/)).toEqual(
+      expect.arrayContaining(["pointer-events-none", "absolute", "top-0", "left-0", "z-15", "bg-foreground/[0.04]"]),
+    );
+  });
+  it("keeps a row's own hover and selected styling", () => {
+    const own = renderToStaticMarkup(<table><tbody><TableRow className="bg-primary/5 hover:bg-gray-50"><TableCell>A</TableCell></TableRow></tbody></table>);
+    expect(classesOf(own, /<tr [^>]*class="([^"]*)"/)).toEqual(expect.arrayContaining(["bg-primary/5", "hover:bg-gray-50"]));
   });
 });
 
