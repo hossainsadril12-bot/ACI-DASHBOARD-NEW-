@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PhoneMoreCellOnPhone } from "./phone-more-client";
 import { phoneStore, usePhone } from "./use-phone";
-import { PhoneMoreCell } from "./table-parts";
+import { PhoneMoreCell, PhoneMoreCellOnPhone } from "./phone-more-client";
 
 // The phone query for components that draw something on a phone only (5.3's line Show all cells). Its store is
 // tested on a fake MediaQueryList: the test env has no DOM.

@@ -62,6 +62,20 @@ describe("rowText", () => {
   it("treats a missing text as empty", () => {
     expect(rowText({ ...row(""), textContent: null })).toBe("");
   });
+  it("leaves out the phone Show all cell's words, so a search for show or all never matches every row", () => {
+    // A `TableRow` ends with the phone Show all cell, its label real text ("Show all", or "Show less" when open).
+    const withMore = (text: string, more: string): SearchRow => ({
+      hidden: false,
+      textContent: text + more,
+      dataset: {},
+      querySelectorAll: (sel: string) => (sel.includes('[data-slot="phone-more"]') ? [{ textContent: more }] : []),
+    });
+    expect(rowText(withMore("Savlon1200", "Show all"))).toBe("Savlon1200");
+    expect(rowText(withMore("Lux", "Show less"))).toBe("Lux");
+    expect(filterRows([withMore("Savlon", "Show all")], "show")).toEqual({ shown: 0, total: 1 });
+    // A row's own "Show all" text stays searchable.
+    expect(rowText(withMore("Show all 150 lines", "Show all"))).toBe("Show all 150 lines");
+  });
 });
 
 describe("filterRows", () => {

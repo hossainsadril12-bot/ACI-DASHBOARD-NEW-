@@ -65,8 +65,9 @@ export function ChannelEditor({ versionId, fyStart, data, readOnly, sheet, onShe
         </div>
       </CardHeader>
       <CardContent className="min-w-0 space-y-3">
-        {/* Phone cards: an edit table, so every input is on the card, labelled by its column. */}
-        <Table data-testid="channel-table" searchLabel="Search channel cost" phone={{ keys: "all" }}>
+        {/* Phone cards: an edit table (data-phone-edit), so every input is on the card, labelled by its column. The
+            title stays the SL, since the name is an input; it reads "Channel 1" (data-phone-prefix). */}
+        <Table data-testid="channel-table" data-phone-edit="" searchLabel="Search channel cost" phone={{ keys: "all" }}>
           <TableHeader>
             <TableRow>
               <TableHead className="w-px whitespace-nowrap text-right">SL</TableHead>
@@ -78,7 +79,7 @@ export function ChannelEditor({ versionId, fyStart, data, readOnly, sheet, onShe
           <TableBody>
             {rows.map((r, i) => (
               <TableRow key={r.key}>
-                <TableCell className="w-px whitespace-nowrap text-right text-muted-foreground tabular-nums">{i + 1}</TableCell>
+                <TableCell data-phone-prefix={tab.column} className="w-px whitespace-nowrap text-right text-muted-foreground tabular-nums">{i + 1}</TableCell>
                 <TableCell className="w-56">
                   <Input aria-label={`${tab.column} ${i + 1}`} value={r.n} maxLength={120} disabled={readOnly} className="w-full"
                     onChange={(e) => setDraft((d) => setChannelName(d, tab.key, r.key, e.target.value))} />

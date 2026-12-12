@@ -5,6 +5,7 @@ import { createRef, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./table";
 import { withoutPhoneMore } from "@/lib/test-support/table-html";
+import { phoneMoreText } from "./phone-more-client";
 
 type Container = NonNullable<ComponentProps<typeof Table>["container"]>;
 
@@ -67,16 +68,23 @@ describe("phone cards: the Show all cell on every TableRow", () => {
   it("appends one lean cell after the row's own cells: no classes, its look lives once in globals.css", () => {
     expect(more).not.toBeNull();
     expect(html.match(/data-slot="phone-more"/g), "one per row, the header row too").toHaveLength(2);
-    expect(more![0]).toBe('<td data-slot="phone-more"><label><input type="checkbox"/><span></span></label></td>');
+    expect(more![0]).toBe('<td data-slot="phone-more"><label><input type="checkbox"/>Show all</label></td>');
     expect(Buffer.byteLength(more![0]), "a few dozen bytes a row, so 2,956 sheet lines stay light").toBeLessThanOrEqual(90);
     expect(html).toMatch(/<td[^>]*data-slot="table-cell"[^>]*>10<\/td><td[^>]*data-slot="phone-more"/);
   });
-  it("holds a checkbox named by the words on its face (Show all / Show less), and adds no text to the row", () => {
+  it("holds a checkbox named by real words on its face (Show all, Show less when open): what is shown is its name", () => {
     expect(more![2]).toMatch(/<label[^>]*>\s*<input[^>]*type="checkbox"/);
-    // No fixed name: the label's face (its CSS words) names it, so the name always matches what is shown.
-    expect(more![2]).not.toMatch(/aria-label|aria-labelledby/);
-    expect(more![2]).not.toContain("aria-hidden");
-    expect(more![2].replace(/<[^>]*>/g, ""), "no text nodes").toBe("");
+    // Real text in the label names the checkbox (CSS content left the accessibility tree saying "on").
+    expect(more![2].replace(/<[^>]*>/g, ""), "a real text node").toBe("Show all");
+    expect(more![2]).not.toMatch(/aria-label|aria-labelledby|aria-hidden/);
+    expect(phoneMoreText(false)).toBe("Show all");
+    expect(phoneMoreText(true)).toBe("Show less");
+  });
+  it("the words follow the checkbox: its change sets the open state the label reads", () => {
+    const src = fs.readFileSync(path.join(process.cwd(), "src/components/ui/phone-more-client.tsx"), "utf8");
+    expect(src.split(/\r?\n/)[0]).toBe('"use client"');
+    expect(src).toMatch(/onChange=\{\(e\) => setOpen\(e\.currentTarget\.checked\)\}/);
+    expect(src).toMatch(/\{phoneMoreText\(open\)\}/);
   });
   it("keeps the phone prop off the DOM", () => {
     expect(html).not.toMatch(/<table[^>]*\sphone=/);
@@ -104,7 +112,10 @@ describe("phone cards: Table wiring", () => {
     expect(src).toContain("window.matchMedia(PHONE_QUERY)");
     // characterData too: a header's text changed in place relabels the cards.
     const phone = src.slice(src.indexOf("watchPhoneTable(table"));
-    expect(phone).toMatch(/observe\(table, \{ childList: true, subtree: true, characterData: true \}\)/);
+    // attributes, filtered: a row's own keys or title changed in place relabels its card (the phone code's own writes
+    // are other attributes, so it never loops).
+    expect(phone).toMatch(/observe\(table, \{ childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: \[ROW_KEYS, ROW_TITLE\] \}\)/);
+    expect(src).toMatch(/import \{[^}]*\bROW_KEYS\b[^}]*\bROW_TITLE\b[^}]*\} from "\.\/table-phone"/);
   });
   it("hides the hidden cell from the search's column count via columnCount", () => {
     expect(src).toContain("columnCount(");
@@ -185,11 +196,23 @@ describe("phone cards: the card CSS", () => {
   });
   it("a field holding an input spans the card and its input fills it (edit tables)", () => {
     const field = rules(block).filter((r) => r.selector.includes(':has([data-slot="input"])'));
+    expect(field.length, "positive control").toBeGreaterThan(0);
     expect(field.map((r) => r.body).join(";")).toMatch(/grid-column: 1 \/ -1/);
+    // Only tables marked data-phone-edit run the :has test, not every card cell (5.3's sheet has 65,000).
+    for (const r of field) expect(r.selector).toMatch(/^table\[data-phone-table\]\[data-phone-edit\] /);
     const input = rules(block).filter((r) => /\[data-slot="input"\]$/.test(r.selector) && !r.selector.includes(":has("));
     const body = input.map((r) => r.body).join(";");
     expect(body).toMatch(/width: 100%/);
     expect(body, "a min-w-24 never pushes it out of the card").toMatch(/min-width: 0/);
+    // A number input reads from the left on a full-width card field (text-right is the wide table's).
+    const left = input.filter((r) => r.selector.includes("[data-phone-edit]")).map((r) => r.body).join(";");
+    expect(left).toMatch(/text-align: left/);
+  });
+  it("a title cell may carry data-phone-prefix, shown before it on the card (an edit row titled by its SL)", () => {
+    const pre = rules(block).filter((r) => r.selector.includes("[data-phone-prefix]"));
+    expect(pre.length, "positive control").toBeGreaterThan(0);
+    for (const r of pre) expect(r.selector).toMatch(/\[data-phone-role="title"\]\[data-phone-prefix\]::before$/);
+    expect(pre.map((r) => r.body).join(";")).toMatch(/content: attr\(data-phone-prefix\) " "/);
   });
   it("uses tokens, never raw hex", () => {
     expect(block).not.toMatch(/#[0-9a-f]{3,6}\b/i);
@@ -210,14 +233,15 @@ describe("phone cards: the lean Show all cell's CSS (outside the phone block)", 
     expect(outside.replace(HIDE, ""), "nothing else outside the phone block shows it").not.toMatch(/phone-more"\][^{,]*\{[^}]*display: (?!none)/);
     expect(phone).toMatch(/table\[data-phone-table\] tr\[data-phone-more\] > td\[data-slot="phone-more"\][^{]*\{[^}]*display: block/);
   });
-  it("draws a 44 px full-width button reading Show all, and Show less when checked, with a keyboard focus ring", () => {
+  it("draws its label as a 44 px full-width button, with a keyboard focus ring, and no words from CSS", () => {
     expect(rule('[data-slot="phone-more"] input')).toMatch(/@apply sr-only/);
-    const face = rule('[data-slot="phone-more"] span');
+    const face = rule('[data-slot="phone-more"] label');
     expect(face).toMatch(/\bh-11\b/);
     expect(face).toMatch(/\bw-full\b/);
-    expect(rule('[data-slot="phone-more"] span::before')).toContain('content: "Show all"');
-    expect(rule('[data-slot="phone-more"] input:checked + span::before')).toContain('content: "Show less"');
-    expect(rule('[data-slot="phone-more"] input:focus-visible + span')).toMatch(/ring-3/);
+    expect(rule('[data-slot="phone-more"] label:has(input:focus-visible)')).toMatch(/ring-3/);
+    const own = all.filter((r) => r.selector.includes("phone-more"));
+    expect(own.length, "positive control").toBeGreaterThan(2);
+    for (const r of own) expect(r.body, r.selector).not.toMatch(/content:/);
   });
 });
 

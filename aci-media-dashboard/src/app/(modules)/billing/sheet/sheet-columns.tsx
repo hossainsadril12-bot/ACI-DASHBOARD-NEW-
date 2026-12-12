@@ -1,10 +1,10 @@
 "use client";
 
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
-  SHEET_COLUMN_COUNT, SHEET_HIDE_RULES, parseSheetHidden, readSheetColumns, scopeClass, toggleSheetColumn, writeSheetColumns,
+  SHEET_COLUMN_COUNT, SHEET_HIDE_RULES, parseSheetHidden, readSheetColumns, scopeClass, titleTotals, toggleSheetColumn, writeSheetColumns,
 } from "@/lib/pages/billing-sheet-columns";
 import { cn } from "@/lib/utils";
 
@@ -67,8 +67,13 @@ export function SheetColumnsMenu({ headings }: { headings: string[] }) {
   );
 }
 
-/** Wraps the table: its rules hide the Nth heading and cell of every row while it carries `bs-hide-N`. */
+/** Wraps the table: its rules hide the Nth heading and cell of every row while it carries `bs-hide-N`. On a phone the
+ *  totals card's title follows the label column (titleTotals), before paint. */
 export function SheetColumnsScope({ children }: { children: ReactNode }) {
   const hidden = useHidden();
-  return <div data-testid="bs-scope" className={[SHEET_HIDE_RULES, scopeClass(hidden)].filter(Boolean).join(" ")}>{children}</div>;
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    titleTotals(ref.current, hidden);
+  }, [hidden]);
+  return <div ref={ref} data-testid="bs-scope" className={[SHEET_HIDE_RULES, scopeClass(hidden)].filter(Boolean).join(" ")}>{children}</div>;
 }

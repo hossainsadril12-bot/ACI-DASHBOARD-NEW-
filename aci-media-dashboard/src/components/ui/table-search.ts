@@ -35,9 +35,25 @@ export function showsSearch(rowCount: number | null, search: boolean): boolean {
   return search && rowCount !== null && rowCount > SEARCH_MIN_ROWS;
 }
 
+/** The phone Show all cell every `TableRow` ends with: its words ("Show all") are not row text. */
+const PHONE_MORE = '[data-slot="phone-more"]';
+
+/** The row's text less its phone Show all cell's words (the last of that text, where the cell sits), so a search for
+ *  "show" or "all" never matches every row. */
+function ownText(row: SearchRow): string {
+  let text = row.textContent ?? "";
+  for (const more of Array.from(row.querySelectorAll(PHONE_MORE))) {
+    const words = (more as { textContent?: unknown }).textContent;
+    if (typeof words !== "string" || !words) continue;
+    const at = text.lastIndexOf(words);
+    if (at >= 0) text = text.slice(0, at) + text.slice(at + words.length);
+  }
+  return text;
+}
+
 /** A row's text plus the values typed in its fields, so an editor row is found by what is in its inputs. */
 export function rowText(row: SearchRow): string {
-  const parts = [row.textContent ?? ""];
+  const parts = [ownText(row)];
   for (const field of Array.from(row.querySelectorAll(FIELDS))) {
     const value = (field as { value?: unknown }).value;
     if (typeof value === "string" && value) parts.push(value);

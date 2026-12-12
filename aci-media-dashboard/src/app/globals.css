@@ -231,32 +231,23 @@
   }
 }
 
-/* The phone card's Show all control (`PhoneMoreCell`, table-parts.tsx), last in every `TableRow` and in the 5.3 sheet's
-   lines. Its look lives here once, so each row's cell is bare markup: a few dozen bytes, not 600 (the sheet draws 2,956
-   lines under Show all). Hidden at every size by an unlayered rule, so no utility (a body's `[&>tr>td]:…`) can show it
-   on a desktop table; only the phone card rule below shows it. The face's words come from CSS: they name the checkbox
-   (the label holds it), so its name is always what is shown, and the row's text stays the same for search and copy. */
+/* The phone card's Show all control (`PhoneMoreCell`, phone-more-client.tsx), last in every `TableRow` and on the 5.3
+   sheet's lines on a phone. Its look lives here once, so each row's cell is bare markup: under 80 bytes, not 600.
+   Hidden at every size by an unlayered rule, so no utility (a body's `[&>tr>td]:…`) can show it on a desktop table;
+   only the phone card rule below shows it. The label is the button face; its words are real text (they name the
+   checkbox), never CSS content. */
 td[data-slot="phone-more"] {
   display: none;
 }
 @layer components {
   [data-slot="phone-more"] label {
-    @apply relative block cursor-pointer;
+    @apply relative flex h-11 w-full cursor-pointer items-center justify-center rounded-lg border border-border bg-background text-sm font-medium text-foreground transition-colors hover:bg-muted;
   }
   [data-slot="phone-more"] input {
     @apply sr-only;
   }
-  [data-slot="phone-more"] span {
-    @apply flex h-11 w-full items-center justify-center rounded-lg border border-border bg-background text-sm font-medium text-foreground transition-colors hover:bg-muted;
-  }
-  [data-slot="phone-more"] input:focus-visible + span {
+  [data-slot="phone-more"] label:has(input:focus-visible) {
     @apply border-ring ring-3 ring-ring/20;
-  }
-  [data-slot="phone-more"] span::before {
-    content: "Show all";
-  }
-  [data-slot="phone-more"] input:checked + span::before {
-    content: "Show less";
   }
 }
 
@@ -354,13 +345,23 @@ td[data-slot="phone-more"] {
   table[data-phone-table] > :is(tbody, tfoot) > tr > [data-phone-blank] {
     display: none;
   }
-  /* Edit tables: a field holding an input spans the card, and its input fills it (Input is 44 px tall on a phone). */
-  table[data-phone-table] > :is(tbody, tfoot) > tr > td:has([data-slot="input"]) {
+  /* Edit tables (marked data-phone-edit by the editor, so only their cells run the :has test, never the 5.3 sheet's
+     65,000): a field holding an input spans the card, and its input fills it (Input is 44 px tall on a phone) and
+     reads from the left, as a full-width field does. */
+  table[data-phone-table][data-phone-edit] > :is(tbody, tfoot) > tr > td:has([data-slot="input"]) {
     grid-column: 1 / -1;
   }
   table[data-phone-table] [data-slot="input"] {
     width: 100%;
     min-width: 0;
+  }
+  table[data-phone-table][data-phone-edit] [data-slot="input"] {
+    text-align: left;
+  }
+  /* A title that is only a number (an edit row's SL, its name being an input) says what it numbers: data-phone-prefix
+     ("Channel") is shown before it. Kept out of the cell's text, so the table search never matches it on every row. */
+  table[data-phone-table] [data-phone-role="title"][data-phone-prefix]::before {
+    content: attr(data-phone-prefix) " ";
   }
   table[data-phone-table] [data-label]:not([data-phone-role="title"])::before {
     content: attr(data-label);

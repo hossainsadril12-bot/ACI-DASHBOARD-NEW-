@@ -1,9 +1,11 @@
 import * as React from "react"
 import { cn } from "cn"
+import { PhoneMoreCell } from "./phone-more-client"
 
 // The plain table parts. No "use client" and no hooks: a server page renders them on the server, so the client
 // `Table` (table-root.tsx) gets plain thead, tbody and tr elements it can count for the search toolbar's first HTML.
-// From a "use client" module they would reach `Table` as client references it cannot see into.
+// From a "use client" module they would reach `Table` as client references it cannot see into. Only the phone Show
+// all cell a `TableRow` ends with is a client component (phone-more-client.tsx): its words follow its checkbox.
 
 function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
@@ -65,25 +67,6 @@ function TableRow({ className, children, ...props }: React.ComponentProps<"tr">)
   )
 }
 
-/** The phone card's Show all control, last in every row (and exported for the plain `tr` lines of the 5.3 sheet). It
- *  carries no classes: its whole look is one block of rules in globals.css keyed on `[data-slot="phone-more"]`, so it
- *  costs each row a few dozen bytes (the sheet draws 2,956 lines under Show all). Hidden at every size; the card CSS
- *  shows it only on a phone card that has more fields (`data-phone-more`, written by `Table`). CSS only, no state, so
- *  it works on server-rendered rows: a visually hidden checkbox inside a label whose face reads "Show all", or "Show
- *  less" when checked. The words come from CSS, so they name the checkbox (its name is always what is shown) and the
- *  row's text (what search, copy and tests read) is unchanged. Never a column: `columnCount` and the phone labels
- *  skip it, and a header row's copy stays hidden with the header. */
-function PhoneMoreCell() {
-  return (
-    <td data-slot="phone-more">
-      <label>
-        <input type="checkbox" />
-        <span />
-      </label>
-    </td>
-  )
-}
-
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   return (
     <th
@@ -125,7 +108,6 @@ function TableCaption({
 }
 
 export {
-  PhoneMoreCell,
   TableHeader,
   TableBody,
   TableFooter,

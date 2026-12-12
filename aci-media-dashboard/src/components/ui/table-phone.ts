@@ -20,12 +20,16 @@ const EMPTY_SLOT = "table-search-empty";
 /** A row's own keys, replacing the table's for that row: comma-separated column indexes ("" is none). For a grid whose
  *  key fields differ by row (3.1's Gantt: each row's first months with spend). */
 export const ROW_KEYS = "data-phone-row-keys";
+/** A row's own title column, replacing the table's for that row (a column index). For a row whose title moves: 5.3's
+ *  totals label sits in the first text column still shown, so its Columns scope points the totals row at it. */
+export const ROW_TITLE = "data-phone-row-title";
 
 type Role = "title" | "key" | "more";
 
 /** Text a sighted user does not see: Tailwind's `sr-only`, its `hidden` class (5.3's totals label sits in every text
  *  column, `hidden` but in the first one shown) and the `hidden` attribute. A class or attribute check, never a style
- *  read: the 5.3 sheet has 65,000 cells. */
+ *  read: the 5.3 sheet has 65,000 cells. So the one label that shows also reads as blank; it is the totals card's title
+ *  (5.3's Columns scope points the row's ROW_TITLE at it), and a title is never left out of the card. */
 const UNSEEN = ".sr-only, .hidden, [hidden]";
 /** What fills a cell with no text: a control, a link or a picture. */
 const CONTENT = "input, select, textarea, button, a, img, svg, [role]";
@@ -116,12 +120,20 @@ function rowKeys(row: HTMLTableRowElement): number[] | null {
   return own.trim() ? own.split(",").map(Number).filter(Number.isInteger) : [];
 }
 
+/** A row's own title column (ROW_TITLE), or null when it has none or it is not a column index. */
+function rowTitle(row: HTMLTableRowElement): number | null {
+  const own = row.getAttribute(ROW_TITLE);
+  if (own === null || !own.trim()) return null;
+  const col = Number(own);
+  return Number.isInteger(col) && col >= 0 ? col : null;
+}
+
 /** Writes data-label, data-phone-role="title|key|more" on each body cell and data-phone-more="true" on the row
  *  when it has any "more" cell with something in it. Idempotent. Skips the "No rows match" body. The tfoot's rows are
  *  labelled the same way: a total row is the last card.
  *  - A row with no Show all cell (a plain `tr`, not `TableRow`) could never open its "more" fields, so every cell in
  *    it is a key.
- *  - A row's own keys (ROW_KEYS) replace the table's for that row.
+ *  - A row's own keys (ROW_KEYS) and title (ROW_TITLE) replace the table's for that row.
  *  - A blank cell (nothing on screen) gets no label, so the card shows no label over nothing, and data-phone-blank
  *    (but the title), so the card leaves it out. A row whose "more" cells are all blank has nothing behind Show all.
  *  - A cell under a screen-reader-only header also gets data-label-sr: the card's CSS keeps the label for screen
@@ -132,7 +144,7 @@ export function labelTable(table: HTMLTableElement, keys: PhoneKeys, title = 0):
   const bodies = Array.from(table.tBodies).filter((b) => b.getAttribute("data-slot") !== EMPTY_SLOT);
   for (const section of table.tFoot ? [...bodies, table.tFoot] : bodies) {
     for (const row of Array.from(section.rows)) {
-      const roles = cellRoles(row, Array.from(row.cells).some(isMoreCell) ? (rowKeys(row) ?? keys) : "all", title);
+      const roles = cellRoles(row, Array.from(row.cells).some(isMoreCell) ? (rowKeys(row) ?? keys) : "all", rowTitle(row) ?? title);
       let col = 0;
       let more = false;
       dataCells(row).forEach((cell, i) => {

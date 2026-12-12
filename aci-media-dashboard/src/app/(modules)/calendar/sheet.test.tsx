@@ -102,7 +102,9 @@ describe("Sheet", () => {
     const totals = rows(html, "sheet-total-row");
     expect(totals).toHaveLength(2);
     for (const t of totals) expect(t).toMatch(/bg-amber-/);
-    expect(cells(totals[1])).toEqual(["Total", "39.327", "", "", "", "39.327"]);
+    // The title's phone-only business name (hidden on the wide table) aside, it reads Total.
+    const wide = (c: string) => c.replace(/<span class="hidden [^"]*">[^<]*<\/span>/, "");
+    expect(cells(totals[1]).map(wide)).toEqual(["Total", "39.327", "", "", "", "39.327"]);
     const grand = rows(html, "sheet-grand-total");
     expect(grand).toHaveLength(1);
     expect(grand[0]).toMatch(/bg-emerald-/);

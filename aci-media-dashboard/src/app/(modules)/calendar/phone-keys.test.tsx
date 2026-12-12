@@ -63,9 +63,38 @@ describe("3.1 Gantt phone keys", () => {
   });
 });
 
+describe("3.1 Gantt Total row", () => {
+  it("is a total row like the other grids' (bold on a phone card, no gliding highlight); business and brand rows are not", () => {
+    expect(rowTag(gantt, "gantt-total-row", "Total")).toMatch(/\sdata-total-row=""/);
+    expect(rowTag(gantt, "gantt-business-row", "Toiletries")).not.toContain("data-total-row");
+    expect(rowTag(gantt, "gantt-brand-row", "Savlon")).not.toContain("data-total-row");
+  });
+});
+
 describe("3.1 Sheet phone keys", () => {
   it("every field, with the brand as the card title", () => {
     expect(phoneKeysAt(sheet, "calendar-sheet")).toBe("all");
     expect(phoneTitleAt(sheet, "calendar-sheet")).toBe("1");
+  });
+  /** The class list of each <td> in a row, HTML escapes undone. */
+  const tdClasses = (rowHtml: string) =>
+    rowHtml.split("<td").slice(1).map((c) => (/class="([^"]*)"/.exec(c.split(">")[0])?.[1] ?? "").replace(/&amp;/g, "&").split(" "));
+  const rowsOf = (testId: string) => sheet.split("<tr").filter((r) => r.includes(`data-testid="${testId}"`));
+  it("the Business field is left off every brand card, not only the later brands of a group (the cards are grouped)", () => {
+    const brands = rowsOf("sheet-brand-row");
+    expect(brands.length, "positive control: two brands").toBe(2);
+    for (const b of brands) expect(tdClasses(b)[0]).toContain("in-data-[phone-table]:hidden");
+    // The Brand (the title) and the figures stay.
+    for (const b of brands) for (const cls of tdClasses(b).slice(1)) expect(cls).not.toContain("in-data-[phone-table]:hidden");
+  });
+  it("a group's Total card names its business on a phone (Toiletries Total); the wide table still reads Total", () => {
+    const [total] = rowsOf("sheet-total-row");
+    const title = total.split("<td")[1];
+    const phoneOnly = /<span class="([^"]*)">([^<]*)<\/span>/.exec(title)!;
+    expect(phoneOnly[1].split(" ")).toEqual(expect.arrayContaining(["hidden", "in-data-[phone-table]:inline"]));
+    expect(phoneOnly[2]).toBe("Toiletries ");
+    expect(title.slice(title.indexOf(">") + 1, title.indexOf("</td>")).replace(/<span[^>]*>[^<]*<\/span>/, "")).toBe("Total");
+    // The Grand Total names nothing more.
+    expect(rowsOf("sheet-grand-total")[0]).not.toContain("in-data-[phone-table]:inline");
   });
 });

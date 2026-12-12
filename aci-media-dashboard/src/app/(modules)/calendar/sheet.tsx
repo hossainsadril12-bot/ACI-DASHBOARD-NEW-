@@ -73,8 +73,9 @@ export function Sheet({ view, params }: { view: CalendarView; params: CalendarPa
             />
           </div>
 
-          {/* Phone cards: the brand is the title (column 1; column 0 names the business on its first brand only), with
-              every field: four media and the Total. A medium with no activity is blank, so it drops out of the card. */}
+          {/* Phone cards: the brand is the title (column 1), with every field: four media and the Total. A medium with no
+              activity is blank, so it drops out of the card. The Business column stays off the cards: each group's Total
+              card names its business. */}
           <Table phone={{ keys: "all", title: 1 }}>
             <TableHeader>
               <TableRow className={cn(head, "hover:bg-emerald-700")}>
@@ -98,13 +99,15 @@ export function Sheet({ view, params }: { view: CalendarView; params: CalendarPa
               {sheet.groups.flatMap((g, gi) => [
                 ...g.brands.map((b, bi) => (
                   <TableRow key={`${gi}-${bi}`} data-testid="sheet-brand-row">
-                    <TableCell className="font-semibold whitespace-normal text-foreground">{bi === 0 ? g.name : ""}</TableCell>
+                    {/* Not on a phone card: the cards are grouped, and the group's Total card names the business. */}
+                    <TableCell className="font-semibold whitespace-normal text-foreground in-data-[phone-table]:hidden">{bi === 0 ? g.name : ""}</TableCell>
                     <TableCell className="whitespace-normal text-foreground">{b.name}</TableCell>
                     <Numbers line={b} className="text-gray-700 dark:text-foreground" />
                   </TableRow>
                 )),
                 <TableRow key={`${gi}-total`} data-testid="sheet-total-row" data-total-row className="bg-amber-50 font-semibold text-foreground hover:bg-amber-50 dark:bg-amber-950/40 dark:hover:bg-amber-950/40">
-                  <TableCell colSpan={2}>Total</TableCell>
+                  {/* On a phone the card is titled by its business ("Toiletries Total"); the wide table reads Total. */}
+                  <TableCell colSpan={2}><span className="hidden in-data-[phone-table]:inline">{`${g.name} `}</span>Total</TableCell>
                   <Numbers line={g.total} />
                 </TableRow>,
               ])}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellRoles, headerLabels, headerSrOnly, labelTable, watchPhoneTable, type PhoneKeys } from "./table-phone";
+import { ROW_TITLE, cellRoles, headerLabels, headerSrOnly, labelTable, watchPhoneTable, type PhoneKeys } from "./table-phone";
 
 // The test env has no DOM, so the tables are plain objects with the parts of the DOM the helpers read and write
 // (rows, cells, colSpan, rowSpan, textContent, attributes), cast to the element types.
@@ -306,6 +306,34 @@ describe("labelTable", () => {
     lux.setAttribute("data-phone-row-keys", "");
     labelTable(asTable(t), [4]);
     expect(lux.cells.slice(0, 5).map((c) => c.getAttribute("data-phone-role"))).toEqual(["title", "more", "more", "more", "more"]);
+  });
+
+  it("a row's own title (data-phone-row-title) replaces the table's for that row only: 5.3's totals card when SL is hidden", () => {
+    // The totals label shows in the first text column still shown (here Vendor, SL being hidden by Columns): the
+    // Columns scope points the totals row's title at it, so the card keeps its title.
+    const LABEL = "Column totals (as in the sheet)";
+    const t = new FakeTable(new Section([row("SL", "Vendor", "PO amount")]), [
+      new Section([
+        tableRow("1", "Lux Ltd", "10"),
+        tableRow({ t: LABEL, unseen: [{ t: LABEL, by: ".hidden" }] }, { t: LABEL, unseen: [{ t: LABEL, by: ".hidden" }] }, "10"),
+      ]),
+    ]);
+    const [lux, total] = t.tBodies[0].rows;
+    expect(ROW_TITLE, "the name 5.3 Columns writes (billing-sheet-columns.ts)").toBe("data-phone-row-title");
+    total.setAttribute(ROW_TITLE, "1");
+    labelTable(asTable(t), [2]);
+    expect(total.cells.slice(0, 3).map((c) => c.getAttribute("data-phone-role"))).toEqual(["more", "title", "key"]);
+    expect(total.cells[1].hasAttribute("data-phone-blank"), "the title is never left out").toBe(false);
+    expect(lux.cells.slice(0, 3).map((c) => c.getAttribute("data-phone-role")), "the table's title").toEqual(["title", "more", "key"]);
+    // Not a number, or no attribute: the table's title again.
+    total.setAttribute(ROW_TITLE, "");
+    labelTable(asTable(t), [2]);
+    expect(total.cells[0].getAttribute("data-phone-role")).toBe("title");
+    total.setAttribute(ROW_TITLE, "1");
+    labelTable(asTable(t), [2]);
+    total.removeAttribute(ROW_TITLE);
+    labelTable(asTable(t), [2]);
+    expect(total.cells[0].getAttribute("data-phone-role")).toBe("title");
   });
 
   it("a blank field is marked data-phone-blank (the card hides it); a value, a 0 or a control is not, nor the title", () => {

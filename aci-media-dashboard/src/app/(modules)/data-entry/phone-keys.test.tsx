@@ -36,6 +36,25 @@ describe("Manual Entry phone keys", () => {
     expect(phoneTitleAt(html, "manual-bills-table")).toBe("1");
     expect(phoneTitleAt(html, "channel-table"), "an edit row keeps its SL as the title").toBeNull();
   });
+  it("the Channel cost card's SL title says what it numbers (Channel 1): the name is an input, so it cannot be the title", () => {
+    const firstRow = table("channel-table").split("<tbody")[1].split("</tr>")[0];
+    const sl = /<td\b([^>]*)>([^<]*)<\/td>/.exec(firstRow)!;
+    expect(sl[2]).toBe("1");
+    expect(sl[1]).toContain('data-phone-prefix="Channel"');
+    // The name stays an input below it, labelled by its column.
+    expect(firstRow).toMatch(/<input[^>]*aria-label="Channel 1"/);
+  });
+  it("the two editors with inputs are marked data-phone-edit (only their cells run the card's input rule); the OOH bills list is not", () => {
+    const tag = (id: string) => {
+      const at = html.indexOf(`data-testid="${id}"`);
+      const open = html.lastIndexOf("<table", at);
+      expect(html.slice(open, at), `${id}: the test id sits on the table itself`).not.toContain(">");
+      return html.slice(open, html.indexOf(">", at) + 1);
+    };
+    expect(tag("channel-table")).toContain("data-phone-edit");
+    expect(tag("fy-table")).toContain("data-phone-edit");
+    expect(tag("manual-bills-table")).not.toContain("data-phone-edit");
+  });
   it("each input is full width and 44 px tall on a phone, and its column header names what it edits", () => {
     for (const id of ["channel-table", "fy-table"]) {
       const t = table(id);

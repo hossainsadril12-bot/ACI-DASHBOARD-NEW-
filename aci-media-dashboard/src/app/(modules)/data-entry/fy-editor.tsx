@@ -68,7 +68,7 @@ export function FyEditor({ versionId, fyStart, rows, businesses, brandNames, rea
       <CardContent className="min-w-0">
         {selected ? (
           // Phone cards: an edit table, so every input is on the card, labelled by its month.
-          <Table data-testid="fy-table" searchLabel="Search FY media spend" phone={{ keys: "all" }}>
+          <Table data-testid="fy-table" data-phone-edit="" searchLabel="Search FY media spend" phone={{ keys: "all" }}>
             <TableHeader>
               <TableRow>
                 <TableHead className="w-px whitespace-nowrap">Media</TableHead>

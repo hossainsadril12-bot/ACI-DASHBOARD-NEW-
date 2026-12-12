@@ -75,9 +75,30 @@ const LABEL_CLASSES = [
 /** The class on the totals label in text column `i`: shown only while the scope carries `bs-label-i`. */
 export const labelClass = (i: number): string => LABEL_CLASSES[i];
 
-/** The scope's classes: one `bs-hide-N` per hidden column, and `bs-label-N` for the first text column still shown,
- *  where the totals row prints its label. */
+/** The first text column still shown, where the totals row prints its label; null when every text column is hidden. */
+export function labelColumn(hidden: readonly number[]): number | null {
+  return Array.from({ length: SHEET_COLUMN_COUNT }, (_, i) => i).find((i) => !hidden.includes(i) && !SHEET_NUMBER_COLUMNS.includes(i)) ?? null;
+}
+
+/** The scope's classes: one `bs-hide-N` per hidden column, and `bs-label-N` for the label column (labelColumn). */
 export function scopeClass(hidden: readonly number[]): string {
-  const label = Array.from({ length: SHEET_COLUMN_COUNT }, (_, i) => i).find((i) => !hidden.includes(i) && !SHEET_NUMBER_COLUMNS.includes(i));
-  return [...hidden.map((i) => `bs-hide-${i}`), ...(label === undefined ? [] : [`bs-label-${label}`])].join(" ");
+  const label = labelColumn(hidden);
+  return [...hidden.map((i) => `bs-hide-${i}`), ...(label === null ? [] : [`bs-label-${label}`])].join(" ");
+}
+
+/** The phone card's own title column on a row (ROW_TITLE in components/ui/table-phone.ts; not imported, so this
+ *  client island's helpers import only the sheet's shape). */
+const ROW_TITLE = "data-phone-row-title";
+
+type TotalsRow = { setAttribute(name: string, value: string): void; removeAttribute(name: string): void };
+
+/** Points the totals row's phone card title at the label column, so the card keeps "Column totals" as its title when
+ *  SL is hidden. One query per Columns change, no style reads (the sheet has 65,000 cells). The table's phone watcher
+ *  sees the attribute change and relabels the card. No label column: the table's own title again. */
+export function titleTotals(scope: { querySelector(selector: string): TotalsRow | null } | null, hidden: readonly number[]): void {
+  const row = scope?.querySelector("tr[data-total-row]");
+  if (!row) return;
+  const label = labelColumn(hidden);
+  if (label === null) row.removeAttribute(ROW_TITLE);
+  else row.setAttribute(ROW_TITLE, String(label));
 }

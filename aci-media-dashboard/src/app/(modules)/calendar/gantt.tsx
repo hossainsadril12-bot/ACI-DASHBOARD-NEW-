@@ -90,6 +90,8 @@ function SumRow({ view, name, months, fytd, kind }: { view: CalendarView; name: 
   return (
     <TableRow
       data-testid={kind === "total" ? "gantt-total-row" : "gantt-business-row"}
+      // The Total row is a total like the other grids': bold on a phone card, no gliding highlight (it keeps its own).
+      data-total-row={kind === "total" ? "" : undefined}
       {...phoneRow(months)}
       className={kind === "total" ? "bg-muted-strong font-semibold hover:bg-muted-strong" : "bg-muted font-medium hover:bg-muted"}
     >
