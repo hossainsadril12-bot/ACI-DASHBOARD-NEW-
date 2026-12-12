@@ -23,7 +23,7 @@ describe("FormSelect markup", () => {
   it("is a 44 px touch target on a phone in both sizes", () => {
     for (const size of ["default", "sm"] as const) {
       const cls = triggerClasses(renderToStaticMarkup(<FormSelect options={OPTIONS} size={size} />));
-      expect(cls, size).toContain("max-sm:h-11");
+      expect(cls, size).toContain("max-sm:min-h-11");
     }
   });
   it("submits name and value through the hidden input", () => {

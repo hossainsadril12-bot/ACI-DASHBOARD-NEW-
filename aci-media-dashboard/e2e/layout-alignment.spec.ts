@@ -60,7 +60,7 @@ async function headerControls(page: Page) {
       [...row.querySelectorAll<HTMLElement>("button, select, input:not([type=hidden]), a")]
         .filter((el) => el.offsetParent !== null && !el.closest("[role=menu]"))
         // A FormSelect (base-ui Select) keeps its form value in a 1px aria-hidden input beside its trigger: not a control.
-        .filter((el) => !(el.matches("input") && el.getAttribute("aria-hidden") === "true"))
+        .filter((el) => !(el.matches("input") && el.getAttribute("aria-hidden") === "true" && el.tabIndex === -1))
         // A control inside another measured control is skipped.
         .filter((el) => !el.parentElement?.closest("button, a"))
         // A segmented control is 40px as a whole (3px padded track, 32px items), so its track is measured.
