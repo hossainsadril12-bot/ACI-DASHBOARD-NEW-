@@ -4,14 +4,38 @@ import { cellRoles, headerLabels, headerSrOnly, labelTable, watchPhoneTable, typ
 // The test env has no DOM, so the tables are plain objects with the parts of the DOM the helpers read and write
 // (rows, cells, colSpan, rowSpan, textContent, attributes), cast to the element types.
 
+/** How a part of a cell is kept off screen: Tailwind's `sr-only` or `hidden` class, or the `hidden` attribute. */
+type Unseen = ".sr-only" | ".hidden" | "[hidden]";
+/** A descendant kept off screen, its text part of the cell's textContent like in the DOM. `in` is the index of an
+ *  off-screen part it sits inside (nested), within the same cell. */
+type Part = { t: string; by: Unseen; in?: number };
+
 class Node {
   attrs = new Map<string, string>();
   /** Screen-reader-only text inside it (`.sr-only` descendants), part of its textContent like in the DOM. */
   srOnly: string[] = [];
+  /** Other off-screen parts inside it (the selector they match, and the part they sit inside). */
+  unseen: Part[] = [];
   /** It holds a control or picture (an input, button, link, icon). */
   control = false;
+  /** The descendants matching a selector list, each with the parent chain `closest` reads (inside this node). */
   querySelectorAll(selector: string) {
-    return selector === ".sr-only" ? this.srOnly.map((textContent) => ({ textContent })) : [];
+    const wants = selector.split(",").map((s) => s.trim());
+    const parts: Part[] = [...this.srOnly.map((t) => ({ t, by: ".sr-only" as const })), ...this.unseen];
+    const el = (p: Part): { textContent: string; parentElement: { closest(sel: string): unknown } } => ({
+      textContent: p.t,
+      parentElement: {
+        closest: (sel: string) => {
+          for (let q = p.in === undefined ? undefined : parts[p.in]; q; q = q.in === undefined ? undefined : parts[q.in])
+            if (sel.split(",").map((x) => x.trim()).includes(q.by)) return el(q);
+          return null;
+        },
+      },
+    });
+    return parts.filter((p) => wants.includes(p.by)).map(el);
+  }
+  contains() {
+    return true;
   }
   querySelector(selector: string) {
     return selector.includes("input") && this.control ? {} : null;
@@ -51,11 +75,12 @@ class FakeTable extends Node {
   }
 }
 
-type CellSpec = string | { t: string; colSpan?: number; rowSpan?: number; sr?: string[]; control?: boolean };
+type CellSpec = string | { t: string; colSpan?: number; rowSpan?: number; sr?: string[]; unseen?: Part[]; control?: boolean };
 const cell = (s: CellSpec) => {
   if (typeof s === "string") return new Cell(s);
   const c = new Cell(s.t, s.colSpan, s.rowSpan);
   c.srOnly = s.sr ?? [];
+  c.unseen = s.unseen ?? [];
   c.control = s.control ?? false;
   return c;
 };
@@ -294,6 +319,35 @@ describe("labelTable", () => {
     cells[2].textContent = "5";
     labelTable(asTable(t), "all");
     expect(cells[2].hasAttribute("data-phone-blank")).toBe(false);
+  });
+
+  it("text kept off screen by the hidden class or attribute is blank too: no label over it, left out of the card", () => {
+    // 5.3's totals row: each text column holds the label in a `hidden [.bs-label-N_&]:inline` span; only the SL's shows.
+    const LABEL = "Column totals (as in the sheet)";
+    const t = new FakeTable(new Section([row("SL", "Vendor", "Brand", "Note", "PO amount")]), [
+      new Section([tableRow(
+        { t: LABEL, unseen: [{ t: LABEL, by: ".hidden" }] },
+        { t: LABEL, unseen: [{ t: LABEL, by: ".hidden" }] },
+        { t: "Draft", unseen: [{ t: "Draft", by: "[hidden]" }] },
+        { t: "Paid Draft", unseen: [{ t: "Draft", by: ".hidden" }] },
+        "3,650",
+      )]),
+    ]);
+    labelTable(asTable(t), [1, 2, 4]);
+    const cells = t.tBodies[0].rows[0].cells.slice(0, 5);
+    expect(cells.map((c) => c.getAttribute("data-label"))).toEqual([null, null, null, "Note", "PO amount"]);
+    expect(cells.map((c) => c.hasAttribute("data-phone-blank"))).toEqual([false, true, true, false, false]);
+  });
+
+  it("an off-screen part inside another counts once, so the text that shows still labels its field", () => {
+    // "Paid" shows; "(BDT)" is hidden and holds an sr-only "taka": 4 + 5 + 4 characters, 4 on screen.
+    const t = new FakeTable(new Section([row("Brand", "Status")]), [
+      new Section([tableRow("Lux", { t: "Paid(BDT)taka", unseen: [{ t: "(BDT)taka", by: ".hidden" }, { t: "taka", by: ".sr-only", in: 0 }] })]),
+    ]);
+    labelTable(asTable(t), "all");
+    const status = t.tBodies[0].rows[0].cells[1];
+    expect(status.getAttribute("data-label")).toBe("Status");
+    expect(status.hasAttribute("data-phone-blank")).toBe(false);
   });
 
   it("a row whose more fields are all blank gets no Show all (data-phone-more); one more value brings it back", () => {

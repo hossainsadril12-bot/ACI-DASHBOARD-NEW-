@@ -12,6 +12,9 @@ import { allByTestId, byTestId, cellTags, headings, rows, text } from "../test-h
 import { SALT, SHEET_HEADINGS, sheetView } from "../test-view";
 import { SheetBody } from "./sheet-body";
 
+// The phone query as the lines' Show all cells read it: off (the server's answer) unless a test turns it on.
+const phone = vi.hoisted(() => ({ on: false }));
+vi.mock("@/components/ui/use-phone", () => ({ usePhone: () => phone.on }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 vi.mock("next/link", () => ({
   default: ({ href, prefetch, children, ...p }: { href: string; prefetch?: boolean; children?: ReactNode }) =>
@@ -20,7 +23,10 @@ vi.mock("next/link", () => ({
 
 // The 5.3 components only render billingSheet; these check the markup contract.
 
-const render = (v = sheetView()) => withoutPhoneMore(renderToStaticMarkup(<SheetBody view={v} />));
+/** The markup that ships, phone Show all cells and all: what the size guards measure. */
+const raw = (v = sheetView()) => renderToStaticMarkup(<SheetBody view={v} />);
+/** The desktop table's markup (no phone Show all cells), for the tests that count and read cells. */
+const render = (v = sheetView()) => withoutPhoneMore(raw(v));
 const amp = (s: string) => s.replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
 describe("5.3 FY form", () => {
@@ -120,22 +126,37 @@ describe("SheetBody (5.3)", () => {
     expect(scope).not.toMatch(/ bs-hide-\d/);
   });
 
-  it("keeps Show all light: 100 lines take under 60 KB of markup, the whole body under 80 KB", () => {
+  it("keeps Show all light: 100 lines take under 60 KB of markup, the whole body under 80 KB (phone Show all cells included)", () => {
     const v = sheetView();
     const many = { ...v, rows: Array.from({ length: 100 }, (_, n) => v.rows[n % v.rows.length]), shown: 100, matched: 100 };
-    const html = render(many);
+    const html = raw(many);
     const lines = allByTestId(html, "bs-row");
     expect(lines, "positive control: 100 lines drawn").toHaveLength(100);
+    expect(html, "positive control: the shipped markup, phone Show all cells not stripped").toContain('data-slot="phone-more"');
+    console.log(`5.3 100 lines: ${Buffer.byteLength(lines.join(""))} bytes, body ${Buffer.byteLength(html)} bytes`);
     // About 540 bytes a line today; a class on every cell would add 22 times its length to each line.
     expect(Buffer.byteLength(lines.join(""))).toBeLessThan(60_000);
     expect(Buffer.byteLength(html)).toBeLessThan(80_000);
   });
 
-  it("each line ends with the lean phone Show all cell, so a phone card can open the other fields; it adds under 9 KB per 100 lines", () => {
+  it("the server draws no Show all cell on a line: the shipped and desktop markup stay lean", () => {
+    const lines = allByTestId(raw(), "bs-row");
+    expect(lines, "positive control: the lines are drawn").toHaveLength(3);
+    for (const line of lines) expect(line).not.toContain("phone-more");
+    // The header and totals rows are `TableRow`s: they keep theirs (the totals card opens its other fields).
+    expect(byTestId(raw(), "bs-total-row")).toMatch(/<td data-slot="phone-more">[\s\S]*?<\/td><\/tr>$/);
+  });
+
+  it("on a phone each line ends with the lean phone Show all cell, so a phone card can open the other fields; it adds under 9 KB per 100 lines", () => {
     const v = sheetView();
     const many = { ...v, rows: Array.from({ length: 100 }, (_, n) => v.rows[n % v.rows.length]), shown: 100, matched: 100 };
-    const raw = renderToStaticMarkup(<SheetBody view={many} />);
-    const lines = allByTestId(raw, "bs-row");
+    phone.on = true;
+    let lines: string[];
+    try {
+      lines = allByTestId(raw(many), "bs-row");
+    } finally {
+      phone.on = false;
+    }
     expect(lines, "positive control: 100 lines drawn").toHaveLength(100);
     for (const line of lines) expect(line).toMatch(/<td data-slot="phone-more">[\s\S]*?<\/td><\/tr>$/);
     // The line itself stays a plain <tr> (no row class list: 22 cells x 2,956 lines under Show all).
@@ -152,6 +173,8 @@ describe("SheetBody (5.3)", () => {
     tds.forEach((td, i) => {
       if (SHEET_NUMBER_COLUMNS.includes(i)) return expect(td).not.toContain("Column totals");
       expect(amp(td), String(i)).toBe(`<span class="${labelClass(i)}">Column totals (as in the sheet)</span>`);
+      // `hidden` but in the first text column shown: a phone card reads it as blank (table-phone.ts), no bare label.
+      expect(labelClass(i).split(" "), String(i)).toContain("hidden");
     });
   });
 
@@ -183,7 +206,7 @@ describe.skipIf(!hasClientFiles)("SheetBody (5.3) with his billing file", () => 
     const br = readBilling(openWorkbook(new Uint8Array(clientFile("Dashboard_Media_Final_Fixed_26th_October_2026.xlsx")))).data.br;
     const v = billingSheet({ br, businessOf: () => null, brandOf: () => null, business: null, params: { fy: "all", q: null, unbilled: false, all: true } });
     expect(v.rows, "positive control: every line shown").toHaveLength(2956);
-    const bytes = Buffer.byteLength(render(v));
+    const bytes = Buffer.byteLength(raw(v)); // the markup that ships, phone Show all cells included
     console.log(`5.3 fy=all&all=1 markup: ${bytes} bytes`);
     expect(bytes).toBeLessThan(3_000_000);
   }, 120_000);

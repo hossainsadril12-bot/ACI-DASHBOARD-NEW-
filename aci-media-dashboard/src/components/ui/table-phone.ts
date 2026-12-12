@@ -23,8 +23,10 @@ export const ROW_KEYS = "data-phone-row-keys";
 
 type Role = "title" | "key" | "more";
 
-/** Text a sighted user does not see (Tailwind's `sr-only`). */
-const SR_ONLY = ".sr-only";
+/** Text a sighted user does not see: Tailwind's `sr-only`, its `hidden` class (5.3's totals label sits in every text
+ *  column, `hidden` but in the first one shown) and the `hidden` attribute. A class or attribute check, never a style
+ *  read: the 5.3 sheet has 65,000 cells. */
+const UNSEEN = ".sr-only, .hidden, [hidden]";
 /** What fills a cell with no text: a control, a link or a picture. */
 const CONTENT = "input, select, textarea, button, a, img, svg, [role]";
 
@@ -34,11 +36,18 @@ const span = (n: number) => (n > 0 ? n : 1);
 const textOf = (el: Element) => (el.textContent ?? "").replace(/\s+/g, " ").trim();
 /** No child elements: plain text only, so no query is needed (most cells; the 5.3 sheet has 65,000 of them). */
 const textOnly = (el: Element) => el.childElementCount === 0;
-/** How many characters of its text show on screen: the text less its screen-reader-only parts. */
+/** An off-screen part not inside another one within `el`, so nested parts are taken off once. */
+const outermost = (el: Element, part: Element) => {
+  const outer = part.parentElement?.closest(UNSEEN);
+  return !outer || !el.contains(outer);
+};
+/** How many characters of its text show on screen: the text less its off-screen parts. */
 const shownLength = (el: Element) => {
   const len = (s: string | null) => (s ?? "").replace(/\s+/g, "").length;
   if (textOnly(el)) return len(el.textContent);
-  return Array.from(el.querySelectorAll(SR_ONLY)).reduce((n, sr) => n - len(sr.textContent), len(el.textContent));
+  return Array.from(el.querySelectorAll(UNSEEN))
+    .filter((part) => outermost(el, part))
+    .reduce((n, part) => n - len(part.textContent), len(el.textContent));
 };
 /** A cell with nothing on screen: no text a sighted user sees and no control. Its card label would label nothing. */
 const isBlank = (cell: Element) => shownLength(cell) <= 0 && (textOnly(cell) || !cell.querySelector(CONTENT));

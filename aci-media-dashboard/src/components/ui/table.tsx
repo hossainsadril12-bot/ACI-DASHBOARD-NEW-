@@ -3,6 +3,7 @@
 // Every import path in the app stays "@/components/ui/table".
 
 export { Table, TableSearchField, TableSearchEmpty, withEmptyBody } from "./table-root"
+export { PhoneMoreCellOnPhone } from "./phone-more-client"
 export {
   PhoneMoreCell,
   TableHeader,
