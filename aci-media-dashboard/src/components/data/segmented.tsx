@@ -12,10 +12,10 @@ import { cn } from "@/lib/utils";
  */
 // `isolate` on the group, not on each option: every fill (-z-10) then paints under every label, also while it slides
 // over another option; and the group's own background stays under the fill.
-const group = "isolate inline-flex h-10 shrink-0 items-center gap-0.5 overflow-hidden rounded-lg border border-border bg-accent p-[3px] text-sm";
+const group = "isolate inline-flex h-10 max-sm:h-auto shrink-0 items-center gap-0.5 overflow-hidden rounded-lg border border-border bg-accent p-[3px] text-sm";
 const item = (active: boolean) =>
   cn(
-    "relative inline-flex h-8 items-center rounded-md px-3.5 whitespace-nowrap transition-colors",
+    "relative inline-flex h-8 max-sm:h-11 items-center rounded-md px-3.5 whitespace-nowrap transition-colors",
     active ? "font-semibold text-foreground" : "font-medium text-muted-foreground hover:text-foreground",
   );
 const MARKER = "inset-0 rounded-md bg-card shadow-[0_1px_2px_rgb(14_42_71/0.14),0_0_0_1px_var(--color-border)]";

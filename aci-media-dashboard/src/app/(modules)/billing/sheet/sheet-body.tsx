@@ -96,7 +96,7 @@ function Lines({ view }: { view: SheetView }) {
         )}
         {more && (
           <Link href={sheetHref({ fy: view.fy, q: view.q, unbilled: view.unbilled, all: !view.all })} prefetch={false}
-            className="inline-flex min-h-10 items-center text-sm font-medium text-primary underline-offset-2 hover:underline">
+            className="inline-flex min-h-10 max-sm:min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline">
             {more}
           </Link>
         )}

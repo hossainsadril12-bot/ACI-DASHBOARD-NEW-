@@ -97,7 +97,7 @@ function SumRow({ view, name, months, fytd, kind }: { view: CalendarView; name: 
   );
 }
 
-const control = "inline-flex h-10 min-w-10 items-center gap-2 rounded-lg border px-3 text-sm whitespace-nowrap transition-colors";
+const control = "inline-flex h-10 max-sm:h-11 min-w-10 items-center gap-2 rounded-lg border px-3 text-sm whitespace-nowrap transition-colors";
 
 /**
  * A GET form to /calendar that lands on `target`, the same address as calendarHref(target). Every parameter but

@@ -147,6 +147,7 @@ describe("SheetBody (5.3)", () => {
     const more = render(many).match(/<a href="([^"]+)"[^>]*>(Show all 150 lines)<\/a>/)!;
     expect(amp(more[1])).toBe("/billing/sheet?fy=2026&q=a&all=1");
     expect(more[0]).toMatch(/\bmin-h-10\b/);
+    expect(more[0]).toMatch(/\bmax-sm:min-h-11\b/);
     const back = render({ ...many, all: true, shown: 150 }).match(/<a href="([^"]+)"[^>]*>(Show first 100)<\/a>/)!;
     expect(amp(back[1])).toBe("/billing/sheet?fy=2026&q=a");
   });

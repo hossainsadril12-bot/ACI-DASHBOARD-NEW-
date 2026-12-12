@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { cn } from "cn";
 import { buttonVariants } from "./button";
 
 describe("buttonVariants Delta Navy", () => {
@@ -63,5 +64,24 @@ describe("buttonVariants press", () => {
     expect(cls).toContain(
       "[transition:color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease,box-shadow_150ms_ease,opacity_150ms_ease,scale_120ms_ease-out]",
     );
+  });
+});
+
+describe("buttonVariants on a phone", () => {
+  const sizes = ["default", "xs", "sm", "lg", "icon", "icon-xs", "icon-sm", "icon-lg"] as const;
+  it("every size is a 44 px touch target below 640 px, and keeps its desktop height", () => {
+    for (const size of sizes) {
+      const cls = buttonVariants({ size }).split(/\s+/);
+      expect(cls.some((c) => c === "max-sm:h-11" || c === "max-sm:size-11"), size).toBe(true);
+    }
+    expect(buttonVariants({ size: "default" }).split(/\s+/)).toContain("h-9");
+    expect(buttonVariants({ size: "sm" }).split(/\s+/)).toContain("h-8");
+    expect(buttonVariants({ size: "icon" }).split(/\s+/)).toContain("size-9");
+  });
+  it("keeps the phone floor when a caller sets its own height", () => {
+    // Button merges the caller's classes with cn, as here.
+    const cls = cn(buttonVariants({ size: "sm", className: "h-7" })).split(/\s+/);
+    expect(cls).toContain("h-7");
+    expect(cls).toContain("max-sm:h-11");
   });
 });

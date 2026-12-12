@@ -183,6 +183,7 @@ describe("HomeBody snapshots", () => {
     const link = atl.match(/<a [^>]*href="\/atl"[^>]*>[^<]*<\/a>/)?.[0] ?? "";
     expect(text(link)).toBe("Open ATL Media Performance");
     expect(link).toMatch(/\bmin-h-10\b/);
+    expect(link).toMatch(/\bmax-sm:min-h-11\b/);
   });
 
   it("prints the Digital snapshot and a 40px link to 2.2", () => {
@@ -195,6 +196,7 @@ describe("HomeBody snapshots", () => {
     const link = dg.match(/<a [^>]*href="\/digital-performance"[^>]*>[^<]*<\/a>/)?.[0] ?? "";
     expect(text(link)).toBe("Open Digital Media Performance");
     expect(link).toMatch(/\bmin-h-10\b/);
+    expect(link).toMatch(/\bmax-sm:min-h-11\b/);
   });
 
   it("prints the message in place of the figures", () => {

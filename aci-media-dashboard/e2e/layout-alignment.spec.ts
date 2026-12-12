@@ -59,6 +59,8 @@ async function headerControls(page: Page) {
     rows.flatMap((row) =>
       [...row.querySelectorAll<HTMLElement>("button, select, input:not([type=hidden]), a")]
         .filter((el) => el.offsetParent !== null && !el.closest("[role=menu]"))
+        // A FormSelect (base-ui Select) keeps its form value in a 1px aria-hidden input beside its trigger: not a control.
+        .filter((el) => !(el.matches("input") && el.getAttribute("aria-hidden") === "true"))
         // A control inside another measured control is skipped.
         .filter((el) => !el.parentElement?.closest("button, a"))
         // A segmented control is 40px as a whole (3px padded track, 32px items), so its track is measured.
@@ -131,7 +133,8 @@ test.describe("layout at 375 x 812", () => {
       const { scroll, client } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
       expect(scroll, `${path} scrolls sideways`).toBeLessThanOrEqual(client);
 
-      const fields = await page.locator('[data-slot="page-actions"] label:has(select)').evaluateAll((labels) =>
+      // Header fields are FormSelects since 9 Dec: a label wrapping the base-ui trigger, not a native select.
+      const fields = await page.locator('[data-slot="page-actions"] label:has([data-slot="select-trigger"])').evaluateAll((labels) =>
         labels.filter((l) => (l as HTMLElement).offsetParent !== null).map((l) => {
           const actions = l.closest('[data-slot="page-actions"]')!.getBoundingClientRect();
           return { label: l.getBoundingClientRect().width, row: actions.width };

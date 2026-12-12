@@ -67,3 +67,12 @@ describe("segmented controls", () => {
     expect(new Set(ids).size).toBe(3);
   });
 });
+
+describe("segmented controls on a phone", () => {
+  it("each option is 44 px tall below 640 px and the group grows to hold it; 40 px from 640 px", () => {
+    for (const [html, tag, groupTag] of [[links(), "a", "nav"], [buttons(), "button", "div"]] as const) {
+      for (const text of ["A", "B"]) expect(classesOf(html, tag, text), `${tag} ${text}`).toEqual(expect.arrayContaining(["h-8", "max-sm:h-11"]));
+      expect(classesOf(html, groupTag)).toEqual(expect.arrayContaining(["h-10", "max-sm:h-auto"]));
+    }
+  });
+});

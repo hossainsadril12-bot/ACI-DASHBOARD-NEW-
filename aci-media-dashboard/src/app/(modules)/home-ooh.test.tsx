@@ -56,6 +56,7 @@ describe("OohSnapshot", () => {
     expect(h).not.toContain("home-ooh-figure");
     expect(h).not.toContain("home-ooh-map");
     expect(h).toContain("Open OOH Media Performance");
+    expect(h.match(/<a[^>]*href="\/ooh"[^>]*>Open OOH Media Performance<\/a>/)![0]).toMatch(/\bmax-sm:min-h-11\b/);
   });
   it("no dataset: the shared empty state, with the note for a viewer and for the admin", () => {
     const empty: HomeOoh = { ...BASE, hasData: false, message: null, figures: null, ending: null, endingAll: [], map: null };

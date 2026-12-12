@@ -177,8 +177,16 @@ describe("OohBody map card", () => {
 
   it("has the zoom buttons, the map title and the exact credit", () => {
     for (const l of ["Zoom in", "Zoom out", "Reset map"]) expect(card).toMatch(new RegExp(`<button[^>]*aria-label="${l}"`));
+    // 32 px on a computer, 44 px touch targets on a phone.
+    for (const l of ["Zoom in", "Zoom out", "Reset map"]) {
+      const cls = /class="([^"]*)"/.exec(card.match(new RegExp(`<button[^>]*aria-label="${l}"[^>]*>`))![0])![1].split(" ");
+      expect(cls, l).toEqual(expect.arrayContaining(["size-8", "max-sm:size-11"]));
+    }
     expect(text(card)).toContain("BANGLADESH · 8 divisions");
     expect(text(card)).toContain("Boundaries: BBS / OCHA via geoBoundaries (CC BY 4.0)");
+    // 10 px on a computer; 12 px, the text floor, on a phone.
+    const credit = /<p[^>]*class="([^"]*)"[^>]*>Boundaries:/.exec(card)![1].split(" ");
+    expect(credit).toEqual(expect.arrayContaining(["text-[10px]", "max-sm:text-xs"]));
   });
 
   it("says so when there are no pins", () => {

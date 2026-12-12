@@ -138,6 +138,7 @@ describe("Gantt", () => {
     expect(tv).toContain('type="submit"');
     expect(tv).toContain('aria-pressed="true"');
     expect(tv).toMatch(/\bh-10\b/);
+    expect(tv).toMatch(/\bmax-sm:h-11\b/);
     expect(submit(html, 'data-toggle="TV"')).toBe("/calendar?media=Digital,Print,OOH&inactive=1&sheet=2026-09");
     const one = render({ media: ["Print"] });
     const print = button(one, 'data-toggle="Print"');
@@ -160,6 +161,7 @@ describe("Gantt", () => {
     expect(sw).toContain('type="submit"');
     expect(sw).toContain('aria-checked="false"');
     expect(sw).toMatch(/\bh-10\b/);
+    expect(sw).toMatch(/\bmax-sm:h-11\b/);
     expect(submit(off, 'role="switch"')).toBe("/calendar?inactive=1");
     expect(off).toContain("Show inactive brands");
     const on = render({ inactive: true });

@@ -103,7 +103,7 @@ export function OohSnapshot({ snap, admin }: { snap: HomeOoh; admin: boolean }) 
             </div>
           </div>
         )}
-        <Link href="/ooh" className="inline-flex min-h-10 items-center text-sm font-medium text-primary underline-offset-2 hover:underline">Open OOH Media Performance</Link>
+        <Link href="/ooh" className="inline-flex min-h-10 max-sm:min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline">Open OOH Media Performance</Link>
       </CardContent>
     </Card>
   );

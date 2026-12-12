@@ -111,7 +111,7 @@ function Snapshot({ testId, snap, href, linkText }: { testId: string; snap: Home
         ) : (
           <p className="py-2 text-sm text-muted-foreground">{snap.message}</p>
         )}
-        <Link href={href} className="inline-flex min-h-10 items-center text-sm font-medium text-primary underline-offset-2 hover:underline">{linkText}</Link>
+        <Link href={href} className="inline-flex min-h-10 max-sm:min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline">{linkText}</Link>
       </CardContent>
     </Card>
   );

@@ -243,7 +243,7 @@ export function OohMapCard({ view }: { view: OohView }) {
               { label: "Reset map", icon: RotateCcw, act: reset },
             ].map(({ label, icon: Icon, act }) => (
               <button key={label} type="button" aria-label={label} title={label} onClick={act}
-                className="flex size-8 items-center justify-center text-gray-600 transition-colors not-first:border-t not-first:border-border hover:bg-gray-50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none focus-visible:ring-inset active:scale-95 dark:text-muted-foreground dark:hover:bg-muted">
+                className="flex size-8 max-sm:size-11 items-center justify-center text-gray-600 transition-colors not-first:border-t not-first:border-border hover:bg-gray-50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none focus-visible:ring-inset active:scale-95 dark:text-muted-foreground dark:hover:bg-muted">
                 <Icon className="size-4" strokeWidth={2} aria-hidden />
               </button>
             ))}
@@ -286,7 +286,7 @@ export function OohMapCard({ view }: { view: OohView }) {
             </g>
           </svg>
           {!picking && <p className="pointer-events-none absolute top-3 right-3 rounded bg-slate-100/85 px-1.5 py-0.5 text-xs font-semibold tracking-wide text-slate-600 dark:bg-slate-900/85 dark:text-slate-300">BANGLADESH · 8 divisions</p>}
-          <p className="pointer-events-none absolute right-2 bottom-2 rounded bg-slate-100/85 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-slate-900/85 dark:text-slate-400">Boundaries: BBS / OCHA via geoBoundaries (CC BY 4.0)</p>
+          <p className="pointer-events-none absolute right-2 bottom-2 rounded bg-slate-100/85 px-1.5 py-0.5 text-[10px] max-sm:text-xs text-slate-600 dark:bg-slate-900/85 dark:text-slate-400">Boundaries: BBS / OCHA via geoBoundaries (CC BY 4.0)</p>
           {view.pins.length === 0 && (
             <p className="pointer-events-none absolute inset-x-0 bottom-9 mx-auto w-fit rounded-md bg-card/95 px-3 py-1.5 text-sm text-muted-foreground shadow-xs">No billboard pins yet</p>
           )}

@@ -28,8 +28,9 @@ function CurrentPageCrumb() {
   if (!title) return null;
   return (
     <>
-      <ChevronRight className="size-4 text-muted-foreground/60 md:max-xl:hidden" aria-hidden />
-      <span data-testid="topbar-page" className="truncate font-medium text-foreground">{title}</span>
+      <ChevronRight className="size-4 text-muted-foreground/60 max-sm:hidden md:max-xl:hidden" aria-hidden />
+      {/* On a phone the name never truncates: it may wrap to a second line (leading-tight fits two in the bar). */}
+      <span data-testid="topbar-page" className="font-medium text-foreground max-sm:leading-tight sm:truncate">{title}</span>
     </>
   );
 }
@@ -49,8 +50,9 @@ export function TopBar({ adminSlot }: { adminSlot?: ReactNode }) {
           <SidebarToggles />
           <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
             {/* Owner's call (9 Dec): from md to xl the open sidebar leaves too little room, so the root crumb hides and the
-                page name reads in full. The sidebar's ACI Media logo still links home. */}
-            <Link href="/" className="truncate text-muted-foreground hover:text-foreground md:max-xl:hidden">ACI Media</Link>
+                page name reads in full. The sidebar's ACI Media logo still links home. On a phone (below sm, 12 Dec) it
+                hides too, so only the page name shows and no crumb link is left to size for touch there. */}
+            <Link href="/" className="truncate text-muted-foreground hover:text-foreground max-sm:hidden md:max-xl:hidden">ACI Media</Link>
             <Suspense fallback={null}>
               <CurrentPageCrumb />
             </Suspense>

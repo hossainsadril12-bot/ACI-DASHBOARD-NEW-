@@ -104,7 +104,7 @@ export function FormSelect({
         id={id}
         aria-label={ariaLabel}
         size={size}
-        className={cn(size === "sm" ? "h-8" : "h-10", emptyChoice && "data-placeholder:text-foreground", className)}
+        className={cn(size === "sm" ? "h-8" : "h-10", "max-sm:h-11", emptyChoice && "data-placeholder:text-foreground", className)}
       >
         <SelectValue placeholder={placeholder}>{emptyOption?.label}</SelectValue>
       </SelectTrigger>
