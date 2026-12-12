@@ -19,10 +19,25 @@ const EMPTY_SLOT = "table-search-empty";
 
 type Role = "title" | "key" | "more";
 
+/** Text a sighted user does not see (Tailwind's `sr-only`). */
+const SR_ONLY = ".sr-only";
+/** What fills a cell with no text: a control, a link or a picture. */
+const CONTENT = "input, select, textarea, button, a, img, svg, [role]";
+
 const isMoreCell = (cell: Element) => cell.getAttribute("data-slot") === MORE_SLOT;
 const dataCells = (row: HTMLTableRowElement) => Array.from(row.cells).filter((c) => !isMoreCell(c));
 const span = (n: number) => (n > 0 ? n : 1);
 const textOf = (el: Element) => (el.textContent ?? "").replace(/\s+/g, " ").trim();
+/** No child elements: plain text only, so no query is needed (most cells; the 5.3 sheet has 65,000 of them). */
+const textOnly = (el: Element) => el.childElementCount === 0;
+/** How many characters of its text show on screen: the text less its screen-reader-only parts. */
+const shownLength = (el: Element) => {
+  const len = (s: string | null) => (s ?? "").replace(/\s+/g, "").length;
+  if (textOnly(el)) return len(el.textContent);
+  return Array.from(el.querySelectorAll(SR_ONLY)).reduce((n, sr) => n - len(sr.textContent), len(el.textContent));
+};
+/** A cell with nothing on screen: no text a sighted user sees and no control. Its card label would label nothing. */
+const isBlank = (cell: Element) => shownLength(cell) <= 0 && (textOnly(cell) || !cell.querySelector(CONTENT));
 
 /** Sets an attribute only when it changes; null removes it. */
 function setAttr(el: Element, name: string, value: string | null) {
@@ -31,9 +46,8 @@ function setAttr(el: Element, name: string, value: string | null) {
   } else if (el.getAttribute(name) !== value) el.setAttribute(name, value);
 }
 
-/** Header text per column index for the LAST header row, expanding colSpan. Two-row headers prefix the group
- *  label: "Oct'26 · Spend". Empty header text → "" (the cell then shows its value with no label). */
-export function headerLabels(thead: HTMLTableSectionElement | null): string[] {
+/** The header cells over each column, top row first, each once (a spanning cell in every column it covers). */
+function headerColumns(thead: HTMLTableSectionElement | null): Element[][] {
   if (!thead) return [];
   const rows = Array.from(thead.rows);
   // The header as a grid of cells, a spanning cell in every slot it covers (the table layout rule).
@@ -50,17 +64,22 @@ export function headerLabels(thead: HTMLTableSectionElement | null): string[] {
   });
   const width = Math.max(0, ...grid.map((r) => r.length));
   return Array.from({ length: width }, (_, col) => {
-    const parts: string[] = [];
-    const seen = new Set<Element>();
-    for (const r of grid) {
-      const cell = r[col];
-      if (!cell || seen.has(cell)) continue;
-      seen.add(cell);
-      const text = textOf(cell);
-      if (text) parts.push(text);
-    }
-    return parts.join(" · ");
+    const cells: Element[] = [];
+    for (const r of grid) if (r[col] && !cells.includes(r[col])) cells.push(r[col]);
+    return cells;
   });
+}
+
+/** Header text per column index for the LAST header row, expanding colSpan. Two-row headers prefix the group
+ *  label: "Oct'26 · Spend". Empty header text → "" (the cell then shows its value with no label). */
+export function headerLabels(thead: HTMLTableSectionElement | null): string[] {
+  return headerColumns(thead).map((cells) => cells.map(textOf).filter(Boolean).join(" · "));
+}
+
+/** Per column: true when its header has text but none of it shows on screen (an sr-only "Actions"). The card then
+ *  keeps that label for screen readers and does not show it. */
+export function headerSrOnly(thead: HTMLTableSectionElement | null): boolean[] {
+  return headerColumns(thead).map((cells) => cells.some((c) => textOf(c)) && cells.every((c) => shownLength(c) <= 0));
 }
 
 /** For one body row: which cells are the title (index 0), key (in keys), or more (the rest). Respects colSpan. */
@@ -78,16 +97,24 @@ export function cellRoles(row: HTMLTableRowElement, keys: PhoneKeys): Role[] {
 
 /** Writes data-label, data-phone-role="title|key|more" on each body cell and data-phone-more="true" on the row
  *  when it has any "more" cell. Idempotent. Skips the "No rows match" body. The tfoot's rows are labelled the same
- *  way: a total row is the last card. */
+ *  way: a total row is the last card.
+ *  - A row with no Show all cell (a plain `tr`, not `TableRow`) could never open its "more" fields, so every cell in
+ *    it is a key.
+ *  - A blank cell (nothing on screen) gets no label, so the card shows no label over nothing.
+ *  - A cell under a screen-reader-only header also gets data-label-sr: the card's CSS keeps the label for screen
+ *    readers only. */
 export function labelTable(table: HTMLTableElement, keys: PhoneKeys): void {
   const labels = headerLabels(table.tHead);
+  const srOnly = headerSrOnly(table.tHead);
   const bodies = Array.from(table.tBodies).filter((b) => b.getAttribute("data-slot") !== EMPTY_SLOT);
   for (const section of table.tFoot ? [...bodies, table.tFoot] : bodies) {
     for (const row of Array.from(section.rows)) {
-      const roles = cellRoles(row, keys);
+      const roles = cellRoles(row, Array.from(row.cells).some(isMoreCell) ? keys : "all");
       let col = 0;
       dataCells(row).forEach((cell, i) => {
-        setAttr(cell, "data-label", labels[col] || null);
+        const label = labels[col] && !isBlank(cell) ? labels[col] : null;
+        setAttr(cell, "data-label", label);
+        setAttr(cell, "data-label-sr", label && srOnly[col] ? "" : null);
         setAttr(cell, "data-phone-role", roles[i]);
         col += span(cell.colSpan);
       });

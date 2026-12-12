@@ -8,6 +8,34 @@ import { withoutPhoneMore } from "@/lib/test-support/table-html";
 
 type Container = NonNullable<ComponentProps<typeof Table>["container"]>;
 
+/** The innermost `selector { body }` rules of a CSS text (comments dropped; an @layer's rules come out flat). */
+const rules = (css: string) =>
+  [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap((m) =>
+    splitTop(m[1], ",").map((selector) => ({ selector: selector.trim(), body: m[2] })),
+  );
+/** Splits at a character outside any brackets. */
+function splitTop(s: string, at: string | ((c: string) => boolean)): string[] {
+  const hit = typeof at === "string" ? (c: string) => c === at : at;
+  const out = [""];
+  let depth = 0;
+  for (const c of s) {
+    if (c === "(" || c === "[") depth++;
+    if (c === ")" || c === "]") depth--;
+    if (depth === 0 && hit(c)) out.push("");
+    else out[out.length - 1] += c;
+  }
+  return out;
+}
+/** The rules that set a display other than none on a cell: their subject (the last compound) is a td, a th, or a cell
+ *  the phone code marks (data-phone-role, data-label). The Show all cell is the one allowed. */
+const showsCells = (css: string) =>
+  rules(css).filter((r) => {
+    const subject = splitTop(r.selector, (c) => /[\s>~+]/.test(c)).filter(Boolean).pop() ?? "";
+    const cell = /^(td|th)\b|^:is\(\s*(td|th)|\[data-phone-role|\[data-label/.test(subject);
+    // A cell's ::before (its label) is not the cell.
+    return cell && !/::(before|after)/.test(subject) && /display:\s*(?!none)\S/.test(r.body) && !subject.includes("phone-more");
+  });
+
 describe("table container props", () => {
   it("take no ref: the scroll box's ref is the table's own (for the gliding highlight), so a caller's would be dropped", () => {
     // @ts-expect-error `ref` is not a container prop (checked by tsc --noEmit)
@@ -36,23 +64,19 @@ describe("phone cards: the Show all cell on every TableRow", () => {
   /** A class list with the HTML escapes undone (`&amp;`, `&#x27;`). */
   const classList = (attrs: string) => attrs.match(/class="([^"]*)"/)![1].replace(/&amp;/g, "&").replace(/&#x27;/g, "'").split(" ");
 
-  it("appends one hidden cell after the row's own cells, hidden at every size until the card CSS shows it", () => {
+  it("appends one lean cell after the row's own cells: no classes, its look lives once in globals.css", () => {
     expect(more).not.toBeNull();
     expect(html.match(/data-slot="phone-more"/g), "one per row, the header row too").toHaveLength(2);
-    expect(more![1].match(/class="([^"]*)"/)![1].split(" ")).toEqual(["hidden"]);
+    expect(more![0]).toBe('<td data-slot="phone-more"><label><input type="checkbox"/><span></span></label></td>');
+    expect(Buffer.byteLength(more![0]), "a few dozen bytes a row, so 2,956 sheet lines stay light").toBeLessThanOrEqual(90);
     expect(html).toMatch(/<td[^>]*data-slot="table-cell"[^>]*>10<\/td><td[^>]*data-slot="phone-more"/);
   });
-  it("holds a labelled, visually hidden checkbox and adds no text to the row (search and copy read the same text)", () => {
+  it("holds a checkbox named by the words on its face (Show all / Show less), and adds no text to the row", () => {
     expect(more![2]).toMatch(/<label[^>]*>\s*<input[^>]*type="checkbox"/);
-    expect(more![2]).toMatch(/<input[^>]*aria-label="Show all fields"/);
-    expect(more![2]).toMatch(/<input[^>]*class="[^"]*\bpeer\b[^"]*\bsr-only\b|<input[^>]*class="[^"]*\bsr-only\b[^"]*\bpeer\b/);
+    // No fixed name: the label's face (its CSS words) names it, so the name always matches what is shown.
+    expect(more![2]).not.toMatch(/aria-label|aria-labelledby/);
+    expect(more![2]).not.toContain("aria-hidden");
     expect(more![2].replace(/<[^>]*>/g, ""), "no text nodes").toBe("");
-  });
-  it("draws a 44 px full-width button that reads Show all, and Show less when checked", () => {
-    const button = /<span([^>]*)>/.exec(more![2])![1];
-    const classes = classList(button);
-    expect(classes).toEqual(expect.arrayContaining(["h-11", "w-full", "before:content-['Show_all']", "peer-checked:before:content-['Show_less']", "border-border", "peer-focus-visible:ring-3"]));
-    expect(button).toContain('aria-hidden="true"');
   });
   it("keeps the phone prop off the DOM", () => {
     expect(html).not.toMatch(/<table[^>]*\sphone=/);
@@ -78,7 +102,9 @@ describe("phone cards: Table wiring", () => {
   it("labels the table in a layout effect while the phone query matches, re-labelling on row changes", () => {
     expect(src).toMatch(/useLayoutEffect\(\(\) => \{[\s\S]*?watchPhoneTable\(/);
     expect(src).toContain("window.matchMedia(PHONE_QUERY)");
-    expect(src).toMatch(/observe\(table, \{ childList: true, subtree: true \}\)/);
+    // characterData too: a header's text changed in place relabels the cards.
+    const phone = src.slice(src.indexOf("watchPhoneTable(table"));
+    expect(phone).toMatch(/observe\(table, \{ childList: true, subtree: true, characterData: true \}\)/);
   });
   it("hides the hidden cell from the search's column count via columnCount", () => {
     expect(src).toContain("columnCount(");
@@ -98,8 +124,11 @@ describe("phone cards: the card CSS", () => {
     expect(block).toMatch(/\[data-phone-role="title"\][^{]*\{[^}]*grid-column: 1 \/ -1/);
     expect(block).toMatch(/content: attr\(data-label\)/);
   });
-  it("hides the more fields until Show all is checked, and shows the Show all cell only on rows with more", () => {
-    expect(block).toMatch(/:not\(:has\(> \[data-slot="phone-more"\] input:checked\)\) > \[data-phone-role="more"\][^{]*\{[^}]*display: none/);
+  it("hides the more fields until Show all is checked, only in rows that have Show all, and shows the Show all cell only on rows with more", () => {
+    expect(block).toMatch(/tr:has\(> \[data-slot="phone-more"\]\):not\(:has\(> \[data-slot="phone-more"\] input:checked\)\) > \[data-phone-role="more"\][^{]*\{[^}]*display: none/);
+    const hides = rules(block).filter((r) => /display:\s*none/.test(r.body) && r.selector.includes('[data-phone-role="more"]'));
+    expect(hides.length, "positive control").toBeGreaterThan(0);
+    for (const r of hides) expect(r.selector, "a row with no Show all cell never hides a field").toContain('tr:has(> [data-slot="phone-more"])');
     expect(block).toMatch(/tr\[data-phone-more\] > td\[data-slot="phone-more"\][^{]*\{[^}]*display: block/);
   });
   it("switches off sticky cells, fixed widths, nowrap and the gliding highlight inside cards", () => {
@@ -108,9 +137,60 @@ describe("phone cards: the card CSS", () => {
     expect(block).toMatch(/white-space: normal/);
     expect(block).toMatch(/\[data-slot="table-row-hover"\][^{]*\{[^}]*display: none/);
   });
+  it("never sets display on a cell (td, th, a role or label), except the Show all cell, so a column the Columns menu hides stays hidden", () => {
+    // Positive control: the checker catches a rule that would reveal a hidden column.
+    expect(showsCells("table[data-phone-table] > tbody > tr > :is(td, th) { display: block; }")).toHaveLength(1);
+    expect(showsCells('table[data-phone-table] tr > [data-phone-role="key"] { display: grid; }')).toHaveLength(1);
+    expect(showsCells(block).map((r) => r.selector)).toEqual([]);
+  });
+  it("keeps the No rows match row a full-width centred message, not a two-column card", () => {
+    const empty = rules(block).filter((r) => r.selector.includes('tbody[data-slot="table-search-empty"] > tr > td'));
+    expect(empty.map((r) => r.body).join(";")).toMatch(/grid-column: 1 \/ -1/);
+    expect(empty.map((r) => r.body).join(";")).toMatch(/text-align: center/);
+    const row = rules(block).filter((r) => /tbody\[data-slot="table-search-empty"\] > tr$/.test(r.selector));
+    const body = row.map((r) => r.body).join(";");
+    expect(body, "no card border").toMatch(/border: 0/);
+    expect(body, "no card background").toMatch(/background: transparent/);
+  });
+  it("sticky cells take the card's or row's background inside a card, not their own block", () => {
+    const sticky = rules(block).find((r) => r.selector.includes('[class*="sticky"]'))!;
+    expect(sticky.body).toMatch(/position: static/);
+    expect(sticky.body).toMatch(/background-color: transparent/);
+  });
+  it("a screen-reader-only header's label is read but not seen", () => {
+    const sr = rules(block).find((r) => r.selector.includes("[data-label-sr]::before"));
+    expect(sr, "a rule for screen-reader-only labels").toBeDefined();
+    expect(sr!.body).toMatch(/position: absolute/);
+    expect(sr!.body).toMatch(/clip-path: inset\(50%\)/);
+    expect(sr!.body).not.toMatch(/display: none|content: none/);
+  });
   it("uses tokens, never raw hex", () => {
     expect(block).not.toMatch(/#[0-9a-f]{3,6}\b/i);
     expect(block).toContain("var(--border)");
+  });
+});
+
+describe("phone cards: the lean Show all cell's CSS (outside the phone block)", () => {
+  const css = fs.readFileSync(path.join(process.cwd(), "src/app/globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const phone = /@media \(width < 40rem\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
+  const outside = css.replace(phone, "");
+  const all = rules(outside);
+  const rule = (needle: string) => all.filter((r) => r.selector.endsWith(needle)).map((r) => r.body).join(";");
+  const HIDE = /(^|\n)td\[data-slot="phone-more"\] \{\s*display: none;\s*\}/;
+
+  it("is hidden at every width by an unlayered rule, which no utility can undo; only a phone card shows it", () => {
+    expect(outside).toMatch(HIDE);
+    expect(outside.replace(HIDE, ""), "nothing else outside the phone block shows it").not.toMatch(/phone-more"\][^{,]*\{[^}]*display: (?!none)/);
+    expect(phone).toMatch(/table\[data-phone-table\] tr\[data-phone-more\] > td\[data-slot="phone-more"\][^{]*\{[^}]*display: block/);
+  });
+  it("draws a 44 px full-width button reading Show all, and Show less when checked, with a keyboard focus ring", () => {
+    expect(rule('[data-slot="phone-more"] input')).toMatch(/@apply sr-only/);
+    const face = rule('[data-slot="phone-more"] span');
+    expect(face).toMatch(/\bh-11\b/);
+    expect(face).toMatch(/\bw-full\b/);
+    expect(rule('[data-slot="phone-more"] span::before')).toContain('content: "Show all"');
+    expect(rule('[data-slot="phone-more"] input:checked + span::before')).toContain('content: "Show less"');
+    expect(rule('[data-slot="phone-more"] input:focus-visible + span')).toMatch(/ring-3/);
   });
 });
 

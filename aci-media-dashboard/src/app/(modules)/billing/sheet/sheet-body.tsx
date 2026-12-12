@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { TableCell, TableHeader, TableHead, TableRow } from "@/components/ui/table";
+import { PhoneMoreCell, TableCell, TableHeader, TableHead, TableRow } from "@/components/ui/table";
 import { formatBdt } from "@/lib/pages/channel";
 import {
   SHEET_NOTE, SHEET_TOTALS_LABEL, TABLE_EMPTY, sheetCaption, sheetHref, sheetMoreText, type SheetKind, type SheetView,
@@ -17,7 +17,9 @@ import { SheetColumnsMenu, SheetColumnsScope } from "./sheet-columns";
 // always drawn with all 22 columns; the Columns menu hides some through the scope's rules.
 //
 // Show all draws every line (2,956 in his file), so a line is plain <tr> and <td>s: the cells' shared look sits once on
-// the <tbody> (BODY), and a cell carries at most one short class, its alignment or the wrap marker.
+// the <tbody> (BODY), and a cell carries at most one short class, its alignment or the wrap marker. Not `TableRow`: its
+// class list would add about 170 bytes a line. A line ends with the shared phone Show all cell instead (bare markup,
+// its look in globals.css), so a phone card can open the 16 fields that are not keys.
 
 const KIND_CLASS: Record<SheetKind, string | undefined> = {
   number: "text-right",
@@ -80,6 +82,7 @@ function Lines({ view }: { view: SheetView }) {
                     {r.map((cell, i) => (
                       <td key={i} className={KIND_CLASS[view.columns[i].kind]}>{cell}</td>
                     ))}
+                    <PhoneMoreCell />
                   </tr>
                 ))}
                 <TableRow data-testid="bs-total-row" data-total-row="" className={TOTAL_ROW}>

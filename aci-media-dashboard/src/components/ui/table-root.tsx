@@ -147,7 +147,8 @@ function Table({
       media: typeof window.matchMedia === "function" ? window.matchMedia(PHONE_QUERY) : null,
       observe: (apply) => {
         const observer = new MutationObserver(apply)
-        observer.observe(table, { childList: true, subtree: true })
+        // characterData: a header's (or a cell's) text changed in place relabels the cards.
+        observer.observe(table, { childList: true, subtree: true, characterData: true })
         return () => observer.disconnect()
       },
     })

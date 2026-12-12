@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { cellRoles, headerLabels, labelTable, watchPhoneTable, type PhoneKeys } from "./table-phone";
+import { cellRoles, headerLabels, headerSrOnly, labelTable, watchPhoneTable, type PhoneKeys } from "./table-phone";
 
 // The test env has no DOM, so the tables are plain objects with the parts of the DOM the helpers read and write
 // (rows, cells, colSpan, rowSpan, textContent, attributes), cast to the element types.
 
 class Node {
   attrs = new Map<string, string>();
+  /** Screen-reader-only text inside it (`.sr-only` descendants), part of its textContent like in the DOM. */
+  srOnly: string[] = [];
+  /** It holds a control or picture (an input, button, link, icon). */
+  control = false;
+  querySelectorAll(selector: string) {
+    return selector === ".sr-only" ? this.srOnly.map((textContent) => ({ textContent })) : [];
+  }
+  querySelector(selector: string) {
+    return selector.includes("input") && this.control ? {} : null;
+  }
   getAttribute(name: string) {
     return this.attrs.get(name) ?? null;
   }
@@ -41,8 +51,14 @@ class FakeTable extends Node {
   }
 }
 
-type CellSpec = string | { t: string; colSpan?: number; rowSpan?: number };
-const cell = (s: CellSpec) => (typeof s === "string" ? new Cell(s) : new Cell(s.t, s.colSpan, s.rowSpan));
+type CellSpec = string | { t: string; colSpan?: number; rowSpan?: number; sr?: string[]; control?: boolean };
+const cell = (s: CellSpec) => {
+  if (typeof s === "string") return new Cell(s);
+  const c = new Cell(s.t, s.colSpan, s.rowSpan);
+  c.srOnly = s.sr ?? [];
+  c.control = s.control ?? false;
+  return c;
+};
 const row = (...cells: CellSpec[]) => new Row(cells.map(cell));
 /** A row as `TableRow` renders it: the cells, then the hidden Show all cell. */
 const tableRow = (...cells: CellSpec[]) => {
@@ -82,6 +98,21 @@ describe("headerLabels", () => {
   });
   it("no thead gives no labels", () => {
     expect(headerLabels(null)).toEqual([]);
+  });
+});
+
+describe("headerSrOnly", () => {
+  it("marks a column whose header text is all screen-reader only (an sr-only Actions); visible or empty headers are not", () => {
+    const thead = head(row("Brand", { t: "Actions", sr: ["Actions"] }, { t: "Net Bill (BDT)", sr: ["(BDT)"] }, ""));
+    expect(headerLabels(thead)).toEqual(["Brand", "Actions", "Net Bill (BDT)", ""]);
+    expect(headerSrOnly(thead)).toEqual([false, true, false, false]);
+  });
+  it("a two-row header is screen-reader only only when every part is", () => {
+    const thead = head(row({ t: "Edit", sr: ["Edit"], colSpan: 2 }, { t: "Oct'26", colSpan: 1 }), row({ t: "Row", sr: ["Row"] }, "Spend", { t: "Go", sr: ["Go"] }));
+    expect(headerSrOnly(thead)).toEqual([true, false, false]);
+  });
+  it("no thead gives nothing", () => {
+    expect(headerSrOnly(null)).toEqual([]);
   });
 });
 
@@ -145,6 +176,62 @@ describe("labelTable", () => {
     expect(total.cells[0].getAttribute("data-phone-role")).toBe("title");
     expect(total.cells[5].getAttribute("data-label")).toBe("Unbilled");
     expect(total.getAttribute("data-phone-more")).toBe("true");
+  });
+
+  it("a plain row with no Show all cell never hides a field: every cell is a key, and the row is not marked", () => {
+    const t = new FakeTable(new Section([tableRow(...EIGHT)]), [new Section([row(...EIGHT.map((h) => `${h} value`))])]);
+    labelTable(asTable(t), [1, 2]);
+    const plain = t.tBodies[0].rows[0];
+    expect(plain.cells.map((c) => c.getAttribute("data-phone-role"))).toEqual(["title", ...Array(7).fill("key")]);
+    expect(plain.getAttribute("data-phone-more")).toBeNull();
+    expect(plain.cells[7].getAttribute("data-label"), "still labelled").toBe("Note");
+    // positive control: the same cells in a TableRow get the keys
+    const t2 = new FakeTable(new Section([tableRow(...EIGHT)]), [new Section([tableRow(...EIGHT.map((h) => `${h} value`))])]);
+    labelTable(asTable(t2), [1, 2]);
+    expect(t2.tBodies[0].rows[0].cells[7].getAttribute("data-phone-role")).toBe("more");
+  });
+
+  it("an empty cell (no text, no control) shows no label; a cell with only a control, or a value, keeps its label", () => {
+    const t = new FakeTable(new Section([row("Month", "Running unbilled", "Edit", "PO")]), [
+      new Section([tableRow("Total", " ", { t: "", control: true }, "10"), tableRow("Oct'26", { t: "", sr: [] }, "", "0")]),
+    ]);
+    labelTable(asTable(t), "all");
+    const [total, oct] = t.tBodies[0].rows;
+    expect(total.cells[1].hasAttribute("data-label")).toBe(false);
+    expect(total.cells[2].getAttribute("data-label")).toBe("Edit");
+    expect(total.cells[3].getAttribute("data-label")).toBe("PO");
+    expect(oct.cells[2].hasAttribute("data-label")).toBe(false);
+    expect(oct.cells[3].getAttribute("data-label"), "0 is a value").toBe("PO");
+    // filled in later: labelled again
+    total.cells[1].textContent = "5";
+    labelTable(asTable(t), "all");
+    expect(total.cells[1].getAttribute("data-label")).toBe("Running unbilled");
+  });
+
+  it("a cell with no child elements is judged from its text alone, with no query (the sheet's 65,000 cells)", () => {
+    const plain = (t: string) => {
+      const c = new Cell(t);
+      Object.assign(c, { childElementCount: 0, querySelector: () => { throw new Error("queried"); }, querySelectorAll: () => { throw new Error("queried"); } });
+      return c;
+    };
+    const t = new FakeTable(new Section([row("Brand", "Spend", "Note")]), [new Section([new Row([plain("Lux"), plain("10"), plain(" ")])])]);
+    labelTable(asTable(t), "all");
+    expect(t.tBodies[0].rows[0].cells.map((c) => c.getAttribute("data-label"))).toEqual(["Brand", "Spend", null]);
+  });
+
+  it("a cell whose only text is screen-reader only counts as empty", () => {
+    const t = new FakeTable(new Section([row("Brand", "Status")]), [new Section([tableRow("Lux", { t: "None", sr: ["None"] })])]);
+    labelTable(asTable(t), "all");
+    expect(t.tBodies[0].rows[0].cells[1].hasAttribute("data-label")).toBe(false);
+  });
+
+  it("a screen-reader-only header labels its cells for screen readers only (data-label-sr); a visible one does not", () => {
+    const t = new FakeTable(new Section([row("Brand", { t: "Actions", sr: ["Actions"] })]), [new Section([tableRow("Lux", { t: "", control: true })])]);
+    labelTable(asTable(t), "all");
+    const [brand, actions] = t.tBodies[0].rows[0].cells;
+    expect(actions.getAttribute("data-label")).toBe("Actions");
+    expect(actions.hasAttribute("data-label-sr")).toBe(true);
+    expect(brand.hasAttribute("data-label-sr")).toBe(false);
   });
 
   it("an empty header leaves the cell without a label", () => {

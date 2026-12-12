@@ -4,6 +4,7 @@
 
 export { Table, TableSearchField, TableSearchEmpty, withEmptyBody } from "./table-root"
 export {
+  PhoneMoreCell,
   TableHeader,
   TableBody,
   TableFooter,

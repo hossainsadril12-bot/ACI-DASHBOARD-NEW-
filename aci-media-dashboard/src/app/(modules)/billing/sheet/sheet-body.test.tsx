@@ -131,6 +131,19 @@ describe("SheetBody (5.3)", () => {
     expect(Buffer.byteLength(html)).toBeLessThan(80_000);
   });
 
+  it("each line ends with the lean phone Show all cell, so a phone card can open the other fields; it adds under 9 KB per 100 lines", () => {
+    const v = sheetView();
+    const many = { ...v, rows: Array.from({ length: 100 }, (_, n) => v.rows[n % v.rows.length]), shown: 100, matched: 100 };
+    const raw = renderToStaticMarkup(<SheetBody view={many} />);
+    const lines = allByTestId(raw, "bs-row");
+    expect(lines, "positive control: 100 lines drawn").toHaveLength(100);
+    for (const line of lines) expect(line).toMatch(/<td data-slot="phone-more">[\s\S]*?<\/td><\/tr>$/);
+    // The line itself stays a plain <tr> (no row class list: 22 cells x 2,956 lines under Show all).
+    for (const line of lines) expect(line).toMatch(/^<tr data-testid="bs-row">/);
+    const cells = lines.map((l) => l.match(/<td data-slot="phone-more">[\s\S]*?<\/td>/)![0]);
+    expect(Buffer.byteLength(cells.join(""))).toBeLessThan(9_000);
+  });
+
   it("totals row: the label in each text column (shown in the first shown one) and whole-number totals under the 9 number columns", () => {
     const total = byTestId(byTestId(render(), "bs-table")!, "bs-total-row")!;
     const tds = [...total.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => m[1]);
