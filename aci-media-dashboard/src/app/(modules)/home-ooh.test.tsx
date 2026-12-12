@@ -2,7 +2,10 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { HomeOoh } from "@/lib/pages/home-ooh";
+import { phoneKeysAt } from "@/lib/test-support/phone-keys";
 import { OohSnapshot } from "./home-ooh";
+
+vi.mock("@/components/ui/table", async (orig) => (await import("@/lib/test-support/phone-keys")).phoneKeysModule(await orig()));
 
 vi.mock("next/link", () => ({
   default: ({ href, prefetch, children, ...p }: { href: string; prefetch?: boolean; children?: ReactNode }) =>
@@ -35,6 +38,13 @@ describe("OohSnapshot", () => {
     for (const head of [">Site<", ">Brand<", ">Ends<"]) expect(h).toContain(head);
     expect(h).toContain("Mirpur &lt;10&gt;"); // his names are text, never HTML
     expect(h).toContain("+3 more on the OOH page");
+  });
+  it("ending in 60 days: the shared Table in the named region, its phone cards showing brand and end date", () => {
+    const h = html(FULL);
+    expect(h).toMatch(/<div[^>]*data-slot="table-container"[^>]*data-testid="home-ooh-ending"[^>]*role="region"[^>]*aria-label="Sites ending in 60 days"/);
+    expect(phoneKeysAt(h, "home-ooh-ending")).toBe("1,2");
+    // Six rows at most here (the rest are "+n more"), too few for the table search.
+    expect(h).not.toContain('type="search"');
   });
   it("no amber at 0 and no table when nothing is ending", () => {
     const h = html({ ...FULL, figures: FULL.figures!.map((f, i) => (i === 3 ? { ...f, value: "0", warn: false } : f)), ending: null });

@@ -5,7 +5,10 @@ import { withoutPhoneMore } from "@/lib/test-support/table-html";
 import type { HomeMedium, HomeSnapshot, HomeView } from "@/lib/pages/home";
 import { FigureValue, UnitValue } from "@/components/data/stat-card";
 import type { HomeOoh } from "@/lib/pages/home-ooh";
+import { phoneKeysAt } from "@/lib/test-support/phone-keys";
 import { HomeBody } from "./home-body";
+
+vi.mock("@/components/ui/table", async (orig) => (await import("@/lib/test-support/phone-keys")).phoneKeysModule(await orig()));
 
 vi.mock("next/link", () => ({
   default: ({ href, prefetch, children, ...p }: { href: string; prefetch?: boolean; children?: ReactNode }) =>
@@ -234,6 +237,11 @@ describe("HomeBody brand table", () => {
     const table = block(render({ ...VIEW, fy }), "home-brands")!;
     expect([...table.matchAll(/<th\s[^>]*>([\s\S]*?)<\/th>/g)].map((m) => text(m[1])).slice(2, 7)).toEqual(["TV", "Digital", "Print", "OOH", "Other"]);
     expect([...table.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => text(c[1]))[6]).toBe("1.50");
+  });
+
+  it("phone cards show business, FY to date, last FY full year and % of last FY, wherever the media columns end", () => {
+    expect(phoneKeysAt(render(), "home-brands")).toBe("1,6,7,8");
+    expect(phoneKeysAt(render({ ...VIEW, fy: { ...FY, shownMedia: WITH_OTHER } }), "home-brands")).toBe("1,7,8,9");
   });
 
   it("says there is no spend for the business when it has no brand", () => {

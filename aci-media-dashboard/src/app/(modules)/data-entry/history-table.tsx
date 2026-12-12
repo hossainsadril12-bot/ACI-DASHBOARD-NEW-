@@ -17,7 +17,8 @@ export function HistoryTable({ rows, admin }: { rows: HistoryRow[]; admin: boole
           <EmptyState title="No uploads yet" message="Uploaded files appear here with their original file." />
         ) : (
           <div className="overflow-x-auto">
-            <Table data-testid="history-table">
+            {/* Phone cards: type, what, rows, status and the admin's actions under the time. */}
+            <Table data-testid="history-table" phone={{ keys: [1, 2, 4, 5, 6] }}>
               <TableHeader>
                 <TableRow>
                   <TableHead>When</TableHead><TableHead>Type</TableHead><TableHead>What</TableHead><TableHead>File</TableHead>
@@ -38,7 +39,7 @@ export function HistoryTable({ rows, admin }: { rows: HistoryRow[]; admin: boole
                     <TableCell>{r.isActive && <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">In use</Badge>}</TableCell>
                     {admin && (
                       <TableCell>
-                        <div className="flex justify-end gap-2">
+                        <div className="flex justify-end gap-2 max-sm:flex-wrap max-sm:justify-start">
                           {!r.isActive && <RestoreVersionButton versionId={r.versionId} label={r.label} />}
                           {r.fileId !== null && (
                             <a href={`/api/uploads/${r.fileId}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>Download</a>

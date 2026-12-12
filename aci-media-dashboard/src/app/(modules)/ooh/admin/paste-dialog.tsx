@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Table } from "@/components/ui/table";
+import { Table, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { formatTaka } from "@/lib/money";
 import { normName } from "@/lib/names-normal";
@@ -42,20 +42,21 @@ export function PastePreview({ result }: { result: PasteResult }) {
       {rows.length > 0 && (
         <section className="space-y-2">
           <h3 className="text-sm font-medium text-foreground">{`${rows.length} ${plural(rows.length, "row", "rows")} to add`}</h3>
-          <Table className="w-full text-sm" container={{ className: "max-h-64 overflow-auto rounded-lg border border-border" }}>
+          {/* Phone cards: every column (six short ones). The row lines are the rows' own (TableRow's), not the last. */}
+          <Table className="w-full text-sm" phone={{ keys: "all" }} container={{ className: "max-h-64 overflow-auto rounded-lg border border-border" }}>
             <thead className="sticky top-0 bg-gray-50 dark:bg-muted">
-              <tr>{["SL", "Location", "Brand", "Start", "End"].map((h) => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Cost (BDT)</th></tr>
+              <TableRow className="border-b-0">{["SL", "Location", "Brand", "Start", "End"].map((h) => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Cost (BDT)</th></TableRow>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody>
               {rows.map((r, i) => (
-                <tr key={i}>
+                <TableRow key={i} className="last:border-b-0">
                   <td className={cn(TD, "tabular-nums text-muted-foreground")}>{r.sl ?? ""}</td>
                   <td className={cn(TD, "min-w-32 break-words text-foreground")}>{r.location}</td>
                   <td className={cn(TD, "min-w-28 break-words")}>{r.brand}</td>
                   <td className={cn(TD, "tabular-nums whitespace-nowrap")}>{r.start}</td>
                   <td className={cn(TD, "tabular-nums whitespace-nowrap")}>{r.end}</td>
                   <td className={cn(TD, "text-right tabular-nums")}>{r.cost === null ? "" : formatTaka(r.cost)}</td>
-                </tr>
+                </TableRow>
               ))}
             </tbody>
           </Table>
@@ -78,6 +79,16 @@ export function PastePreview({ result }: { result: PasteResult }) {
         </section>
       )}
     </div>
+  );
+}
+
+/** The master sheet's columns in order, with one example row. Phone cards: every column, each with its heading. */
+export function PasteExample() {
+  return (
+    <Table className="w-full text-xs" phone={{ keys: "all" }} container={{ className: "rounded-md border border-border" }}>
+      <thead className="bg-gray-50 dark:bg-muted"><TableRow className="border-b-0">{COLUMNS.map((c) => <th key={c} className="px-2 py-1 text-left font-medium whitespace-nowrap text-muted-foreground">{c}</th>)}</TableRow></thead>
+      <tbody><TableRow className="border-b-0">{EXAMPLE.map((c, i) => <td key={i} className="px-2 py-1 whitespace-nowrap text-foreground">{c}</td>)}</TableRow></tbody>
+    </Table>
   );
 }
 
@@ -126,12 +137,7 @@ export function PasteDialog({ onClose }: { onClose(): void }) {
             className="h-32 w-full min-w-0 resize-y field-sizing-fixed bg-card font-mono text-xs md:text-xs dark:bg-input/30" />
           <div id="ooh-paste-example" className="min-w-0 space-y-1">
             <p className="text-xs text-muted-foreground">Columns, in this order. A heading row is skipped. Example:</p>
-            <div className="overflow-x-auto rounded-md border border-border">
-              <table className="w-full text-xs">
-                <thead className="bg-gray-50 dark:bg-muted"><tr>{COLUMNS.map((c) => <th key={c} className="px-2 py-1 text-left font-medium whitespace-nowrap text-muted-foreground">{c}</th>)}</tr></thead>
-                <tbody><tr>{EXAMPLE.map((c, i) => <td key={i} className="px-2 py-1 whitespace-nowrap text-foreground">{c}</td>)}</tr></tbody>
-              </table>
-            </div>
+            <PasteExample />
           </div>
         </div>
         <PastePreview result={result} />

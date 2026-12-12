@@ -6,6 +6,7 @@ import {
   SHEET_NOTE, SHEET_TOTALS_LABEL, TABLE_EMPTY, sheetCaption, sheetHref, sheetMoreText, type SheetKind, type SheetView,
 } from "@/lib/pages/billing";
 import { labelClass } from "@/lib/pages/billing-sheet-columns";
+import { RAW } from "@/lib/pages/billing-sheet-shape";
 import { cn } from "@/lib/utils";
 import { LinkGroup, SearchForm } from "../billing-controls";
 import { RIGHT, ScrollTable, TOTAL_CELL, TOTAL_ROW } from "../billing-parts";
@@ -61,8 +62,9 @@ function Lines({ view }: { view: SheetView }) {
           <p className="py-6 text-center text-sm text-muted-foreground">{TABLE_EMPTY}</p>
         ) : (
           <SheetColumnsScope>
-            {/* The search box above already searches these lines on the server (q), so no table search. */}
-            <ScrollTable label={title} search={false}>
+            {/* The search box above already searches these lines on the server (q), so no table search. Phone cards:
+                vendor, brand, month, PO amount (incl. VAT) and unbilled. */}
+            <ScrollTable label={title} search={false} phone={{ keys: [RAW.VENDOR, RAW.BRAND, RAW.MONTH_TEXT, RAW.PO_AMOUNT, RAW.UNBILLED] }}>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   {view.columns.map((c, i) => (

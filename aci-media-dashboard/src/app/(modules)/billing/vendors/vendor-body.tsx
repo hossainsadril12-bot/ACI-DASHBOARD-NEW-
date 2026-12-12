@@ -25,7 +25,8 @@ function Statement({ view }: { view: VendorView }) {
         <CardDescription>One line per PO and invoice · running unbilled balance on the right</CardDescription>
       </CardHeader>
       <CardContent>
-        <ScrollTable label={st.title} searchLabel="Search statement">
+        {/* Phone cards: brand(s), PO amount, billed, unbilled and running unbilled under the month. */}
+        <ScrollTable label={st.title} searchLabel="Search statement" phone={{ keys: [4, 6, 7, 8, 11] }}>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               {TEXTS.map((h) => <Head key={h}>{h}</Head>)}
@@ -77,7 +78,8 @@ function AllVendors({ view }: { view: VendorView }) {
         {view.vendors.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">{TABLE_EMPTY}</p>
         ) : (
-          <ScrollTable label={title} searchLabel="Search vendors">
+          // Phone cards: every figure (lines, PO value, billed, unbilled, billed %), so no Show all inside a row that opens.
+          <ScrollTable label={title} searchLabel="Search vendors" phone={{ keys: [1, 2, 3, 4, 5] }}>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <Head>Vendor</Head>

@@ -7,8 +7,10 @@ import { SOURCES, T, ad, brandOf, data } from "@/lib/pages/digital-test-data";
 import { DigitalControls } from "./controls";
 import { DigitalPage } from "./digital-page";
 import { hiddenValue, renderSpied } from "@/lib/test-support/form-select-spy";
+import { phoneKeysAt } from "@/lib/test-support/phone-keys";
 
 vi.mock("@/components/ui/form-select", async () => (await import("@/lib/test-support/form-select-spy")).spyModule());
+vi.mock("@/components/ui/table", async (orig) => (await import("@/lib/test-support/phone-keys")).phoneKeysModule(await orig()));
 
 // Links drawn plainly, showing their prefetch.
 vi.mock("next/link", () => ({
@@ -100,6 +102,12 @@ describe("DigitalPage: cards and charts", () => {
 });
 
 describe("DigitalPage: ad table", () => {
+  it("phone cards show month, content type, impressions, views and spend, found by each platform's own headings", () => {
+    expect(phoneKeysAt(render(view({ tab: "Meta" })), "dg-table")).toBe("1,2,6,8,22");
+    expect(phoneKeysAt(render(view({ tab: "YouTube" })), "dg-table")).toBe("1,2,5,7,18");
+    expect(phoneKeysAt(render(view({ tab: "TikTok" })), "dg-table")).toBe("1,2,6,8,18");
+  });
+
   it("shows the chosen table with his headings, a sticky header and a 640px scroll box", () => {
     const html = render();
     const t = byTestId(html, "dg-table")!;

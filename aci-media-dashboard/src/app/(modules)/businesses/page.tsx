@@ -49,7 +49,8 @@ async function BusinessesContent() {
         <Card>
           <CardContent>
             <div className="overflow-x-auto">
-              <Table data-testid="businesses-table">
+              {/* Phone cards: brands, ATL categories and the admin's actions under the business. */}
+              <Table data-testid="businesses-table" phone={{ keys: [1, 2, 3] }}>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Business</TableHead>
@@ -63,7 +64,7 @@ async function BusinessesContent() {
                     <TableRow key={b.slug} className={b.hidden ? "text-muted-foreground" : undefined}>
                       <TableCell className="min-w-48">
                         <div className="flex items-center gap-2">
-                          <Link href={`/businesses/${b.slug}`} className="font-medium text-foreground hover:underline">{b.name}</Link>
+                          <Link href={`/businesses/${b.slug}`} className="font-medium text-foreground hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">{b.name}</Link>
                           {b.hidden && <HiddenTag />}
                         </div>
                       </TableCell>
@@ -71,7 +72,7 @@ async function BusinessesContent() {
                       <TableCell className="text-right tabular-nums">{count(atl, b.slug)}</TableCell>
                       {admin && (
                         <TableCell>
-                          <div className="flex items-start justify-end gap-2">
+                          <div className="flex items-start justify-end gap-2 max-sm:flex-wrap max-sm:justify-start">
                             <FormDialog
                               trigger="Rename"
                               triggerLabel={`Rename ${b.name}`}

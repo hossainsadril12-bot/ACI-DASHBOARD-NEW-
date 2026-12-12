@@ -32,7 +32,8 @@ export function YoutubeSnapshot({ brandId, month, rows }: { brandId: number; mon
       </CardHeader>
       <CardContent>
         <div className="overflow-x-auto">
-          <Table data-testid="youtube-snapshot" searchLabel="Search YouTube snapshot">
+          {/* Phone cards: every figure and the latest upload under the channel. */}
+          <Table data-testid="youtube-snapshot" searchLabel="Search YouTube snapshot" phone={{ keys: [1, 2, 3, 4, 5] }}>
             <TableHeader>
               <TableRow>
                 <TableHead>Channel</TableHead><TableHead className="text-right">Subscribers</TableHead>
@@ -68,7 +69,7 @@ export function YoutubeSnapshot({ brandId, month, rows }: { brandId: number; mon
   );
 }
 
-function SnapshotForm({ brandId, month, rows, onDone }: { brandId: number; month: string; rows: YoutubeView[]; onDone: () => void }) {
+export function SnapshotForm({ brandId, month, rows, onDone }: { brandId: number; month: string; rows: YoutubeView[]; onDone: () => void }) {
   const [grid, setGrid] = useState<Record<string, RowState>>(() => Object.fromEntries(rows.map((r) => [r.key, {
     subscribers: r.subscribers === null ? "" : String(r.subscribers),
     totalViews: r.totalViews === null ? "" : String(r.totalViews),
@@ -102,17 +103,18 @@ function SnapshotForm({ brandId, month, rows, onDone }: { brandId: number; month
   return (
     <>
       <DialogHeader><DialogTitle>YouTube snapshot · {formatMonth(month)}</DialogTitle></DialogHeader>
-      <Table className="w-full text-sm">
+      {/* An edit table: every input on the phone card. Its rows draw no line of their own, as before. */}
+      <Table className="w-full text-sm" phone={{ keys: "all" }}>
         <thead>
-          <tr className="text-left text-gray-500">
+          <TableRow className="border-b-0 text-left text-gray-500">
             <th className="py-1 font-normal">Channel</th>
             {NUMBERS.map((n) => <th key={n.key} className="py-1 font-normal">{n.label}</th>)}
             <th className="py-1 font-normal">Latest upload</th>
-          </tr>
+          </TableRow>
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.key}>
+            <TableRow key={r.key} className="border-b-0">
               <td className="py-1 pr-2">{r.name}</td>
               {NUMBERS.map((n) => (
                 <td key={n.key} className="py-1 pr-2">
@@ -122,7 +124,7 @@ function SnapshotForm({ brandId, month, rows, onDone }: { brandId: number; month
               <td className="py-1">
                 <Input aria-label={`${r.name} latest upload`} type="date" value={grid[r.key].latestUploadOn} onChange={set(r.key, "latestUploadOn")} />
               </td>
-            </tr>
+            </TableRow>
           ))}
         </tbody>
       </Table>

@@ -2,14 +2,14 @@ import Link from "next/link";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { FigureValue } from "@/components/data/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DIVISIONS } from "@/lib/ooh/divisions";
 import { DIVISION_PATHS, MAP_VIEWBOX } from "@/lib/ooh/map-geometry";
 import type { HomeOoh } from "@/lib/pages/home-ooh";
 import { cn } from "@/lib/utils";
 
 // 1 Home's OOH snapshot (from 2.3): a still mini map that links to 2.3, four figures and the sites ending in 60 days.
-// A server component: no controls, no client code. Every text comes from the builder; his names are React text.
+// A server component: no controls; the shared Table (for its phone cards) is its only client part. Every text comes from the builder; his names are React text.
 
 const COLOR = new Map(DIVISIONS.map((d) => [d.name, d.color]));
 const VIEWBOX = `${MAP_VIEWBOX.x} ${MAP_VIEWBOX.y} ${MAP_VIEWBOX.w} ${MAP_VIEWBOX.h}`;
@@ -40,26 +40,26 @@ function Ending({ ending }: { ending: NonNullable<HomeOoh["ending"]> }) {
   return (
     <div className="space-y-2">
       <h3 className="text-sm font-medium">Ending in 60 days</h3>
-      <div data-testid="home-ooh-ending" tabIndex={0} role="region" aria-label="Sites ending in 60 days" className="overflow-x-auto rounded-md">
-        <table className="w-full table-auto text-sm">
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead>Site</TableHead>
-              <TableHead>Brand</TableHead>
-              <TableHead className="text-right">Ends</TableHead>
+      {/* Phone cards: brand and end date under the site. */}
+      <Table className="w-full table-auto text-sm" phone={{ keys: [1, 2] }}
+        container={{ "data-testid": "home-ooh-ending", tabIndex: 0, role: "region", "aria-label": "Sites ending in 60 days", className: "overflow-x-auto rounded-md" }}>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead>Site</TableHead>
+            <TableHead>Brand</TableHead>
+            <TableHead className="text-right">Ends</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {ending.rows.map((r) => (
+            <TableRow key={r.id}>
+              <TableCell className="font-medium whitespace-normal break-words text-foreground">{r.location}</TableCell>
+              <TableCell className="whitespace-normal break-words">{r.brand}</TableCell>
+              <TableCell className="text-right whitespace-nowrap tabular-nums">{r.ends}</TableCell>
             </TableRow>
-          </TableHeader>
-          <TableBody>
-            {ending.rows.map((r) => (
-              <TableRow key={r.id}>
-                <TableCell className="font-medium whitespace-normal break-words text-foreground">{r.location}</TableCell>
-                <TableCell className="whitespace-normal break-words">{r.brand}</TableCell>
-                <TableCell className="text-right whitespace-nowrap tabular-nums">{r.ends}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </table>
-      </div>
+          ))}
+        </TableBody>
+      </Table>
       {ending.more && <p className="text-xs text-muted-foreground">{ending.more}</p>}
     </div>
   );

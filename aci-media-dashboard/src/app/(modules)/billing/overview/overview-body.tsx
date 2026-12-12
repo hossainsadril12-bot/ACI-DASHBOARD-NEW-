@@ -113,7 +113,8 @@ function GroupTable({ testId, title, noun, rows }: { testId: string; title: stri
         {rows.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">{TABLE_EMPTY}</p>
         ) : (
-          <ScrollTable label={title}>
+          // Phone cards: every figure (PO value, billed, unbilled, billed %).
+          <ScrollTable label={title} phone={{ keys: [1, 2, 3, 4] }}>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <Head>{noun}</Head>

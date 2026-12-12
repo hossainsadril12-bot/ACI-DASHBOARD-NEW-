@@ -61,7 +61,8 @@ export function AdLog({ brandId, rows, rivals }: { brandId: number; rows: Compet
           <EmptyState title="No ads logged" message="Log a rival's Meta or TikTok ad with its link, hook, call to action, style and tone." />
         ) : (
           <div className="overflow-x-auto">
-            <Table data-testid="ad-log" searchLabel="Search ad log">
+            {/* Phone cards: platform, started, hook, link and the actions under the rival. */}
+            <Table data-testid="ad-log" searchLabel="Search ad log" phone={{ keys: [1, 2, 3, 6, 7] }}>
               <TableHeader>
                 <TableRow>
                   <TableHead>Rival</TableHead><TableHead>Platform</TableHead><TableHead>Started</TableHead><TableHead>Hook</TableHead>
