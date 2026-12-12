@@ -343,10 +343,24 @@ td[data-slot="phone-more"] {
   table[data-phone-table] ~ [data-slot="table-row-hover"] {
     display: none;
   }
+  /* The title leads the card whichever column it is (a table may pick its name column over an SL). */
   table[data-phone-table] [data-phone-role="title"] {
+    order: -1;
     grid-column: 1 / -1;
     font-size: 1rem;
     font-weight: 600;
+  }
+  /* A field with nothing on screen (data-phone-blank, written by `Table`) leaves no empty slot in the card. */
+  table[data-phone-table] > :is(tbody, tfoot) > tr > [data-phone-blank] {
+    display: none;
+  }
+  /* Edit tables: a field holding an input spans the card, and its input fills it (Input is 44 px tall on a phone). */
+  table[data-phone-table] > :is(tbody, tfoot) > tr > td:has([data-slot="input"]) {
+    grid-column: 1 / -1;
+  }
+  table[data-phone-table] [data-slot="input"] {
+    width: 100%;
+    min-width: 0;
   }
   table[data-phone-table] [data-label]:not([data-phone-role="title"])::before {
     content: attr(data-label);

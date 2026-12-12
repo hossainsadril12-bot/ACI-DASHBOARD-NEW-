@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as real from "@/components/ui/table";
-import { phoneKeysAt, phoneKeysIn, phoneKeysModule } from "./phone-keys";
+import { phoneKeysAt, phoneKeysIn, phoneKeysModule, phoneTitleAt } from "./phone-keys";
 
 const { Table, TableBody, TableCell, TableRow } = phoneKeysModule(real);
 const body = <TableBody><TableRow><TableCell>Lux</TableCell></TableRow></TableBody>;
@@ -31,5 +31,15 @@ describe("phone keys test helper", () => {
       <Table phone={{ keys: [1] }}>{body}</Table>
     </>);
     expect(phoneKeysAt(html, "plain")).toBeNull();
+  });
+  it("finds the title column a table picked, or null when it keeps the default", () => {
+    const html = renderToStaticMarkup(<>
+      <Table data-testid="t1" phone={{ keys: [2], title: 1 }}>{body}</Table>
+      <Table container={{ "data-testid": "box" }} phone={{ keys: [3] }}>{body}</Table>
+    </>);
+    expect(phoneTitleAt(html, "t1")).toBe("1");
+    expect(phoneTitleAt(html, "box")).toBeNull();
+    expect(phoneTitleAt(html, "missing")).toBeNull();
+    expect(phoneKeysAt(html, "t1"), "the keys are still found").toBe("2");
   });
 });

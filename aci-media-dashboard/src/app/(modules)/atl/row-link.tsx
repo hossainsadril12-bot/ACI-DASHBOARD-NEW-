@@ -9,8 +9,9 @@ import { TableRow } from "@/components/ui/table";
 
 type Click = Pick<MouseEvent, "button" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey" | "defaultPrevented"> & { target: EventTarget | null };
 
-/** Things in a row that handle their own click. */
-const OWN_CLICK = "a, button, input, select, textarea, label, summary, [role='button'], [contenteditable='true']";
+/** Things in a row that handle their own click. The phone card's Show all cell (`PhoneMoreCell`) opens the card's
+ *  fields, never the page, wherever in the cell the tap lands. */
+const OWN_CLICK = "a, button, input, select, textarea, label, summary, [role='button'], [contenteditable='true'], [data-slot='phone-more']";
 
 /** Whether a click on the row opens its page: a plain primary click, not on a link or form control (those do their own
  *  thing, and a modified click on the name link opens a tab), and not the end of a text selection. */

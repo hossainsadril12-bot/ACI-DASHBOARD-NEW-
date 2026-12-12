@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { phoneKeysIn } from "@/lib/test-support/phone-keys";
+import { phoneKeysIn, phoneTitleAt } from "@/lib/test-support/phone-keys";
 import { OohBody } from "./ooh/ooh-body";
 import { OverviewBody } from "./overview/overview-body";
 import { SheetBody } from "./sheet/sheet-body";
@@ -33,5 +33,8 @@ describe("billing phone keys", () => {
   });
   it("5.4: the statement shows vendor, PO amount, bill amount, brand and status", () => {
     expect(phoneKeysIn(renderToStaticMarkup(<OohBody view={oohView()} />))).toEqual(["1,4,5,10,17"]);
+  });
+  it("5.4: the statement card is titled by the vendor (column 1), not the SL", () => {
+    expect(phoneTitleAt(renderToStaticMarkup(<OohBody view={oohView()} />), "ob-table")).toBe("1");
   });
 });

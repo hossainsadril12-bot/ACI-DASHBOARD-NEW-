@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatMn, type FyLine, type FySpendView } from "@/lib/pages/fy-spend";
+import { lastMonthColumns } from "@/lib/pages/phone-keys";
 import { cn } from "@/lib/utils";
 
 // The brand by month table of 3.2. Only maps the view model to markup: every figure comes from fySpendView.
@@ -51,9 +52,16 @@ function Row({ line, kind, maxCell }: { line: FyLine; kind: "brand" | "total" | 
   );
 }
 
+/** Phone cards: FY to date, the last 3 reported months (the same "not reported yet" rule as the table note) and last
+ *  FY full year. Column 0 is Brand, the months follow, then FY to date and last FY. */
+function phoneKeys(view: FySpendView): number[] {
+  const fytd = 1 + view.monthLabels.length;
+  return [fytd, ...lastMonthColumns(view.reported, 1), fytd + 1];
+}
+
 export function FyTable({ view }: { view: FySpendView }) {
   return (
-    <Table data-testid="fy-table">
+    <Table data-testid="fy-table" phone={{ keys: phoneKeys(view) }}>
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           <TableHead className={cn(sticky, "bg-gray-50 dark:bg-muted")}>Brand</TableHead>

@@ -6,7 +6,7 @@ import { motion, useReducedMotion } from "motion/react"
 import { cn } from "cn"
 import { HIDDEN, nextHover } from "./animated-sidebar-utils/hover-box"
 import { Input } from "./input"
-import { glidesOnRow, ignoresPointer, rowBoxIn, rowGlideAnimate, rowGlideTransition } from "./table-hover"
+import { glidesOnRow, ignoresPointer, rowBoxIn, rowFacts, rowGlideAnimate, rowGlideTransition } from "./table-hover"
 import { DEFAULT_PHONE_KEYS, PHONE_QUERY, watchPhoneTable, type PhoneKeys, type PhoneOptions } from "./table-phone"
 import {
   columnCount,
@@ -31,7 +31,7 @@ type TableProps = React.ComponentProps<"table"> & {
    *  toolbar stays outside it, so it never scrolls away. */
   container?: ContainerProps
   /** Phone cards (under 640 px): the columns on the card face. `{ keys: "all" }` for edit tables; omitted, the first 5
-   *  columns after the title. */
+   *  columns after the title. `title`: the column whose cell is the card title (the first when omitted). */
   phone?: PhoneOptions
 }
 
@@ -80,20 +80,13 @@ function withEmptyBody(children: React.ReactNode, empty: React.ReactNode): React
 }
 
 /** The body row under the pointer, for the gliding highlight: the row, `null` when the pointer is on a row the
- *  highlight never takes (a header, total, hidden or "No rows match" row: it fades out), or `undefined` when it is on
- *  no row at all (a gap: it stays). */
+ *  highlight never takes (a header, total, opted-out, hidden or "No rows match" row: it fades out), or `undefined`
+ *  when it is on no row at all (a gap: it stays). */
 function hoverRow(table: HTMLTableElement, target: EventTarget | null): HTMLTableRowElement | null | undefined {
   if (!(target instanceof Element)) return undefined
   const row = target.closest("tr")
   if (!row || !table.contains(row)) return undefined
-  const section = row.parentElement
-  const facts = {
-    inBody: section?.tagName === "TBODY" && section.parentElement === table,
-    emptyBody: section?.dataset.slot === EMPTY_SLOT,
-    hidden: row.hidden,
-    totalRow: row.hasAttribute("data-total-row"),
-  }
-  return glidesOnRow(facts) ? row : null
+  return glidesOnRow(rowFacts(row, table)) ? row : null
 }
 
 function Table({
@@ -140,6 +133,7 @@ function Table({
   // Phone cards: label the body cells from the header and mark the key fields while the phone query matches, and
   // again whenever rows change. A layout effect, so a phone never paints the cards unlabelled after hydration.
   const phoneKeys = keysId(phone?.keys ?? DEFAULT_PHONE_KEYS)
+  const phoneTitle = phone?.title ?? 0
   React.useLayoutEffect(() => {
     const table = tableRef.current
     if (!table) return
@@ -151,8 +145,8 @@ function Table({
         observer.observe(table, { childList: true, subtree: true, characterData: true })
         return () => observer.disconnect()
       },
-    })
-  }, [phoneKeys])
+    }, phoneTitle)
+  }, [phoneKeys, phoneTitle])
 
   const [query, setQuery] = React.useState("")
   const [measured, setMeasured] = React.useState<number | null>(null)

@@ -64,9 +64,9 @@ export function DivisionTable({ view, selected, onSelect }: { view: OohView; sel
               </TableRow>
             );
           })}
-          {/* Sites with no usable pin: not a division, so not clickable; here so the rows add up to the Total. */}
+          {/* Sites with no usable pin: not a division, so not clickable (and no row glide); here so the rows add up to the Total. */}
           {view.notOnMap && (
-            <TableRow data-testid="ooh-division-not-on-map" className="hover:bg-transparent">
+            <TableRow data-testid="ooh-division-not-on-map" data-no-glide="" className="hover:bg-transparent">
               <TableCell className="border-b font-semibold text-muted-foreground">
                 <span className="flex items-center gap-2">
                   <span className="size-2.5 shrink-0 rounded-[3px] border border-dashed border-muted-foreground" aria-hidden />

@@ -73,7 +73,9 @@ export function Sheet({ view, params }: { view: CalendarView; params: CalendarPa
             />
           </div>
 
-          <Table>
+          {/* Phone cards: the brand is the title (column 1; column 0 names the business on its first brand only), with
+              every field: four media and the Total. A medium with no activity is blank, so it drops out of the card. */}
+          <Table phone={{ keys: "all", title: 1 }}>
             <TableHeader>
               <TableRow className={cn(head, "hover:bg-emerald-700")}>
                 <TableHead className={cn(head, "min-w-28")}>Business</TableHead>

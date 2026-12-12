@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { OohSite } from "@/lib/ooh/site";
 import { parsePaste } from "@/lib/ooh/edits";
 import { oohView, type OohInput } from "@/lib/pages/ooh";
-import { phoneKeysAt, phoneKeysIn } from "@/lib/test-support/phone-keys";
+import { phoneKeysAt, phoneKeysIn, phoneTitleAt } from "@/lib/test-support/phone-keys";
 import { OohAdminProvider } from "./admin/admin-context";
 import { PasteExample, PastePreview } from "./admin/paste-dialog";
 import { OohBody } from "./ooh-body";
@@ -37,6 +37,9 @@ describe("2.3 phone keys", () => {
   it("all sites: location, brand, status, period and the FY cost", () => {
     expect(phoneKeysAt(html, "ooh-sites-table")).toBe("2,4,8,9,12");
   });
+  it("all sites: the card is titled by the location (column 2), not the SL, which is often a dash", () => {
+    expect(phoneTitleAt(html, "ooh-sites-table")).toBe("2");
+  });
   it("all sites: the map pin's View, pin and Move pin wrap in a half-width card field", () => {
     const pin = html.match(/<span class="([^"]*)"><button[^>]*aria-label="View Trishal on the map"/)![1].split(" ");
     expect(pin).toEqual(expect.arrayContaining(["flex", "max-sm:flex-wrap"]));
@@ -49,6 +52,15 @@ describe("2.3 phone keys", () => {
     expect(html).toMatch(/<table[^>]*data-testid="ooh-division-table"[^>]*>/);
     // The region that scrolls it is the Table's own scroll box.
     expect(html).toMatch(/<div[^>]*data-slot="table-container"[^>]*role="region"[^>]*aria-label="Billboard sites by division"[^>]*>\s*<table[^>]*data-testid="ooh-division-table"/);
+  });
+  it("by division: the Not on map row cannot be clicked, so the row glide skips it; a division row keeps it", () => {
+    const tag = (pick: (r: string) => boolean) => html.split("<tr").find(pick)?.split(">")[0] ?? "";
+    const notOnMap = tag((r) => r.includes('data-testid="ooh-division-not-on-map"'));
+    expect(notOnMap, "the row is there").not.toBe("");
+    expect(notOnMap).toContain("data-no-glide");
+    const division = tag((r) => r.includes("aria-pressed") && !r.includes("not-on-map"));
+    expect(division, "positive control: a division row").not.toBe("");
+    expect(division).not.toContain("data-no-glide");
   });
 });
 

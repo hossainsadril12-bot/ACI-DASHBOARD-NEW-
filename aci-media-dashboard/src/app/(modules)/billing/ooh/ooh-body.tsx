@@ -163,9 +163,9 @@ function Statement({ view }: { view: OohView }) {
         {view.empty ? (
           <p className="py-6 text-center text-sm text-muted-foreground">{OOH_EMPTY}</p>
         ) : (
-          // The search box above already searches these bills on the server (q), so no table search. Phone cards: vendor,
-          // PO amount, bill amount, brand and status.
-          <ScrollTable label={title} search={false} phone={{ keys: [1, 4, 5, 10, 17] }}>
+          // The search box above already searches these bills on the server (q), so no table search. Phone cards: titled by
+          // the vendor (column 1; column 0 is SL), with PO amount, bill amount, brand and status.
+          <ScrollTable label={title} search={false} phone={{ keys: [1, 4, 5, 10, 17], title: 1 }}>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 {OOH_HEADINGS.map((h, i) => <Head key={h} right={[0, 4, 5, 6].includes(i)}>{h}</Head>)}

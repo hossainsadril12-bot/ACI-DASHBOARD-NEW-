@@ -109,6 +109,15 @@ describe("phone cards: Table wiring", () => {
   it("hides the hidden cell from the search's column count via columnCount", () => {
     expect(src).toContain("columnCount(");
   });
+  it("passes the caller's title column to the phone labels, and re-labels when it changes", () => {
+    expect(src).toMatch(/const phoneTitle = phone\?\.title \?\? 0/);
+    const effect = src.slice(src.indexOf("watchPhoneTable(table"));
+    expect(effect).toMatch(/^watchPhoneTable\(table, keysFrom\(phoneKeys\), \{[\s\S]*?\}, phoneTitle\)/);
+    expect(effect).toMatch(/\}, \[phoneKeys, phoneTitle\]\)/);
+  });
+  it("the gliding highlight reads a row's facts with rowFacts (so data-no-glide is honoured)", () => {
+    expect(src).toMatch(/glidesOnRow\(rowFacts\(row, table\)\)/);
+  });
 });
 
 describe("phone cards: the card CSS", () => {
@@ -163,6 +172,24 @@ describe("phone cards: the card CSS", () => {
     expect(sr!.body).toMatch(/position: absolute/);
     expect(sr!.body).toMatch(/clip-path: inset\(50%\)/);
     expect(sr!.body).not.toMatch(/display: none|content: none/);
+  });
+  it("puts the title first in the card, whichever column it is", () => {
+    const title = rules(block).filter((r) => /\[data-phone-role="title"\]$/.test(r.selector));
+    expect(title.map((r) => r.body).join(";")).toMatch(/order: -1/);
+  });
+  it("hides a blank field (data-phone-blank) in a card", () => {
+    const blank = rules(block).filter((r) => r.selector.includes("[data-phone-blank]"));
+    expect(blank.length, "positive control").toBeGreaterThan(0);
+    expect(blank.map((r) => r.body).join(";")).toMatch(/display: none/);
+    for (const r of blank) expect(r.selector).toMatch(/^table\[data-phone-table\]/);
+  });
+  it("a field holding an input spans the card and its input fills it (edit tables)", () => {
+    const field = rules(block).filter((r) => r.selector.includes(':has([data-slot="input"])'));
+    expect(field.map((r) => r.body).join(";")).toMatch(/grid-column: 1 \/ -1/);
+    const input = rules(block).filter((r) => /\[data-slot="input"\]$/.test(r.selector) && !r.selector.includes(":has("));
+    const body = input.map((r) => r.body).join(";");
+    expect(body).toMatch(/width: 100%/);
+    expect(body, "a min-w-24 never pushes it out of the card").toMatch(/min-width: 0/);
   });
   it("uses tokens, never raw hex", () => {
     expect(block).not.toMatch(/#[0-9a-f]{3,6}\b/i);

@@ -4,8 +4,9 @@
 
 /** Column indexes (0 = first column) shown on the card face, or every column (edit tables). */
 export type PhoneKeys = number[] | "all";
-/** A table's phone choice. Omitted keys mean DEFAULT_PHONE_KEYS. */
-export type PhoneOptions = { keys?: PhoneKeys };
+/** A table's phone choice. Omitted keys mean DEFAULT_PHONE_KEYS. `title` is the column whose cell is the card title
+ *  (0, the first column, when omitted): a table whose first column is an SL picks its name column. */
+export type PhoneOptions = { keys?: PhoneKeys; title?: number };
 
 /** The first 5 columns after the title. */
 export const DEFAULT_PHONE_KEYS: PhoneKeys = [1, 2, 3, 4, 5];
@@ -16,6 +17,9 @@ export const PHONE_QUERY = "(width < 40rem)";
 const MORE_SLOT = "phone-more";
 /** The table search's "No rows match" body: never a card of fields. */
 const EMPTY_SLOT = "table-search-empty";
+/** A row's own keys, replacing the table's for that row: comma-separated column indexes ("" is none). For a grid whose
+ *  key fields differ by row (3.1's Gantt: each row's first months with spend). */
+export const ROW_KEYS = "data-phone-row-keys";
 
 type Role = "title" | "key" | "more";
 
@@ -82,43 +86,57 @@ export function headerSrOnly(thead: HTMLTableSectionElement | null): boolean[] {
   return headerColumns(thead).map((cells) => cells.some((c) => textOf(c)) && cells.every((c) => shownLength(c) <= 0));
 }
 
-/** For one body row: which cells are the title (index 0), key (in keys), or more (the rest). Respects colSpan. */
-export function cellRoles(row: HTMLTableRowElement, keys: PhoneKeys): Role[] {
+/** For one body row: which cells are the title (the cell over the `title` column, the first by default), key (in
+ *  keys), or more (the rest). Respects colSpan. */
+export function cellRoles(row: HTMLTableRowElement, keys: PhoneKeys, title = 0): Role[] {
   let col = 0;
-  return dataCells(row).map((cell, i) => {
+  return dataCells(row).map((cell) => {
     const start = col;
     col += span(cell.colSpan);
-    if (i === 0) return "title";
+    if (start <= title && title < col) return "title";
     if (keys === "all") return "key";
     for (let c = start; c < col; c++) if (keys.includes(c)) return "key";
     return "more";
   });
 }
 
+/** A row's own keys (ROW_KEYS), or null when it has none. */
+function rowKeys(row: HTMLTableRowElement): number[] | null {
+  const own = row.getAttribute(ROW_KEYS);
+  if (own === null) return null;
+  return own.trim() ? own.split(",").map(Number).filter(Number.isInteger) : [];
+}
+
 /** Writes data-label, data-phone-role="title|key|more" on each body cell and data-phone-more="true" on the row
- *  when it has any "more" cell. Idempotent. Skips the "No rows match" body. The tfoot's rows are labelled the same
- *  way: a total row is the last card.
+ *  when it has any "more" cell with something in it. Idempotent. Skips the "No rows match" body. The tfoot's rows are
+ *  labelled the same way: a total row is the last card.
  *  - A row with no Show all cell (a plain `tr`, not `TableRow`) could never open its "more" fields, so every cell in
  *    it is a key.
- *  - A blank cell (nothing on screen) gets no label, so the card shows no label over nothing.
+ *  - A row's own keys (ROW_KEYS) replace the table's for that row.
+ *  - A blank cell (nothing on screen) gets no label, so the card shows no label over nothing, and data-phone-blank
+ *    (but the title), so the card leaves it out. A row whose "more" cells are all blank has nothing behind Show all.
  *  - A cell under a screen-reader-only header also gets data-label-sr: the card's CSS keeps the label for screen
  *    readers only. */
-export function labelTable(table: HTMLTableElement, keys: PhoneKeys): void {
+export function labelTable(table: HTMLTableElement, keys: PhoneKeys, title = 0): void {
   const labels = headerLabels(table.tHead);
   const srOnly = headerSrOnly(table.tHead);
   const bodies = Array.from(table.tBodies).filter((b) => b.getAttribute("data-slot") !== EMPTY_SLOT);
   for (const section of table.tFoot ? [...bodies, table.tFoot] : bodies) {
     for (const row of Array.from(section.rows)) {
-      const roles = cellRoles(row, Array.from(row.cells).some(isMoreCell) ? keys : "all");
+      const roles = cellRoles(row, Array.from(row.cells).some(isMoreCell) ? (rowKeys(row) ?? keys) : "all", title);
       let col = 0;
+      let more = false;
       dataCells(row).forEach((cell, i) => {
-        const label = labels[col] && !isBlank(cell) ? labels[col] : null;
+        const blank = isBlank(cell);
+        const label = labels[col] && !blank ? labels[col] : null;
         setAttr(cell, "data-label", label);
         setAttr(cell, "data-label-sr", label && srOnly[col] ? "" : null);
         setAttr(cell, "data-phone-role", roles[i]);
+        setAttr(cell, "data-phone-blank", blank && roles[i] !== "title" ? "" : null);
+        if (roles[i] === "more" && !blank) more = true;
         col += span(cell.colSpan);
       });
-      setAttr(row, "data-phone-more", roles.includes("more") ? "true" : null);
+      setAttr(row, "data-phone-more", more ? "true" : null);
     }
   }
 }
@@ -137,7 +155,7 @@ export type PhoneEnv = { media: PhoneMedia | null; observe: (apply: () => void) 
 /** While the phone query matches: marks the table `data-phone-table`, labels it, and labels it again whenever its
  *  rows change (search, Show all rows, Columns, edits). At 640 px and up it writes nothing and watches nothing.
  *  Returns the cleanup. Its own writes are attributes, so a childList watcher never loops on them. */
-export function watchPhoneTable(table: HTMLTableElement, keys: PhoneKeys, env: PhoneEnv): () => void {
+export function watchPhoneTable(table: HTMLTableElement, keys: PhoneKeys, env: PhoneEnv, title = 0): () => void {
   const { media } = env;
   if (!media) return () => {};
   let stop: (() => void) | null = null;
@@ -146,8 +164,8 @@ export function watchPhoneTable(table: HTMLTableElement, keys: PhoneKeys, env: P
     stop = null;
     if (!media.matches) return setAttr(table, "data-phone-table", null);
     setAttr(table, "data-phone-table", "");
-    labelTable(table, keys);
-    stop = env.observe(() => labelTable(table, keys));
+    labelTable(table, keys, title);
+    stop = env.observe(() => labelTable(table, keys, title));
   };
   sync();
   media.addEventListener("change", sync);

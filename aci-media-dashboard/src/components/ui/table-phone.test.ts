@@ -132,13 +132,27 @@ describe("cellRoles", () => {
   it("leaves the Show all cell out", () => {
     expect(cellRoles(asRow(tableRow("a", "b", "c")), [1])).toEqual(["title", "key", "more"]);
   });
+  it("a title column picks the card title; the first column is then a field like the rest", () => {
+    // SL, Vendor, Location, PO: Vendor is the title, SL is a more field, the keys as asked.
+    expect(cellRoles(asRow(row("1", "Lux Ltd", "Gulshan", "10")), [2, 3], 1)).toEqual(["more", "title", "key", "key"]);
+    expect(cellRoles(asRow(row("1", "Lux Ltd", "Gulshan", "10")), "all", 1)).toEqual(["key", "title", "key", "key"]);
+  });
+  it("a title column inside a spanning cell makes that cell the title (a Total across SL and Vendor)", () => {
+    expect(cellRoles(asRow(row({ t: "Total", colSpan: 2 }, "Gulshan", "10")), [3], 1)).toEqual(["title", "more", "key"]);
+  });
+  it("a title in the keys is still the title, and no title column given keeps the first column as the title", () => {
+    expect(cellRoles(asRow(row("a", "b", "c")), [1, 2], 1)).toEqual(["more", "title", "key"]);
+    expect(cellRoles(asRow(row("a", "b", "c")), [1, 2])).toEqual(["title", "key", "key"]);
+    expect(cellRoles(asRow(row("a", "b", "c")), [1, 2], 0)).toEqual(["title", "key", "key"]);
+  });
 });
 
 describe("labelTable", () => {
   const build = () => {
     const body = new Section([tableRow(...EIGHT.map((h) => `${h} value`)), tableRow("Short", "b")]);
     const empty = new Section([row("No rows match")], "table-search-empty");
-    const foot = new Section([tableRow("Total", "", "", "1", "2", "3", "", "")]);
+    // Status has a value: a total whose more fields were all blank would have no Show all (tested below).
+    const foot = new Section([tableRow("Total", "", "", "1", "2", "3", "Paid", "")]);
     return { t: new FakeTable(new Section([tableRow(...EIGHT)]), [body, empty], foot), body, empty, foot };
   };
 
@@ -240,6 +254,59 @@ describe("labelTable", () => {
     expect(t.tBodies[0].rows[0].cells[1].hasAttribute("data-label")).toBe(false);
   });
 
+  it("a title column puts the title on that column's cell in every row, the total row too", () => {
+    const t = new FakeTable(new Section([row("SL", "Vendor", "Location", "PO")]), [
+      new Section([tableRow("1", "Lux Ltd", "Gulshan", "10"), tableRow({ t: "Total", colSpan: 2 }, "", "10")]),
+    ]);
+    labelTable(asTable(t), [3], 1);
+    const [lux, total] = t.tBodies[0].rows;
+    expect(lux.cells.slice(0, 4).map((c) => c.getAttribute("data-phone-role"))).toEqual(["more", "title", "more", "key"]);
+    expect(lux.cells[0].getAttribute("data-label"), "the first column is labelled now it is a field").toBe("SL");
+    expect(total.cells[0].getAttribute("data-phone-role")).toBe("title");
+    // positive control: with no title column the first column is the title, as before
+    labelTable(asTable(t), [3]);
+    expect(lux.cells.slice(0, 4).map((c) => c.getAttribute("data-phone-role"))).toEqual(["title", "more", "more", "key"]);
+  });
+
+  it("a row's own keys (data-phone-row-keys) replace the table's for that row only", () => {
+    const t = new FakeTable(new Section([row("Brand", "Jul", "Aug", "Sep", "FYTD")]), [
+      new Section([tableRow("Lux", "1", "", "3", "4"), tableRow("Dove", "1", "2", "3", "6")]),
+    ]);
+    t.tBodies[0].rows[0].setAttribute("data-phone-row-keys", "3,4");
+    labelTable(asTable(t), [4]);
+    const [lux, dove] = t.tBodies[0].rows;
+    expect(lux.cells.slice(0, 5).map((c) => c.getAttribute("data-phone-role"))).toEqual(["title", "more", "more", "key", "key"]);
+    expect(dove.cells.slice(0, 5).map((c) => c.getAttribute("data-phone-role")), "the table's keys").toEqual(["title", "more", "more", "more", "key"]);
+    // an empty list: no key fields, only the title and Show all
+    lux.setAttribute("data-phone-row-keys", "");
+    labelTable(asTable(t), [4]);
+    expect(lux.cells.slice(0, 5).map((c) => c.getAttribute("data-phone-role"))).toEqual(["title", "more", "more", "more", "more"]);
+  });
+
+  it("a blank field is marked data-phone-blank (the card hides it); a value, a 0 or a control is not, nor the title", () => {
+    const t = new FakeTable(new Section([row("Brand", "Jul", "Aug", "Edit", "Note")]), [
+      new Section([tableRow("", "0", " ", { t: "", control: true }, { t: "None", sr: ["None"] })]),
+    ]);
+    labelTable(asTable(t), "all");
+    const cells = t.tBodies[0].rows[0].cells.slice(0, 5);
+    expect(cells.map((c) => c.hasAttribute("data-phone-blank"))).toEqual([false, false, true, false, true]);
+    // filled in later: shown again
+    cells[2].textContent = "5";
+    labelTable(asTable(t), "all");
+    expect(cells[2].hasAttribute("data-phone-blank")).toBe(false);
+  });
+
+  it("a row whose more fields are all blank gets no Show all (data-phone-more); one more value brings it back", () => {
+    const t = new FakeTable(new Section([row("Brand", "Jul", "Aug", "Sep", "FYTD")]), [new Section([tableRow("Lux", "", "", "", "4")])]);
+    labelTable(asTable(t), [4]);
+    const lux = t.tBodies[0].rows[0];
+    expect(lux.cells[1].getAttribute("data-phone-role"), "still a more field").toBe("more");
+    expect(lux.hasAttribute("data-phone-more")).toBe(false);
+    lux.cells[2].textContent = "2";
+    labelTable(asTable(t), [4]);
+    expect(lux.getAttribute("data-phone-more")).toBe("true");
+  });
+
   it("is idempotent, and a new keys choice re-marks the row", () => {
     const { t, body } = build();
     labelTable(asTable(t), [1, 2, 3, 4, 5]);
@@ -319,6 +386,12 @@ describe("watchPhoneTable", () => {
     stop();
     expect(o.watching.size).toBe(0);
     expect(m.listeners.size).toBe(0);
+  });
+
+  it("passes the title column on to the labels", () => {
+    const t = new FakeTable(new Section([row("SL", "Vendor", "PO")]), [new Section([tableRow("1", "Lux Ltd", "10")])]);
+    watchPhoneTable(asTable(t), [2], { media: media(true), observe: observer().observe }, 1);
+    expect(t.tBodies[0].rows[0].cells.slice(0, 3).map((c) => c.getAttribute("data-phone-role"))).toEqual(["more", "title", "key"]);
   });
 
   it("with no matchMedia (server, old browser): does nothing", () => {
