@@ -230,3 +230,100 @@
     }
   }
 }
+
+/* Phone cards (under 640 px): every shared table (`Table`, table-root.tsx) shows each row as a card. `Table` marks the
+   table `data-phone-table` only while the phone query matches, labels each body cell from its header (`data-label`)
+   and gives it a role: the title, a key field on the card face, or a "more" field behind Show all. Unlayered, so it
+   beats the cells' own utilities (padding, nowrap, sticky, widths); `display` is left to the grid (a grid item's
+   table-cell display computes to block), so a column the Columns menu hides (`hidden`) stays hidden in the card.
+   The card's background sits in the base layer, so a row's own tint (a total or selected row) still wins. */
+@media (width < 40rem) {
+  table[data-phone-table] > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  table[data-phone-table] {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+  table[data-phone-table] > tbody,
+  table[data-phone-table] > tfoot {
+    display: block;
+    border: 0;
+    background: transparent;
+  }
+  table[data-phone-table] > tbody > tr,
+  table[data-phone-table] > tfoot > tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem 1rem;
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+  }
+  @layer base {
+    table[data-phone-table] > tbody > tr,
+    table[data-phone-table] > tfoot > tr {
+      background-color: var(--card);
+    }
+  }
+  table[data-phone-table] > :is(tbody, tfoot) > tr > :is(td, th) {
+    height: auto;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    text-align: left;
+    vertical-align: top;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* A row header (`th`) in a card is a field like the rest, not a header pill. */
+  table[data-phone-table] > :is(tbody, tfoot) > tr > th {
+    background: transparent;
+    color: inherit;
+  }
+  /* Sticky columns and the gliding row highlight belong to the wide table, not to a card. */
+  table[data-phone-table] > :is(tbody, tfoot) > tr > :is(td, th)[class*="sticky"] {
+    position: static;
+    box-shadow: none;
+  }
+  table[data-phone-table] ~ [data-slot="table-row-hover"] {
+    display: none;
+  }
+  table[data-phone-table] [data-phone-role="title"] {
+    grid-column: 1 / -1;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  table[data-phone-table] [data-label]:not([data-phone-role="title"])::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.125rem;
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1rem;
+    color: var(--muted-foreground);
+  }
+  table[data-phone-table] tr:not(:has(> [data-slot="phone-more"] input:checked)) > [data-phone-role="more"] {
+    display: none;
+  }
+  table[data-phone-table] tr[data-phone-more] > td[data-slot="phone-more"] {
+    display: block;
+    grid-column: 1 / -1;
+    margin-top: 0.25rem;
+  }
+  table[data-phone-table] tr[data-total-row],
+  table[data-phone-table] > tfoot > tr {
+    font-weight: 700;
+  }
+}

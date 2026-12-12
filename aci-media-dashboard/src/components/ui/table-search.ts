@@ -107,11 +107,12 @@ export function countRows(rows: readonly SearchRow[]): number {
   return rows.filter((r) => !isTotal(r)).length;
 }
 
-/** The table's column count, so the "No rows match" cell spans the full width. */
-export function columnCount(rows: ArrayLike<{ cells: ArrayLike<{ colSpan: number }> }>): number {
+/** The table's column count, so the "No rows match" cell spans the full width. The phone Show all cell every
+ *  `TableRow` carries (hidden at 640 px and up) is not a column. */
+export function columnCount(rows: ArrayLike<{ cells: ArrayLike<{ colSpan: number; dataset?: { slot?: string } }> }>): number {
   let most = 1;
   for (const row of Array.from(rows)) {
-    const n = Array.from(row.cells).reduce((sum, c) => sum + (c.colSpan || 1), 0);
+    const n = Array.from(row.cells).reduce((sum, c) => (c.dataset?.slot === "phone-more" ? sum : sum + (c.colSpan || 1)), 0);
     if (n > most) most = n;
   }
   return most;

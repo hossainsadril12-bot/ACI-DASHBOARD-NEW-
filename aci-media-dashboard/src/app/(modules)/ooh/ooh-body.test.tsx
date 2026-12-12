@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { withoutPhoneMore } from "@/lib/test-support/table-html";
 import { UnitValue } from "@/components/data/stat-card";
 import type { FyRow } from "@/lib/ingest/readers/fy";
 import type { OohSite } from "@/lib/ooh/site";
@@ -46,7 +47,7 @@ const FY_ROWS: FyRow[] = [
 /** The page holds the one admin provider (shared by the empty page and this body), so the body takes its admin state from it. */
 const ADMIN_DATA: OohAdminData = { baseVersionId: 1, businesses: [], brandBusiness: [], sites: [] };
 const render = (v = view(), admin = false) =>
-  renderToStaticMarkup(<OohAdminProvider data={admin ? ADMIN_DATA : null}><OohBody view={v} /></OohAdminProvider>);
+  withoutPhoneMore(renderToStaticMarkup(<OohAdminProvider data={admin ? ADMIN_DATA : null}><OohBody view={v} /></OohAdminProvider>));
 const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 const block = (html: string, id: string) => {
   const m = html.match(new RegExp(`<(\\w+)[^>]*data-testid="${id}"[^>]*>`));

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { withoutPhoneMore } from "@/lib/test-support/table-html";
 import { readBilling } from "@/lib/ingest/readers/billing";
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
 import { openWorkbook } from "@/lib/ingest/workbook";
@@ -19,7 +20,7 @@ vi.mock("next/link", () => ({
 
 // The 5.3 components only render billingSheet; these check the markup contract.
 
-const render = (v = sheetView()) => renderToStaticMarkup(<SheetBody view={v} />);
+const render = (v = sheetView()) => withoutPhoneMore(renderToStaticMarkup(<SheetBody view={v} />));
 const amp = (s: string) => s.replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
 describe("5.3 FY form", () => {

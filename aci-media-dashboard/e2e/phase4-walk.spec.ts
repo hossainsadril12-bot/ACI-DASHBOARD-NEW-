@@ -369,7 +369,7 @@ test("10. Home's OOH snapshot: the figures, the amber count, the ending table an
   await expect(oohCard(page).locator('dd[data-warn="true"]')).toHaveCount(1);
   const cells = oohCard(page).getByTestId("home-ooh-ending").locator("tbody tr");
   await expect(cells).toHaveCount(want.rows.length);
-  for (const [i, r] of want.rows.entries()) await expect(cells.nth(i).locator("td")).toHaveText(r);
+  for (const [i, r] of want.rows.entries()) await expect(cells.nth(i).locator("td:not([data-slot=phone-more])")).toHaveText(r);
   if (want.more) await expect(oohCard(page).getByText(want.more, { exact: true })).toBeVisible();
   else await expect(oohCard(page).getByText(/more on the OOH page$/)).toHaveCount(0);
   await expect(oohCard(page).getByTestId("home-ooh-map").locator("[data-pin]")).toHaveCount(want.pinned);

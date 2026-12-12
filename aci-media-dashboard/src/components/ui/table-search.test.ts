@@ -115,6 +115,11 @@ describe("columnCount", () => {
   it("is at least 1", () => {
     expect(columnCount([])).toBe(1);
   });
+  it("leaves out the phone Show all cell every TableRow carries (hidden at 640 px and up)", () => {
+    const more = { colSpan: 1, dataset: { slot: "phone-more" } };
+    expect(columnCount([{ cells: [{ colSpan: 1 }, { colSpan: 2 }, more] }])).toBe(3);
+    expect(columnCount([{ cells: [{ colSpan: 1 }, { colSpan: 2 }, { colSpan: 1, dataset: { slot: "table-cell" } }] }]), "positive control").toBe(4);
+  });
 });
 
 describe("texts", () => {

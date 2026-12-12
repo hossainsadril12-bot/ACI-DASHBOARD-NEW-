@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { withoutPhoneMore } from "@/lib/test-support/table-html";
 import { CHECK_TIP, OOH_EMPTY, OOH_HEADINGS, OOH_NOTE, OOH_STATUS_CAPTION, OOH_VENDOR_CAPTION } from "@/lib/pages/ooh-bills";
 import { UnitValue } from "@/components/data/stat-card";
 import { BillingControls } from "../billing-controls";
@@ -16,7 +17,7 @@ vi.mock("next/link", () => ({
 
 // The 5.4 components only render oohBills; these check the markup contract.
 
-const render = (v = oohView()) => renderToStaticMarkup(<OohBody view={v} />);
+const render = (v = oohView()) => withoutPhoneMore(renderToStaticMarkup(<OohBody view={v} />));
 const amp = (s: string) => s.replace(/&amp;/g, "&");
 
 describe("5.4 FY form", () => {

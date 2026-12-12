@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { withoutPhoneMore } from "@/lib/test-support/table-html";
 import type { PlatformChoice } from "@/lib/pages/digital";
 import { SOURCES, T, ad, brandOf, data } from "@/lib/pages/digital-test-data";
 import { influencerView } from "@/lib/pages/influencer";
@@ -16,7 +17,7 @@ vi.mock("next/link", () => ({
 
 const view = (platform: PlatformChoice = "all", more: Partial<Parameters<typeof influencerView>[0]> = {}) =>
   influencerView({ sources: SOURCES, brandOf, business: null, platform, rate: 123, ...more });
-const render = (v = view()) => renderToStaticMarkup(<InfluencerPage view={v} />);
+const render = (v = view()) => withoutPhoneMore(renderToStaticMarkup(<InfluencerPage view={v} />));
 const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
 const block = (html: string, id: string) => {
   const m = html.match(new RegExp(`<(\\w+)[^>]*data-testid="${id}"[^>]*>`));

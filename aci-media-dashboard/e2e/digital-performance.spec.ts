@@ -108,7 +108,7 @@ test("his 3 Digital files on 2.2 and 2.4: spend, Meta filter and total, show all
   await expect(spendCard).toHaveText(new RegExp(`^Spend\\s*${escapeRegExp(usd(spendOf(meta), 0))}\\s*${count(meta.length)} ads / placements$`));
   const table = page.getByTestId("dg-table");
   await expect(table).toHaveAttribute("data-platform", "Meta");
-  await expect(page.getByTestId("dg-total-row").locator("td").last()).toHaveText(usd(spendOf(meta), 2));
+  await expect(page.getByTestId("dg-total-row").locator("td:not([data-slot=phone-more])").last()).toHaveText(usd(spendOf(meta), 2));
   await expect(page.getByTestId("dg-row")).toHaveCount(50);
   await shot(page, "desktop-dg-meta");
 

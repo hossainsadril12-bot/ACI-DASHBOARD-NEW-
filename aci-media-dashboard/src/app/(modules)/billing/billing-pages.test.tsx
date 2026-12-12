@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { withoutPhoneMore } from "@/lib/test-support/table-html";
 import { BILLING_NOTE, NO_UNBILLED, TABLE_EMPTY, VENDOR_EMPTY } from "@/lib/pages/billing";
 import { UnitValue } from "@/components/data/stat-card";
 import { BillingControls } from "./billing-controls";
@@ -48,7 +49,7 @@ describe("BillingControls", () => {
 });
 
 describe("OverviewBody (5.1)", () => {
-  const render = (v = overviewView()) => renderToStaticMarkup(<OverviewBody view={v} />);
+  const render = (v = overviewView()) => withoutPhoneMore(renderToStaticMarkup(<OverviewBody view={v} />));
 
   it("prints the four cards with their test ids", () => {
     const html = render();
@@ -188,7 +189,7 @@ describe("OverviewBody (5.1)", () => {
 });
 
 describe("VendorBody (5.2)", () => {
-  const render = (v = vendorView()) => renderToStaticMarkup(<VendorBody view={v} />);
+  const render = (v = vendorView()) => withoutPhoneMore(renderToStaticMarkup(<VendorBody view={v} />));
 
   it("prints the four cards for the largest vendor by default", () => {
     const html = render();

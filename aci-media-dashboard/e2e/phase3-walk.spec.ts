@@ -478,7 +478,7 @@ test("the admin walks Phase 3: Home, the Business filter, sections 2 to 5, Manua
       await expect(page).toHaveURL(/[?&]platform=Meta(&|#|$)/);
       await expect(tid(page, "dg-table")).toHaveAttribute("data-platform", "Meta");
       // Meta alone is less than every platform, and the Spend card is the Meta table's Total spend.
-      const metaTotal = parseFigure((await tid(page, "dg-total-row").locator("td").last().textContent())!);
+      const metaTotal = parseFigure((await tid(page, "dg-total-row").locator("td:not([data-slot=phone-more])").last().textContent())!);
       expect(metaTotal).toBeGreaterThan(0);
       expect(metaTotal).toBeLessThan(allSpend);
       await expect(statValue(tid(page, "dg-card-spend")), "Meta's Spend card").toHaveText(usd(metaTotal));
@@ -500,7 +500,7 @@ test("the admin walks Phase 3: Home, the Business filter, sections 2 to 5, Manua
       await expect(page).toHaveURL(/[?&]view=sheet\b/);
       await page.getByRole("navigation", { name: "Sheet month" }).getByRole("link", { name: "Oct'26", exact: true }).click();
       await expect(page).toHaveURL(/[?&]sheet=2026-10\b/);
-      await expect(tid(page, "sheet-grand-total").locator("td").last(), "Oct'26 Grand Total is his cell").toHaveText(calOct);
+      await expect(tid(page, "sheet-grand-total").locator("td:not([data-slot=phone-more])").last(), "Oct'26 Grand Total is his cell").toHaveText(calOct);
       await shot(page, "04-calendar-sheet");
 
       await viaSidebar(page, "Media Spend", "FY Media Spend");

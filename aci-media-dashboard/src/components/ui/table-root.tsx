@@ -7,6 +7,7 @@ import { cn } from "cn"
 import { HIDDEN, nextHover } from "./animated-sidebar-utils/hover-box"
 import { Input } from "./input"
 import { glidesOnRow, ignoresPointer, rowBoxIn, rowGlideAnimate, rowGlideTransition } from "./table-hover"
+import { DEFAULT_PHONE_KEYS, PHONE_QUERY, watchPhoneTable, type PhoneKeys, type PhoneOptions } from "./table-phone"
 import {
   columnCount,
   liveMessage,
@@ -29,11 +30,18 @@ type TableProps = React.ComponentProps<"table"> & {
   /** Props for the scroll box around the table, e.g. a focusable region with its own max height. The search
    *  toolbar stays outside it, so it never scrolls away. */
   container?: ContainerProps
+  /** Phone cards (under 640 px): the columns on the card face. `{ keys: "all" }` for edit tables; omitted, the first 5
+   *  columns after the title. */
+  phone?: PhoneOptions
 }
 
 const EMPTY_SLOT = "table-search-empty"
 const BODY_ROWS = `:scope > tbody:not([data-slot=${EMPTY_SLOT}]) > tr`
 const SECTIONS: unknown[] = ["thead", "tfoot", "caption", "colgroup"]
+
+/** The phone keys as a stable string, so a caller's inline `phone={{ keys: [...] }}` does not re-run the effect. */
+const keysId = (keys: PhoneKeys) => (keys === "all" ? "all" : keys.join(","))
+const keysFrom = (id: string): PhoneKeys => (id === "all" ? "all" : id ? id.split(",").map(Number) : [])
 
 /** Body rows counted from the children, so the toolbar is in the first HTML. A section is a part (`TableBody`, from a
  *  client caller) or a plain element (`tbody`: what a server page passes, its parts already rendered on the server).
@@ -93,6 +101,7 @@ function Table({
   search = true,
   searchLabel = "Search table",
   container,
+  phone,
   children,
   onPointerOver,
   onPointerMove,
@@ -128,6 +137,22 @@ function Table({
     setWidth(next.width)
     setHover((prev) => nextHover(prev, next))
   }
+  // Phone cards: label the body cells from the header and mark the key fields while the phone query matches, and
+  // again whenever rows change. A layout effect, so a phone never paints the cards unlabelled after hydration.
+  const phoneKeys = keysId(phone?.keys ?? DEFAULT_PHONE_KEYS)
+  React.useLayoutEffect(() => {
+    const table = tableRef.current
+    if (!table) return
+    return watchPhoneTable(table, keysFrom(phoneKeys), {
+      media: typeof window.matchMedia === "function" ? window.matchMedia(PHONE_QUERY) : null,
+      observe: (apply) => {
+        const observer = new MutationObserver(apply)
+        observer.observe(table, { childList: true, subtree: true })
+        return () => observer.disconnect()
+      },
+    })
+  }, [phoneKeys])
+
   const [query, setQuery] = React.useState("")
   const [measured, setMeasured] = React.useState<number | null>(null)
   const [found, setFound] = React.useState({ shown: 0, total: 0, columns: 1 })

@@ -48,7 +48,7 @@ const ROW_HOVER_BG = "not-in-data-[row-glide]:hover:bg-muted/60"
  *  CSS, so kept beside it, it would always win. */
 const ownsHover = (className: string | undefined) => className?.split(/\s+/).some((c) => c.startsWith("hover:bg-")) ?? false
 
-function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
+function TableRow({ className, children, ...props }: React.ComponentProps<"tr">) {
   return (
     <tr
       data-slot="table-row"
@@ -58,7 +58,29 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
         className
       )}
       {...props}
-    />
+    >
+      {children}
+      <PhoneMoreCell />
+    </tr>
+  )
+}
+
+/** The phone card's Show all control, last in every row. Hidden at every size (`hidden`): the card CSS in globals.css
+ *  shows it only on a phone card that has more fields (`data-phone-more`, written by `Table`). CSS only, no state, so
+ *  it works on server-rendered rows: a visually hidden checkbox with its own name, and a 44 px button face whose words
+ *  come from CSS, so the row's text (what search, copy and tests read) is unchanged. Never a column: `columnCount` and
+ *  the phone labels skip it, and a header row's copy stays hidden with the header. */
+function PhoneMoreCell() {
+  return (
+    <td data-slot="phone-more" className="hidden">
+      <label className="relative block cursor-pointer">
+        <input type="checkbox" aria-label="Show all fields" className="peer sr-only" />
+        <span
+          aria-hidden
+          className="flex h-11 w-full items-center justify-center rounded-lg border border-border bg-background text-sm font-medium text-foreground transition-colors hover:bg-muted peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring/20 before:content-['Show_all'] peer-checked:before:content-['Show_less']"
+        />
+      </label>
+    </td>
   )
 }
 
@@ -67,7 +89,8 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 border-y border-border bg-muted px-3 text-left align-middle text-xs font-semibold whitespace-nowrap text-muted-foreground first:rounded-l-md first:border-l last:rounded-r-md last:border-r [&:has([role=checkbox])]:pr-0",
+        // The last cell's rounding: the last cell but the phone Show all cell (always last, and hidden), so not `last:`.
+        "h-10 border-y border-border bg-muted px-3 text-left align-middle text-xs font-semibold whitespace-nowrap text-muted-foreground first:rounded-l-md first:border-l [&:not(:has(~:not([data-slot=phone-more])))]:rounded-r-md [&:not(:has(~:not([data-slot=phone-more])))]:border-r [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { withoutPhoneMore } from "@/lib/test-support/table-html";
 import type { ChannelSheet } from "@/lib/ingest/readers/channel";
 import { channelView } from "@/lib/pages/channel";
 import { ChannelTable } from "./channel-table";
@@ -18,7 +19,7 @@ const SHEET: ChannelSheet = {
   notes: [["Somoy <TV>", 3_000_001, null], ["Asian TV", 600_000, 500_000]],
 };
 const render = (rows: "all" | "spend" = "all", sheet: ChannelSheet = SHEET, noun = "Channel") =>
-  renderToStaticMarkup(<ChannelTable view={channelView({ sheet, fyStart: 2026, rows })} noun={noun} />);
+  withoutPhoneMore(renderToStaticMarkup(<ChannelTable view={channelView({ sheet, fyStart: 2026, rows })} noun={noun} />));
 /** The markup of each body row, by its testid. */
 const rowsOf = (html: string, testId: string) => html.split("<tr").map((r) => r.split("</tr>")[0]).filter((r) => r.includes(`data-testid="${testId}"`));
 /** The text of each cell in one row, tags stripped. */

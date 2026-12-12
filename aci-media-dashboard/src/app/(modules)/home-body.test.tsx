@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { withoutPhoneMore } from "@/lib/test-support/table-html";
 import type { HomeMedium, HomeSnapshot, HomeView } from "@/lib/pages/home";
 import { FigureValue, UnitValue } from "@/components/data/stat-card";
 import type { HomeOoh } from "@/lib/pages/home-ooh";
@@ -67,7 +68,7 @@ const VIEW: HomeView = { subline: "ACI Consumer Brands · all businesses · FY 2
 
 const NO_OOH: HomeOoh = { title: "OOH snapshot", sub: "Billboard sites", hasData: false, message: null, figures: null, ending: null, endingAll: [], map: null };
 const render = (view: HomeView = VIEW, admin = true, business: string | null = null) =>
-  renderToStaticMarkup(<HomeBody view={view} ooh={NO_OOH} admin={admin} business={business} />);
+  withoutPhoneMore(renderToStaticMarkup(<HomeBody view={view} ooh={NO_OOH} admin={admin} business={business} />));
 const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 const block = (html: string, id: string) => {
   const m = html.match(new RegExp(`<(\\w+)[^>]*data-testid="${id}"[^>]*>`));
