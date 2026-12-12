@@ -66,6 +66,7 @@ Keep **one `<table>`** in the page and add a phone style that turns its rows int
 - A bottom tab bar or a phone-only home.
 - Tablet-specific layouts.
 - Any change to numbers, downloads, routes, labels or the sidebar contents.
+- The old pages that are no longer in the menu: /plan, /spend, /billing (old), /digital, /performance, /uploads, /old-home and /old-settings. They are reachable only by typing the URL (nav-items.test asserts they are not in the sidebar). Their shared filter bar (`src/components/data/filter-bar.tsx`) stays as it is. /competitors stays in scope because the 12 Dec audit covered it.
 
 ## Testing
 

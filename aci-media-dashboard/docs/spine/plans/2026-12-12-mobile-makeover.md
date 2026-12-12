@@ -159,11 +159,10 @@ phone?: PhoneOptions   // { keys: "all" } for edit tables; omitted = default key
 - `ooh/sites-table.tsx`, `ooh/ooh-body.tsx`
 - `ooh/division-table.tsx`, `home-ooh.tsx`: move onto `Table` and its parts if not on them.
 - `influencer/influencer-page.tsx`, `digital-performance/ad-table.tsx`, `digital/digital-entries.tsx`
-- `data-entry/history-table.tsx`, `uploads/page.tsx`, `components/data/upload-panel.tsx`
+- `data-entry/history-table.tsx`, `components/data/upload-panel.tsx` (if it renders on /data-entry)
 - `businesses/page.tsx`, `businesses/[slug]/page.tsx`. Here also make the brand chips/links `max-sm:min-h-11 max-sm:inline-flex max-sm:items-center`.
 - competitors: `competitors/page.tsx`, `ad-log.tsx`, `media-entries.tsx`, `sources-table.tsx` and `youtube-snapshot.tsx` (move its plain `<tr>` to `TableRow`)
-- `performance/page.tsx`, `performance/performance-results.tsx`: move it onto `Table`.
-- `plan/budget-panel.tsx`, `plan/plan-board.tsx`, `spend/page.tsx`, `spend/spend-entries.tsx`
+- Not in scope (old pages, out of the menu, see the spec): `/plan`, `/spend`, `/billing` (old), `/digital`, `/performance`, `/uploads`. Leave their tables untouched; they keep the default keys from the engine.
 - `home-body.tsx`
 - `ooh/admin/paste-dialog.tsx`: a preview inside a dialog. Use `phone={{ keys: "all" }}` if it is short, and keep its 4 plain rows as `TableRow`.
 
