@@ -17,7 +17,6 @@ import {
   showsSearch,
 } from "./table-search"
 import { TableBody, TableCaption, TableFooter, TableHead, TableHeader, TableRow } from "./table-parts"
-import { PhoneMoreCell, PhoneMoreCellOnPhone } from "./phone-more-client"
 import { isBigTable } from "./table-columns"
 import { TableColumnsMenu, TableColumnsPlaceholder, useTableColumns, type TableColumns } from "./table-columns-menu"
 
@@ -74,17 +73,19 @@ function elementsIn(nodes: React.ReactNode): React.ReactElement<Record<string, u
 }
 
 /** The header's column count from the children (its first row spans every column), so a big table's toolbar is in the
- *  first HTML and the table does not jump when the Columns menu mounts. The phone cards' Show all cell is not a
- *  column. Null when the header (or a cell) comes from another component: then only the DOM can tell, after mount. */
+ *  first HTML and the table does not jump when the Columns menu mounts. Null when the header comes from another
+ *  component: then only the DOM can tell, after mount. */
 export function headerColumnCount(children: React.ReactNode): number | null {
   const head = elementsIn(children).find((c) => c.type === TableHeader || c.type === "thead")
   if (!head) return null
   const row = elementsIn(head.props.children as React.ReactNode)[0]
   if (!row || (row.type !== TableRow && row.type !== "tr")) return null
+  // Only header cells count. From a server page the parts arrive already rendered (th, td), and a client cell may still
+  // be a lazy reference, so anything else (the Show all cell, a custom cell) is passed over: an undercount only means
+  // the toolbar comes in after mount, as before.
   let count = 0
   for (const cell of elementsIn(row.props.children as React.ReactNode)) {
-    if (cell.type === PhoneMoreCell || cell.type === PhoneMoreCellOnPhone || cell.props["data-slot"] === "phone-more") continue
-    if (cell.type !== TableHead && cell.type !== "th" && cell.type !== "td") return null
+    if (cell.type !== TableHead && cell.type !== "th") continue
     count += Number(cell.props.colSpan) || 1
   }
   return count
