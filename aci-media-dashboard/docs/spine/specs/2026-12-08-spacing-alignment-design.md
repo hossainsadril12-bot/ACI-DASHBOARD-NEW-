@@ -26,7 +26,7 @@ A browser audit of every page at 1280 x 800 and 375 x 812 found that the gaps an
 1. **Card gaps.** Every multi-column card grid uses 24 px from md up. On phone it uses 12 px, so two cards still fit side by side. Single-column card stacks, such as the Data Entry cards, use 24 px at every width.
 2. **Control height.** Every control in a page-header row or filter row is 40 px tall. That includes the Business filter, Download, Show, Search, Apply, native selects, the search box, the month and brand pills, segmented buttons and link groups.
 3. **Bottom alignment.** The page-header actions row aligns its items to the bottom edge, so a labelled select lines up with the buttons beside it.
-4. **No sideways jump.** `html` reserves the scrollbar gutter (`scrollbar-gutter: stable`).
+4. **No sideways jump.** `html` reserves the scrollbar gutter (`scrollbar-gutter: stable`). *Superseded 13 Dec 2026 by 2026-12-13-topbar-gutter-design.md: the gutter is gone, because on short pages it left the top bar short of the right edge.*
 5. **Phone filter rows (below 640 px).**
    - Each labelled field and its select take the full width.
    - The search box takes the full width.
