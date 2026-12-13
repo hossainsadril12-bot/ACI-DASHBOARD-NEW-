@@ -9,8 +9,9 @@ Owner asked for a full UI polish after an audit (.spine/ui-audit-2026-12-13.md, 
    its Columns button gets the shared Columns menu look (icon, "N of M" count, tick boxes, "Show all columns").
    The menu's markup is shared, not copied: a presentational ColumnsMenuView used by both menus.
 2. Plan: "Add campaign" shows only to the admin; a visitor sees the same notice as Data Entry ("Only the admin can
-   edit the plan. Sign in to edit."). The month box that repeats the prev/next month control goes; Apply shows only
-   without script (the brand pick applies at once).
+   edit the plan. Sign in to edit."). The month box that repeats the prev/next month control goes, and so does Apply
+   (the brand pick applies at once; the base-ui picker needs script anyway). Other FilterBar pages keep their Apply.
+   A visitor also does not see the Set budget form or the plan upload panel (both save, which needs the admin).
 3. One empty-state look inside cards and tables: EmptyNote (small icon, one line, centred), replacing the plain centred
    sentences. Page-level "No data yet" keeps EmptyState.
 4. Section titles become headings: CardTitle renders an h2, so a screen reader can jump between sections.

@@ -18,7 +18,8 @@ const LEVEL: Record<BudgetLevel, { label: string; className: string }> = {
   "no-budget": { label: "No budget set", className: "bg-gray-100 text-gray-600" },
 };
 
-export function BudgetPanel({ month, rows }: { month: string; rows: BudgetRow[] }) {
+/** `admin` shows the Set budget form; a visitor reads the table (setting a budget requires the admin). */
+export function BudgetPanel({ month, rows, admin = false }: { month: string; rows: BudgetRow[]; admin?: boolean }) {
   return (
     <Card>
       <CardHeader>
@@ -61,7 +62,7 @@ export function BudgetPanel({ month, rows }: { month: string; rows: BudgetRow[] 
           Planned cost is split across months by campaign days. Actual spend comes from the Spend page. Used % compares actual spend with budget.
         </p>
 
-        <ActionForm action={setBudgetAction} className="flex flex-wrap items-end gap-2 border-t border-gray-200 pt-4">
+        {admin && <ActionForm action={setBudgetAction} className="flex flex-wrap items-end gap-2 border-t border-gray-200 pt-4">
           <input type="hidden" name="month" value={month} />
           <label className="flex flex-col gap-1 text-sm">
             Brand
@@ -77,7 +78,7 @@ export function BudgetPanel({ month, rows }: { month: string; rows: BudgetRow[] 
             <Input name="reason" aria-label="Budget reason" placeholder="Why is this budget set or changed?" required />
           </label>
           <Button type="submit" variant="outline">Set budget</Button>
-        </ActionForm>
+        </ActionForm>}
       </CardContent>
     </Card>
   );

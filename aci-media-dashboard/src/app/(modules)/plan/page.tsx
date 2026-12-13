@@ -92,9 +92,10 @@ async function PlanContent({ searchParams }: { searchParams: Search }) {
         admin={admin}
       />
 
-      {shownBrands.length > 0 && <BudgetPanel month={month} rows={budgetRows} />}
+      {shownBrands.length > 0 && <BudgetPanel month={month} rows={budgetRows} admin={admin} />}
 
-      <UploadPanel kind="plan" viewMonth={month} />
+      {/* Uploading a plan saves it, which only the admin can do. */}
+      {admin && <UploadPanel kind="plan" viewMonth={month} />}
     </div>
   );
 }

@@ -51,11 +51,13 @@ const barToggle = (page: Page, name: "Dark mode" | "Light mode") => page.getByTe
  * body sits in Next's hidden holder every box measures 0), no loading skeleton is left, the top bar's corner is in,
  * and the web fonts are loaded, so widths and screenshots are final.
  */
-const pageReady = async (page: Page, marker: Locator, what: string, corner: "Sign out" | "Login" = "Sign out") => {
+const pageReady = async (page: Page, marker: Locator, what: string, corner: "Sign out" | "Login" | "none" = "Sign out") => {
   await expect(marker.first(), `${what}: its content`).toBeVisible();
   await expect(page.getByRole("status", { name: /^Loading/ }), `${what}: no loading skeleton`).toHaveCount(0);
-  const end = corner === "Sign out" ? page.getByRole("button", { name: "Sign out" }) : page.getByRole("link", { name: "Login", exact: true });
-  await expect(end, `${what}: the top bar's corner`).toBeVisible();
+  if (corner !== "none") {
+    const end = corner === "Sign out" ? page.getByRole("button", { name: "Sign out" }) : page.getByRole("link", { name: "Login", exact: true });
+    await expect(end, `${what}: the top bar's corner`).toBeVisible();
+  }
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 };
 
@@ -415,7 +417,9 @@ test.describe("signed out", () => {
         const what = `sign-in dark ${width}`;
         await page.setViewportSize({ width, height: width < 768 ? 812 : 800 });
         await page.goto("/sign-in");
-        await pageReady(page, page.getByRole("heading", { name: "Admin sign in" }), what, "Login");
+        // The sign-in page hides its own Login button (it would point at the page you are on).
+        await pageReady(page, page.getByRole("heading", { name: "Admin sign in" }), what, "none");
+        await expect(page.getByRole("link", { name: "Login", exact: true }), `${what}: no Login button on the sign-in page`).toHaveCount(0);
         await expect(page.getByLabel("Password")).toBeVisible();
         await themed(page, "dark", what);
         await noSideScroll(page, what, width);

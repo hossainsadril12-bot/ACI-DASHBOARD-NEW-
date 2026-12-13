@@ -234,7 +234,9 @@ export function ColumnsMenuView({ labels, off, locked, disabled, onToggle, onSho
               checked={!off.has(i)}
               disabled={locked.has(i) || (disabled?.(i) ?? false)}
               closeOnClick={false}
-              className="group min-h-10 gap-2.5 pr-2.5 data-checked:font-normal data-disabled:opacity-100 [&>[data-slot=dropdown-menu-checkbox-item-indicator]]:hidden"
+              // "Always shown" columns keep full colour (their label says why); any other column that can't change right
+              // now (the sheet's last shown column) dims, so it does not look clickable.
+              className={cn("group min-h-10 gap-2.5 pr-2.5 data-checked:font-normal [&>[data-slot=dropdown-menu-checkbox-item-indicator]]:hidden", locked.has(i) ? "data-disabled:opacity-100" : "data-disabled:opacity-50")}
               onCheckedChange={(show) => onToggle(i, show)}
             >
               <ColumnBox locked={locked.has(i)} />

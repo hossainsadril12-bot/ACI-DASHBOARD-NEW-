@@ -75,7 +75,8 @@ export function TopBar({ adminSlot }: { adminSlot?: ReactNode }) {
             </span>
           )}
           <span className="hidden md:inline-flex"><ThemeToggle /></span>
-          <NotOnSignIn>{adminSlot}</NotOnSignIn>
+          {/* It reads the URL, so it sits in its own Suspense (the layout is prerendered); the slot's own fallback is null too. */}
+          <Suspense fallback={null}><NotOnSignIn>{adminSlot}</NotOnSignIn></Suspense>
         </div>
       </div>
     </div>

@@ -13,9 +13,9 @@ const cookie = async (page: Page, name: string) => (await page.context().cookies
 test("the chosen month is kept across pages and refreshes, and applies without a click", async ({ page }) => {
   await shown(page, "/spend?month=2031-06");
   await shown(page, "/plan");
-  await expect(page.getByRole("heading", { name: "June 2031" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "June 2031", exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading", { name: "June 2031" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "June 2031", exact: true })).toBeVisible();
 
   await shown(page, "/spend");
   const month = page.getByRole("form", { name: "Filters" }).getByLabel("Month");
