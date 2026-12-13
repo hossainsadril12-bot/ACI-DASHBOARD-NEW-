@@ -10,7 +10,7 @@ const SAVLON = "atl/1._2026_Dash_Board_-_Savlon_Soap_-_Oct26.xlsx";
 const SEPTEX = "atl/2._2026_Dash_Board_-_Septex_-_Oct26.xlsx";
 // The category is named from the file's own "Brand Name:" title now that lists start empty.
 const SAVLON_LABEL = "ATL, ACI Savlon Soap, Jul'25 to Oct'26";
-const VIEWER_NOTE = "Only the admin can upload. Sign in to upload.";
+const VIEWER_NOTE = "Sign in to upload.";
 
 const cardOf = (key: CardKey) => UPLOAD_CARDS.find((c) => c.key === key)!;
 /** An Activity Calendar for Nov'26 that detection is sure of (month sheet, Grand Total row), with one line for `business`. */

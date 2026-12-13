@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { digitalCardSlugs, type CardKey } from "@/lib/ingest/cards";
 import { dayLabel } from "@/lib/month";
-import type { Person } from "@/auth/access";
+import { businessScopeFor, canEnterData, type Person } from "@/auth/access";
+import { inScope, type BusinessScope } from "@/lib/business-scope";
 import type { PrdPage } from "@/components/shell/nav-items";
 import type { CatalogBusiness } from "@/store/catalog";
 import type { ActiveVersion } from "@/store/datasets";
@@ -19,7 +20,7 @@ export type DataSourceRow = {
   tag: DataSourceTag;
   /** ATL and Digital only: "3 categories loaded", "2 businesses loaded"; null when nothing is loaded. */
   loaded: string | null;
-  /** The upload card on 6.1; the page links it for the admin only. */
+  /** The upload card on 6.1; the page links it for whoever may enter data (the admin, an editor). */
   href: string;
 };
 
@@ -39,21 +40,29 @@ export const NOTHING_UPLOADED = "Nothing uploaded yet";
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many} loaded`;
 const latest = (list: ActiveVersion[]) => list.reduce((a, x) => (x.createdAt > a.createdAt ? x : a));
 
-/** The active versions behind one row: every ATL category, the visible businesses' Digital files, else the type's one dataset. */
-function versionsFor(key: CardKey, active: ActiveVersion[], businesses: CatalogBusiness[]): ActiveVersion[] {
+/** The active versions behind one row: every ATL category, the Digital files of the visible businesses in the scope,
+ *  else the type's one dataset. */
+function versionsFor(key: CardKey, active: ActiveVersion[], businesses: CatalogBusiness[], scope: BusinessScope): ActiveVersion[] {
   if (key === "atl") return active.filter((x) => x.datasetKey.startsWith("atl:"));
   if (key === "digital") {
     const shown = digitalCardSlugs(active.map((x) => x.datasetKey), businesses);
-    return active.filter((x) => x.datasetKey.startsWith("digital:") && shown.has(x.datasetKey.slice("digital:".length)));
+    return active.filter((x) => {
+      if (!x.datasetKey.startsWith("digital:")) return false;
+      const slug = x.datasetKey.slice("digital:".length);
+      return shown.has(slug) && inScope(scope, slug);
+    });
   }
   return active.filter((x) => x.datasetKey === key);
 }
 
-export function dataSourceRows(active: ActiveVersion[], registry: readonly PrdPage[], catalog: { businesses: CatalogBusiness[] }): DataSourceRow[] {
+/** `scope`: the businesses this person sees. A Digital file of another business is never named or counted. */
+export function dataSourceRows(
+  active: ActiveVersion[], registry: readonly PrdPage[], catalog: { businesses: CatalogBusiness[] }, scope: BusinessScope = null,
+): DataSourceRow[] {
   return ROWS.map(({ key, name }) => {
     // The file's own pages, then the pages that also read it (Home), in the order the 6.1 card's "Updates" names them.
     const pages = [...registry.filter((p) => p.card === key), ...registry.filter((p) => p.reads?.includes(key))].map((p) => `${p.code} ${p.label}`);
-    const list = versionsFor(key, active, catalog.businesses);
+    const list = versionsFor(key, active, catalog.businesses, scope);
     const base = { key, name, feeds: `Feeds: ${pages.join(", ")}`, href: `/data-entry#card-${key}` };
     if (list.length === 0) return { ...base, nowShowing: NOTHING_UPLOADED, file: null, tag: "Empty", loaded: null };
     const last = latest(list);
@@ -70,6 +79,12 @@ export function dataSourceRows(active: ActiveVersion[], registry: readonly PrdPa
       loaded: key === "atl" ? count(list.length, "category", "categories") : key === "digital" ? count(list.length, "business", "businesses") : null,
     };
   });
+}
+
+/** What 7.2 draws for this person: the rate form for the admin only, the upload card links for whoever may enter
+ *  data, and the businesses whose Digital files are named. Every action checks again. */
+export function dataSourcesRights(person: Person): { admin: boolean; links: boolean; scope: BusinessScope } {
+  return { admin: person.kind === "admin", links: canEnterData(person), scope: businessScopeFor(person, null) };
 }
 
 export type RoleView = {

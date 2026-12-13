@@ -7,7 +7,7 @@ import { AdminStatus } from "@/components/shell/admin-status";
 import { AppSidebarShell } from "@/components/shell/app-sidebar";
 import { DataUpdatedLine } from "@/components/shell/data-updated-line";
 import { PAGE_ENTER_SCRIPT } from "@/components/shell/page-enter-script";
-import { PersonSidebar } from "@/components/shell/person-sidebar";
+import { PersonSidebar, SIDEBAR_FALLBACK } from "@/components/shell/person-sidebar";
 import { Sidebar, SidebarQuickActions } from "@/components/shell/sidebar";
 import { SIDEBAR_BOOT_SCRIPT } from "@/components/shell/sidebar-state";
 import { ThemeProvider } from "@/components/shell/theme-provider";
@@ -30,9 +30,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     </Suspense>
   );
   const sidebarFooter = <Suspense fallback={null}><DataUpdatedLine /></Suspense>;
-  // The menu links depend on who is signed in. Until that is known the sidebar shows none, never a link to hide later.
+  // The menu links depend on who is signed in. Until that is known the sidebar shows a visitor's links, so a visitor's
+  // menu never pops in; the person's own list replaces it.
   const sidebar = (
-    <Suspense fallback={<Sidebar visible={[]} quickActionsSlot={sidebarQuickActions} footerSlot={sidebarFooter} />}>
+    <Suspense fallback={<Sidebar visible={SIDEBAR_FALLBACK} quickActionsSlot={sidebarQuickActions} footerSlot={sidebarFooter} />}>
       <PersonSidebar quickActionsSlot={sidebarQuickActions} footerSlot={sidebarFooter} />
     </Suspense>
   );

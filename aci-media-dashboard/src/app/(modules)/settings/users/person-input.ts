@@ -3,7 +3,7 @@ import { SECTION_KEYS, type SectionKey } from "@/auth/sections";
 import { normStaffId, type StaffInput } from "@/store/staff";
 
 // 7.1: reading the person form. Pure. The store checks everything again (business slugs against the catalog,
-// password length in bytes, the staff ID's format and that it is free).
+// password length in bytes, the staff ID's format and that it is free); the actions name the field of its refusals.
 
 /** The menu groups, as the person form and the people table name them. */
 export const SECTION_LABELS: Readonly<Record<SectionKey, string>> = {
@@ -19,7 +19,7 @@ export type PersonField = "id" | "name" | "role" | "sections" | "businesses" | "
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string; field?: PersonField };
 
 export const ID_MESSAGE = "Staff ID must be 2 to 40 letters, digits, dots, dashes or underscores.";
-const PASSWORD_MESSAGE = "Use a password of at least 12 characters and at most 72 bytes.";
+export const PASSWORD_MESSAGE = "Use a password of at least 12 characters and at most 72 bytes.";
 export const ON_OFF_MESSAGE = "Pick on or off.";
 
 const one = (fd: FormData, key: string): unknown => {
@@ -27,8 +27,9 @@ const one = (fd: FormData, key: string): unknown => {
   return all.length === 1 ? all[0] : undefined;
 };
 
-/** At most 400 characters reach bcrypt's byte check in the store; anything longer is refused here. */
-const Password = z.string().min(12).max(400);
+/** At least 12 characters and at most 72 bytes (bcrypt's limit; a Bangla letter is 3 bytes), so the refusal shows under
+ *  the password field. A UTF-8 byte count is never below the UTF-16 length, so the length check comes first and cheap. */
+const Password = z.string().min(12).refine((s) => s.length <= 72 && new TextEncoder().encode(s).length <= 72);
 const Fields = z.object({
   name: z.string().trim().min(1, "Name must be 1 to 80 characters.").max(80, "Name must be 1 to 80 characters."),
   role: z.enum(["editor", "viewer"], "Pick Editor or Viewer."),

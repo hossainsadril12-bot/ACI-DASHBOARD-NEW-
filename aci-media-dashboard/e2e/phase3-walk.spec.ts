@@ -765,7 +765,7 @@ test.describe("viewer", () => {
     const dataEntry = PRD_SECTIONS.find((s) => s.label === "Data Entry")!;
     await viaSidebar(page, dataEntry.label, dataEntry.pages[0].label);
     for (const p of dataEntry.pages) await expect(mainNav(page).getByRole("link", { name: p.label, exact: true }), `sidebar: ${p.code} ${p.label}`).toBeVisible();
-    const note = page.getByText("Only the admin can upload. Sign in to upload.", { exact: true });
+    const note = page.getByText("Sign in to upload.", { exact: true });
     await contentIn(page, note, "viewer 6.1");
     await expect(page.getByRole("button", { name: "Upload Excel" }), "6.1: no Upload Excel").toHaveCount(0);
     await expect(page.locator('input[type="file"]'), "6.1: no file input").toHaveCount(0);

@@ -38,6 +38,7 @@ export const LIMIT_NOTE =
 
 const ON_TAG = "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200";
 const OFF_TAG = "bg-muted text-gray-700 dark:text-foreground";
+const MUST_TAG = "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200";
 
 const sectionsText = (p: PersonRow) => (p.sections.length === 0 ? "None" : p.sections.map((k) => SECTION_LABELS[k]).join(", "));
 const businessesText = (p: PersonRow, catalog: readonly CatalogOption[]) => {
@@ -165,7 +166,10 @@ export function UsersBody({ people, requireSignIn, catalog }: { people: PersonRo
                       <TableCell className="min-w-48 whitespace-normal">{sectionsText(p)}</TableCell>
                       <TableCell className="min-w-36 whitespace-normal">{businessesText(p, catalog)}</TableCell>
                       <TableCell>
-                        <Badge className={p.active ? ON_TAG : OFF_TAG}>{p.active ? "On" : "Off"}</Badge>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge className={p.active ? ON_TAG : OFF_TAG}>{p.active ? "On" : "Off"}</Badge>
+                          {p.mustChange && <Badge className={MUST_TAG}>Must set password</Badge>}
+                        </div>
                       </TableCell>
                       <TableCell className="text-right">
                         <RowActions person={p} onMode={setMode} />

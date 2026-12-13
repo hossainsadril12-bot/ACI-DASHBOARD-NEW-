@@ -204,7 +204,7 @@ describe("app sidebar for a person", () => {
     }
   });
 
-  it("shows nothing while the person is not known yet (the layout's fallback)", () => {
+  it("shows no links for an empty list (a person who must set their own password)", () => {
     expect(hrefs(renderFor([]))).toEqual([]);
   });
 });

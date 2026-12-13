@@ -87,6 +87,8 @@ describe("addPersonAction", () => {
     [{ access: "none" }, "businesses", "Pick all businesses, or some."],
     [{ access: "some" }, "businesses", "Pick at least one business, or all businesses."],
     [{ password: "short" }, "password", "Use a password of at least 12 characters and at most 72 bytes."],
+    // 25 Bangla letters: long enough in characters, but 75 bytes, over bcrypt's 72.
+    [{ password: "\u0985".repeat(25) }, "password", "Use a password of at least 12 characters and at most 72 bytes."],
   ])("refuses %j and adds nobody", async (over, field, error) => {
     expect(await addPersonAction(idle, person(over))).toEqual({ error, field });
     expect(await listStaff(h.store)).toEqual([]);
@@ -94,14 +96,14 @@ describe("addPersonAction", () => {
   });
 
   it("refuses a business that is not in the catalog", async () => {
-    expect(await addPersonAction(idle, person({ access: "some", businesses: [salt, "not-a-business"] }))).toEqual({ error: "Unknown business." });
+    expect(await addPersonAction(idle, person({ access: "some", businesses: [salt, "not-a-business"] }))).toEqual({ error: "Unknown business.", field: "businesses" });
     expect(await listStaff(h.store)).toEqual([]);
   });
 
-  it("refuses the admin's user name and an ID already used", async () => {
-    expect(await addPersonAction(idle, person({ id: "boss" }))).toEqual({ error: "That staff ID is taken." });
+  it("refuses the admin's user name and an ID already used, under the Staff ID field", async () => {
+    expect(await addPersonAction(idle, person({ id: "boss" }))).toEqual({ error: "That staff ID is taken.", field: "id" });
     expect(await addPersonAction(idle, person())).toMatchObject({ ok: true });
-    expect(await addPersonAction(idle, person({ name: "Someone else" }))).toEqual({ error: "That staff ID is already used." });
+    expect(await addPersonAction(idle, person({ name: "Someone else" }))).toEqual({ error: "That staff ID is already used.", field: "id" });
     expect((await listStaff(h.store)).map((s) => s.name)).toEqual(["Rahim Uddin"]);
   });
 
@@ -162,6 +164,9 @@ describe("setPersonActiveAction and givePasswordAction", () => {
     });
     expect((await getStaff(h.store, "ACI-101"))!.mustChange).toBe(true);
     expect(await givePasswordAction(idle, form({ id: "ACI-101", password: "short" }))).toEqual({
+      error: "Use a password of at least 12 characters and at most 72 bytes.", field: "password",
+    });
+    expect(await givePasswordAction(idle, form({ id: "ACI-101", password: "\u0985".repeat(25) }))).toEqual({
       error: "Use a password of at least 12 characters and at most 72 bytes.", field: "password",
     });
     expect(await givePasswordAction(idle, form({ id: "ACI-999", password: "another-password-2" }))).toEqual({ error: "No person with that staff ID." });

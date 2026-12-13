@@ -21,7 +21,7 @@ const DATA: ManualEntryData = {
   businesses: [{ slug: "toiletries", name: "Toiletries", brands: ["Savlon"] }],
   brandNames: {},
 };
-const html = renderToStaticMarkup(<ManualEntry admin data={DATA} />);
+const html = renderToStaticMarkup(<ManualEntry enter lock={null} data={DATA} />);
 /** The table with this test id, header to body. */
 const table = (id: string) => html.slice(html.indexOf(`data-testid="${id}"`)).split("</table>")[0];
 const text = (s: string) => s.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'");

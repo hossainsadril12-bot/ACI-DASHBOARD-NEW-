@@ -13,7 +13,8 @@ import { SECTION_LABELS, type PersonField } from "./person-input";
 import type { PersonRow } from "./users-body";
 
 // The 7.1 dialogs: add or edit a person, and give a new password. Each posts to its admin-only action, which checks
-// every value again; a refusal shows under its field (or under the form), and the typed values stay.
+// every value again; a refusal shows under its field (or under the form), the form's live region announces it, focus
+// moves to the refused field, and the typed values stay.
 
 export type CatalogOption = { slug: string; name: string; hidden: boolean };
 
@@ -28,35 +29,47 @@ const ROLES = [
   { value: "editor", label: "Editor", line: "Also uploads files and enters data in 6 Data Entry." },
 ] as const;
 
+/** Moves focus to the first input of the refused field (each field's wrapper carries data-field). No field: stays put. */
+export function focusField(form: { querySelector(selector: string): { focus(): void } | null }, field: PersonField | undefined) {
+  if (!field) return;
+  form.querySelector(`[data-field="${field}"] input:not([type="hidden"])`)?.focus();
+}
+
 /** Runs an action from a form without React's form reset, so what was typed stays after a refusal. */
 function useFormAction(action: (prev: UsersState, fd: FormData) => Promise<UsersState>, onDone: () => void) {
   const [state, setState] = useState<UsersState>({ error: null });
   const [pending, startTransition] = useTransition();
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const fd = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const fd = new FormData(form);
     startTransition(async () => {
       const res = await action(state, fd);
       setState(res);
       if (res.ok) {
         toast.success(res.message ?? "Saved.");
         onDone();
+      } else {
+        focusField(form, res.field);
       }
     });
   };
   return { state, pending, onSubmit };
 }
 
-/** The message under one field, or nothing. Always in the markup for the form-level one, so screen readers hear it. */
+/** The message under one field, or nothing. */
 function FieldError({ id, state, field }: { id: string; state: UsersState; field: PersonField }) {
   if (!state.error || state.field !== field) return null;
   return <p id={id} className={ERROR_TEXT}>{state.error}</p>;
 }
 
+/** The form's live region, always in the markup so screen readers hear each refusal. A refusal with no field is seen
+ *  here; a field's refusal is seen under the field and only heard here. */
 function FormError({ state }: { state: UsersState }) {
   return (
     <p aria-live="polite" className={ERROR_TEXT}>
       {state.error && !state.field ? state.error : null}
+      {state.error && state.field ? <span className="sr-only">{state.error}</span> : null}
     </p>
   );
 }
@@ -70,7 +83,7 @@ function TextField({
   const id = useId();
   const bad = state.error !== null && state.field === field;
   return (
-    <div className="grid gap-1.5">
+    <div className="grid gap-1.5" data-field={field}>
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id} name={name} type={type} defaultValue={defaultValue} maxLength={maxLength} autoComplete={autoComplete} required
@@ -87,7 +100,7 @@ function Group({ legend, hint, state, field, children }: { legend: string; hint?
   const id = useId();
   const bad = state.error !== null && state.field === field;
   return (
-    <fieldset className="grid gap-1.5" aria-describedby={cn(hint && `${id}-hint`, bad && `${id}-error`) || undefined}>
+    <fieldset className="grid gap-1.5" data-field={field} aria-describedby={cn(hint && `${id}-hint`, bad && `${id}-error`) || undefined}>
       <legend className="mb-1.5 text-sm leading-none font-medium text-foreground">{legend}</legend>
       {hint && <p id={`${id}-hint`} className={cn(HINT_TEXT, "-mt-0.5 mb-1")}>{hint}</p>}
       {children}
@@ -105,8 +118,6 @@ function businessOptions(catalog: readonly CatalogOption[], mine: readonly strin
 export function PersonForm({ person, catalog, onDone }: { person: PersonRow | null; catalog: readonly CatalogOption[]; onDone: () => void }) {
   const adding = person === null;
   const { state, pending, onSubmit } = useFormAction(adding ? addPersonAction : editPersonAction, onDone);
-  const [some, setSome] = useState(person?.businesses != null);
-  const options = businessOptions(catalog, person?.businesses ?? null);
 
   return (
     <form onSubmit={onSubmit} aria-busy={pending} className="grid gap-5" noValidate>
@@ -117,7 +128,23 @@ export function PersonForm({ person, catalog, onDone }: { person: PersonRow | nu
         </DialogDescription>
       </DialogHeader>
       {!adding && <input type="hidden" name="id" value={person.id} />}
+      <PersonFields person={person} catalog={catalog} state={state} />
+      <DialogFooter>
+        <DialogClose render={<Button type="button" variant="outline" size="lg" />}>Cancel</DialogClose>
+        <Button type="submit" size="lg" disabled={pending}>{adding ? "Add person" : "Save"}</Button>
+      </DialogFooter>
+    </form>
+  );
+}
 
+/** The person form's fields and its live region, for one refusal state. */
+export function PersonFields({ person, catalog, state }: { person: PersonRow | null; catalog: readonly CatalogOption[]; state: UsersState }) {
+  const adding = person === null;
+  const [some, setSome] = useState(person?.businesses != null);
+  const options = businessOptions(catalog, person?.businesses ?? null);
+
+  return (
+    <>
       <div className="-mx-6 grid max-h-[min(60vh,36rem)] gap-5 overflow-y-auto px-6">
         {adding && (
           <TextField name="id" label="Staff ID" hint="2 to 40 letters, digits, dots, dashes or underscores." state={state} field="id" maxLength={40} autoComplete="off" />
@@ -127,7 +154,7 @@ export function PersonForm({ person, catalog, onDone }: { person: PersonRow | nu
           <TextField name="password" label="First password" type="password" hint="At least 12 characters. Give it to them in person." state={state} field="password" maxLength={200} autoComplete="new-password" />
         )}
 
-        <Group legend="Role" state={state} field="role">
+        <Group legend="Role" hint="Editors upload whole files, for every business." state={state} field="role">
           <div className="grid gap-1 sm:grid-cols-2">
             {ROLES.map((r) => (
               <label key={r.value} className={OPTION_ROW}>
@@ -177,13 +204,8 @@ export function PersonForm({ person, catalog, onDone }: { person: PersonRow | nu
           )}
         </Group>
       </div>
-
       <FormError state={state} />
-      <DialogFooter>
-        <DialogClose render={<Button type="button" variant="outline" size="lg" />}>Cancel</DialogClose>
-        <Button type="submit" size="lg" disabled={pending}>{adding ? "Add person" : "Save"}</Button>
-      </DialogFooter>
-    </form>
+    </>
   );
 }
 
@@ -197,12 +219,21 @@ export function PasswordForm({ person, onDone }: { person: PersonRow; onDone: ()
         <DialogDescription>{`For ${person.name} (${person.id}). They are signed out and set their own at next sign-in.`}</DialogDescription>
       </DialogHeader>
       <input type="hidden" name="id" value={person.id} />
-      <TextField name="password" label="New password" type="password" hint="At least 12 characters." state={state} field="password" maxLength={200} autoComplete="new-password" />
-      <FormError state={state} />
+      <PasswordFields state={state} />
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" size="lg" />}>Cancel</DialogClose>
         <Button type="submit" size="lg" disabled={pending}>Give password</Button>
       </DialogFooter>
     </form>
+  );
+}
+
+/** The new password field and the form's live region. */
+export function PasswordFields({ state }: { state: UsersState }) {
+  return (
+    <>
+      <TextField name="password" label="New password" type="password" hint="At least 12 characters." state={state} field="password" maxLength={200} autoComplete="new-password" />
+      <FormError state={state} />
+    </>
   );
 }

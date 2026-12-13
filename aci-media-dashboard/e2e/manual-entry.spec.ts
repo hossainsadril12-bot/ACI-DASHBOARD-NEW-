@@ -6,7 +6,7 @@ import { currentFyStart, dhakaDate, fyMonthLabels } from "../src/lib/manual/rule
 // Phase 2 Part E: Manual Entry. Serial: one shared temp store; later tests use what earlier ones saved.
 test.describe.configure({ mode: "serial" });
 
-const VIEWER_NOTE = "Only the admin can change data. Sign in to edit.";
+const VIEWER_NOTE = "Sign in to edit.";
 const CHANNEL_FILE = "e2e-manual-channel.xlsx";
 const MONTH_HEADS = ["July'26", "Aug'26", "Sep'26", "Oct'26", "Nov'26", "Dec'26", "Jan'27", "Feb'27", "Mar'27", "Apr'27", "May'27", "Jun'27", "Total"];
 

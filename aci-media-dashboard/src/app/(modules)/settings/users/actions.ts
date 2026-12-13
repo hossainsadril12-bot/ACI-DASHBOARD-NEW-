@@ -7,7 +7,7 @@ import { ValidationError } from "@/server/errors";
 import { assertStoreEnv } from "@/store/assert-store-env";
 import { getStore } from "@/store/client";
 import { createStaff, getStaff, setRequireSignIn, setStaffActive, setStaffPassword, updateStaff } from "@/store/staff";
-import { ID_MESSAGE, formStaffId, parseOnOff, parsePassword, parsePersonFields, type PersonField } from "./person-input";
+import { ID_MESSAGE, PASSWORD_MESSAGE, formStaffId, parseOnOff, parsePassword, parsePersonFields, type PersonField } from "./person-input";
 
 // 7.1 User Settings. Every action checks the admin first, then reads the form; the store checks every value again.
 
@@ -15,6 +15,26 @@ export type UsersState = ActionState & { message?: string; field?: PersonField }
 
 const PAGE = "/settings/users";
 const NO_PERSON = "No person with that staff ID.";
+
+/** The store's refusals that belong to one field, so the form shows them under it. Anything else shows under the form. */
+const STORE_FIELD: Readonly<Record<string, PersonField>> = {
+  "That staff ID is taken.": "id",
+  "That staff ID is already used.": "id",
+  [ID_MESSAGE]: "id",
+  "Name must be 1 to 80 characters.": "name",
+  "Role must be Editor or Viewer.": "role",
+  "Unknown section.": "sections",
+  "Unknown business.": "businesses",
+  "Pick at least one business, or all businesses.": "businesses",
+  [PASSWORD_MESSAGE]: "password",
+};
+
+/** A refusal from the person form's actions, with its field when the store named one. */
+function formError(e: unknown): UsersState {
+  const state: UsersState = toActionError(e);
+  const field = state.error === null ? undefined : STORE_FIELD[state.error];
+  return field ? { ...state, field } : state;
+}
 
 const done = (message: string): UsersState => {
   revalidatePath(PAGE);
@@ -43,7 +63,7 @@ export async function addPersonAction(_: UsersState, fd: FormData): Promise<User
     const person = await createStaff(await getStore(), { ...fields.value, id, password: password.value }, adminUser);
     return done(`Added ${person.name}. They set their own password at first sign-in.`);
   } catch (e) {
-    return toActionError(e);
+    return formError(e);
   }
 }
 
@@ -57,7 +77,7 @@ export async function editPersonAction(_: UsersState, fd: FormData): Promise<Use
     const person = await updateStaff(await getStore(), id, fields.value);
     return done(`Saved ${person.name}.`);
   } catch (e) {
-    return toActionError(e);
+    return formError(e);
   }
 }
 
@@ -83,7 +103,7 @@ export async function givePasswordAction(_: UsersState, fd: FormData): Promise<U
     await setStaffPassword(await getStore(), id, password.value);
     return done(`New password given. ${name} sets their own at next sign-in.`);
   } catch (e) {
-    return toActionError(e);
+    return formError(e);
   }
 }
 

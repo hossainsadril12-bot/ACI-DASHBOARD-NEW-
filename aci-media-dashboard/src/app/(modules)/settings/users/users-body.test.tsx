@@ -31,9 +31,15 @@ describe("UsersBody (7.1)", () => {
     const html = render([RAHIM, KARIM]);
     const table = html.slice(html.indexOf('data-testid="users-table"'));
     expect(text(table)).toMatch(/Staff ID Name Role Sections Businesses Status/);
-    expect(text(table)).toContain("ACI-101 Rahim Uddin Editor Media Spend, Billing & Statement All On");
+    expect(text(table)).toContain("ACI-101 Rahim Uddin Editor Media Spend, Billing & Statement All On Must set password");
     expect(text(table)).toContain("ACI-102 Karim Viewer Home Salt, Foods Off");
     expect(html).toContain('aria-label="Actions for Rahim Uddin"');
+  });
+
+  it("tags only a person who must still set their own password", () => {
+    const html = render([RAHIM, KARIM]);
+    expect(html.match(/Must set password/g)).toHaveLength(1);
+    expect(text(render([KARIM]))).not.toContain("Must set password");
   });
 
   it("shows the Require sign-in switch in its state, with the line saying what it does", () => {
