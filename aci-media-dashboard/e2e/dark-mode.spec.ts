@@ -358,7 +358,7 @@ const crumbShows = async (page: Page, name: string, what: string) => {
   expect.soft(r.scroll, `${what}: the page name is not cut short (${r.client}px of ${r.scroll}px shown)`).toBeLessThanOrEqual(r.client);
 };
 
-test("the top bar fits at 768 and 1024 in both themes with the page name in the breadcrumb, keeps its date chip and backup label at 1280 and hides the chip at 375", async ({ page }) => {
+test("the top bar fits at 768 and 1024 in both themes with the page name in the breadcrumb, keeps its date and backup label at 1280 and hides the date at 375", async ({ page }) => {
   const date = page.getByTestId("topbar-date");
   const backupLabel = page.getByTestId("topbar-actions").getByText("Download backup", { exact: true });
   try {
@@ -380,11 +380,11 @@ test("the top bar fits at 768 and 1024 in both themes with the page name in the 
           await expect(backupLabel, `${what}: no backup label`).toBeHidden();
         }
       }
-      // 1280 keeps the date and the backup label; a phone hides the chip (the Menu is there instead).
+      // 1280 keeps the date and the backup label; a phone hides the date (the Menu is there instead).
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto("/");
       await pageReady(page, withData("home-card-spend")(page), `1280 ${theme}`);
-      await expect(date, `1280 ${theme}: the date chip shows`).toBeVisible();
+      await expect(date, `1280 ${theme}: the date shows`).toBeVisible();
       await expect(backupLabel, `1280 ${theme}: the backup label shows`).toBeVisible();
       // No money badge since 13 Dec: the PRD has each number show its own unit (owner).
       await expect(page.getByTestId("topbar-actions").getByText("BDT · with VAT", { exact: true }), `1280 ${theme}: no money badge`).toHaveCount(0);
@@ -393,7 +393,7 @@ test("the top bar fits at 768 and 1024 in both themes with the page name in the 
       await page.setViewportSize({ width: 375, height: 812 });
       await page.reload();
       await pageReady(page, withData("home-card-spend")(page), `375 ${theme}`);
-      await expect(date, `375 ${theme}: no date chip`).toBeHidden();
+      await expect(date, `375 ${theme}: no date`).toBeHidden();
       await noSideScroll(page, `375 ${theme}`, 375);
       await topBarFits(page, `375 ${theme}`);
     }
