@@ -832,7 +832,7 @@ describe("ATL categories", () => {
       expect(await listHistory(store)).toEqual([]);
     });
     it("refuses when the category now on the list has another business or other own brands, and adds no business", async () => {
-      const others: CatalogChange[][] = [
+      const others: Extract<CatalogChange, { name: string }>[][] = [
         [{ op: "addBusiness", name: "Salt" }, { op: "addAtl", name: "LUX SOAP", businessSlug: "salt", ownBrands: ["Lux"] }],
         [{ op: "addBusiness", name: "Toiletries" }, { op: "addAtl", name: "LUX SOAP", businessSlug: "toiletries", ownBrands: ["Dove"] }],
       ];
