@@ -17,6 +17,7 @@ import { BudgetPanel } from "./budget-panel";
 import { UploadPanel } from "@/components/data/upload-panel";
 import { PageSkeleton } from "@/components/data/page-skeleton";
 import { SegmentedLinks } from "@/components/data/segmented";
+import { isAdmin } from "@/auth/admin";
 
 export const metadata: Metadata = { title: "Plan" };
 
@@ -50,11 +51,12 @@ async function PlanContent({ searchParams }: { searchParams: Search }) {
   const db = getDb();
   const brandId = await activeBrandId(db, askedBrand);
   const { start, end } = monthBounds(month);
-  const [allBrands, channels, campaigns, budgetRows] = await Promise.all([
+  const [allBrands, channels, campaigns, budgetRows, admin] = await Promise.all([
     listBrandsWithRivals(db),
     listChannels(db),
     listCampaigns(db, { from: start, to: end, brandId }),
     planVsBudget(db, month, brandId),
+    isAdmin(),
   ]);
   const activeBrands = allBrands.filter((b) => b.active).map((b) => ({ id: b.id, name: b.name }));
   const shownBrands = brandId ? activeBrands.filter((b) => b.id === brandId) : activeBrands;
@@ -73,7 +75,8 @@ async function PlanContent({ searchParams }: { searchParams: Search }) {
           <Link href={href({ month: addMonths(month, 1) })} className={buttonVariants({ variant: "secondary", size: "icon" })} aria-label="Next month"><ChevronRight aria-hidden /></Link>
         </div>
         <SegmentedLinks label="Plan views" value={view} items={VIEWS.map((v) => ({ key: v.key, label: v.label, href: href({ view: v.key }) }))} />
-        <FilterBar month={month} brands={activeBrands} brandId={brandId} keep={{ view }} />
+        {/* The month moves with the arrows on the left; the bar only picks the brand. */}
+        <FilterBar month={month} monthField={false} brands={activeBrands} brandId={brandId} keep={{ view, month }} />
         <RememberView month={month} brandId={brandId} />
       </div>
 
@@ -86,6 +89,7 @@ async function PlanContent({ searchParams }: { searchParams: Search }) {
         channels={channels.map((c) => ({ id: c.id, name: c.name }))}
         campaigns={campaigns}
         brandId={brandId}
+        admin={admin}
       />
 
       {shownBrands.length > 0 && <BudgetPanel month={month} rows={budgetRows} />}

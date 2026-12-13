@@ -1,3 +1,4 @@
+import { EmptyNote } from "@/components/data/empty-state";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { barScale } from "@/lib/pages/channel";
@@ -27,7 +28,7 @@ function BilledChart({ view }: { view: OverviewView }) {
       </CardHeader>
       <CardContent className="space-y-4">
         {view.empty || columns.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">{TABLE_EMPTY}</p>
+          <EmptyNote>{TABLE_EMPTY}</EmptyNote>
         ) : (
           // The columns scroll inside the card only when they cannot fit (a phone), opening on the newest months: the
           // scroller runs right to left, the columns inside left to right. Relative, so the sr-only text is placed
@@ -80,7 +81,7 @@ function UnbilledChart({ view }: { view: OverviewView }) {
       </CardHeader>
       <CardContent>
         {items.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">{NO_UNBILLED}</p>
+          <EmptyNote>{NO_UNBILLED}</EmptyNote>
         ) : (
           <ul className="space-y-3">
             {items.map((b, i) => (
@@ -111,7 +112,7 @@ function GroupTable({ testId, title, noun, rows }: { testId: string; title: stri
       </CardHeader>
       <CardContent>
         {rows.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">{TABLE_EMPTY}</p>
+          <EmptyNote>{TABLE_EMPTY}</EmptyNote>
         ) : (
           // Phone cards: every figure (PO value, billed, unbilled, billed %).
           <ScrollTable label={title} phone={{ keys: [1, 2, 3, 4] }}>

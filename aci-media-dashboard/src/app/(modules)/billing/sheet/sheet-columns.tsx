@@ -1,12 +1,10 @@
 "use client";
 
 import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
-import { buttonVariants } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ColumnsMenuView } from "@/components/ui/table-columns-menu";
 import {
   SHEET_COLUMN_COUNT, SHEET_HIDE_RULES, parseSheetHidden, readSheetColumns, scopeClass, titleTotals, toggleSheetColumn, writeSheetColumns,
 } from "@/lib/pages/billing-sheet-columns";
-import { cn } from "@/lib/utils";
 
 // The 5.3 Columns menu and the scope around the table that hides the unticked columns. The ticks live in this browser
 // (localStorage). They are read on the client only, so the server render and the first paint show every column; a
@@ -45,25 +43,23 @@ function setHidden(hidden: number[]): void {
 }
 const useHidden = () => useSyncExternalStore(subscribe, hiddenNow, () => NONE);
 
-/** The "Columns" button: one tick per sheet column, his headings in his order. The last column shown can't be unticked. */
+const NO_LOCK: ReadonlySet<number> = new Set()
+
+/** The "Columns" button, in the shared Columns menu look: one tick per sheet column, his headings in his order. The
+ *  last column shown can't be unticked. Its starting view is every column, so "Show all columns" is the way back. */
 export function SheetColumnsMenu({ headings }: { headings: string[] }) {
   const hidden = useHidden();
   const last = hidden.length === SHEET_COLUMN_COUNT - 1;
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger data-testid="bs-columns" className={cn(buttonVariants({ variant: "outline", size: "lg" }))}>Columns</DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64">
-        {headings.map((h, i) => {
-          const on = !hidden.includes(i);
-          return (
-            <DropdownMenuCheckboxItem key={i} checked={on} disabled={on && last} className="min-h-10"
-              onCheckedChange={(next) => setHidden(toggleSheetColumn(hidden, i, next))}>
-              {h || `Column ${i + 1}`}
-            </DropdownMenuCheckboxItem>
-          );
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <ColumnsMenuView
+      testId="bs-columns"
+      labels={headings.map((h, i) => h || `Column ${i + 1}`)}
+      off={new Set(hidden)}
+      locked={NO_LOCK}
+      disabled={(i) => last && !hidden.includes(i)}
+      onToggle={(i, show) => setHidden(toggleSheetColumn(hidden, i, show))}
+      onShowAll={() => setHidden([])}
+    />
   );
 }
 

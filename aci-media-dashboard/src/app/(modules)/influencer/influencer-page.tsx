@@ -1,3 +1,4 @@
+import { EmptyNote } from "@/components/data/empty-state";
 import { SegmentedLinks } from "@/components/data/segmented";
 import { CARD_GRID, StatCard, UnitValue } from "@/components/data/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,7 +44,7 @@ function Posts({ posts }: { posts: InfluencerView["posts"] }) {
       </CardHeader>
       <CardContent className="space-y-4">
         {!posts.length ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">{NO_POSTS}</p>
+          <EmptyNote>{NO_POSTS}</EmptyNote>
         ) : (
           // The table scrolls inside its card both ways with its header kept on top; the page never scrolls sideways.
           // A focusable region, so a keyboard can scroll it. Phone cards: platform, month, spend, reach and views.

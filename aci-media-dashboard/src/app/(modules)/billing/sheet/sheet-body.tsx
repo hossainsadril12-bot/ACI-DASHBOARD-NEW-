@@ -1,3 +1,4 @@
+import { EmptyNote } from "@/components/data/empty-state";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PhoneMoreCellOnPhone, TableCell, TableHeader, TableHead, TableRow } from "@/components/ui/table";
@@ -8,7 +9,8 @@ import {
 import { labelClass } from "@/lib/pages/billing-sheet-columns";
 import { RAW } from "@/lib/pages/billing-sheet-shape";
 import { cn } from "@/lib/utils";
-import { LinkGroup, SearchForm } from "../billing-controls";
+import { SegmentedLinks } from "@/components/data/segmented";
+import { SearchForm } from "../billing-controls";
 import { RIGHT, ScrollTable, TOTAL_CELL, TOTAL_ROW } from "../billing-parts";
 import { SheetColumnsMenu, SheetColumnsScope } from "./sheet-columns";
 
@@ -42,9 +44,9 @@ function Toolbar({ view }: { view: SheetView }) {
     <div className="flex min-w-0 flex-wrap items-end gap-3">
       <SearchForm path="/billing/sheet" id="bs-q" q={view.q} placeholder="Vendor, brand, media, PO, invoice"
         keep={[["fy", String(view.fy)], ["unbilled", view.unbilled ? "1" : ""]]} />
-      <LinkGroup label="Lines shown" items={[
-        { key: "all", label: "All lines", href: sheetHref({ ...base, unbilled: false }), active: !view.unbilled },
-        { key: "unbilled", label: "Unbilled only", href: sheetHref({ ...base, unbilled: true }), active: view.unbilled },
+      <SegmentedLinks label="Lines shown" value={view.unbilled ? "unbilled" : "all"} items={[
+        { key: "all", label: "All lines", href: sheetHref({ ...base, unbilled: false }) },
+        { key: "unbilled", label: "Unbilled only", href: sheetHref({ ...base, unbilled: true }) },
       ]} />
       <SheetColumnsMenu headings={view.columns.map((c) => c.heading)} />
     </div>
@@ -62,7 +64,7 @@ function Lines({ view }: { view: SheetView }) {
       </CardHeader>
       <CardContent className="space-y-3">
         {view.empty ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">{TABLE_EMPTY}</p>
+          <EmptyNote>{TABLE_EMPTY}</EmptyNote>
         ) : (
           <SheetColumnsScope>
             {/* The search box above already searches these lines on the server (q), so no table search. Phone cards:

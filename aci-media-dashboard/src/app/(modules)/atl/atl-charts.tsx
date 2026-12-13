@@ -1,3 +1,4 @@
+import { EmptyNote } from "@/components/data/empty-state";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { grpChartSub, grpEmptyText, grpText, pctText, rankingTitle, sovLineText, sovPlot, type AtlView } from "@/lib/pages/atl";
 import { barScale } from "@/lib/pages/channel";
@@ -37,7 +38,7 @@ export function GrpChart({ detail }: { detail: Detail }) {
           against the page. A focusable region, so a keyboard can scroll it. */}
       <CardContent tabIndex={0} role="region" aria-label="GRP by month" className="relative overflow-x-auto [direction:rtl]">
         {empty ? (
-          <p className="py-10 text-center text-sm text-muted-foreground [direction:ltr]">{grpEmptyText(detail)}</p>
+          <EmptyNote className="[direction:ltr]">{grpEmptyText(detail)}</EmptyNote>
         ) : (
           <div className="flex w-full min-w-max items-end gap-1 pt-6 [direction:ltr]">
             {series.map((p, i) => (

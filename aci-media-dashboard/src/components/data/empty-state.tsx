@@ -15,3 +15,14 @@ export function EmptyState({ title, message, children, icon: Icon = Inbox, class
     </div>
   );
 }
+
+/** The empty look inside a card or table (no rows for these filters, nothing this month): a small icon over one
+ *  centred line. Page-level "nothing uploaded" keeps EmptyState. */
+export function EmptyNote({ children, icon: Icon = Inbox, className }: { children: ReactNode; icon?: LucideIcon; className?: string }) {
+  return (
+    <div data-slot="empty-note" className={cn("flex flex-col items-center gap-2 px-4 py-8 text-center", className)}>
+      <Icon className="size-5 text-gray-400 dark:text-muted-foreground" aria-hidden />
+      <p className="max-w-md text-sm text-muted-foreground">{children}</p>
+    </div>
+  );
+}
