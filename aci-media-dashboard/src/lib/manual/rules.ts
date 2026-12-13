@@ -100,6 +100,10 @@ export function fySummary(rows: FyRow[]): string {
   return `${new Set(rows.map((r) => r.b)).size} brands · FY spend ${f2(total)} Mn`;
 }
 
+/** An FY row as the form opened it (its stored business, brand and medium, as stored): a limited person's save says which
+ *  stored rows it was given, so it replaces only those. */
+export const fyRowKey = (r: { biz: unknown; b: unknown; med: unknown }): string => JSON.stringify([r.biz, r.b, r.med]);
+
 export function fyVersion(rows: FyRow[], fyStart: number): ManualVersion<FyRow[]> {
   const data = cleanFy(rows);
   return {

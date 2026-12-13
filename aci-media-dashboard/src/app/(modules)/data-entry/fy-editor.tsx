@@ -8,7 +8,7 @@ import { FormSelect } from "@/components/ui/form-select";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { FyRow } from "@/lib/ingest/readers/fy";
-import { fyMonthLabels, fyName } from "@/lib/manual/rules";
+import { fyMonthLabels, fyName, fyRowKey } from "@/lib/manual/rules";
 import { saveFyAction } from "./actions";
 import { AddBrandDialog } from "./add-brand-dialog";
 import {
@@ -26,6 +26,8 @@ export function FyEditor({ versionId, fyStart, rows, businesses, brandNames, rea
   brand: string | null; onBrand: (key: string) => void; quarter: Quarter; onQuarter: (q: Quarter) => void;
 }) {
   const [initial] = useState(() => fyDraft(rows));
+  // The rows this form was given: a save replaces only those and keeps every other stored row.
+  const [opened] = useState(() => rows.map(fyRowKey));
   const [draft, setDraft] = useState(initial);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +45,7 @@ export function FyEditor({ versionId, fyStart, rows, businesses, brandNames, rea
     }
     setError(null);
     startTransition(async () => {
-      const res = await saveFyAction({ baseVersionId: versionId, rows: built.rows, newBrands: built.newBrands });
+      const res = await saveFyAction({ baseVersionId: versionId, rows: built.rows, newBrands: built.newBrands, opened });
       if (res.error) setError(res.error);
       else toast.success("FY media spend saved and published.");
     });

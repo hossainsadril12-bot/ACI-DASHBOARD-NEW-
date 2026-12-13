@@ -10,7 +10,7 @@ import { createTestStore } from "./test-store";
 import { openStore, toFileUrl, STORE_FILE } from "./client";
 import { publishVersion, getActiveData } from "./datasets";
 import { backupFileName, createBackup, createBackupFile } from "./backup";
-import { NEWER_BACKUP, newestMigration, restoreBackupFile } from "./restore";
+import { NEWER_BACKUP, SIGN_INS_KEPT, newestMigration, restoreBackupFile } from "./restore";
 
 const dirs: string[] = [];
 async function tempDir() {
@@ -248,6 +248,20 @@ describe("restoreBackupFile", () => {
     } finally {
       restored.$client.close();
     }
+  });
+
+  it("puts the old store back when the backup's sign-ins cannot be cleared", async () => {
+    const dataDir = await liveDirWithFile();
+    await fs.writeFile(path.join(dataDir, STORE_FILE + "-wal"), "live-wal");
+    const file = await backupCopy(await createTestStore());
+    // A backup whose sign-in locks refuse to be cleared.
+    const c = createClient({ url: toFileUrl(file) });
+    await c.execute("INSERT INTO login_lock (key, failed_count, locked_until, updated_at) VALUES ('admin', 5, 9999999999999, 1)");
+    await c.execute("CREATE TRIGGER keep_locks BEFORE DELETE ON login_lock BEGIN SELECT RAISE(ABORT, 'kept'); END");
+    c.close();
+    await expect(restoreBackupFile(dataDir, file)).rejects.toThrow(SIGN_INS_KEPT);
+    await expectUntouched(dataDir);
+    expect(await fs.readFile(path.join(dataDir, STORE_FILE + "-wal"), "utf8")).toBe("live-wal");
   });
 
   it("restores into an empty data folder", async () => {
