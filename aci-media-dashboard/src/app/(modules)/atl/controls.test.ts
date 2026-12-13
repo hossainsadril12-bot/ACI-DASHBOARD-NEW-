@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { SELECT } from "./controls";
+import { SELECT, SHOW } from "./controls";
+
+describe("SHOW", () => {
+  it("has 32 px padding on each side (owner feedback, 13 Dec): every Show button shares this class", () => {
+    const cls = SHOW.split(/\s+/);
+    expect(cls).toContain("px-8");
+    expect(cls).not.toContain("px-4");
+  });
+});
 
 describe("SELECT", () => {
   const cls = SELECT.split(/\s+/);
