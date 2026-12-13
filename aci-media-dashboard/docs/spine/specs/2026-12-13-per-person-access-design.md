@@ -70,7 +70,8 @@ Date: 13 Dec 2026. Branch: `per-person-access`. PRD v2.1 says per-person access 
 - Brands per person (part 2, tomorrow).
 - Self sign-up, email, password reset by email.
 - An activity log of who changed what.
-- Business limits on uploads and manual entries (decision 3).
+- Business limits on uploads (decision 3): editors upload whole files, for every business.
+- Manual entries do follow the business limit, because a limited person only sees their own rows. Their FY save keeps every row they did not open exactly as stored, and they cannot add a brand or bill for another business.
 
 ## Testing
 
