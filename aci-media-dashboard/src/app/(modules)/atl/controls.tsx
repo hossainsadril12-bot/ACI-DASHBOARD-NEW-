@@ -7,7 +7,7 @@ export const SELECT = "max-sm:w-full h-10 max-sm:h-11 min-w-0 max-w-full rounded
 export const SELECT_W = "max-sm:w-full min-w-0 max-w-full";
 /** A labelled filter field: label above its control. Full width on a phone (below sm), its own width from sm. */
 export const FIELD = "flex min-w-0 max-w-full flex-col gap-1 text-xs font-semibold text-foreground max-sm:w-full";
-export const SHOW = "inline-flex h-10 max-sm:h-11 max-sm:flex-1 min-w-16 cursor-pointer items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover active:bg-primary-pressed focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none";
+export const SHOW = "inline-flex h-10 max-sm:h-11 max-sm:flex-1 min-w-16 cursor-pointer items-center justify-center rounded-lg bg-primary px-8 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover active:bg-primary-pressed focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none";
 
 /** A form's React key from the view's choices. The selects are uncontrolled (defaultValue), so a form drawn again with
  *  other choices after a client navigation (a row link, the Business filter) must remount to show them. */
