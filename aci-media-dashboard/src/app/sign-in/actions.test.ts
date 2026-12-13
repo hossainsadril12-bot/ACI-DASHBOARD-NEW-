@@ -22,8 +22,7 @@ const { signInAction, signOutAction } = await import("./actions");
 const { SESSION_COOKIE, getSession } = await import("@/auth/session");
 const { hashPassword } = await import("@/auth/password");
 const { changeOwnPassword, createStaff } = await import("@/store/staff");
-const { resetNamedRateLimiters } = await import("@/server/rate-limit");
-const { TOO_MANY_TRIES } = await import("@/auth/address-limit");
+const { TOO_MANY_TRIES, resetAddressLimits } = await import("@/auth/address-limit");
 
 const ADMIN_PASSWORD = "admin-password-123";
 const opened: Store[] = [];
@@ -41,7 +40,7 @@ beforeEach(async () => {
   opened.push(h.store);
   h.jar.clear();
   h.ip = "10.0.0.1";
-  resetNamedRateLimiters();
+  resetAddressLimits();
 });
 
 const form = (user: string, password: string) => {
@@ -99,6 +98,14 @@ describe("signInAction limits tries per address", () => {
     expect(h.jar.has(SESSION_COOKIE)).toBe(false);
     h.ip = "10.0.0.2";
     expect(await run(form("admin", ADMIN_PASSWORD))).toEqual({ to: "/" });
+  });
+
+  it("counts only wrong tries: many right sign-ins from one office address are never refused", async () => {
+    for (let i = 0; i < 25; i++) expect(await run(form("admin", ADMIN_PASSWORD))).toEqual({ to: "/" });
+    for (let i = 0; i < 19; i++) await run(form(`NOBODY${i}`, "wrong-password-x"));
+    expect(await run(form("admin", ADMIN_PASSWORD))).toEqual({ to: "/" });
+    await run(form("NOBODY", "wrong-password-x"));
+    expect(await run(form("admin", ADMIN_PASSWORD))).toEqual({ state: { error: TOO_MANY_TRIES } });
   });
 });
 

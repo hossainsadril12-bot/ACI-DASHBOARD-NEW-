@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "No access" };
 
 const LINK_TEXT = "Go to your pages";
 
-// The proxy shows this page in place of one the person was not given. The address bar keeps what they asked for.
+// The proxy sends a person here from a page they were not given. Open to everyone, so Sign out works here.
 export default function NoAccessPage() {
   return (
     <div className="mx-auto max-w-sm py-6 md:py-10">

@@ -24,9 +24,9 @@ const { SESSION_COOKIE, createSession, getSession } = await import("@/auth/sessi
 const { NOT_ADMIN_MESSAGE } = await import("@/auth/admin");
 const { createStaff, getStaff, getStaffHash } = await import("@/store/staff");
 const { verifyPassword } = await import("@/auth/password");
-const { resetNamedRateLimiters } = await import("@/server/rate-limit");
-const { TOO_MANY_TRIES } = await import("@/auth/address-limit");
+const { TOO_MANY_TRIES, resetAddressLimits } = await import("@/auth/address-limit");
 const { getLockState, staffLockKey } = await import("@/auth/lockout");
+const { dhakaClock } = await import("./messages");
 
 const FIRST = "first-password-1";
 const NEXT = "second-password-2";
@@ -37,7 +37,7 @@ beforeEach(async () => {
   opened.push(h.store);
   h.jar.clear();
   h.ip = "10.0.0.1";
-  resetNamedRateLimiters();
+  resetAddressLimits();
 });
 
 const form = (current: string, next: string, repeat = next) => {
@@ -95,7 +95,7 @@ describe("changePasswordAction for a signed-in person", () => {
   it("refuses when the two new passwords differ, and does not count it as a wrong try", async () => {
     await addPerson("RINA");
     await signInAs("RINA");
-    expect(await run(form(FIRST, NEXT, "something-else-3"))).toEqual({ state: { error: MISMATCH_MESSAGE } });
+    expect(await run(form(FIRST, NEXT, "something-else-3"))).toEqual({ state: { error: MISMATCH_MESSAGE, invalid: "new" } });
     expect(await stillFirst("RINA")).toBe(true);
     expect((await getLockState(h.store, new Date(), staffLockKey("RINA"))).triesLeft).toBe(5);
   });
@@ -103,18 +103,24 @@ describe("changePasswordAction for a signed-in person", () => {
   it("refuses the same password and a short one", async () => {
     await addPerson("RINA");
     await signInAs("RINA");
-    expect((await run(form(FIRST, FIRST))).state?.error).toBeTruthy();
-    expect((await run(form(FIRST, "short"))).state?.error).toBeTruthy();
+    expect((await run(form(FIRST, FIRST))).state).toMatchObject({ error: expect.any(String), invalid: "new" });
+    expect((await run(form(FIRST, "short"))).state).toMatchObject({ error: expect.any(String), invalid: "new" });
     expect(await stillFirst("RINA")).toBe(true);
   });
 
   it("locks the account for 10 minutes after 5 wrong current passwords, even for the right one after", async () => {
     await addPerson("RINA");
     const token = await signInAs("RINA");
-    for (let i = 0; i < 4; i++) expect(await run(form("wrong-current-x", NEXT))).toEqual({ state: { error: WRONG_CURRENT_MESSAGE } });
-    expect((await run(form("wrong-current-x", NEXT))).state?.error).toMatch(/locked/);
+    for (let i = 0; i < 4; i++)
+      expect(await run(form("wrong-current-x", NEXT))).toEqual({ state: { error: WRONG_CURRENT_MESSAGE, invalid: "current" } });
+    const LOCKED = /^Too many wrong tries\. Try again after \d\d:\d\d \(Dhaka time\)\.$/;
+    const fifth = (await run(form("wrong-current-x", NEXT))).state;
+    expect(fifth?.error).toMatch(LOCKED);
+    expect(fifth?.invalid).toBeUndefined();
+    const { retryAt } = await getLockState(h.store, new Date(), staffLockKey("RINA"));
+    expect(fifth?.error).toBe(`Too many wrong tries. Try again after ${dhakaClock(retryAt!)} (Dhaka time).`);
     expect((await getLockState(h.store, new Date(), staffLockKey("RINA"))).locked).toBe(true);
-    expect((await run(form(FIRST, NEXT))).state?.error).toMatch(/locked/);
+    expect((await run(form(FIRST, NEXT))).state?.error).toMatch(LOCKED);
     expect(await stillFirst("RINA")).toBe(true);
     expect(await getSession(h.store, token)).toEqual({ staffId: "RINA" });
   });
@@ -135,4 +141,13 @@ describe("changePasswordAction for a signed-in person", () => {
     expect(await run(form(FIRST, NEXT))).toEqual({ state: { error: TOO_MANY_TRIES } });
     expect(await stillFirst("RINA")).toBe(true);
   });
+
+  it("does not count a password that was changed as a try against the address", async () => {
+    // 21 changes: one more than the address limit. Each makes a person and changes a password (slow hashing).
+    for (let i = 0; i < 21; i++) {
+      await addPerson(`P${i}`);
+      await signInAs(`P${i}`);
+      expect(await run(form(FIRST, `new-password-${i}-xyz`))).toEqual({ to: "/billing/overview" });
+    }
+  }, 120_000);
 });

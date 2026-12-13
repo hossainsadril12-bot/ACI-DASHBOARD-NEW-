@@ -6,8 +6,11 @@ import { createTestStore } from "@/store/test-store";
 import type { Person } from "@/auth/access";
 
 // Only the in-memory store: getStore is swapped for a fresh test store per test.
-const h = vi.hoisted(() => ({ store: undefined as unknown as Store }));
-vi.mock("@/store/client", async (o) => ({ ...(await o<typeof import("@/store/client")>()), getStore: async () => h.store }));
+const h = vi.hoisted(() => ({ store: undefined as unknown as Store, reads: 0 }));
+vi.mock("@/store/client", async (o) => ({
+  ...(await o<typeof import("@/store/client")>()),
+  getStore: async () => { h.reads++; return h.store; },
+}));
 
 const { config, decide, proxy } = await import("./proxy");
 const { SESSION_COOKIE, createSession } = await import("@/auth/session");
@@ -40,10 +43,10 @@ describe("decide: who may open a page", () => {
     expect(decide(p, false, "/change-password", q())).toEqual({ do: "next" });
   });
 
-  it("shows No access for a page a person was not given, keeping the asked path", () => {
-    expect(decide(staff(), false, "/atl", q())).toEqual({ do: "rewrite", to: "/no-access?from=%2Fatl" });
-    expect(decide(staff(), false, "/old-home", q())).toEqual({ do: "rewrite", to: "/no-access?from=%2Fold-home" });
-    expect(decide(staff(), false, "/settings/users", q())).toEqual({ do: "rewrite", to: "/no-access?from=%2Fsettings%2Fusers" });
+  it("sends a person to No access for a page they were not given, so the address bar shows No access", () => {
+    expect(decide(staff(), false, "/atl", q())).toEqual({ do: "redirect", to: "/no-access" });
+    expect(decide(staff(), false, "/old-home", q())).toEqual({ do: "redirect", to: "/no-access" });
+    expect(decide(staff(), false, "/settings/users", q("x=1"))).toEqual({ do: "redirect", to: "/no-access" });
   });
 
   it("lets a person open the pages they were given (positive control)", () => {
@@ -81,7 +84,7 @@ describe("decide: the remembered month and brand", () => {
   });
 
   it("never applies the view to a page the person may not open", () => {
-    expect(decide(staff(), false, "/plan", q(), { month: "2026-03" })).toEqual({ do: "rewrite", to: "/no-access?from=%2Fplan" });
+    expect(decide(staff(), false, "/plan", q(), { month: "2026-03" })).toEqual({ do: "redirect", to: "/no-access" });
     expect(decide(staff({ sections: ["plan"] }), false, "/plan", q(), { month: "2026-03" })).toEqual({ do: "rewrite", to: "/plan?month=2026-03" });
   });
 });
@@ -136,7 +139,7 @@ describe("proxy(): reads the session and the setting from the store", () => {
     expect(getRedirectUrl(await proxy(request("/billing/sheet")))).toBe("http://localhost:3000/sign-in");
   });
 
-  it("redirects a person with a password to change, and rewrites a blocked page to No access", async () => {
+  it("redirects a person with a password to change, and a blocked page to No access", async () => {
     await addPerson("RINA", ["billing"]);
     const first = await createSession(h.store, new Date(), "RINA");
     expect(getRedirectUrl(await proxy(request("/billing/sheet", { [SESSION_COOKIE]: first.token })))).toBe("http://localhost:3000/change-password");
@@ -144,8 +147,8 @@ describe("proxy(): reads the session and the setting from the store", () => {
     await changeOwnPassword(h.store, "RINA", "first-password-1", "second-password-2");
     const { token } = await createSession(h.store, new Date(), "RINA");
     const blocked = await proxy(request("/atl", { [SESSION_COOKIE]: token }));
-    expect(isRewrite(blocked)).toBe(true);
-    expect(getRewrittenUrl(blocked)).toBe("http://localhost:3000/no-access?from=%2Fatl");
+    expect(isRewrite(blocked)).toBe(false);
+    expect(getRedirectUrl(blocked)).toBe("http://localhost:3000/no-access");
     const open = await proxy(request("/billing/sheet", { [SESSION_COOKIE]: token }));
     expect(isRewrite(open)).toBe(false);
     expect(getRedirectUrl(open)).toBeNull();
@@ -154,8 +157,8 @@ describe("proxy(): reads the session and the setting from the store", () => {
   it("gates a GET that carries a next-action header like any other page request", async () => {
     const token = await signedIn("RINA", ["billing"]);
     const res = await proxy(request("/atl", { [SESSION_COOKIE]: token }, { headers: ACTION }));
-    expect(isRewrite(res)).toBe(true);
-    expect(getRewrittenUrl(res)).toBe("http://localhost:3000/no-access?from=%2Fatl");
+    expect(isRewrite(res)).toBe(false);
+    expect(getRedirectUrl(res)).toBe("http://localhost:3000/no-access");
     await setRequireSignIn(h.store, true);
     expect(getRedirectUrl(await proxy(request("/billing/sheet", {}, { headers: ACTION })))).toBe("http://localhost:3000/sign-in");
   });
@@ -168,12 +171,32 @@ describe("proxy(): reads the session and the setting from the store", () => {
     expect(passes(await proxy(actionPost("/sign-in")))).toBe(true);
   });
 
+  it("lets Sign out work on No access and Set your own password, the pages blocked people land on", async () => {
+    const token = await signedIn("RINA", ["billing"]);
+    expect(passes(await proxy(actionPost("/no-access", { [SESSION_COOKIE]: token })))).toBe(true);
+    await addPerson("SAM", ["billing"]);
+    const fresh = (await createSession(h.store, new Date(), "SAM")).token;
+    expect(passes(await proxy(actionPost("/change-password", { [SESSION_COOKIE]: fresh })))).toBe(true);
+    // Positive control: the same person is still turned away elsewhere.
+    expect(passes(await proxy(actionPost("/billing/sheet", { [SESSION_COOKIE]: fresh })))).toBe(false);
+  });
+
+  it("does not read the store for Sign in and No access, which are open to all", async () => {
+    await setRequireSignIn(h.store, true);
+    h.reads = 0;
+    expect(passes(await proxy(request("/sign-in")))).toBe(true);
+    expect(passes(await proxy(actionPost("/no-access", { [SESSION_COOKIE]: "forged" })))).toBe(true);
+    expect(h.reads).toBe(0);
+    expect(getRedirectUrl(await proxy(request("/billing/sheet")))).toBe("http://localhost:3000/sign-in");
+    expect(h.reads).toBe(1);
+  });
+
   it("never lets a server action reach a page the person may not open (it could render that page)", async () => {
     const token = await signedIn("RINA", ["billing"]);
     const blocked = await proxy(actionPost("/atl", { [SESSION_COOKIE]: token }));
     expect(passes(blocked)).toBe(false);
     expect(blocked.status).toBe(403);
-    expect(blocked.headers.get("x-action-redirect")).toBe("/no-access?from=%2Fatl;replace");
+    expect(blocked.headers.get("x-action-redirect")).toBe("/no-access;replace");
     expect(await blocked.text()).toBe("");
 
     await setRequireSignIn(h.store, true);

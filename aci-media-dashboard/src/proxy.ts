@@ -1,12 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { BRAND_COOKIE, MONTH_COOKIE, MONTH_RE } from "@/lib/view-cookies";
-import { firstPage, gate, personFromToken, type Person } from "@/auth/access";
+import { firstPage, gate, personFromToken, ruleFor, type Person } from "@/auth/access";
 import { SESSION_COOKIE } from "@/auth/session";
 import { getStore } from "@/store/client";
 import { getRequireSignIn } from "@/store/staff";
 
 // The page gate: visitors to Sign in when it is required, people with a password to change to Set your own password,
-// blocked pages to No access. Then, on the old pages with a month (and brand) filter, the remembered view.
+// blocked pages to No access (a redirect, so the address bar, the breadcrumb and Sign out all belong to No access).
+// Then, on the old pages with a month (and brand) filter, the remembered view.
 // API routes check access themselves. Server actions do too, but an action posted to a page path can make Next
 // render that page in its reply (after a revalidate or notFound()), so an action on a blocked page is turned away.
 
@@ -29,7 +30,7 @@ export function decide(
   if (g.do === "change-password") return { do: "redirect", to: "/change-password" };
   if (g.do === "no-access") {
     if (pathname === "/") return { do: "redirect", to: firstPage(person) };
-    return { do: "rewrite", to: `/no-access?${new URLSearchParams({ from: pathname })}` };
+    return { do: "redirect", to: "/no-access" };
   }
   return viewRewrite(pathname, searchParams, saved);
 }
@@ -56,6 +57,8 @@ function viewRewrite(pathname: string, searchParams: URLSearchParams, saved: Sav
 
 export async function proxy(request: NextRequest) {
   const url = request.nextUrl;
+  // Sign in and No access are open to everyone and have no remembered view: nothing to read.
+  if (ruleFor(url.pathname)?.kind === "public") return NextResponse.next();
   const store = await getStore();
   const [person, requireSignIn] = await Promise.all([
     personFromToken(store, request.cookies.get(SESSION_COOKIE)?.value),
