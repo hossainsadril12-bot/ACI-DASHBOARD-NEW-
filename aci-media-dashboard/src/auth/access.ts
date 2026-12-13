@@ -38,7 +38,10 @@ export type PageRule =
   | { kind: "section"; section: SectionKey }
   | { kind: "data-entry" }
   | { kind: "signed-in" }
+  /** 7.1 User Settings: only the admin. A visitor is always sent to sign in, whatever Require sign-in says. */
   | { kind: "admin" }
+  /** 6.4 Businesses & Brands: only the admin edits. A visitor reads it when sign-in is not required (no buttons). */
+  | { kind: "admin-edit" }
   | { kind: "public" };
 
 /** The pages of each section, in sidebar order. */
@@ -51,24 +54,23 @@ const SECTION_PAGES: Readonly<Record<SectionKey, readonly string[]>> = {
   billing: ["/billing/overview", "/billing/vendors", "/billing/sheet", "/billing/ooh"],
 };
 
-/** Exact paths only. */
+/** Exact paths only: a child path ("/plan/2026"), a different case, an encoded or trailing-slash form is off the map. */
 const EXACT: ReadonlyArray<[string, PageRule]> = [
   ["/sign-in", { kind: "public" }],
   ["/no-access", { kind: "public" }],
   ["/change-password", { kind: "signed-in" }],
   ["/settings", { kind: "signed-in" }],
   ["/settings/access", { kind: "signed-in" }],
-  ["/", { kind: "section", section: "home" }],
-];
-
-/** The path itself or any path below it ("/billing/overview/x"), never a look-alike ("/billing", "/atl-old"). */
-const TREES: ReadonlyArray<[string, PageRule]> = [
-  ["/settings/users", { kind: "admin" }],
-  ["/businesses", { kind: "admin" }],
   ["/data-entry", { kind: "data-entry" }],
   ...(Object.entries(SECTION_PAGES) as [SectionKey, readonly string[]][]).flatMap(([section, paths]) =>
-    paths.filter((p) => p !== "/").map((p): [string, PageRule] => [p, { kind: "section", section }]),
+    paths.map((p): [string, PageRule] => [p, { kind: "section", section }]),
   ),
+];
+
+/** Admin-only subtrees: the path itself or any path below it ("/businesses/acme"), never a look-alike ("/businesses-x"). */
+const TREES: ReadonlyArray<[string, PageRule]> = [
+  ["/settings/users", { kind: "admin" }],
+  ["/businesses", { kind: "admin-edit" }],
 ];
 
 /** The rule for a page path. null = not on the map: default deny for a person. */
@@ -90,6 +92,7 @@ function staffMayOpen(p: StaffPerson, rule: PageRule | null): boolean {
     case "data-entry":
       return p.role === "editor";
     case "admin":
+    case "admin-edit":
       return false;
   }
 }
@@ -101,7 +104,7 @@ const NEXT: Gate = { do: "next" };
 export function gate(person: Person, requireSignIn: boolean, pathname: string): Gate {
   const rule = ruleFor(pathname);
   if (rule?.kind === "public") return NEXT;
-  if (person.kind === "visitor") return requireSignIn ? { do: "sign-in" } : NEXT;
+  if (person.kind === "visitor") return requireSignIn || rule?.kind === "admin" ? { do: "sign-in" } : NEXT;
   if (person.kind === "admin") return NEXT;
   if (person.mustChange) return pathname === "/change-password" ? NEXT : { do: "change-password" };
   return staffMayOpen(person, rule) ? NEXT : { do: "no-access" };
@@ -134,9 +137,16 @@ export function firstPage(p: Person): string {
   return p.role === "editor" ? "/data-entry" : "/settings/access";
 }
 
-/** The sidebar links this person may see: exactly the ones the gate opens. */
+/**
+ * The sidebar links this person may see. The admin: all. A visitor: all but 7.1 User Settings (they still read
+ * 6.4 Businesses & Brands, with no buttons). A person with a password to change: none, the gate only opens
+ * Set your own password. Any other person: exactly the pages the gate opens.
+ */
 export function visibleHrefs(p: Person): Set<string> | "all" {
-  if (p.kind !== "staff") return "all";
+  if (p.kind === "admin") return "all";
   const hrefs = NAV_SECTIONS.flatMap((s) => s.pages.map((page) => page.href));
-  return new Set(hrefs.filter((href) => staffMayOpen(p, ruleFor(href.split("?")[0]))));
+  const ruleOf = (href: string) => ruleFor(href.split("?")[0]);
+  if (p.kind === "visitor") return new Set(hrefs.filter((href) => ruleOf(href)?.kind !== "admin"));
+  if (p.mustChange) return new Set();
+  return new Set(hrefs.filter((href) => staffMayOpen(p, ruleOf(href))));
 }

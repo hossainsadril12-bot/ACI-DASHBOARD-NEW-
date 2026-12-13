@@ -1,7 +1,10 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { createTestStore } from "@/store/test-store";
 import { staff } from "@/store/schema";
-import { PRD_PAGES } from "@/components/shell/nav-items";
+import { NAV_SECTIONS, PRD_PAGES } from "@/components/shell/nav-items";
 import { YOUR_BUSINESSES } from "@/lib/business-scope";
 import type { SectionKey } from "./sections";
 import { createSession, SESSION_MS } from "./session";
@@ -34,6 +37,25 @@ const ALL_SECTIONS: SectionKey[] = ["home", "campaign", "plan", "spend", "channe
 const pathOf = (href: string) => href.split("?")[0];
 const PRD_PATHS = [...new Set(PRD_PAGES.map((p) => pathOf(p.href)))];
 const OLD_PAGES = ["/old-home", "/performance", "/digital", "/competitors", "/spend", "/billing", "/uploads", "/old-settings"];
+/** Pages anyone may open, signed in or not. */
+const PUBLIC_PAGES = ["/sign-in", "/no-access"];
+
+/** Every page.tsx under src/app as its route path: route groups dropped, a dynamic segment filled with "x". */
+function appPagePaths(): string[] {
+  const appDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "app");
+  const found: string[] = [];
+  const walk = (dir: string, segments: string[]) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) walk(path.join(dir, entry.name), [...segments, entry.name]);
+      else if (entry.name === "page.tsx") {
+        const route = segments.filter((s) => !/^\(.*\)$/.test(s)).map((s) => (/^\[.*\]$/.test(s) ? "x" : s));
+        found.push(`/${route.join("/")}`);
+      }
+    }
+  };
+  walk(appDir, []);
+  return found;
+}
 
 const SECTION_OF: Record<string, SectionKey> = {
   "/": "home",
@@ -66,13 +88,22 @@ describe("ruleFor: the access map", () => {
     expect(ruleFor("/sign-in")).toEqual({ kind: "public" });
     expect(ruleFor("/no-access")).toEqual({ kind: "public" });
     for (const p of ["/change-password", "/settings", "/settings/access"]) expect(ruleFor(p), p).toEqual({ kind: "signed-in" });
-    for (const p of ["/settings/users", "/businesses", "/businesses/abc"]) expect(ruleFor(p), p).toEqual({ kind: "admin" });
+    for (const p of ["/settings/users", "/settings/users/x"]) expect(ruleFor(p), p).toEqual({ kind: "admin" });
+    for (const p of ["/businesses", "/businesses/abc"]) expect(ruleFor(p), p).toEqual({ kind: "admin-edit" });
     expect(ruleFor("/data-entry")).toEqual({ kind: "data-entry" });
   });
 
-  it("matches sub-paths of a page, never a bare parent or a look-alike prefix", () => {
-    expect(ruleFor("/billing/overview/x")).toEqual({ kind: "section", section: "billing" });
-    expect(ruleFor("/plan/2026")).toEqual({ kind: "section", section: "plan" });
+  it("section pages, Data Entry and Plan match exactly: a child path is off the map", () => {
+    for (const p of ["/billing/overview/x", "/plan/2026", "/atl/x", "/data-entry/x", "/channel/digital/x", "/x"])
+      expect(ruleFor(p), p).toBeNull();
+  });
+
+  it("fails closed on case, doubled slashes, encoded characters and trailing slashes", () => {
+    for (const p of ["/ATL", "/Plan", "//atl", "/billing%2Foverview", "/%61tl", "/settings/access/", "/atl/", "/data-entry/", ""])
+      expect(ruleFor(p), p).toBeNull();
+  });
+
+  it("never matches a bare parent or a look-alike prefix", () => {
     expect(ruleFor("/billing")).toBeNull();
     expect(ruleFor("/channel")).toBeNull();
     expect(ruleFor("/atl-old")).toBeNull();
@@ -83,6 +114,18 @@ describe("ruleFor: the access map", () => {
   it("leaves the old pages off the map", () => {
     for (const p of OLD_PAGES) expect(ruleFor(p), p).toBeNull();
   });
+
+  it("every page.tsx in src/app has a rule, or is a listed old page; a new page fails here until it is mapped", () => {
+    const pages = appPagePaths();
+    expect(pages.length).toBeGreaterThan(20);
+    expect(pages).toContain("/");
+    expect(pages).toContain("/businesses/x");
+    for (const p of PUBLIC_PAGES) expect(ruleFor(p), p).toEqual({ kind: "public" });
+    for (const p of pages) {
+      if (OLD_PAGES.includes(p)) expect(ruleFor(p), `${p} is an old page`).toBeNull();
+      else expect(ruleFor(p), `${p} has no access rule`).not.toBeNull();
+    }
+  });
 });
 
 describe("gate", () => {
@@ -91,11 +134,16 @@ describe("gate", () => {
       for (const p of ["/sign-in", "/no-access"]) expect(gate(who, true, p)).toEqual({ do: "next" });
   });
 
-  it("visitors read every page with Require sign-in off and are sent to sign in with it on", () => {
-    for (const p of [...PRD_PATHS, "/plan", ...OLD_PAGES, "/settings/users"]) {
+  it("visitors read every page but 7.1 with Require sign-in off and are sent to sign in with it on", () => {
+    for (const p of [...PRD_PATHS, "/plan", ...OLD_PAGES, "/businesses/abc"].filter((p) => p !== "/settings/users")) {
       expect(gate(VISITOR, false, p), p).toEqual({ do: "next" });
       expect(gate(VISITOR, true, p), p).toEqual({ do: "sign-in" });
     }
+  });
+
+  it("visitors are always sent to sign in on 7.1 User Settings, whatever Require sign-in says", () => {
+    for (const p of ["/settings/users", "/settings/users/x"])
+      for (const on of [true, false]) expect(gate(VISITOR, on, p), `${p} ${on}`).toEqual({ do: "sign-in" });
   });
 
   it("the admin opens every page, mapped or not", () => {
@@ -121,7 +169,7 @@ describe("gate", () => {
     const viewer = person({ sections: ALL_SECTIONS });
     const editor = person({ role: "editor", sections: ALL_SECTIONS });
     for (const path of [...PRD_PATHS, "/plan"]) {
-      const adminOnly = path === "/businesses";
+      const adminOnly = path === "/businesses" || path === "/settings/users";
       const dataEntry = path === "/data-entry";
       expect(gate(viewer, false, path), path).toEqual({ do: adminOnly || dataEntry ? "no-access" : "next" });
       expect(gate(editor, false, path), path).toEqual({ do: adminOnly ? "no-access" : "next" });
@@ -131,8 +179,9 @@ describe("gate", () => {
   it("Data Entry is for editors only; admin pages never for a person", () => {
     expect(gate(person({ role: "editor" }), false, "/data-entry")).toEqual({ do: "next" });
     expect(gate(person({ role: "viewer" }), false, "/data-entry")).toEqual({ do: "no-access" });
-    for (const path of ["/settings/users", "/businesses", "/businesses/abc"])
-      expect(gate(person({ role: "editor", sections: ALL_SECTIONS }), false, path), path).toEqual({ do: "no-access" });
+    for (const path of ["/settings/users", "/settings/users/x", "/businesses", "/businesses/abc"])
+      for (const on of [true, false])
+        expect(gate(person({ role: "editor", sections: ALL_SECTIONS }), on, path), path).toEqual({ do: "no-access" });
   });
 
   it("settings and My Access are open to every person, even one with no section", () => {
@@ -141,7 +190,8 @@ describe("gate", () => {
 
   it("old pages and unmapped pages are no-access for a person (default deny)", () => {
     const p = person({ role: "editor", sections: ALL_SECTIONS });
-    for (const path of [...OLD_PAGES, "/made-up", "/billing"]) expect(gate(p, false, path), path).toEqual({ do: "no-access" });
+    for (const path of [...OLD_PAGES, "/made-up", "/billing", "/plan/2026", "/billing/overview/x", "/ATL", "//atl", "/%61tl"])
+      expect(gate(p, false, path), path).toEqual({ do: "no-access" });
   });
 });
 
@@ -180,6 +230,12 @@ describe("businessScopeFor", () => {
     expect(businessScopeFor(p, other)).toEqual({ slugs: ["acme", "beta"], name: YOUR_BUSINESSES });
     expect(businessScopeFor(p, null)).toEqual({ slugs: ["acme", "beta"], name: YOUR_BUSINESSES });
   });
+
+  it("isolation runs both ways: a person limited to other never gets acme", () => {
+    const p = person({ businesses: ["other"] });
+    expect(businessScopeFor(p, acme)).toEqual({ slugs: ["other"], name: YOUR_BUSINESSES });
+    expect(businessScopeFor(p, other)).toEqual(other);
+  });
 });
 
 describe("firstPage and visibleHrefs", () => {
@@ -196,15 +252,22 @@ describe("firstPage and visibleHrefs", () => {
     expect(firstPage(person())).toBe("/settings/access");
   });
 
-  it("visibleHrefs: all for the admin and visitors; a person sees only what the gate opens", () => {
+  it("visibleHrefs: all for the admin; visitors all but 7.1 User Settings; a person sees only what the gate opens", () => {
     expect(visibleHrefs(ADMIN)).toBe("all");
-    expect(visibleHrefs(VISITOR)).toBe("all");
+    const navHrefs = NAV_SECTIONS.flatMap((s) => s.pages.map((p) => p.href));
+    expect(navHrefs).toContain("/settings/users");
+    expect(visibleHrefs(VISITOR)).toEqual(new Set(navHrefs.filter((h) => h !== "/settings/users")));
+    expect(visibleHrefs(person({ role: "editor", sections: ALL_SECTIONS }))).not.toContain("/settings/users");
     const viewer = visibleHrefs(person({ sections: ["spend"] }));
     expect(viewer).toEqual(new Set(["/calendar", "/fy-spend", "/settings", "/settings/access"]));
     const editor = visibleHrefs(person({ role: "editor", sections: ["plan"] }));
     expect(editor).toEqual(
       new Set(["/plan", "/data-entry", "/data-entry?tab=manual", "/data-entry?tab=history", "/settings", "/settings/access"]),
     );
+  });
+
+  it("visibleHrefs: none for a person with a password to change", () => {
+    expect(visibleHrefs(person({ role: "editor", sections: ALL_SECTIONS, mustChange: true }))).toEqual(new Set());
   });
 });
 
