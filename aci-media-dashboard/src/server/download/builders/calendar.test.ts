@@ -6,7 +6,7 @@ import { openWorkbook } from "@/lib/ingest/workbook";
 import { chartProblems } from "@/lib/export/report";
 import { FY_MEDIA } from "@/lib/manual/rules";
 import { calendarView, parseCalendarParams } from "@/lib/pages/calendar";
-import { createBusiness, getCatalog } from "@/store/catalog";
+import { createBrand, createBusiness, getCatalog } from "@/store/catalog";
 import type { Store } from "@/store/client";
 import { publishVersion } from "@/store/datasets";
 import { createTestStore } from "@/store/test-store";
@@ -22,6 +22,24 @@ describe("calendarHasReport", () => {
   });
   it("an empty store gives no report", async () => {
     expect(await calendarReport({ store: await createTestStore(), business: null, query: new URLSearchParams(), today: TODAY })).toBeNull();
+  });
+});
+
+describe("calendarReport Notes under a scope", () => {
+  it("the TV count notes list only brands of the businesses in view", async () => {
+    const store = await createTestStore();
+    for (const n of ["Hygiene", "Toiletries"]) await createBusiness(store, n);
+    await createBrand(store, "hygiene", "Angel");
+    await createBrand(store, "toiletries", "Lux");
+    const data = { months: [{ m: "2026-10", label: "Oct", notes: { tvCount: "Angel: 03 ; Lux: 07 ; Mystery: 02" }, rows: [
+      { biz: "Hygiene", b: "Angel", v: [1, 0, 0, 0], t: 1 }, { biz: "Toiletries", b: "Lux", v: [2, 0, 0, 0], t: 2 },
+    ] }] };
+    await publishVersion(store, { datasetKey: "calendar", kind: "calendar", label: "Cal", source: "upload", summary: { fyStart: 2026 }, data });
+    const notes = async (business: BusinessScope) =>
+      (await calendarReport({ store, business, query: new URLSearchParams("sheet=2026-10"), today: TODAY }))!.tables.find((t) => t.title === "Notes")?.rows.map((r) => r.cells[1]) ?? [];
+    expect(await notes(null)).toEqual(["TV channels used by brand: Angel · 3 channels", "TV channels used by brand: Lux · 7 channels", "TV channels used by brand: Mystery · 2 channels"]);
+    expect(await notes({ slugs: ["hygiene"], name: "Your businesses" })).toEqual(["TV channels used by brand: Angel · 3 channels"]);
+    expect(await notes({ slug: "toiletries", name: "Toiletries" })).toEqual(["TV channels used by brand: Lux · 7 channels"]);
   });
 });
 

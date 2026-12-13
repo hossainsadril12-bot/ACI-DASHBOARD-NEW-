@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inScope, YOUR_BUSINESSES, type BusinessScope } from "./business-scope";
+import { inScope, isOneBusiness, scopeText, YOUR_BUSINESSES, type BusinessScope } from "./business-scope";
 
 describe("business-scope", () => {
   it("null (all businesses) lets every row through, known or not", () => {
@@ -27,5 +27,15 @@ describe("business-scope", () => {
   });
   it("the set's name", () => {
     expect(YOUR_BUSINESSES).toBe("Your businesses");
+  });
+  it("isOneBusiness: true only for one business", () => {
+    expect(isOneBusiness({ slug: "salt", name: "Salt" })).toBe(true);
+    expect(isOneBusiness({ slugs: ["salt"], name: YOUR_BUSINESSES })).toBe(false);
+    expect(isOneBusiness(null)).toBe(false);
+  });
+  it("scopeText reads mid-sentence: all businesses, the one name, or your businesses", () => {
+    expect(scopeText(null)).toBe("all businesses");
+    expect(scopeText({ slug: "salt", name: "Salt" })).toBe("Salt");
+    expect(scopeText({ slugs: ["salt", "hygiene"], name: YOUR_BUSINESSES })).toBe("your businesses");
   });
 });

@@ -31,7 +31,7 @@ export function parseOohParams(sp: Record<string, string | string[] | undefined>
 export type OohInput = {
   sites: OohSite[];
   catalog: Pick<Catalog, "brandOf" | "businessOf" | "businesses">;
-  /** The Business filter; null = All businesses. */
+  /** The Business filter; null = All businesses, else one business or a set (a person's businesses; a row of an unknown business is hidden). */
   business: BusinessScope;
   /** The active FY report; null without one. */
   fy: { rows: FyRow[]; fyStart: number } | null;

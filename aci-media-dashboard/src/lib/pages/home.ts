@@ -1,4 +1,4 @@
-import type { BusinessScope } from "@/lib/business-scope";
+import { isOneBusiness, scopeText, type BusinessScope } from "@/lib/business-scope";
 import type { FyRow } from "@/lib/ingest/readers/fy";
 import { monthLabel } from "@/lib/ingest/cells";
 import { FY_MEDIA } from "@/lib/manual/rules";
@@ -122,7 +122,7 @@ function fyPart(input: HomeInput, fy: NonNullable<HomeInput["fy"]>) {
 
   const lines = view.groups.flatMap((g) => g.lines.map((l) => ({ group: g.name, l })));
   const desc = <T extends { value: number }>(xs: T[]) => xs.filter((x) => x.value > 0).sort((a, b) => b.value - a.value);
-  const bars = input.business && "slug" in input.business
+  const bars = isOneBusiness(input.business)
     ? { title: "Top brands", sub: "FY to date, BDT Mn", items: desc(lines.map(({ l }) => ({ name: l.name, value: l.fytd }))).slice(0, TOP_BRANDS) }
     : { title: "Spend by business", sub: "FY to date, BDT Mn", items: desc(view.groups.map((g) => ({ name: g.name, value: g.total.fytd }))) };
 
@@ -152,7 +152,7 @@ function atlSnapshot(input: HomeInput): HomeSnapshot {
   const v = atlView({ sources: input.atl, catalog: input.catalog, business: input.business, params: { month: null, cat: null, cmonth: null, focus: null, from: null } });
   const d = v.detail;
   const none = (message: string): HomeSnapshot => ({ title: "ATL snapshot", sub: "", figures: null, message, hasData: false });
-  if (v.empty === "no-business" && input.business) return none(`No ATL category for ${input.business.name}.`);
+  if (v.empty === "no-business" && input.business) return none(`No ATL category for ${scopeText(input.business)}.`);
   if (v.empty || !d) return none("No ATL data yet.");
   const data = input.atl.find((s) => s.slug === d.slug)?.data;
   const sub = [data?.category ? `${data.category} category` : "", data?.tg ? `TG ${data.tg}` : ""].filter(Boolean).join(", ");
@@ -184,7 +184,7 @@ function digitalSnapshot(input: HomeInput): HomeSnapshot {
   const month = all.months[all.months.length - 1]?.key;
   // Files exist but none is for a business on the list: 2.2's words.
   if (all.empty === "none-shown") return { ...none, message: emptyTitle("none-shown", "") };
-  if (all.empty === "no-business" && input.business) return { ...none, message: `No digital file for ${input.business.name}.` };
+  if (all.empty === "no-business" && input.business) return { ...none, message: `No digital file for ${scopeText(input.business)}.` };
   if (all.empty || !month) return none;
   const c = digitalView({ ...base, params: { ...params, month } }).cards;
   const rate = usableRate(input.rate);

@@ -1,4 +1,4 @@
-import { inScope, type BusinessScope } from "@/lib/business-scope";
+import { inScope, isOneBusiness, scopeText, type BusinessScope } from "@/lib/business-scope";
 import { DCOLS, xnum, type DigitalAd, type DigitalData, type DigitalRawRow } from "@/lib/ingest/readers/digital";
 import { monthLabel } from "@/lib/ingest/cells";
 import { isMonth } from "@/lib/month";
@@ -224,7 +224,7 @@ export type DigitalView = {
   empty: Empty;
   /** The businesses in view, in source order. */
   businesses: string[];
-  /** Business is All: the tables name the business under each brand. */
+  /** Business is All or a set of businesses: the tables name the business under each brand. */
   showBusiness: boolean;
   /** The parameters in force: a brand or month not in view is dropped. */
   params: DigitalParams;
@@ -269,7 +269,7 @@ export function digitalView(input: DigitalInput): DigitalView {
     return { month: m, label: monthLabel(m), values, total: r6(sum(PLATFORMS.map((p) => values[p]))) };
   });
 
-  const one = !!input.business && "slug" in input.business;
+  const one = isOneBusiness(input.business);
   const bars = one
     ? { title: "Spend by brand", sub: "USD, current filters", items: barsOf(shown, (a) => a.brand, (a) => a.o.spend ?? 0) }
     : { title: "Spend by business", sub: "USD", items: barsOf(shown, (a) => a.biz, (a) => a.o.spend ?? 0) };
@@ -344,11 +344,12 @@ export function digitalSubline(businesses: string[]): string {
   return `${listNames(businesses)} business · Meta (Facebook, Instagram), YouTube and TikTok · spend in USD`;
 }
 
-export const noFileText = (business: string) => `No digital file for ${business} yet.`;
+/** "No digital file for Salt yet." Takes a name, or the scope (read mid-sentence: "your businesses" for a set). */
+export const noFileText = (business: string | BusinessScope) => `No digital file for ${typeof business === "string" ? business : scopeText(business)} yet.`;
 const NONE_SHOWN = "No digital file for the businesses shown.";
 
 /** The empty-state title on 2.2 and 2.4 when files exist but none is in view. */
-export const emptyTitle = (empty: "none-shown" | "no-business", business: string) => (empty === "none-shown" ? NONE_SHOWN : noFileText(business));
+export const emptyTitle = (empty: "none-shown" | "no-business", business: string | BusinessScope) => (empty === "none-shown" ? NONE_SHOWN : noFileText(business));
 
 const rate = (prefix: string, v: number | null, text: (n: number) => string) => `${prefix} ${v === null ? ZERO : text(v)}`;
 

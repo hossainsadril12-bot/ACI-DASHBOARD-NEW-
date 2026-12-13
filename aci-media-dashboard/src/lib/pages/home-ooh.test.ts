@@ -104,7 +104,7 @@ describe("oohSnapshot (hand-made sites)", () => {
     const both = oohSnapshot(input(ALL, { business: { slugs: ["salt", "toiletries"], name: "Your businesses" } }));
     expect(both.figures![0].value).toBe("5"); // a, b, d, e, f; never c or g
     expect(both.endingAll.map((x) => x.location)).not.toContain("Comilla Road");
-    expect(oohSnapshot(input(ALL, { business: { slugs: ["hygiene"], name: "Your businesses" } })).message).toBe("No billboard sites for Your businesses.");
+    expect(oohSnapshot(input(ALL, { business: { slugs: ["hygiene"], name: "Your businesses" } })).message).toBe("No billboard sites for your businesses.");
   });
   it("map: one pin per 2.3 pin, at 2.3's spot, labelled by location and brand", () => {
     const s = oohSnapshot(input(ALL));

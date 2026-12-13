@@ -246,8 +246,8 @@ describe("homeView: a set of businesses", () => {
   });
   it("a set with no ATL category or Digital file names the set", () => {
     const none = home({ business: { slugs: ["nowhere"], name: "Your businesses" } });
-    expect(none.atl.message).toBe("No ATL category for Your businesses.");
-    expect(none.digital.message).toBe("No digital file for Your businesses.");
+    expect(none.atl.message).toBe("No ATL category for your businesses.");
+    expect(none.digital.message).toBe("No digital file for your businesses.");
   });
 });
 

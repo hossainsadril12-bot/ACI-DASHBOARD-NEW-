@@ -67,6 +67,26 @@ describe("pageSources", () => {
   });
 });
 
+describe("pageSources under a business scope", () => {
+  it("drops the atl and digital files of businesses out of scope; null keeps them all", async () => {
+    const store = await seeded();
+    await store.transaction((tx) => applyCatalogChanges(tx, [{ op: "addAtl", name: "Salt Pure", businessSlug: "salt", ownBrands: ["Salt Pure"] }]));
+    await publishVersion(store, pub("atl:salt-pure", "salt-atl.xlsx"));
+    await publishVersion(store, pub("digital:salt", "salt.xlsx"));
+    await publishVersion(store, pub("digital:hygiene", "hyg.xlsx"));
+    const keys = async (...a: Parameters<typeof pageSources>) => (await pageSources(...a)).map((x) => x.dataset);
+    expect(await keys(store, "home", {})).toEqual(["fy", "atl:lux", "atl:salt-pure", "atl:savlon-soap", "digital:hygiene", "digital:salt"]); // positive control
+    expect(await keys(store, "home", {}, null)).toEqual(await keys(store, "home", {}));
+    const hyg = { slugs: ["hygiene"], name: "Your businesses" };
+    expect(await keys(store, "home", {}, hyg)).toEqual(["fy", "atl:lux", "atl:savlon-soap", "digital:hygiene"]);
+    expect(await keys(store, "atl", { atlFirst: "salt-pure" }, hyg)).toEqual(["atl:lux", "atl:savlon-soap"]);
+    expect(await keys(store, "atl", {}, { slug: "salt", name: "Salt" })).toEqual(["atl:salt-pure"]);
+    expect(await keys(store, "digital-performance", { digitalBusinesses: null }, hyg)).toEqual(["digital:hygiene"]);
+    expect(await keys(store, "influencer", { digitalBusinesses: ["salt", "hygiene"] }, { slug: "salt", name: "Salt" })).toEqual(["digital:salt"]);
+    expect(await keys(store, "home", {}, { slugs: [], name: "Your businesses" })).toEqual(["fy"]);
+  });
+});
+
 describe("isHiddenSource", () => {
   it("is true only for a key whose catalog entry is hidden", async () => {
     const store = await seeded();

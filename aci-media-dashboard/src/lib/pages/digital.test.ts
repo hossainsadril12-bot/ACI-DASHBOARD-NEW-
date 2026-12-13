@@ -379,6 +379,8 @@ describe("empty states when every Digital file is left out", () => {
   it("names one clear message for each", () => {
     expect(emptyTitle("none-shown", "Salt")).toBe("No digital file for the businesses shown.");
     expect(emptyTitle("no-business", "Salt")).toBe("No digital file for Salt yet.");
+    expect(emptyTitle("no-business", { slugs: ["salt"], name: "Your businesses" })).toBe("No digital file for your businesses yet.");
+    expect(noFileText({ slug: "salt", name: "Salt" })).toBe("No digital file for Salt yet.");
     expect(emptyTitle("none-shown", "Salt")).not.toMatch(/[–—]/);
   });
 });
