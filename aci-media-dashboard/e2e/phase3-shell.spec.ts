@@ -170,7 +170,8 @@ test("7.3 My Access shows Admin and every PRD page as open", async ({ page }) =>
   await expect(page.getByTestId("ma-role").getByText("Admin", { exact: true })).toBeVisible();
   await expect(page.getByTestId("ma-role").getByRole("link", { name: "Sign in" })).toHaveCount(0);
   await expect(page.getByTestId("ma-section")).toHaveText(PRD_PAGES.map((p) => `${p.code} ${p.label}`));
-  await expect(page.getByText("Per-person access (who sees which businesses and pages) is built but switched off for the first release.")).toBeVisible();
+  // Per-person access is on now: the old "switched off for the first release" note is gone.
+  await expect(page.getByText(/switched off for the first release/)).toHaveCount(0);
 });
 
 test.describe("viewer", () => {
