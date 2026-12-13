@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
-  ChartColumn, FileUp, House, RadioTower, ReceiptText, Settings, Wallet, type LucideIcon,
+  CalendarRange, ChartColumn, FileUp, House, RadioTower, ReceiptText, Settings, Wallet, type LucideIcon,
 } from "lucide-react";
 import {
   AnimatedSidebar,
@@ -22,13 +22,14 @@ import {
 } from "@/components/ui/animated-sidebar";
 import { cn } from "@/lib/utils";
 import { AciMark } from "./aci-mark";
-import { PRD_SECTIONS, activeHref } from "./nav-items";
+import { NAV_SECTIONS, activeHref } from "./nav-items";
 import { QuickActions } from "./quick-actions";
 import { ThemeToggle } from "./theme-toggle";
 
 const ICONS: Record<string, LucideIcon> = {
   "1": House,
   "2": ChartColumn,
+  plan: CalendarRange,
   "3": Wallet,
   "4": RadioTower,
   "5": ReceiptText,
@@ -42,7 +43,7 @@ const RAIL_ROW = "group-data-[state=collapsed]/sidebar:px-[11px]";
 const RAIL_ACTIVE =
   "group-data-[state=collapsed]/sidebar:bg-sidebar-accent group-data-[state=collapsed]/sidebar:before:absolute group-data-[state=collapsed]/sidebar:before:inset-y-1.5 group-data-[state=collapsed]/sidebar:before:left-0 group-data-[state=collapsed]/sidebar:before:w-[3px] group-data-[state=collapsed]/sidebar:before:rounded-r-sm group-data-[state=collapsed]/sidebar:before:bg-sidebar-primary";
 
-const sectionOf = (href: string | null) => (href ? PRD_SECTIONS.find((s) => s.pages.some((p) => p.href === href))?.code : undefined);
+const sectionOf = (href: string | null) => (href ? NAV_SECTIONS.find((s) => s.pages.some((p) => p.href === href))?.code : undefined);
 
 function SectionIcon({ code, active }: { code: string; active: boolean }) {
   const Icon = ICONS[code];
@@ -81,7 +82,7 @@ function NavList({ active }: { active: string | null }) {
 
   return (
     <AnimatedSidebarMenu>
-      {PRD_SECTIONS.map((section) => {
+      {NAV_SECTIONS.map((section) => {
         if (section.pages.length === 1) {
           const page = section.pages[0];
           const isActive = active === page.href;

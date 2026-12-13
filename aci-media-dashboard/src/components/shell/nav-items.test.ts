@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PRD_PAGES, PRD_SECTIONS, activeHref, prdPage } from "./nav-items";
+import { NAV_SECTIONS, PRD_PAGES, PRD_SECTIONS, activeHref, prdPage } from "./nav-items";
 
 describe("PRD_SECTIONS", () => {
   it("follows the PRD numbering, 1 to 7, without 7.1", () => {
@@ -70,5 +70,23 @@ describe("activeHref", () => {
   });
   it("highlights nothing on an old page", () => {
     for (const p of ["/billing", "/spend", "/old-home", "/digital", "/old-settings"]) expect(activeHref(p, null), p).toBeNull();
+  });
+});
+
+// Owner, 13 Dec: Plan was reachable only from Quick actions. It is its own sidebar item right after Campaign Performance.
+describe("NAV_SECTIONS", () => {
+  it("is the PRD sections with Plan right after Campaign Performance", () => {
+    expect(NAV_SECTIONS.map((s) => s.label)).toEqual([
+      "Home", "Campaign Performance", "Plan", "Media Spend", "Channel Wise Spend", "Billing & Statement", "Data Entry", "Settings",
+    ]);
+    const plan = NAV_SECTIONS[2];
+    expect(plan.pages).toEqual([{ label: "Plan", href: "/plan" }]);
+  });
+  it("leaves the PRD registry alone (My Access, being-built pages)", () => {
+    expect(PRD_PAGES.some((p) => p.href === "/plan")).toBe(false);
+  });
+  it("marks Plan active on /plan", () => {
+    expect(activeHref("/plan", null)).toBe("/plan");
+    expect(activeHref("/planner", null)).toBe(null);
   });
 });
