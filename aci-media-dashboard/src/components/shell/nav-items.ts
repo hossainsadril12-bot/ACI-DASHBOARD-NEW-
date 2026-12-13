@@ -1,7 +1,7 @@
 import type { CardKey } from "@/lib/ingest/cards";
 
 // The PRD v2.1 sidebar (sections 1 to 7). One registry for the sidebar, the breadcrumb,
-// the being-built pages and the tests. 7.1 User Settings is left out: per-person access is off.
+// the being-built pages and the tests. 7.1 User Settings is the admin's; the menu hides it from everyone else.
 
 export type PrdPage = {
   code: string;
@@ -53,6 +53,7 @@ export const PRD_SECTIONS: readonly PrdSection[] = [
     page("6.4", "Businesses & Brands", "/businesses", null, null, false, true),
   ] },
   { code: "7", label: "Settings", pages: [
+    page("7.1", "User Settings", "/settings/users", null, null, false, true),
     page("7.2", "Data Sources and USD rate", "/settings", null, null, false, true),
     page("7.3", "My Access", "/settings/access", null, null, false, true),
   ] },

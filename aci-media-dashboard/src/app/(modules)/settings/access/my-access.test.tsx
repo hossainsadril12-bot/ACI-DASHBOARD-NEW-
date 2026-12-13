@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PRD_PAGES } from "@/components/shell/nav-items";
 import { roleView } from "@/lib/pages/settings";
-import { MyAccessBody } from "./my-access";
+import type { Person } from "@/auth/access";
+import { MyAccessBody, myAccessPages } from "./my-access";
 
 vi.mock("next/link", () => ({
   default: ({ href, prefetch, children, ...p }: { href: string; prefetch?: boolean; children?: ReactNode }) =>
@@ -23,19 +24,25 @@ const block = (html: string, id: string) => {
   }
   return null;
 };
-const render = (admin: boolean) => renderToStaticMarkup(<MyAccessBody role={roleView(admin)} pages={PRD_PAGES} />);
+const ADMIN: Person = { kind: "admin" };
+const VISITOR: Person = { kind: "visitor" };
+const staff = (role: "editor" | "viewer", businesses: string[] | null): Person =>
+  ({ kind: "staff", id: "ACI-1", name: "Rahim", role, sections: ["spend"], businesses, mustChange: false });
+const CATALOG = [{ slug: "salt", name: "Salt" }, { slug: "foods", name: "Foods" }];
+const render = (person: Person, pages = PRD_PAGES) => renderToStaticMarkup(<MyAccessBody role={roleView(person, CATALOG)} pages={pages} />);
 
 describe("MyAccessBody (7.3)", () => {
-  it("shows the admin role with no sign-in link", () => {
-    const html = render(true);
+  it("shows the admin role with no sign-in or password link", () => {
+    const html = render(ADMIN);
     expect(text(block(html, "ma-role")!)).toBe(
       "Your role Admin You can see every page, upload Excel files and edit data in 6 Data Entry, and set the USD rate.",
     );
     expect(html).not.toContain('href="/sign-in"');
+    expect(html).not.toContain('href="/change-password"');
   });
 
-  it("shows a viewer the Viewer role and a 40px Sign in link", () => {
-    const role = block(render(false), "ma-role")!;
+  it("shows a visitor the Viewer role and a 40px Sign in link", () => {
+    const role = block(render(VISITOR), "ma-role")!;
     expect(text(role)).toBe("Your role Viewer You can see every page. Only the admin uploads or edits data. Sign in");
     const link = role.match(/<a [^>]*>/g)!;
     expect(link).toHaveLength(1);
@@ -43,16 +50,33 @@ describe("MyAccessBody (7.3)", () => {
     expect(link[0]).toMatch(/\bh-10\b/);
   });
 
-  it("tags every PRD page from the registry, all open", () => {
-    for (const admin of [true, false]) {
-      const sections = block(render(admin), "ma-sections")!;
+  it("shows a person their real role, their businesses and a Change password link", () => {
+    const role = block(render(staff("viewer", ["salt"])), "ma-role")!;
+    expect(text(role)).toBe("Your role Viewer You can see the sections below. You cannot upload or edit data. Businesses Salt Change password");
+    const link = role.match(/<a [^>]*>/g)!;
+    expect(link).toHaveLength(1);
+    expect(link[0]).toContain('href="/change-password"');
+    expect(text(block(render(staff("editor", null)), "ma-role")!)).toContain("Your role Editor");
+    expect(text(block(render(staff("editor", null)), "ma-role")!)).toContain("Businesses All businesses");
+  });
+
+  it("tags the pages it is given", () => {
+    for (const pages of [PRD_PAGES, PRD_PAGES.filter((p) => p.href === "/calendar" || p.href === "/settings/access")]) {
+      const sections = block(render(ADMIN, pages), "ma-sections")!;
       expect(text(sections)).toMatch(/^Sections you can open /);
       const tags = [...sections.matchAll(/data-testid="ma-section"[^>]*>([^<]+)</g)].map((m) => m[1].replace(/&amp;/g, "&"));
-      expect(tags).toEqual(PRD_PAGES.map((p) => `${p.code} ${p.label}`));
+      expect(tags).toEqual(pages.map((p) => `${p.code} ${p.label}`));
     }
   });
 
-  it("adds the note on per-person access", () => {
-    expect(text(render(true))).toContain("Per-person access (who sees which businesses and pages) is built but switched off for the first release.");
+  it("no longer says per-person access is switched off", () => {
+    expect(text(render(ADMIN))).not.toContain("switched off");
+  });
+});
+
+describe("myAccessPages", () => {
+  it("is the PRD pages the person may see in the menu", () => {
+    expect(myAccessPages("all").map((p) => p.href)).toEqual(PRD_PAGES.map((p) => p.href));
+    expect(myAccessPages(new Set(["/calendar", "/plan", "/settings/access"])).map((p) => p.href)).toEqual(["/calendar", "/settings/access"]);
   });
 });

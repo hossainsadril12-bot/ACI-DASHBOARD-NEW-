@@ -45,6 +45,17 @@ const RAIL_ACTIVE =
 
 const sectionOf = (href: string | null) => (href ? NAV_SECTIONS.find((s) => s.pages.some((p) => p.href === href))?.code : undefined);
 
+/** The menu links a person may see: every one, or a list (the server's visibleHrefs, as an array across the boundary). */
+export type VisibleHrefs = readonly string[] | "all";
+
+/** The sections with only their visible pages; a section with none is left out. Hiding is for clarity only: the
+ *  proxy and every page, action and route check access on the server. */
+function visibleSections(visible: VisibleHrefs) {
+  if (visible === "all") return NAV_SECTIONS.map((s) => ({ section: s, pages: s.pages }));
+  const shown = new Set(visible);
+  return NAV_SECTIONS.map((s) => ({ section: s, pages: s.pages.filter((p) => shown.has(p.href)) })).filter((x) => x.pages.length > 0);
+}
+
 function SectionIcon({ code, active }: { code: string; active: boolean }) {
   const Icon = ICONS[code];
   return Icon ? <Icon className={cn("size-[18px]", active && "text-white")} aria-hidden /> : null;
@@ -60,7 +71,7 @@ function NavLabel({ label }: { label: string }) {
  * closes groups freely. When the active page moves into a closed group, that group opens.
  * In the folded rail a group's icon always opens it (the sidebar unfolds to show it).
  */
-function NavList({ active }: { active: string | null }) {
+function NavList({ active, visible }: { active: string | null; visible: VisibleHrefs }) {
   const baseId = useId();
   const { collapsed } = useAnimatedSidebarPanel();
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(sectionOf(active) ? [sectionOf(active)!] : []));
@@ -82,9 +93,9 @@ function NavList({ active }: { active: string | null }) {
 
   return (
     <AnimatedSidebarMenu>
-      {NAV_SECTIONS.map((section) => {
+      {visibleSections(visible).map(({ section, pages }) => {
         if (section.pages.length === 1) {
-          const page = section.pages[0];
+          const page = pages[0];
           const isActive = active === page.href;
           return (
             <AnimatedSidebarMenuItem key={section.code}>
@@ -101,7 +112,7 @@ function NavList({ active }: { active: string | null }) {
           );
         }
         const isOpen = open.has(section.code);
-        const holdsActive = section.pages.some((p) => p.href === active);
+        const holdsActive = pages.some((p) => p.href === active);
         const listId = `${baseId}-section-${section.code}`;
         return (
           <AnimatedSidebarMenuItem key={section.code}>
@@ -116,7 +127,7 @@ function NavList({ active }: { active: string | null }) {
               <NavLabel label={section.label} />
             </AnimatedSidebarMenuButton>
             <AnimatedSidebarMenuSub id={listId} open={isOpen}>
-              {section.pages.map((page) => {
+              {pages.map((page) => {
                 const isActive = active === page.href;
                 return (
                   <AnimatedSidebarMenuSubItem key={page.href}>
@@ -135,10 +146,10 @@ function NavList({ active }: { active: string | null }) {
 }
 
 /** The only part that reads the path and the tab, so the layout around it still prerenders. */
-function CurrentNavList() {
+function CurrentNavList({ visible }: { visible: VisibleHrefs }) {
   const pathname = usePathname();
   const tab = useSearchParams().get("tab");
-  return <NavList active={activeHref(pathname, tab)} />;
+  return <NavList active={activeHref(pathname, tab)} visible={visible} />;
 }
 
 /** The admin's Quick actions: the white pill, or a 40px "+" in the folded rail. The layout gates it to the admin. */
@@ -157,8 +168,9 @@ export function SidebarQuickActions() {
   );
 }
 
-/** Wix-style dark navigation: brand, the admin's quick actions, the PRD sections, a footer. Folds to an icon rail. */
-export function Sidebar({ quickActionsSlot, footerSlot }: { quickActionsSlot?: ReactNode; footerSlot?: ReactNode }) {
+/** Wix-style dark navigation: brand, the admin's quick actions, the PRD sections, a footer. Folds to an icon rail.
+ *  `visible`: the menu links this person may see ("all", or a list; an empty list shows no links). */
+export function Sidebar({ visible, quickActionsSlot, footerSlot }: { visible: VisibleHrefs; quickActionsSlot?: ReactNode; footerSlot?: ReactNode }) {
   const { isMobile, setOpenMobile } = useAnimatedSidebar();
   return (
     <AnimatedSidebar ariaLabel="Menu" collapsible="icon">
@@ -179,8 +191,8 @@ export function Sidebar({ quickActionsSlot, footerSlot }: { quickActionsSlot?: R
 
       <AnimatedSidebarContent className="px-1.5 pt-0 pb-3 group-data-[state=collapsed]/sidebar:px-3.5">
         <nav aria-label="Main">
-          <Suspense fallback={<NavList active={null} />}>
-            <CurrentNavList />
+          <Suspense fallback={<NavList active={null} visible={visible} />}>
+            <CurrentNavList visible={visible} />
           </Suspense>
         </nav>
       </AnimatedSidebarContent>

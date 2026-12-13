@@ -1,0 +1,51 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { UsersBody, type PersonRow } from "./users-body";
+
+vi.mock("./actions", () => ({
+  addPersonAction: vi.fn(), editPersonAction: vi.fn(), setPersonActiveAction: vi.fn(), givePasswordAction: vi.fn(), setRequireSignInAction: vi.fn(),
+}));
+
+const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const CATALOG = [
+  { slug: "salt", name: "Salt", hidden: false },
+  { slug: "foods", name: "Foods", hidden: false },
+  { slug: "old", name: "Old Co", hidden: true },
+];
+const RAHIM: PersonRow = { id: "ACI-101", name: "Rahim Uddin", role: "editor", active: true, mustChange: true, sections: ["spend", "billing"], businesses: null };
+const KARIM: PersonRow = { id: "ACI-102", name: "Karim", role: "viewer", active: false, mustChange: false, sections: ["home"], businesses: ["foods", "salt"] };
+const LIMIT_NOTE = "While this is off, anyone who is not signed in can read every page, so business limits only hold when Require sign-in is on.";
+
+const render = (people: PersonRow[], requireSignIn = false) =>
+  renderToStaticMarkup(<UsersBody people={people} requireSignIn={requireSignIn} catalog={CATALOG} />);
+
+describe("UsersBody (7.1)", () => {
+  it("shows the empty state and the Add person button with no people", () => {
+    const html = render([]);
+    expect(text(html)).toContain("No people yet. Add the first person.");
+    expect(html).not.toContain('data-testid="users-table"');
+    expect(text(html)).toContain("Add person");
+  });
+
+  it("lists each person: staff ID, name, role, sections, businesses and status", () => {
+    const html = render([RAHIM, KARIM]);
+    const table = html.slice(html.indexOf('data-testid="users-table"'));
+    expect(text(table)).toMatch(/Staff ID Name Role Sections Businesses Status/);
+    expect(text(table)).toContain("ACI-101 Rahim Uddin Editor Media Spend, Billing & Statement All On");
+    expect(text(table)).toContain("ACI-102 Karim Viewer Home Salt, Foods Off");
+    expect(html).toContain('aria-label="Actions for Rahim Uddin"');
+  });
+
+  it("shows the Require sign-in switch in its state, with the line saying what it does", () => {
+    const off = render([RAHIM]);
+    expect(text(off)).toContain("Off: anyone can read every page without signing in. On: everyone must sign in.");
+    expect(off).toMatch(/role="switch"[^>]*aria-checked="false"|aria-checked="false"[^>]*role="switch"/);
+    expect(render([RAHIM], true)).toMatch(/role="switch"[^>]*aria-checked="true"|aria-checked="true"[^>]*role="switch"/);
+  });
+
+  it("warns that business limits need Require sign-in only while it is off and someone is limited", () => {
+    expect(text(render([RAHIM, KARIM]))).toContain(LIMIT_NOTE);
+    expect(text(render([RAHIM, KARIM], true))).not.toContain(LIMIT_NOTE);
+    expect(text(render([RAHIM]))).not.toContain(LIMIT_NOTE);
+  });
+});

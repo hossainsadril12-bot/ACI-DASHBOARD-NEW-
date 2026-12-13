@@ -1,0 +1,100 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireAdmin } from "@/auth/admin";
+import { toActionError, type ActionState } from "@/server/action-state";
+import { ValidationError } from "@/server/errors";
+import { assertStoreEnv } from "@/store/assert-store-env";
+import { getStore } from "@/store/client";
+import { createStaff, getStaff, setRequireSignIn, setStaffActive, setStaffPassword, updateStaff } from "@/store/staff";
+import { ID_MESSAGE, formStaffId, parseOnOff, parsePassword, parsePersonFields, type PersonField } from "./person-input";
+
+// 7.1 User Settings. Every action checks the admin first, then reads the form; the store checks every value again.
+
+export type UsersState = ActionState & { message?: string; field?: PersonField };
+
+const PAGE = "/settings/users";
+const NO_PERSON = "No person with that staff ID.";
+
+const done = (message: string): UsersState => {
+  revalidatePath(PAGE);
+  return { error: null, ok: true, message };
+};
+
+/** A person the admin already made: the ID from the form, or the plain refusal. */
+async function existingId(fd: FormData): Promise<{ id: string; name: string }> {
+  const id = formStaffId(fd);
+  const found = id ? await getStaff(await getStore(), id) : null;
+  if (!found) throw new ValidationError(NO_PERSON);
+  return { id: found.id, name: found.name };
+}
+
+export async function addPersonAction(_: UsersState, fd: FormData): Promise<UsersState> {
+  try {
+    await requireAdmin();
+    const id = formStaffId(fd);
+    if (!id) return { error: ID_MESSAGE, field: "id" };
+    const fields = parsePersonFields(fd);
+    if (!fields.ok) return { error: fields.error, field: fields.field };
+    const password = parsePassword(fd);
+    if (!password.ok) return { error: password.error, field: password.field };
+    // The admin's own user name can never be a staff ID (sign-in tells them apart by it).
+    const { adminUser } = assertStoreEnv(process.env);
+    const person = await createStaff(await getStore(), { ...fields.value, id, password: password.value }, adminUser);
+    return done(`Added ${person.name}. They set their own password at first sign-in.`);
+  } catch (e) {
+    return toActionError(e);
+  }
+}
+
+export async function editPersonAction(_: UsersState, fd: FormData): Promise<UsersState> {
+  try {
+    await requireAdmin();
+    const id = formStaffId(fd);
+    if (!id) return { error: NO_PERSON };
+    const fields = parsePersonFields(fd);
+    if (!fields.ok) return { error: fields.error, field: fields.field };
+    const person = await updateStaff(await getStore(), id, fields.value);
+    return done(`Saved ${person.name}.`);
+  } catch (e) {
+    return toActionError(e);
+  }
+}
+
+export async function setPersonActiveAction(_: UsersState, fd: FormData): Promise<UsersState> {
+  try {
+    await requireAdmin();
+    const active = parseOnOff(fd, "active");
+    if (!active.ok) return { error: active.error };
+    const { id, name } = await existingId(fd);
+    await setStaffActive(await getStore(), id, active.value);
+    return done(`${name} is switched ${active.value ? "on" : "off"}.`);
+  } catch (e) {
+    return toActionError(e);
+  }
+}
+
+export async function givePasswordAction(_: UsersState, fd: FormData): Promise<UsersState> {
+  try {
+    await requireAdmin();
+    const password = parsePassword(fd);
+    if (!password.ok) return { error: password.error, field: password.field };
+    const { id, name } = await existingId(fd);
+    await setStaffPassword(await getStore(), id, password.value);
+    return done(`New password given. ${name} sets their own at next sign-in.`);
+  } catch (e) {
+    return toActionError(e);
+  }
+}
+
+export async function setRequireSignInAction(_: UsersState, fd: FormData): Promise<UsersState> {
+  try {
+    await requireAdmin();
+    const on = parseOnOff(fd, "on");
+    if (!on.ok) return { error: on.error };
+    await setRequireSignIn(await getStore(), on.value);
+    return done(on.value ? "Require sign-in is on. Everyone must sign in." : "Require sign-in is off. Anyone can read every page.");
+  } catch (e) {
+    return toActionError(e);
+  }
+}

@@ -3,6 +3,7 @@ import type { ActiveVersion } from "@/store/datasets";
 import type { CatalogBusiness } from "@/store/catalog";
 import { PRD_PAGES } from "@/components/shell/nav-items";
 import { UPLOAD_CARDS } from "@/lib/ingest/cards";
+import type { Person } from "@/auth/access";
 import { RATE_MESSAGE, dataSourceRows, parseRate, roleView } from "./settings";
 
 const v = (datasetKey: string, iso: string, more: Partial<ActiveVersion> = {}): ActiveVersion => ({
@@ -133,18 +134,44 @@ describe("dataSourceRows (7.2)", () => {
 });
 
 describe("roleView (7.3)", () => {
+  const catalogBiz = [{ slug: "salt", name: "Salt" }, { slug: "foods", name: "Foods" }, { slug: "toiletries", name: "Toiletries" }];
+  const staff = (role: "editor" | "viewer", businesses: string[] | null): Person =>
+    ({ kind: "staff", id: "ACI-1", name: "Rahim", role, sections: ["home"], businesses, mustChange: false });
+
   it("tells the admin what they can do, with no sign-in link", () => {
-    expect(roleView(true)).toEqual({
+    expect(roleView({ kind: "admin" }, catalogBiz)).toEqual({
       role: "Admin",
       text: "You can see every page, upload Excel files and edit data in 6 Data Entry, and set the USD rate.",
       signIn: null,
+      changePassword: null,
+      businesses: null,
     });
   });
-  it("tells a viewer what they can do, with a sign-in link", () => {
-    expect(roleView(false)).toEqual({
+  it("tells a visitor what they can do, with a sign-in link", () => {
+    expect(roleView({ kind: "visitor" }, catalogBiz)).toEqual({
       role: "Viewer",
       text: "You can see every page. Only the admin uploads or edits data.",
       signIn: "/sign-in",
+      changePassword: null,
+      businesses: null,
+    });
+  });
+  it("tells an editor their role and businesses, with Change password", () => {
+    expect(roleView(staff("editor", null), catalogBiz)).toEqual({
+      role: "Editor",
+      text: "You can see the sections below, and upload Excel files and enter data in 6 Data Entry.",
+      signIn: null,
+      changePassword: "/change-password",
+      businesses: "All businesses",
+    });
+  });
+  it("tells a viewer limited to some businesses which, in catalog order", () => {
+    expect(roleView(staff("viewer", ["toiletries", "salt", "gone"]), catalogBiz)).toEqual({
+      role: "Viewer",
+      text: "You can see the sections below. You cannot upload or edit data.",
+      signIn: null,
+      changePassword: "/change-password",
+      businesses: "Salt, Toiletries",
     });
   });
 });

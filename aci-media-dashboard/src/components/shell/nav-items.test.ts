@@ -2,15 +2,16 @@ import { describe, expect, it } from "vitest";
 import { NAV_SECTIONS, PRD_PAGES, PRD_SECTIONS, activeHref, prdPage } from "./nav-items";
 
 describe("PRD_SECTIONS", () => {
-  it("follows the PRD numbering, 1 to 7, without 7.1", () => {
+  it("follows the PRD numbering, 1 to 7, with 7.1 User Settings (per-person access, 13 Dec)", () => {
     expect(PRD_SECTIONS.map((s) => `${s.code} ${s.label}`)).toEqual([
       "1 Home", "2 Campaign Performance", "3 Media Spend", "4 Channel Wise Spend",
       "5 Billing & Statement", "6 Data Entry", "7 Settings",
     ]);
     expect(PRD_PAGES.map((p) => p.code)).toEqual([
       "1", "2.1", "2.2", "2.3", "2.4", "3.1", "3.2", "4.1", "4.2", "4.3",
-      "5.1", "5.2", "5.3", "5.4", "6.1", "6.2", "6.3", "6.4", "7.2", "7.3",
+      "5.1", "5.2", "5.3", "5.4", "6.1", "6.2", "6.3", "6.4", "7.1", "7.2", "7.3",
     ]);
+    expect(prdPage("/settings/users")?.label).toBe("User Settings");
   });
 
   it("gives every page a unique route", () => {
@@ -31,12 +32,12 @@ describe("PRD_SECTIONS", () => {
   });
 
   it("marks every page built, 2.3 OOH Media Performance last", () => {
-    expect(PRD_PAGES.filter((p) => p.built).map((p) => p.code)).toEqual(["1", "2.1", "2.2", "2.3", "2.4", "3.1", "3.2", "4.1", "4.2", "4.3", "5.1", "5.2", "5.3", "5.4", "6.1", "6.2", "6.3", "6.4", "7.2", "7.3"]);
+    expect(PRD_PAGES.filter((p) => p.built).map((p) => p.code)).toEqual(["1", "2.1", "2.2", "2.3", "2.4", "3.1", "3.2", "4.1", "4.2", "4.3", "5.1", "5.2", "5.3", "5.4", "6.1", "6.2", "6.3", "6.4", "7.1", "7.2", "7.3"]);
   });
 
   it("hides the Business filter on Channel Wise, Data Entry and Settings", () => {
     expect(PRD_PAGES.filter((p) => !p.businessFilter).map((p) => p.code)).toEqual([
-      "4.1", "4.2", "4.3", "6.1", "6.2", "6.3", "6.4", "7.2", "7.3",
+      "4.1", "4.2", "4.3", "6.1", "6.2", "6.3", "6.4", "7.1", "7.2", "7.3",
     ]);
   });
 
@@ -66,6 +67,7 @@ describe("activeHref", () => {
     expect(activeHref("/businesses/salt", null)).toBe("/businesses");
     expect(activeHref("/settings/access", null)).toBe("/settings/access");
     expect(activeHref("/settings", null)).toBe("/settings");
+    expect(activeHref("/settings/users", null)).toBe("/settings/users");
     expect(activeHref("/billing/overview", null)).toBe("/billing/overview");
   });
   it("highlights nothing on an old page", () => {

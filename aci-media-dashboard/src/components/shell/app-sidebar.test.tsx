@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({
 const render = (open: boolean, footer = true) =>
   renderToStaticMarkup(
     <AnimatedSidebarProvider open={open}>
-      <Sidebar footerSlot={footer ? <p data-testid="footer-probe">Data updated</p> : undefined} />
+      <Sidebar visible="all" footerSlot={footer ? <p data-testid="footer-probe">Data updated</p> : undefined} />
     </AnimatedSidebarProvider>,
   );
 
@@ -22,7 +22,7 @@ const render = (open: boolean, footer = true) =>
 const renderMobileNav = () =>
   renderToStaticMarkup(
     <AnimatedSidebarProvider open={false} openMobile>
-      <Sidebar />
+      <Sidebar visible="all" />
     </AnimatedSidebarProvider>,
   );
 
@@ -171,5 +171,40 @@ describe("quick actions", () => {
 
   it("keeps the full pill when expanded", () => {
     expect(renderToStaticMarkup(<QuickActions />)).toMatch(/>Quick actions</);
+  });
+});
+
+// Per-person access: the menu shows only the pages a person may open (the server still checks every page).
+describe("app sidebar for a person", () => {
+  const renderFor = (visible: readonly string[] | "all") =>
+    renderToStaticMarkup(
+      <AnimatedSidebarProvider open>
+        <Sidebar visible={visible} />
+      </AnimatedSidebarProvider>,
+    );
+  const navOf = (html: string) => html.slice(html.indexOf('aria-label="Main"'), html.indexOf("</nav>"));
+  const hrefs = (html: string) => [...navOf(html).matchAll(/<a[^>]*href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&"));
+
+  // The path is /calendar, so only the Media Spend group is open: closed groups render no page links.
+  const SECTIONS = [">Home<", ">Campaign Performance<", ">Plan<", ">Media Spend<", ">Channel Wise Spend<", ">Billing &amp; Statement<", ">Data Entry<", ">Settings<"];
+
+  it("shows every section and page with all (positive control)", () => {
+    const html = renderFor("all");
+    for (const s of SECTIONS) expect(navOf(html), s).toContain(s);
+    expect(hrefs(html)).toEqual(["/", "/plan", "/calendar", "/fy-spend"]);
+  });
+
+  it("hides the pages and the sections not given", () => {
+    const html = renderFor(["/calendar", "/settings", "/settings/access"]);
+    expect(hrefs(html)).toEqual(["/calendar"]);
+    const nav = navOf(html);
+    for (const s of SECTIONS) {
+      if (s === ">Media Spend<" || s === ">Settings<") expect(nav, s).toContain(s);
+      else expect(nav, s).not.toContain(s);
+    }
+  });
+
+  it("shows nothing while the person is not known yet (the layout's fallback)", () => {
+    expect(hrefs(renderFor([]))).toEqual([]);
   });
 });

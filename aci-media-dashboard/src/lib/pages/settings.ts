@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { digitalCardSlugs, type CardKey } from "@/lib/ingest/cards";
 import { dayLabel } from "@/lib/month";
+import type { Person } from "@/auth/access";
 import type { PrdPage } from "@/components/shell/nav-items";
 import type { CatalogBusiness } from "@/store/catalog";
 import type { ActiveVersion } from "@/store/datasets";
@@ -71,12 +72,33 @@ export function dataSourceRows(active: ActiveVersion[], registry: readonly PrdPa
   });
 }
 
-export type RoleView = { role: "Admin" | "Viewer"; text: string; signIn: string | null };
+export type RoleView = {
+  role: "Admin" | "Editor" | "Viewer";
+  text: string;
+  signIn: string | null;
+  changePassword: string | null;
+  /** A person's businesses: "All businesses" or their names in catalog order. Null for the admin and visitors. */
+  businesses: string | null;
+};
 
-export function roleView(isAdmin: boolean): RoleView {
-  return isAdmin
-    ? { role: "Admin", text: "You can see every page, upload Excel files and edit data in 6 Data Entry, and set the USD rate.", signIn: null }
-    : { role: "Viewer", text: "You can see every page. Only the admin uploads or edits data.", signIn: "/sign-in" };
+/** 7.3: who this is and what they may do. `catalog`: the businesses, in catalog order, to name a person's own. */
+export function roleView(person: Person, catalog: readonly { slug: string; name: string }[]): RoleView {
+  if (person.kind === "admin") {
+    return { role: "Admin", text: "You can see every page, upload Excel files and edit data in 6 Data Entry, and set the USD rate.", signIn: null, changePassword: null, businesses: null };
+  }
+  if (person.kind === "visitor") {
+    return { role: "Viewer", text: "You can see every page. Only the admin uploads or edits data.", signIn: "/sign-in", changePassword: null, businesses: null };
+  }
+  const mine = person.businesses;
+  return {
+    role: person.role === "editor" ? "Editor" : "Viewer",
+    text: person.role === "editor"
+      ? "You can see the sections below, and upload Excel files and enter data in 6 Data Entry."
+      : "You can see the sections below. You cannot upload or edit data.",
+    signIn: null,
+    changePassword: "/change-password",
+    businesses: mine === null ? "All businesses" : catalog.filter((b) => mine.includes(b.slug)).map((b) => b.name).join(", "),
+  };
 }
 
 export const RATE_MESSAGE = "Enter a rate between 50 and 500.";
