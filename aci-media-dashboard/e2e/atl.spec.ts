@@ -84,7 +84,7 @@ test("his 13 TV files on 2.1: overview order, Savlon Soap's cells, row to detail
     const row = page.locator(`[data-testid="atl-overview-row"][data-slug="${soapSlug}"]`);
     await expect(row.locator("td").nth(2), "GRP").toHaveText(whole(sumOf(ours.map((r) => r.grp))));
     await expect(row.locator("td").nth(3), "spend").toHaveText(mn(sumOf(ours.map((r) => r.sp))));
-    await expect(row.locator("td").last(), "category spend").toHaveText(mn(sumOf(rows.map((r) => r.sp))));
+    await expect(row.locator("td:not([data-slot=phone-more])").last(), "category spend").toHaveText(mn(sumOf(rows.map((r) => r.sp))));
 
     // 4. A click anywhere on the row (here its SOV cell, not the name) opens the detail. No link is under the
     //    pointer there: the row's own click handler opens it. The mouse clicks the cell's middle as a person would.

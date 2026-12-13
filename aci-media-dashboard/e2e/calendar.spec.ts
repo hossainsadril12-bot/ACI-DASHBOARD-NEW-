@@ -127,7 +127,7 @@ test("his real calendar file on the page: cards, both views, media toggle, busin
   await expect(page).toHaveURL(/[?&]sheet=2026-10\b/);
   const sheet = page.getByTestId("calendar-sheet");
   await expect(sheet).toContainText("CB Media Activity & Spending Amount (Mn) · October 2026");
-  const grandCells = page.getByTestId("sheet-grand-total").locator("td");
+  const grandCells = page.getByTestId("sheet-grand-total").locator("td:not([data-slot=phone-more])");
   await expect(grandCells.last()).toHaveText("39.327");
   await expect(grandCells.last()).toHaveText(sheetText(grands.get("Oct'26")![4]));
   await expect(page.getByTestId("calendar-notes")).toContainText("Oct'26 media notes");

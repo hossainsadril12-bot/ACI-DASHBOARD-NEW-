@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CARD_GRID, StatCard, UnitValue, type StatTone } from "@/components/data/stat-card";
 import { Table, TableHead } from "@/components/ui/table";
+import type { PhoneOptions } from "@/components/ui/table-phone";
 import { mnText } from "@/lib/pages/fy-spend";
 import { pctText, type CardText } from "@/lib/pages/billing";
 import { cn } from "@/lib/utils";
@@ -46,10 +47,13 @@ export function BillingCards({ prefix, cards }: { prefix: "bo" | "vs" | "ob"; ca
 /** A table that scrolls inside its card both ways with its header kept on top; the page never scrolls sideways.
  *  A focusable region, so a keyboard can scroll it. Relative, so the cells' sr-only text (absolute) is placed and
  *  clipped inside the scroller; without it that text sat past the page's right edge and the page scrolled sideways.
- *  The shared Table's search field sits above the scroller, so it never scrolls away. */
-export function ScrollTable({ label, search, searchLabel, children }: { label: string; search?: boolean; searchLabel?: string; children: ReactNode }) {
+ *  The shared Table's search field sits above the scroller, so it never scrolls away. `phone` picks the columns on the
+ *  phone cards (the shared Table's prop). */
+export function ScrollTable({ label, search, searchLabel, phone, children }: {
+  label: string; search?: boolean; searchLabel?: string; phone?: PhoneOptions; children: ReactNode;
+}) {
   return (
-    <Table search={search} searchLabel={searchLabel} className="w-full caption-bottom border-separate border-spacing-0 text-sm"
+    <Table search={search} searchLabel={searchLabel} phone={phone} className="w-full caption-bottom border-separate border-spacing-0 text-sm"
       container={{ tabIndex: 0, role: "region", "aria-label": label, className: "relative max-h-[640px] overflow-auto rounded-md" }}>
       {children}
     </Table>

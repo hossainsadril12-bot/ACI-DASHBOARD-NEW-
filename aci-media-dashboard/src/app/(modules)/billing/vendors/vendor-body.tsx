@@ -25,7 +25,8 @@ function Statement({ view }: { view: VendorView }) {
         <CardDescription>One line per PO and invoice · running unbilled balance on the right</CardDescription>
       </CardHeader>
       <CardContent>
-        <ScrollTable label={st.title} searchLabel="Search statement">
+        {/* Phone cards: brand(s), PO amount, billed, unbilled and running unbilled under the month. */}
+        <ScrollTable label={st.title} searchLabel="Search statement" phone={{ keys: [4, 6, 7, 8, 11] }}>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               {TEXTS.map((h) => <Head key={h}>{h}</Head>)}
@@ -77,7 +78,8 @@ function AllVendors({ view }: { view: VendorView }) {
         {view.vendors.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">{TABLE_EMPTY}</p>
         ) : (
-          <ScrollTable label={title} searchLabel="Search vendors">
+          // Phone cards: every figure (lines, PO value, billed, unbilled, billed %), so no Show all inside a row that opens.
+          <ScrollTable label={title} searchLabel="Search vendors" phone={{ keys: [1, 2, 3, 4, 5] }}>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <Head>Vendor</Head>
@@ -97,7 +99,7 @@ function AllVendors({ view }: { view: VendorView }) {
                 return (
                   <ClickableRow key={v.name} href={href} data-testid="vs-vendor-row" className={cn("cursor-pointer", open && "bg-primary/5")}>
                     <TableCell className="min-w-40 border-b py-0 whitespace-normal">
-                      <Link href={href} prefetch={false} aria-current={open ? "true" : undefined} className={cn("inline-flex min-h-10 items-center py-1 text-foreground underline-offset-2 hover:underline", open && "font-semibold text-primary")}>
+                      <Link href={href} prefetch={false} aria-current={open ? "true" : undefined} className={cn("inline-flex min-h-10 max-sm:min-h-11 items-center py-1 text-foreground underline-offset-2 hover:underline", open && "font-semibold text-primary")}>
                         {v.name}
                       </Link>
                     </TableCell>

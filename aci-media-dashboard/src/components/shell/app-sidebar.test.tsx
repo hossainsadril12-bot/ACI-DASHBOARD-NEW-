@@ -134,6 +134,11 @@ describe("top bar toggles", () => {
     expect(toggles(true)).toMatch(/<button[^>]*aria-label="Menu"[^>]*>[\s\S]*?Menu<\/button>/);
   });
 
+  it("the phone Menu button is a 44 px touch target", () => {
+    const tag = toggles(true).match(/<button[^>]*aria-label="Menu"[^>]*>/)![0];
+    expect(/class="([^"]*)"/.exec(tag)![1].split(" ")).toContain("max-sm:h-11");
+  });
+
   it("the Menu button reports the drawer, not the desktop fold", () => {
     const menuTag = (html: string) => html.match(/<button[^>]*aria-label="Menu"[^>]*>/)![0];
     // Before settle the provider is not on a phone yet and the desktop sidebar is open; the drawer is still closed.

@@ -95,4 +95,10 @@ describe("DownloadMenu trigger", () => {
     expect(classes).toContain("h-10");
     expect(classes).not.toContain("h-8");
   });
+  it("on a phone is 44 px and shares its row in equal halves with a field's Show button", () => {
+    const html = renderToStaticMarkup(<DownloadMenu page="home" sources={[]} />);
+    const cls = html.match(/data-testid="download-menu"[^>]*class="([^"]*)"|class="([^"]*)"[^>]*data-testid="download-menu"/)!;
+    const classes = (cls[1] ?? cls[2]).split(" ");
+    expect(classes).toEqual(expect.arrayContaining(["max-sm:h-11", "max-sm:flex-1"]));
+  });
 });

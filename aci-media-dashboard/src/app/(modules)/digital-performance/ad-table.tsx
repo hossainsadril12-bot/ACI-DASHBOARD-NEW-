@@ -12,6 +12,9 @@ const ANCHOR = "dg-ads";
 const brandCol = "sticky left-0 min-w-36 max-w-56 whitespace-normal shadow-[inset_-1px_0_0_var(--color-border)]";
 /** From Reach (Impressions on YouTube) on, every column holds figures. */
 const FIRST_FIGURE = 5;
+/** Phone cards: month, content type, impressions, views and spend, by each platform's own heading for them. */
+const PHONE_HEADINGS = new Set(["Month", "Content Type", "Impressions", "ThruPlays", "TrueView", "Video views", "Spent (USD)", "Cost"]);
+const phoneKeys = (columns: string[]) => columns.flatMap((h, i) => (PHONE_HEADINGS.has(h) ? [i] : []));
 
 /** His text as React text; a link only when the builder vouched for it (http or https). */
 function LinkCell({ c }: { c: Cell }) {
@@ -50,7 +53,7 @@ export function AdTable({ view }: { view: DigitalView }) {
           <>
             {/* The table scrolls inside its card both ways with its header kept on top; the page never scrolls
                 sideways. A focusable region, so a keyboard can scroll it. */}
-            <Table data-testid="dg-table" data-platform={t.platform} className="w-full caption-bottom border-separate border-spacing-0 text-sm"
+            <Table data-testid="dg-table" data-platform={t.platform} phone={{ keys: phoneKeys(t.columns) }} className="w-full caption-bottom border-separate border-spacing-0 text-sm"
               container={{ tabIndex: 0, role: "region", "aria-label": t.title, className: "max-h-[640px] overflow-auto rounded-md" }}>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
@@ -90,7 +93,7 @@ export function AdTable({ view }: { view: DigitalView }) {
                   href={`${digitalHref({ ...params, all: !params.all })}#${ANCHOR}`}
                   prefetch={false}
                   data-testid="dg-show-all"
-                  className="inline-flex h-10 items-center rounded-lg border border-gray-300 bg-card px-4 text-sm font-medium text-foreground shadow-xs hover:bg-gray-50 dark:border-input dark:hover:bg-muted"
+                  className="inline-flex h-10 max-sm:h-11 items-center rounded-lg border border-gray-300 bg-card px-4 text-sm font-medium text-foreground shadow-xs hover:bg-gray-50 dark:border-input dark:hover:bg-muted"
                 >
                   {toggle}
                 </Link>

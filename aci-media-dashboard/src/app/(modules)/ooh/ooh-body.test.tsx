@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { withoutPhoneMore } from "@/lib/test-support/table-html";
 import { UnitValue } from "@/components/data/stat-card";
 import type { FyRow } from "@/lib/ingest/readers/fy";
 import type { OohSite } from "@/lib/ooh/site";
@@ -46,7 +47,7 @@ const FY_ROWS: FyRow[] = [
 /** The page holds the one admin provider (shared by the empty page and this body), so the body takes its admin state from it. */
 const ADMIN_DATA: OohAdminData = { baseVersionId: 1, businesses: [], brandBusiness: [], sites: [] };
 const render = (v = view(), admin = false) =>
-  renderToStaticMarkup(<OohAdminProvider data={admin ? ADMIN_DATA : null}><OohBody view={v} /></OohAdminProvider>);
+  withoutPhoneMore(renderToStaticMarkup(<OohAdminProvider data={admin ? ADMIN_DATA : null}><OohBody view={v} /></OohAdminProvider>));
 const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 const block = (html: string, id: string) => {
   const m = html.match(new RegExp(`<(\\w+)[^>]*data-testid="${id}"[^>]*>`));
@@ -177,8 +178,16 @@ describe("OohBody map card", () => {
 
   it("has the zoom buttons, the map title and the exact credit", () => {
     for (const l of ["Zoom in", "Zoom out", "Reset map"]) expect(card).toMatch(new RegExp(`<button[^>]*aria-label="${l}"`));
+    // 32 px on a computer, 44 px touch targets on a phone.
+    for (const l of ["Zoom in", "Zoom out", "Reset map"]) {
+      const cls = /class="([^"]*)"/.exec(card.match(new RegExp(`<button[^>]*aria-label="${l}"[^>]*>`))![0])![1].split(" ");
+      expect(cls, l).toEqual(expect.arrayContaining(["size-8", "max-sm:size-11"]));
+    }
     expect(text(card)).toContain("BANGLADESH · 8 divisions");
     expect(text(card)).toContain("Boundaries: BBS / OCHA via geoBoundaries (CC BY 4.0)");
+    // 10 px on a computer; 12 px, the text floor, on a phone.
+    const credit = /<p[^>]*class="([^"]*)"[^>]*>Boundaries:/.exec(card)![1].split(" ");
+    expect(credit).toEqual(expect.arrayContaining(["text-[10px]", "max-sm:text-xs"]));
   });
 
   it("says so when there are no pins", () => {

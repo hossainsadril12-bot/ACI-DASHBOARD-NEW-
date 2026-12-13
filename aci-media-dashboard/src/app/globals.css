@@ -230,3 +230,169 @@
     }
   }
 }
+
+/* The phone card's Show all control (`PhoneMoreCell`, phone-more-client.tsx), last in every `TableRow` and on the 5.3
+   sheet's lines on a phone. Its look lives here once, so each row's cell is bare markup: under 80 bytes, not 600.
+   Hidden at every size by an unlayered rule, so no utility (a body's `[&>tr>td]:…`) can show it on a desktop table;
+   only the phone card rule below shows it. The label is the button face; its words are real text (they name the
+   checkbox), never CSS content. */
+td[data-slot="phone-more"] {
+  display: none;
+}
+@layer components {
+  [data-slot="phone-more"] label {
+    @apply relative flex h-11 w-full cursor-pointer items-center justify-center rounded-lg border border-border bg-background text-sm font-medium text-foreground transition-colors hover:bg-muted;
+  }
+  [data-slot="phone-more"] input {
+    @apply sr-only;
+  }
+  [data-slot="phone-more"] label:has(input:focus-visible) {
+    @apply border-ring ring-3 ring-ring/20;
+  }
+}
+
+/* Phone cards (under 640 px): every shared table (`Table`, table-root.tsx) shows each row as a card. `Table` marks the
+   table `data-phone-table` only while the phone query matches, labels each body cell from its header (`data-label`)
+   and gives it a role: the title, a key field on the card face, or a "more" field behind Show all. Unlayered, so it
+   beats the cells' own utilities (padding, nowrap, sticky, widths); `display` is left to the grid (a grid item's
+   table-cell display computes to block), so a column the Columns menu hides (`hidden`) stays hidden in the card.
+   The card's background sits in the base layer, so a row's own tint (a total or selected row) still wins.
+   No rule here sets `display` on a cell other than none, except the Show all cell (table-root.test.tsx checks it). */
+@media (width < 40rem) {
+  table[data-phone-table] > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  table[data-phone-table] {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+  table[data-phone-table] > tbody,
+  table[data-phone-table] > tfoot {
+    display: block;
+    border: 0;
+    background: transparent;
+  }
+  table[data-phone-table] > tbody > tr,
+  table[data-phone-table] > tfoot > tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem 1rem;
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+  }
+  @layer base {
+    table[data-phone-table] > tbody > tr,
+    table[data-phone-table] > tfoot > tr {
+      background-color: var(--card);
+    }
+  }
+  table[data-phone-table] > :is(tbody, tfoot) > tr > :is(td, th) {
+    height: auto;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    text-align: left;
+    vertical-align: top;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* A row header (`th`) in a card is a field like the rest, not a header pill. */
+  table[data-phone-table] > :is(tbody, tfoot) > tr > th {
+    background: transparent;
+    color: inherit;
+  }
+  /* Sticky columns and the gliding row highlight belong to the wide table, not to a card. A sticky cell's own solid
+     background (there to cover what scrolls under it) gives way to the card's or the row's. */
+  table[data-phone-table] > :is(tbody, tfoot) > tr > :is(td, th)[class*="sticky"] {
+    position: static;
+    box-shadow: none;
+    background-color: transparent;
+  }
+  /* The table search's "No rows match" stays one full-width, centred message, not a two-column card. */
+  table[data-phone-table] > tbody[data-slot="table-search-empty"] > tr {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  table[data-phone-table] > tbody[data-slot="table-search-empty"] > tr > td {
+    grid-column: 1 / -1;
+    padding: 1.5rem 0.75rem;
+    text-align: center;
+  }
+  table[data-phone-table] ~ [data-slot="table-row-hover"] {
+    display: none;
+  }
+  /* The title leads the card whichever column it is (a table may pick its name column over an SL). */
+  table[data-phone-table] [data-phone-role="title"] {
+    order: -1;
+    grid-column: 1 / -1;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  /* A field with nothing on screen (data-phone-blank, written by `Table`) leaves no empty slot in the card. */
+  table[data-phone-table] > :is(tbody, tfoot) > tr > [data-phone-blank] {
+    display: none;
+  }
+  /* Edit tables (marked data-phone-edit by the editor, so only their cells run the :has test, never the 5.3 sheet's
+     65,000): a field holding an input spans the card, and its input fills it (Input is 44 px tall on a phone) and
+     reads from the left, as a full-width field does. */
+  table[data-phone-table][data-phone-edit] > :is(tbody, tfoot) > tr > td:has([data-slot="input"]) {
+    grid-column: 1 / -1;
+  }
+  table[data-phone-table] [data-slot="input"] {
+    width: 100%;
+    min-width: 0;
+  }
+  table[data-phone-table][data-phone-edit] [data-slot="input"] {
+    text-align: left;
+  }
+  /* A title that is only a number (an edit row's SL, its name being an input) says what it numbers: data-phone-prefix
+     ("Channel") is shown before it. Kept out of the cell's text, so the table search never matches it on every row. */
+  table[data-phone-table] [data-phone-role="title"][data-phone-prefix]::before {
+    content: attr(data-phone-prefix) " ";
+  }
+  table[data-phone-table] [data-label]:not([data-phone-role="title"])::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.125rem;
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1rem;
+    color: var(--muted-foreground);
+  }
+  /* A label from a screen-reader-only header ("Actions"): read, not seen (Tailwind's sr-only, on the label). */
+  table[data-phone-table] [data-label]:not([data-phone-role="title"])[data-label-sr]::before {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* Only a row with a Show all cell hides its "more" fields: a plain row could never open them. */
+  table[data-phone-table] tr:has(> [data-slot="phone-more"]):not(:has(> [data-slot="phone-more"] input:checked)) > [data-phone-role="more"] {
+    display: none;
+  }
+  table[data-phone-table] tr[data-phone-more] > td[data-slot="phone-more"] {
+    display: block;
+    grid-column: 1 / -1;
+    margin-top: 0.25rem;
+  }
+  table[data-phone-table] tr[data-total-row],
+  table[data-phone-table] > tfoot > tr {
+    font-weight: 700;
+  }
+}

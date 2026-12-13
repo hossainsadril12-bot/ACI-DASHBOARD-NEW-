@@ -50,7 +50,8 @@ export function MediaEntries({ brandId, month, rows, subjects }: { brandId: numb
           <EmptyState title="No rows this month" message="Add spend and spots for the brand and its rivals, or upload the competitor file below." />
         ) : (
           <div className="overflow-x-auto">
-            <Table data-testid="competitor-media-entries" searchLabel="Search TV, Press and Radio rows">
+            {/* Phone cards: media, spend, spots, share of voice and the actions under the name. */}
+            <Table data-testid="competitor-media-entries" searchLabel="Search TV, Press and Radio rows" phone={{ keys: [1, 2, 3, 4, 6] }}>
               <TableHeader>
                 <TableRow>
                   <TableHead>Name</TableHead><TableHead>Media</TableHead><TableHead className="text-right">Spend (BDT)</TableHead>

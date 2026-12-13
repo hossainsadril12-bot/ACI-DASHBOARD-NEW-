@@ -1,10 +1,14 @@
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { withoutPhoneMore } from "@/lib/test-support/table-html";
 import type { HomeMedium, HomeSnapshot, HomeView } from "@/lib/pages/home";
 import { FigureValue, UnitValue } from "@/components/data/stat-card";
 import type { HomeOoh } from "@/lib/pages/home-ooh";
+import { phoneKeysAt } from "@/lib/test-support/phone-keys";
 import { HomeBody } from "./home-body";
+
+vi.mock("@/components/ui/table", async (orig) => (await import("@/lib/test-support/phone-keys")).phoneKeysModule(await orig()));
 
 vi.mock("next/link", () => ({
   default: ({ href, prefetch, children, ...p }: { href: string; prefetch?: boolean; children?: ReactNode }) =>
@@ -67,7 +71,7 @@ const VIEW: HomeView = { subline: "ACI Consumer Brands · all businesses · FY 2
 
 const NO_OOH: HomeOoh = { title: "OOH snapshot", sub: "Billboard sites", hasData: false, message: null, figures: null, ending: null, endingAll: [], map: null };
 const render = (view: HomeView = VIEW, admin = true, business: string | null = null) =>
-  renderToStaticMarkup(<HomeBody view={view} ooh={NO_OOH} admin={admin} business={business} />);
+  withoutPhoneMore(renderToStaticMarkup(<HomeBody view={view} ooh={NO_OOH} admin={admin} business={business} />));
 const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 const block = (html: string, id: string) => {
   const m = html.match(new RegExp(`<(\\w+)[^>]*data-testid="${id}"[^>]*>`));
@@ -183,6 +187,7 @@ describe("HomeBody snapshots", () => {
     const link = atl.match(/<a [^>]*href="\/atl"[^>]*>[^<]*<\/a>/)?.[0] ?? "";
     expect(text(link)).toBe("Open ATL Media Performance");
     expect(link).toMatch(/\bmin-h-10\b/);
+    expect(link).toMatch(/\bmax-sm:min-h-11\b/);
   });
 
   it("prints the Digital snapshot and a 40px link to 2.2", () => {
@@ -195,6 +200,7 @@ describe("HomeBody snapshots", () => {
     const link = dg.match(/<a [^>]*href="\/digital-performance"[^>]*>[^<]*<\/a>/)?.[0] ?? "";
     expect(text(link)).toBe("Open Digital Media Performance");
     expect(link).toMatch(/\bmin-h-10\b/);
+    expect(link).toMatch(/\bmax-sm:min-h-11\b/);
   });
 
   it("prints the message in place of the figures", () => {
@@ -231,6 +237,11 @@ describe("HomeBody brand table", () => {
     const table = block(render({ ...VIEW, fy }), "home-brands")!;
     expect([...table.matchAll(/<th\s[^>]*>([\s\S]*?)<\/th>/g)].map((m) => text(m[1])).slice(2, 7)).toEqual(["TV", "Digital", "Print", "OOH", "Other"]);
     expect([...table.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => text(c[1]))[6]).toBe("1.50");
+  });
+
+  it("phone cards show business, FY to date, last FY full year and % of last FY, wherever the media columns end", () => {
+    expect(phoneKeysAt(render(), "home-brands")).toBe("1,6,7,8");
+    expect(phoneKeysAt(render({ ...VIEW, fy: { ...FY, shownMedia: WITH_OTHER } }), "home-brands")).toBe("1,7,8,9");
   });
 
   it("says there is no spend for the business when it has no brand", () => {

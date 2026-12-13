@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { withoutPhoneMore } from "@/lib/test-support/table-html";
 import type { CalendarData, CalendarRow } from "@/lib/ingest/readers/calendar";
 import { FY_MEDIA } from "@/lib/manual/rules";
 import { calendarView, type CalendarParams } from "@/lib/pages/calendar";
@@ -29,7 +30,7 @@ const render = (params: Partial<CalendarParams> = {}) => {
     businessOf: (n) => BIZ.find((b) => b.name === n) ?? null,
     brandOf: () => null,
   });
-  return renderToStaticMarkup(<Sheet view={view} params={p} />);
+  return withoutPhoneMore(renderToStaticMarkup(<Sheet view={view} params={p} />));
 };
 const rows = (html: string, testId: string) => html.split("<tr").filter((r) => r.includes(`data-testid="${testId}"`));
 const cells = (rowHtml: string) => rowHtml.split("<td").slice(1).map((c) => c.slice(c.indexOf(">") + 1, c.indexOf("</td>")));
@@ -101,7 +102,9 @@ describe("Sheet", () => {
     const totals = rows(html, "sheet-total-row");
     expect(totals).toHaveLength(2);
     for (const t of totals) expect(t).toMatch(/bg-amber-/);
-    expect(cells(totals[1])).toEqual(["Total", "39.327", "", "", "", "39.327"]);
+    // The title's phone-only business name (hidden on the wide table) aside, it reads Total.
+    const wide = (c: string) => c.replace(/<span class="hidden [^"]*">[^<]*<\/span>/, "");
+    expect(cells(totals[1]).map(wide)).toEqual(["Total", "39.327", "", "", "", "39.327"]);
     const grand = rows(html, "sheet-grand-total");
     expect(grand).toHaveLength(1);
     expect(grand[0]).toMatch(/bg-emerald-/);

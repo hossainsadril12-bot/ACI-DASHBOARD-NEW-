@@ -564,6 +564,13 @@ test("11. phone, 375 px: every admin dialog fits, with no sideways page scroll",
   try {
     await open(page);
     for (const d of DIALOGS) {
+      // On a phone the sites table is cards (mobile makeover, 12 Dec): the site's Photo and Edit fields sit behind its
+      // card's Show all, so the card is opened first, as a finger would.
+      const card = rowOf(page, SITE);
+      if ((d.name === "Edit billboard" || d.name === "Site pop-up") && await card.getByRole("checkbox", { name: "Show all", exact: true }).count()) {
+        await card.locator(':scope > [data-slot="phone-more"] > label').click();
+        await expect(card.getByRole("checkbox", { name: "Show less", exact: true })).toBeChecked();
+      }
       const dialog = await showDialog(page, d);
       const box = (await dialog.boundingBox())!;
       expect(box.x, `${label(d)}: left edge`).toBeGreaterThanOrEqual(0);
@@ -656,6 +663,10 @@ test("13. the site pop-up: photo left, Google map above the details, Previous an
   await page.setViewportSize({ width: 375, height: 812 });
   try {
     await open(page);
+    // A phone shows the site as a card (mobile makeover, 12 Dec): its photo sits behind the card's Show all.
+    const card = rowOf(page, SITE);
+    await card.locator(':scope > [data-slot="phone-more"] > label').click();
+    await expect(card.getByRole("checkbox", { name: "Show less", exact: true })).toBeChecked();
     popup = await openPopup();
     [ph, mp, dt] = await boxes();
     expect(ph.y + ph.height, "photo above the map").toBeLessThanOrEqual(mp.y);

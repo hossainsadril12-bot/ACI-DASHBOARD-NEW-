@@ -124,7 +124,7 @@ export function SidebarToggles() {
       <AnimatedSidebarTrigger
         aria-label="Menu"
         aria-expanded={sidebar.openMobile}
-        className="-ml-2 h-10 w-auto gap-2 px-2 text-sm font-medium text-foreground hover:bg-accent md:hidden"
+        className="-ml-2 h-10 max-sm:h-11 w-auto gap-2 px-2 text-sm font-medium text-foreground hover:bg-accent md:hidden"
       >
         <Menu className="size-[18px]" aria-hidden />
         Menu

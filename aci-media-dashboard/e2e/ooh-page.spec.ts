@@ -402,18 +402,22 @@ test("the Business filter shows only that business's sites, by the brand rule wo
   }
 });
 
-test("phone, 375 px: no sideways page scroll; the sites table scrolls inside its region", async () => {
+// Since the mobile makeover (12 Dec) a phone shows the sites as cards: the region keeps its sideways scroll box, but a
+// card fits it, so there is nothing to scroll (spec: docs/spine/specs/2026-12-12-mobile-makeover-design.md, decision 6).
+test("phone, 375 px: no sideways page scroll; the sites are cards that fit their region", async () => {
   await page.setViewportSize({ width: 375, height: 812 });
   try {
     await page.goto(PAGE);
     await noSideScroll(page, "2.3 at 375");
     const region = page.getByRole("region", { name: "All billboard sites" });
+    await expect(region.locator("table")).toHaveAttribute("data-phone-table", "");
+    await expect(region.locator("tbody tr").first()).toHaveCSS("display", "grid");
     const r = await region.evaluate((el) => {
       el.scrollLeft = 120;
       return { scroll: el.scrollWidth, client: el.clientWidth, left: el.scrollLeft, overflow: getComputedStyle(el).overflowX, tab: el.tabIndex };
     });
-    expect(r.scroll).toBeGreaterThan(r.client);
-    expect(r.left).toBeGreaterThan(0);
+    expect(r.scroll).toBeLessThanOrEqual(r.client);
+    expect(r.left).toBe(0);
     expect(r.overflow).toBe("auto");
     expect(r.tab).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);

@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { TableCell, TableHeader, TableHead, TableRow } from "@/components/ui/table";
+import { PhoneMoreCellOnPhone, TableCell, TableHeader, TableHead, TableRow } from "@/components/ui/table";
 import { formatBdt } from "@/lib/pages/channel";
 import {
   SHEET_NOTE, SHEET_TOTALS_LABEL, TABLE_EMPTY, sheetCaption, sheetHref, sheetMoreText, type SheetKind, type SheetView,
 } from "@/lib/pages/billing";
 import { labelClass } from "@/lib/pages/billing-sheet-columns";
+import { RAW } from "@/lib/pages/billing-sheet-shape";
 import { cn } from "@/lib/utils";
 import { LinkGroup, SearchForm } from "../billing-controls";
 import { RIGHT, ScrollTable, TOTAL_CELL, TOTAL_ROW } from "../billing-parts";
@@ -16,7 +17,10 @@ import { SheetColumnsMenu, SheetColumnsScope } from "./sheet-columns";
 // always drawn with all 22 columns; the Columns menu hides some through the scope's rules.
 //
 // Show all draws every line (2,956 in his file), so a line is plain <tr> and <td>s: the cells' shared look sits once on
-// the <tbody> (BODY), and a cell carries at most one short class, its alignment or the wrap marker.
+// the <tbody> (BODY), and a cell carries at most one short class, its alignment or the wrap marker. Not `TableRow`: its
+// class list would add about 170 bytes a line. On a phone a line ends with the shared phone Show all cell, so a card
+// can open the 16 fields that are not keys; it is drawn on the client only (PhoneMoreCellOnPhone): 2,956 cells in the
+// server markup would take 100 lines past 60 KB and the body past 80 KB, and a desktop never shows them.
 
 const KIND_CLASS: Record<SheetKind, string | undefined> = {
   number: "text-right",
@@ -61,8 +65,9 @@ function Lines({ view }: { view: SheetView }) {
           <p className="py-6 text-center text-sm text-muted-foreground">{TABLE_EMPTY}</p>
         ) : (
           <SheetColumnsScope>
-            {/* The search box above already searches these lines on the server (q), so no table search. */}
-            <ScrollTable label={title} search={false}>
+            {/* The search box above already searches these lines on the server (q), so no table search. Phone cards:
+                vendor, brand, month, PO amount (incl. VAT) and unbilled. */}
+            <ScrollTable label={title} search={false} phone={{ keys: [RAW.VENDOR, RAW.BRAND, RAW.MONTH_TEXT, RAW.PO_AMOUNT, RAW.UNBILLED] }}>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   {view.columns.map((c, i) => (
@@ -78,6 +83,7 @@ function Lines({ view }: { view: SheetView }) {
                     {r.map((cell, i) => (
                       <td key={i} className={KIND_CLASS[view.columns[i].kind]}>{cell}</td>
                     ))}
+                    <PhoneMoreCellOnPhone />
                   </tr>
                 ))}
                 <TableRow data-testid="bs-total-row" data-total-row="" className={TOTAL_ROW}>
@@ -96,7 +102,7 @@ function Lines({ view }: { view: SheetView }) {
         )}
         {more && (
           <Link href={sheetHref({ fy: view.fy, q: view.q, unbilled: view.unbilled, all: !view.all })} prefetch={false}
-            className="inline-flex min-h-10 items-center text-sm font-medium text-primary underline-offset-2 hover:underline">
+            className="inline-flex min-h-10 max-sm:min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline">
             {more}
           </Link>
         )}

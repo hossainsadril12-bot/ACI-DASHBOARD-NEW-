@@ -111,7 +111,7 @@ function Snapshot({ testId, snap, href, linkText }: { testId: string; snap: Home
         ) : (
           <p className="py-2 text-sm text-muted-foreground">{snap.message}</p>
         )}
-        <Link href={href} className="inline-flex min-h-10 items-center text-sm font-medium text-primary underline-offset-2 hover:underline">{linkText}</Link>
+        <Link href={href} className="inline-flex min-h-10 max-sm:min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline">{linkText}</Link>
       </CardContent>
     </Card>
   );
@@ -122,6 +122,9 @@ const TABLE_TITLE = "Brand spend, FY to date";
 
 function Brands({ fy, business }: { fy: Fy; business: string | null }) {
   const heads = ["Brand", "Business", ...fy.shownMedia, "FY to date", `FY ${fy.lastFyLabel} full year`, `% of FY ${fy.lastFyLabel}`];
+  // Phone cards: business, FY to date, last FY full year and % of last FY (the three after the media columns).
+  const fytd = 2 + fy.shownMedia.length;
+  const phoneKeys = [1, fytd, fytd + 1, fytd + 2];
   return (
     <Card data-testid="home-brands" className="min-w-0">
       <CardHeader>
@@ -134,7 +137,7 @@ function Brands({ fy, business }: { fy: Fy; business: string | null }) {
         ) : (
           // The table scrolls inside its card both ways with its header kept on top; the page never scrolls sideways.
           // A focusable region, so a keyboard can scroll it.
-          <Table className="w-full caption-bottom border-separate border-spacing-0 text-sm"
+          <Table className="w-full caption-bottom border-separate border-spacing-0 text-sm" phone={{ keys: phoneKeys }}
             container={{ tabIndex: 0, role: "region", "aria-label": TABLE_TITLE, className: "max-h-[640px] overflow-auto rounded-md" }}>
             <TableHeader>
               <TableRow className="hover:bg-transparent">

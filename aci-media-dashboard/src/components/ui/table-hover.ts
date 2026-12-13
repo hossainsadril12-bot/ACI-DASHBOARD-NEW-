@@ -16,11 +16,27 @@ export type RowFacts = {
   hidden: boolean
   /** The row carries `data-total-row`: it keeps its own solid look. */
   totalRow: boolean
+  /** The row carries `data-no-glide`: a row that cannot be clicked among rows that can (2.3's Not on map). */
+  noGlide: boolean
+}
+
+const EMPTY_SLOT = "table-search-empty"
+
+/** The facts about a row of `table`, read from the DOM. */
+export function rowFacts(row: HTMLTableRowElement, table: HTMLTableElement): RowFacts {
+  const section = row.parentElement
+  return {
+    inBody: section?.tagName === "TBODY" && section.parentElement === table,
+    emptyBody: section?.dataset.slot === EMPTY_SLOT,
+    hidden: row.hidden,
+    totalRow: row.hasAttribute("data-total-row"),
+    noGlide: row.hasAttribute("data-no-glide"),
+  }
 }
 
 /** True when the highlight goes to this row; otherwise it fades out. */
 export function glidesOnRow(f: RowFacts): boolean {
-  return f.inBody && !f.emptyBody && !f.hidden && !f.totalRow
+  return f.inBody && !f.emptyBody && !f.hidden && !f.totalRow && !f.noGlide
 }
 
 type Rect = { top: number; left: number; width: number; height: number }

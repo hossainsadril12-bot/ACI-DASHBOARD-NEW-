@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { withoutPhoneMore } from "@/lib/test-support/table-html";
 import { Detail } from "./detail";
 import { testView } from "./test-view";
 import { hiddenValue, renderSpied } from "@/lib/test-support/form-select-spy";
@@ -10,7 +11,7 @@ vi.mock("@/components/ui/form-select", async () => (await import("@/lib/test-sup
 
 const render = (p: Parameters<typeof testView>[0] = {}) => {
   const v = testView(p);
-  return renderToStaticMarkup(<Detail view={v} detail={v.detail!} />);
+  return withoutPhoneMore(renderToStaticMarkup(<Detail view={v} detail={v.detail!} />));
 };
 const text = (s: string) => s.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
 /** The element with this test id, up to its own closing tag (nested tags of the same name counted). */

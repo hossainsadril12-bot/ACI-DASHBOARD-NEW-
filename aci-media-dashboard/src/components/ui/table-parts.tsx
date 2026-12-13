@@ -1,9 +1,11 @@
 import * as React from "react"
 import { cn } from "cn"
+import { PhoneMoreCell } from "./phone-more-client"
 
 // The plain table parts. No "use client" and no hooks: a server page renders them on the server, so the client
 // `Table` (table-root.tsx) gets plain thead, tbody and tr elements it can count for the search toolbar's first HTML.
-// From a "use client" module they would reach `Table` as client references it cannot see into.
+// From a "use client" module they would reach `Table` as client references it cannot see into. Only the phone Show
+// all cell a `TableRow` ends with is a client component (phone-more-client.tsx): its words follow its checkbox.
 
 function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
@@ -48,7 +50,7 @@ const ROW_HOVER_BG = "not-in-data-[row-glide]:hover:bg-muted/60"
  *  CSS, so kept beside it, it would always win. */
 const ownsHover = (className: string | undefined) => className?.split(/\s+/).some((c) => c.startsWith("hover:bg-")) ?? false
 
-function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
+function TableRow({ className, children, ...props }: React.ComponentProps<"tr">) {
   return (
     <tr
       data-slot="table-row"
@@ -58,16 +60,23 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
         className
       )}
       {...props}
-    />
+    >
+      {children}
+      <PhoneMoreCell />
+    </tr>
   )
 }
 
+// scope="col": every header row (a `TableRow`) ends with the hidden phone Show all td, and Chromium reads a th followed
+// by a td as a row header unless its scope says otherwise. A caller can still pass its own scope.
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   return (
     <th
       data-slot="table-head"
+      scope="col"
       className={cn(
-        "h-10 border-y border-border bg-muted px-3 text-left align-middle text-xs font-semibold whitespace-nowrap text-muted-foreground first:rounded-l-md first:border-l last:rounded-r-md last:border-r [&:has([role=checkbox])]:pr-0",
+        // The last cell's rounding: the last cell but the phone Show all cell (always last, and hidden), so not `last:`.
+        "h-10 border-y border-border bg-muted px-3 text-left align-middle text-xs font-semibold whitespace-nowrap text-muted-foreground first:rounded-l-md first:border-l [&:not(:has(~:not([data-slot=phone-more])))]:rounded-r-md [&:not(:has(~:not([data-slot=phone-more])))]:border-r [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}

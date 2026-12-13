@@ -61,7 +61,7 @@ test("his real channel file on 4.1 to 4.3: cards, totals, blank months, rows fil
     await expect(page.getByTestId("ch-card-last")).toContainText(formatMn(monthSums[reported - 1] / 1e6));
 
     // 3. Totals row: Total cell is the whole BDT sum; months after the last reported one are blank.
-    const total = page.getByTestId("ch-total-row").locator("td");
+    const total = page.getByTestId("ch-total-row").locator("td:not([data-slot=phone-more])");
     await expect(total).toHaveCount(2 + 12 + 3);
     await expect(total.nth(2 + 12)).toHaveText(whole(fytd));
     for (let i = 0; i < 12; i++) {

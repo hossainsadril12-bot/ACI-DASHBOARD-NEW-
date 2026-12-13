@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { withoutPhoneMore } from "@/lib/test-support/table-html";
 import { Overview } from "./overview";
 import { opensRow } from "./row-link";
 import { testView } from "./test-view";
@@ -16,7 +17,7 @@ vi.mock("next/link", () => ({
 
 // The overview only renders atlView's rows; these check the markup contract.
 
-const render = (p: Parameters<typeof testView>[0] = {}) => renderToStaticMarkup(<Overview view={testView(p)} />);
+const render = (p: Parameters<typeof testView>[0] = {}) => withoutPhoneMore(renderToStaticMarkup(<Overview view={testView(p)} />));
 const rows = (html: string) => Object.fromEntries(
   [...html.matchAll(/<tr [^>]*data-testid="atl-overview-row"[^>]*data-slug="([^"]+)"[^>]*>([\s\S]*?)<\/tr>/g)].map((m) => [m[1], m[0]]),
 );

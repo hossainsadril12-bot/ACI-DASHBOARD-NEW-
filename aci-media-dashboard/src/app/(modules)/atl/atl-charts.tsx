@@ -82,11 +82,11 @@ export function SovChart({ detail }: { detail: Detail }) {
               {plot.ticks.map((t) => (
                 <g key={t.label}>
                   <line x1={plot.left} x2={plot.right} y1={t.y} y2={t.y} className="stroke-border" strokeWidth={1} />
-                  <text data-tick="" x={plot.left - 6} y={t.y} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-[11px] tabular-nums">{t.label}</text>
+                  <text data-tick="" x={plot.left - 6} y={t.y} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-xs tabular-nums">{t.label}</text>
                 </g>
               ))}
               {plot.labels.map((l) => (
-                <text key={l.label} data-month="" x={l.x} y={plot.bottom + 18} textAnchor="middle" className="fill-muted-foreground text-[11px]">{l.label}</text>
+                <text key={l.label} data-month="" x={l.x} y={plot.bottom + 18} textAnchor="middle" className="fill-muted-foreground text-xs">{l.label}</text>
               ))}
               {/* Keyed by position and name: two spellings in his file can show as one official name. */}
               {plot.lines.map((l, i) => (

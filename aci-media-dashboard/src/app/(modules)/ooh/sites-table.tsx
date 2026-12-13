@@ -18,7 +18,8 @@ import { photoUrl } from "./site-dialog";
 
 const RIGHT = "text-right tabular-nums";
 const MUTED = "text-muted-foreground";
-const LINK = "rounded-sm text-left font-medium text-foreground underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none";
+// On a phone each of these text buttons is a 44 px touch target (max-sm:min-h-11).
+const LINK = "rounded-sm max-sm:min-h-11 text-left font-medium text-foreground underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none";
 const CELL = "border-b";
 
 export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: string }) {
@@ -31,8 +32,10 @@ export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: 
   return (
     // A focusable region, so a keyboard can scroll the wide table on a phone; the page itself never scrolls sideways.
     // The Columns scope wraps the region and the table search above it.
+    // Phone cards: titled by the location (column 2; SL, column 0, is often a dash), with brand, status, period and the
+    // FY cost.
     <OohColumnsScope>
-      <Table searchLabel="Search billboard sites" className="w-full border-separate border-spacing-0 text-sm" container={{
+      <Table searchLabel="Search billboard sites" phone={{ keys: [2, 4, 8, 9, 12], title: 2 }} className="w-full border-separate border-spacing-0 text-sm" container={{
         "data-testid": "ooh-sites-table", tabIndex: 0, role: "region", "aria-label": "All billboard sites",
         className: "min-w-0 overflow-x-auto rounded-md focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none",
       }}>
@@ -76,7 +79,7 @@ export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: 
               <TableCell className={cn(CELL, RIGHT, s.perMonthText === NO_DATES && MUTED)}>{orDash(s.perMonthText)}</TableCell>
               <TableCell className={cn(CELL, RIGHT)}>{orDash(s.fyText)}</TableCell>
               <TableCell className={CELL}>
-                <span className="flex items-center gap-2">
+                <span className="flex items-center gap-2 max-sm:flex-wrap">
                   {s.division ? (
                     <>
                       <button type="button" onClick={() => focusSite(s.id)} aria-label={`View ${s.location} on the map`}

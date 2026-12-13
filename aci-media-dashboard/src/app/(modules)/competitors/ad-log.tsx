@@ -61,7 +61,8 @@ export function AdLog({ brandId, rows, rivals }: { brandId: number; rows: Compet
           <EmptyState title="No ads logged" message="Log a rival's Meta or TikTok ad with its link, hook, call to action, style and tone." />
         ) : (
           <div className="overflow-x-auto">
-            <Table data-testid="ad-log" searchLabel="Search ad log">
+            {/* Phone cards: platform, started, hook, link and the actions under the rival. */}
+            <Table data-testid="ad-log" searchLabel="Search ad log" phone={{ keys: [1, 2, 3, 6, 7] }}>
               <TableHeader>
                 <TableRow>
                   <TableHead>Rival</TableHead><TableHead>Platform</TableHead><TableHead>Started</TableHead><TableHead>Hook</TableHead>
@@ -78,7 +79,7 @@ export function AdLog({ brandId, rows, rivals }: { brandId: number; rows: Compet
                     <TableCell>{r.cta ?? "–"}</TableCell>
                     <TableCell>{[r.visualStyle, r.tone].filter(Boolean).join(" · ") || "–"}</TableCell>
                     <TableCell>
-                      {r.adUrl ? <a href={r.adUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">Open</a> : "–"}
+                      {r.adUrl ? <a href={r.adUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Open</a> : "–"}
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
                       <IconAction label="Edit" icon={Pencil} onClick={() => edit(r)} />

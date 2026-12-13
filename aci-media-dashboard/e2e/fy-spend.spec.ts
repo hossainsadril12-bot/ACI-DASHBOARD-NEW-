@@ -86,12 +86,15 @@ test("his real FY file on the page: cards, grand total, media and business filte
   }
   await expect.poll(async () => (await heading()).filter((n) => / total$/.test(n) && n !== "Grand total").length).toBeGreaterThan(1);
 
-  // 6. Phone width: the page does not scroll sideways, the table scrolls inside its box.
+  // 6. Phone width: the page does not scroll sideways; since the mobile makeover (12 Dec) the rows are cards that fit
+  // the table's box, so it has nothing to scroll either.
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/fy-spend");
   await expect(page.getByTestId("fy-table")).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await expect(page.getByTestId("fy-table")).toHaveAttribute("data-phone-table", "");
+  await expect(page.getByTestId("fy-table").locator("tbody tr").first()).toHaveCSS("display", "grid");
   const box = page.getByTestId("fy-table").locator("xpath=ancestor::*[@data-slot='table-container'][1]");
-  expect(await box.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  expect(await box.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });

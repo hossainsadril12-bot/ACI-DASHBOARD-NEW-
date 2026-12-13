@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cellText, footnoteText, formatBdt, mnNum, pctText, tintPct, ZERO, type ChannelView } from "@/lib/pages/channel";
+import { lastMonthColumns } from "@/lib/pages/phone-keys";
 import { cn } from "@/lib/utils";
 
 // The row by month table of 4.1 to 4.3, laid out like his sheet. Only maps the view to markup: every figure comes from channelView.
@@ -29,6 +30,13 @@ function Months({ m, maxCell }: { m: (number | null)[]; maxCell?: number }) {
   });
 }
 
+/** Phone cards: the name is the card title (column 1; column 0 is SL), with the Total and the last 3 reported months (the
+ *  page's own "not reported yet" rule). The months start at column 2, the Total follows them. */
+const NAME_COL = 1;
+function phoneKeys(view: ChannelView): number[] {
+  return [2 + view.monthLabels.length, ...lastMonthColumns(view.reported, 2)];
+}
+
 export function ChannelTable({ view, noun }: { view: ChannelView; noun: string }) {
   const note = footnoteText(view);
   return (
@@ -39,7 +47,7 @@ export function ChannelTable({ view, noun }: { view: ChannelView; noun: string }
       </CardHeader>
       {/* The table scrolls inside its card (the Table wrapper is overflow-x-auto); the page never scrolls sideways. */}
       <CardContent className="space-y-3">
-        <Table data-testid="ch-table">
+        <Table data-testid="ch-table" phone={{ keys: phoneKeys(view), title: NAME_COL }}>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className={cn(slCol, "bg-gray-50 dark:bg-muted")}>SL</TableHead>

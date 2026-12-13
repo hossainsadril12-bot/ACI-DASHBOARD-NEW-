@@ -2,10 +2,12 @@ import type * as React from "react";
 import { Check } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ROW_KEYS } from "@/components/ui/table-phone";
 import { laneEdge, MEDIUM_BG, MEDIUM_EDGE } from "@/lib/channel-colors";
 import { FY_MEDIA } from "@/lib/manual/rules";
 import { calendarQuery, carriedParams, cellMedia, cellTitle, toggleMedium, type CalendarParams, type CalendarView, type Cell } from "@/lib/pages/calendar";
 import { formatMn } from "@/lib/pages/fy-spend";
+import { filledColumns } from "@/lib/pages/phone-keys";
 import { cn } from "@/lib/utils";
 
 // The 3.1 Activity Gantt. Only maps the view model to markup: every figure and rule comes from calendarView.
@@ -20,8 +22,15 @@ export const HATCH =
 
 const sticky = "sticky left-0 z-10 min-w-36 max-w-56 whitespace-normal shadow-[inset_-1px_0_0_var(--color-border)]";
 const right = "text-right tabular-nums";
-// The current month's column: an outline drawn above the cell's content, so the lanes do not cut it.
-const outline = "relative after:pointer-events-none after:absolute after:inset-0 after:border-x-2 after:border-primary/70";
+// The current month's column: an outline drawn above the cell's content, so the lanes do not cut it. Not on a phone card.
+const outline = "relative after:pointer-events-none after:absolute after:inset-0 after:border-x-2 after:border-primary/70 in-data-[phone-table]:after:hidden";
+// On a phone card (the shared Table marks the table data-phone-table) a brand month is a field: the lanes hide, the
+// media names (screen-reader text on the wide table) show, and the number sits under its label.
+const PHONE_MEDIA = "in-data-[phone-table]:[&>.sr-only]:not-sr-only in-data-[phone-table]:[&>.sr-only]:block in-data-[phone-table]:[&>.sr-only]:text-xs in-data-[phone-table]:[&>.sr-only]:text-muted-foreground";
+const PHONE_NUMBER = "in-data-[phone-table]:h-auto in-data-[phone-table]:px-0 in-data-[phone-table]:pt-0 in-data-[phone-table]:text-left in-data-[phone-table]:text-sm";
+
+/** Phone cards: a row's first 5 months with spend, then FYTD (column 0 is Brand, the months follow, then FYTD). */
+const phoneRow = (months: (number | null | undefined)[]) => ({ [ROW_KEYS]: [...filledColumns(months, 1), 1 + months.length].join(",") });
 
 type Kind = "business" | "brand" | "total";
 
@@ -49,7 +58,7 @@ function Lane({ lane }: { lane: NonNullable<Cell>["lanes"][number] }) {
 
 function BrandRow({ view, brand }: { view: CalendarView; brand: CalendarView["gantt"]["groups"][number]["brands"][number] }) {
   return (
-    <TableRow data-testid="gantt-brand-row" className="group">
+    <TableRow data-testid="gantt-brand-row" className="group" {...phoneRow(brand.cells.map((c) => c?.total))}>
       <TableCell className={cn(sticky, "bg-card pl-6 font-semibold text-foreground")}>{brand.name}</TableCell>
       {brand.cells.map((cell, i) => {
         const at = monthCell(view, i, "brand");
@@ -58,13 +67,13 @@ function BrandRow({ view, brand }: { view: CalendarView; brand: CalendarView["ga
             key={i}
             {...at}
             title={cell ? cellTitle(brand.name, view.monthLabels[i], cell) : "Not yet uploaded"}
-            className={cn(at.className, "p-0 align-top")}
+            className={cn(at.className, "p-0 align-top", cell && PHONE_MEDIA)}
           >
             {cell && (
               <>
                 <span className="sr-only">{cellMedia(cell)}</span>
-                <div className={cn(right, "h-5 px-2 pt-1 text-xs text-gray-700 dark:text-foreground")}>{cell.total === 0 ? "" : num(cell.total)}</div>
-                <div className="flex flex-col gap-0.5 pt-1 pb-2">{cell.lanes.map((l) => <Lane key={l.medium} lane={l} />)}</div>
+                <div className={cn(right, "h-5 px-2 pt-1 text-xs text-gray-700 dark:text-foreground", PHONE_NUMBER)}>{cell.total === 0 ? "" : num(cell.total)}</div>
+                <div className="flex flex-col gap-0.5 pt-1 pb-2 in-data-[phone-table]:hidden">{cell.lanes.map((l) => <Lane key={l.medium} lane={l} />)}</div>
               </>
             )}
           </TableCell>
@@ -81,6 +90,9 @@ function SumRow({ view, name, months, fytd, kind }: { view: CalendarView; name: 
   return (
     <TableRow
       data-testid={kind === "total" ? "gantt-total-row" : "gantt-business-row"}
+      // The Total row is a total like the other grids': bold on a phone card, no gliding highlight (it keeps its own).
+      data-total-row={kind === "total" ? "" : undefined}
+      {...phoneRow(months)}
       className={kind === "total" ? "bg-muted-strong font-semibold hover:bg-muted-strong" : "bg-muted font-medium hover:bg-muted"}
     >
       <TableCell className={cn(sticky, shade, "text-foreground")}>{name}</TableCell>
@@ -97,7 +109,7 @@ function SumRow({ view, name, months, fytd, kind }: { view: CalendarView; name: 
   );
 }
 
-const control = "inline-flex h-10 min-w-10 items-center gap-2 rounded-lg border px-3 text-sm whitespace-nowrap transition-colors";
+const control = "inline-flex h-10 max-sm:h-11 min-w-10 items-center gap-2 rounded-lg border px-3 text-sm whitespace-nowrap transition-colors";
 
 /**
  * A GET form to /calendar that lands on `target`, the same address as calendarHref(target). Every parameter but
@@ -180,8 +192,9 @@ export function Gantt({ view, params: asked }: { view: CalendarView; params: Cal
           </ParamForm>
         </div>
 
-        {/* Not a row list: a month grid of business, brand and total rows, so no table search. */}
-        <Table search={false}>
+        {/* Not a row list: a month grid of business, brand and total rows, so no table search. Phone cards: FYTD, plus
+            each row's own first 5 months with spend (phoneRow). */}
+        <Table search={false} phone={{ keys: [1 + view.monthLabels.length] }}>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className={cn(sticky, "bg-gray-50 dark:bg-muted")}>Brand</TableHead>

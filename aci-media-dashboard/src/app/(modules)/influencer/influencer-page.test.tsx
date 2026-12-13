@@ -1,11 +1,15 @@
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { withoutPhoneMore } from "@/lib/test-support/table-html";
 import type { PlatformChoice } from "@/lib/pages/digital";
 import { SOURCES, T, ad, brandOf, data } from "@/lib/pages/digital-test-data";
 import { influencerView } from "@/lib/pages/influencer";
 import { UnitValue } from "@/components/data/stat-card";
+import { phoneKeysAt } from "@/lib/test-support/phone-keys";
 import { InfluencerPage, PlatformLinks } from "./influencer-page";
+
+vi.mock("@/components/ui/table", async (orig) => (await import("@/lib/test-support/phone-keys")).phoneKeysModule(await orig()));
 
 vi.mock("next/link", () => ({
   default: ({ href, prefetch, children, ...p }: { href: string; prefetch?: boolean; children?: ReactNode }) =>
@@ -16,7 +20,7 @@ vi.mock("next/link", () => ({
 
 const view = (platform: PlatformChoice = "all", more: Partial<Parameters<typeof influencerView>[0]> = {}) =>
   influencerView({ sources: SOURCES, brandOf, business: null, platform, rate: 123, ...more });
-const render = (v = view()) => renderToStaticMarkup(<InfluencerPage view={v} />);
+const render = (v = view()) => withoutPhoneMore(renderToStaticMarkup(<InfluencerPage view={v} />));
 const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
 const block = (html: string, id: string) => {
   const m = html.match(new RegExp(`<(\\w+)[^>]*data-testid="${id}"[^>]*>`));
@@ -44,6 +48,10 @@ describe("PlatformLinks", () => {
 });
 
 describe("InfluencerPage", () => {
+  it("phone cards show platform, month, spend, reach and views under the brand", () => {
+    expect(phoneKeysAt(render(), "inf-table")).toBe("1,2,4,5,6");
+  });
+
   it("prints the five cards with their test ids", () => {
     const html = render();
     const card = (id: string) => text(block(html, `inf-card-${id}`)!);

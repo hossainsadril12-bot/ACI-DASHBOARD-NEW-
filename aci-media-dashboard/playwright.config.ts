@@ -46,9 +46,17 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/admin.json" },
       dependencies: ["admin-setup", "fresh-store", "ooh-walk"],
-      testIgnore: [/phase1-.*\.spec\.ts/, /phase2c-.*\.spec\.ts/, /phase3-shell\.spec\.ts/, /phase4-walk\.spec\.ts/],
+      testIgnore: [/phase1-.*\.spec\.ts/, /phase2c-.*\.spec\.ts/, /phase3-shell\.spec\.ts/, /phase4-walk\.spec\.ts/, /mobile\.spec\.ts/],
     },
     { name: "phase1-flow", use: { ...devices["Desktop Chrome"] }, testMatch: /phase1-.*\.spec\.ts/, dependencies: ["admin-setup"] },
+    // The phone layout (375 x 812, light and dark) and the desktop check, signed in as the e2e admin. After ooh-walk: it
+    // seeds his files (OOH sites among them), and ooh-walk must start with none.
+    {
+      name: "mobile",
+      use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/admin.json" },
+      testMatch: /mobile\.spec\.ts/,
+      dependencies: ["admin-setup", "fresh-store", "ooh-walk"],
+    },
   ],
   webServer: {
     command: "npx next dev -p 3100",

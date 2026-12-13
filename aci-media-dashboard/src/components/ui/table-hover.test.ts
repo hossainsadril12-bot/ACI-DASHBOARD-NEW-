@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { SPRING_LAYOUT } from "./animated-sidebar-utils/ease";
-import { glidesOnRow, ignoresPointer, rowBoxIn, rowGlideAnimate, rowGlideTransition, type RowFacts } from "./table-hover";
+import { glidesOnRow, ignoresPointer, rowBoxIn, rowFacts, rowGlideAnimate, rowGlideTransition, type RowFacts } from "./table-hover";
 
-const body: RowFacts = { inBody: true, emptyBody: false, hidden: false, totalRow: false };
+const body: RowFacts = { inBody: true, emptyBody: false, hidden: false, totalRow: false, noGlide: false };
 
 describe("which rows the table highlight glides to", () => {
   it("a shown body row gets it (positive control)", () => {
@@ -19,6 +19,35 @@ describe("which rows the table highlight glides to", () => {
   });
   it("a header or footer row is not a body row", () => {
     expect(glidesOnRow({ ...body, inBody: false })).toBe(false);
+  });
+  it("a row opted out (data-no-glide: a row that cannot be clicked, like 2.3's Not on map) never gets it", () => {
+    expect(glidesOnRow({ ...body, noGlide: true })).toBe(false);
+  });
+});
+
+describe("the facts read from a row", () => {
+  type Fake = { tagName?: string; parentElement: Fake | null; hidden?: boolean; dataset?: Record<string, string>; attrs?: string[] };
+  const as = (f: Fake) => ({ hidden: false, ...f, hasAttribute: (n: string) => (f.attrs ?? []).includes(n) }) as unknown as HTMLTableRowElement;
+  const table = { tagName: "TABLE", parentElement: null } as Fake;
+  const tbody: Fake = { tagName: "TBODY", parentElement: table, dataset: {} };
+  const facts = (row: Fake) => rowFacts(as(row), table as unknown as HTMLTableElement);
+
+  it("a plain body row: every fact false but inBody (positive control: it glides)", () => {
+    const f = facts({ parentElement: tbody });
+    expect(f).toEqual({ inBody: true, emptyBody: false, hidden: false, totalRow: false, noGlide: false });
+    expect(glidesOnRow(f)).toBe(true);
+  });
+  it("reads data-total-row and data-no-glide from the row", () => {
+    expect(facts({ parentElement: tbody, attrs: ["data-total-row"] }).totalRow).toBe(true);
+    const still = facts({ parentElement: tbody, attrs: ["data-no-glide"] });
+    expect(still.noGlide).toBe(true);
+    expect(glidesOnRow(still)).toBe(false);
+  });
+  it("reads the search's hidden rows, its No rows match body, and rows outside the table's own tbody", () => {
+    expect(facts({ parentElement: tbody, hidden: true }).hidden).toBe(true);
+    expect(facts({ parentElement: { tagName: "TBODY", parentElement: table, dataset: { slot: "table-search-empty" } } }).emptyBody).toBe(true);
+    expect(facts({ parentElement: { tagName: "TFOOT", parentElement: table, dataset: {} } }).inBody).toBe(false);
+    expect(facts({ parentElement: { tagName: "TBODY", parentElement: { tagName: "TABLE", parentElement: null }, dataset: {} } }).inBody).toBe(false);
   });
 });
 

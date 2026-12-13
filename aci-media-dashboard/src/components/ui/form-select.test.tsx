@@ -20,6 +20,12 @@ describe("FormSelect markup", () => {
     expect(cls).toContain("h-8");
     expect(cls).not.toContain("h-10");
   });
+  it("is a 44 px touch target on a phone in both sizes", () => {
+    for (const size of ["default", "sm"] as const) {
+      const cls = triggerClasses(renderToStaticMarkup(<FormSelect options={OPTIONS} size={size} />));
+      expect(cls, size).toContain("max-sm:min-h-11");
+    }
+  });
   it("submits name and value through the hidden input", () => {
     const html = renderToStaticMarkup(<FormSelect name="cat" defaultValue="b" options={OPTIONS} />);
     expect(html).toMatch(/<input[^>]*name="cat"[^>]*value="b"|<input[^>]*value="b"[^>]*name="cat"/);

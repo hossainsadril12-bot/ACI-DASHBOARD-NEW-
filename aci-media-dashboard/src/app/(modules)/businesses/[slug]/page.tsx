@@ -27,7 +27,7 @@ type Params = Promise<{ slug: string }>;
 export default function BusinessPage({ params }: { params: Params }) {
   return (
     <>
-      <Link href="/businesses" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/businesses" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11">
         <ChevronLeft className="size-4" aria-hidden />
         Businesses & Brands
       </Link>
@@ -79,7 +79,8 @@ async function BusinessContent({ params }: { params: Params }) {
               <EmptyState title="No brands yet." />
             ) : (
               <div className="overflow-x-auto">
-                <Table data-testid="brands-table" searchLabel="Search brands">
+                {/* Phone cards: also matches and the admin's actions under the brand. */}
+                <Table data-testid="brands-table" searchLabel="Search brands" phone={{ keys: [1, 2] }}>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Brand</TableHead>
@@ -99,7 +100,7 @@ async function BusinessContent({ params }: { params: Params }) {
                         <TableCell className="min-w-40 whitespace-normal">{b.names.slice(1).join(", ")}</TableCell>
                         {admin && (
                           <TableCell>
-                            <div className="flex items-start justify-end gap-2">
+                            <div className="flex items-start justify-end gap-2 max-sm:flex-wrap max-sm:justify-start">
                               <FormDialog
                                 trigger="Rename"
                                 triggerLabel={`Rename ${b.name}`}
@@ -130,7 +131,8 @@ async function BusinessContent({ params }: { params: Params }) {
               <EmptyState title="No ATL categories yet." />
             ) : (
               <div className="overflow-x-auto">
-                <Table data-testid="atl-table" searchLabel="Search ATL categories">
+                {/* Phone cards: our brands and the admin's actions under the category. */}
+                <Table data-testid="atl-table" searchLabel="Search ATL categories" phone={{ keys: [1, 2] }}>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Category</TableHead>
@@ -150,7 +152,7 @@ async function BusinessContent({ params }: { params: Params }) {
                         <TableCell className="min-w-40 whitespace-normal">{a.ownBrands.join(", ")}</TableCell>
                         {admin && (
                           <TableCell>
-                            <div className="flex items-start justify-end gap-2">
+                            <div className="flex items-start justify-end gap-2 max-sm:flex-wrap max-sm:justify-start">
                               <FormDialog
                                 trigger="Change"
                                 triggerLabel={`Change ${a.name}`}

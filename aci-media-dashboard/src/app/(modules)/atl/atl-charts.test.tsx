@@ -103,6 +103,16 @@ describe("SovChart", () => {
     expect([...html.matchAll(/<text[^>]*data-month=""[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Aug'26", "Sep'26", "Oct'26"]);
   });
 
+  it("axis and month labels are 12 px, the text floor", () => {
+    const html = unq(renderToStaticMarkup(<SovChart detail={detail()} />));
+    const labels = [...html.matchAll(/<text[^>]*data-(?:tick|month)=""[^>]*>/g)].map((m) => m[0]);
+    expect(labels.length).toBeGreaterThan(0);
+    for (const l of labels) {
+      expect(l).toMatch(/class="[^"]*\btext-xs\b/);
+      expect(l).not.toContain("text-[11px]");
+    }
+  });
+
   it("the plot draws at its natural width, text at full size; it scrolls in a named region that starts at the newest month", () => {
     const svg = (d: ReturnType<typeof detail>) => renderToStaticMarkup(<SovChart detail={d} />).match(/<svg[^>]*>/)![0];
     const short = svg(detail());

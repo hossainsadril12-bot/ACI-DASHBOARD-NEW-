@@ -47,7 +47,7 @@ export function SearchForm({ path, id, q, placeholder, keep }: {
   path: "/billing/sheet" | "/billing/ooh"; id: string; q: string; placeholder: string; keep: [string, string][];
 }) {
   return (
-    <form key={formKey(q, ...keep.map(([k, v]) => `${k}=${v}`))} action={path} role="search" className="flex min-w-0 max-w-full flex-wrap items-end gap-2">
+    <form key={formKey(q, ...keep.map(([k, v]) => `${k}=${v}`))} action={path} role="search" className="flex min-w-0 max-w-full flex-wrap items-end gap-2 max-sm:w-full">
       <HiddenFields pairs={keep} />
       <div className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-medium text-gray-600 max-sm:w-full dark:text-muted-foreground">
         <label htmlFor={id}>Search</label>
@@ -58,14 +58,14 @@ export function SearchForm({ path, id, q, placeholder, keep }: {
   );
 }
 
-/** A row of links that switch one view choice and keep the others, the chosen one marked: 40px tall, wrapping. */
+/** A row of links that switch one view choice and keep the others, the chosen one marked: 40px tall (44px on a phone), wrapping. */
 export function LinkGroup({ label, items }: { label: string; items: { key: string; label: string; href: string; active: boolean; testId?: string }[] }) {
   return (
     <nav aria-label={label} className="flex min-w-0 max-w-full flex-wrap gap-2">
       {items.map((i) => (
         <Link key={i.key} href={i.href} prefetch={false} data-testid={i.testId} aria-current={i.active ? "page" : undefined}
           className={cn(
-            "inline-flex h-10 items-center rounded-lg border px-3.5 text-sm whitespace-nowrap transition-colors",
+            "inline-flex h-10 max-sm:h-11 items-center rounded-lg border px-3.5 text-sm whitespace-nowrap transition-colors",
             i.active
               ? "border-gray-300 bg-muted font-medium text-foreground dark:border-input"
               : "border-border bg-card text-gray-600 hover:bg-gray-50 hover:text-foreground dark:text-muted-foreground dark:hover:bg-muted/50 dark:hover:text-foreground",

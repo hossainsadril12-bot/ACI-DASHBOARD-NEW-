@@ -157,3 +157,17 @@ describe("tabs sliding marker", () => {
     expect(() => renderToStaticMarkup(<Tabs defaultValue="a"><TabsTrigger value="a">A</TabsTrigger></Tabs>)).toThrow(/Tabs\.List/);
   });
 });
+
+describe("tabs on a phone", () => {
+  const listClasses = (html: string) => /<div[^>]*data-slot="tabs-list"[^>]*class="([^"]*)"|<div[^>]*class="([^"]*)"[^>]*data-slot="tabs-list"/.exec(html)!.slice(1).find(Boolean)!.split(" ");
+  it("each tab is at least 44 px tall below 640 px, in both variants", () => {
+    for (const variant of ["default", "line"] as const) {
+      for (const t of triggers(list(variant))) expect(/class="([^"]*)"/.exec(t)![1].split(" "), variant).toContain("max-sm:min-h-11");
+    }
+  });
+  it("the track grows to hold a 44 px tab on a phone and stays 40 px from 640 px", () => {
+    const cls = listClasses(list());
+    expect(cls).toContain("group-data-horizontal/tabs:h-10");
+    expect(cls).toContain("max-sm:group-data-horizontal/tabs:h-auto");
+  });
+});

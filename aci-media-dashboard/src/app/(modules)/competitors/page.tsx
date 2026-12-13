@@ -101,7 +101,8 @@ async function CompetitorsContent({ searchParams }: { searchParams: Search }) {
           <CardHeader><CardTitle>Spend and spots by media</CardTitle><p className="text-xs text-gray-500">Spend in million BDT · spots or insertions</p></CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
-              <Table data-testid="media-by-subject" searchLabel="Search spend and spots by media">
+              {/* Phone cards: every media and the total under the name. */}
+              <Table data-testid="media-by-subject" searchLabel="Search spend and spots by media" phone={{ keys: [1, 2, 3, 4] }}>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
