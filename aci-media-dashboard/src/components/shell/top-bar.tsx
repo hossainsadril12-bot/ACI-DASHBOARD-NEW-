@@ -36,8 +36,8 @@ function CurrentPageCrumb() {
 }
 
 /**
- * Card-coloured bar above every page: the sidebar toggle (the Menu on phones) and where you are on the left; date, light and dark mode, money
- * rule and the Login / Sign out slot on the right, Login last.
+ * Card-coloured bar above every page: the sidebar toggle (the Menu on phones) and where you are on the left; date, light and dark mode
+ * and the Login / Sign out slot on the right, Login last.
  */
 export function TopBar({ adminSlot }: { adminSlot?: ReactNode }) {
   // The layout is prerendered, so the date is read on the client only (null on the server).
@@ -60,16 +60,16 @@ export function TopBar({ adminSlot }: { adminSlot?: ReactNode }) {
         </div>
         <div data-testid="topbar-actions" className="flex shrink-0 items-center gap-2">
           {/* The theme hides below md so the Login / Sign out buttons fit on phones; the phone Menu has the theme.
-              The date and the money rule hide below lg: beside the sidebar on a tablet, the bar keeps room for the
-              breadcrumb's page name and the buttons (Download backup is an icon there, see AdminStatus). */}
+              The date hides below lg: beside the sidebar on a tablet, the bar keeps room for the breadcrumb's page
+              name and the buttons (Download backup is an icon there, see AdminStatus). The date is plain text, not a
+              pill, so it does not read as a button (owner, 13 Dec). No money badge: each number shows its unit (PRD). */}
           {today && (
-            <span data-testid="topbar-date" className="hidden items-center gap-1.5 rounded-lg border border-border px-3 py-1 text-xs text-muted-foreground lg:flex">
+            <span data-testid="topbar-date" className="hidden items-center gap-1.5 text-xs text-muted-foreground lg:flex">
               <CalendarDays className="size-3.5" aria-hidden />
               {weekdayDayLabel(new Date(`${today}T12:00:00+06:00`))}
             </span>
           )}
           <span className="hidden md:inline-flex"><ThemeToggle /></span>
-          <span className="hidden rounded-md bg-success px-3 py-1 text-xs font-semibold text-success-foreground lg:inline">BDT · with VAT</span>
           {adminSlot}
         </div>
       </div>

@@ -380,13 +380,14 @@ test("the top bar fits at 768 and 1024 in both themes with the page name in the 
           await expect(backupLabel, `${what}: no backup label`).toBeHidden();
         }
       }
-      // 1280 keeps the date chip and the backup label; a phone hides the chip (the Menu is there instead).
+      // 1280 keeps the date and the backup label; a phone hides the chip (the Menu is there instead).
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto("/");
       await pageReady(page, withData("home-card-spend")(page), `1280 ${theme}`);
       await expect(date, `1280 ${theme}: the date chip shows`).toBeVisible();
       await expect(backupLabel, `1280 ${theme}: the backup label shows`).toBeVisible();
-      await expect(page.getByTestId("topbar-actions").getByText("BDT · with VAT", { exact: true }), `1280 ${theme}: the money rule shows`).toBeVisible();
+      // No money badge since 13 Dec: the PRD has each number show its own unit (owner).
+      await expect(page.getByTestId("topbar-actions").getByText("BDT · with VAT", { exact: true }), `1280 ${theme}: no money badge`).toHaveCount(0);
       await topBarFits(page, `1280 ${theme}`);
       await crumbShows(page, "Home", `1280 ${theme}`);
       await page.setViewportSize({ width: 375, height: 812 });
