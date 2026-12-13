@@ -60,6 +60,15 @@ export const PRD_SECTIONS: readonly PrdSection[] = [
 
 export const PRD_PAGES: readonly PrdPage[] = PRD_SECTIONS.flatMap((s) => s.pages);
 
+/** A sidebar row: a section with one page is a plain link, with more it is a group. */
+export type NavSection = { code: string; label: string; pages: readonly { label: string; href: string }[] };
+
+/** The Plan board is not a PRD page; the owner put it in the sidebar right after Campaign Performance (13 Dec). */
+const PLAN: NavSection = { code: "plan", label: "Plan", pages: [{ label: "Plan", href: "/plan" }] };
+
+/** What the sidebar shows: the PRD sections, with Plan after section 2. */
+export const NAV_SECTIONS: readonly NavSection[] = PRD_SECTIONS.flatMap((s) => (s.code === "2" ? [s, PLAN] : [s]));
+
 export function prdPage(href: string): PrdPage | undefined {
   return PRD_PAGES.find((p) => p.href === href);
 }
@@ -68,6 +77,7 @@ const DATA_ENTRY_TABS = new Set(["manual", "history"]);
 
 export function activeHref(pathname: string, tab: string | null): string | null {
   if (pathname === "/") return "/";
+  if (pathname === "/plan" || pathname.startsWith("/plan/")) return "/plan";
   if (pathname === "/data-entry") return tab && DATA_ENTRY_TABS.has(tab) ? `/data-entry?tab=${tab}` : "/data-entry";
   let best: string | null = null;
   for (const p of PRD_PAGES) {

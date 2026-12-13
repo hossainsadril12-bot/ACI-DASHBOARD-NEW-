@@ -46,6 +46,14 @@ describe("app sidebar (expanded)", () => {
     expect(home).not.toMatch(/>1</);
   });
 
+  it("has a Plan row linking to /plan right after Campaign Performance (owner, 13 Dec)", () => {
+    const nav = html.slice(html.indexOf('aria-label="Main"'), html.indexOf("</nav>"));
+    expect(nav).toMatch(/<a[^>]*href="\/plan"[^>]*>(?:(?!<\/a>)[\s\S])*>Plan<(?:(?!<\/a>)[\s\S])*<\/a>/);
+    const at = (t: string) => nav.indexOf(t);
+    expect(at(">Campaign Performance<")).toBeLessThan(at(">Plan<"));
+    expect(at(">Plan<")).toBeLessThan(at(">Media Spend<"));
+  });
+
   it("shows no PRD code before any label (sections, groups, sub-pages)", () => {
     const nav = html.slice(html.indexOf('aria-label="Main"'), html.indexOf("</nav>"));
     const texts = [...nav.matchAll(/>([^<>]+)</g)].map((m) => m[1].trim()).filter(Boolean);
