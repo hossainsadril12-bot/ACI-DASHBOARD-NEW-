@@ -1,3 +1,4 @@
+import type { BusinessScope } from "@/lib/business-scope";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readCalendar } from "@/lib/ingest/readers/calendar";
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
@@ -35,11 +36,11 @@ describe.skipIf(!hasClientFiles)("calendarReport on his Activity Calendar", () =
     data = read.data;
     await publishVersion(store, { datasetKey: "calendar", kind: "calendar", label: read.label, source: "upload", summary: { fyStart }, data });
   });
-  const build = (query = "", business: { slug: string; name: string } | null = null) =>
+  const build = (query = "", business: BusinessScope = null) =>
     calendarReport({ store, business, query: new URLSearchParams(query), today: TODAY });
   type R = NonNullable<Awaited<ReturnType<typeof build>>>;
   const table = (r: R, title: string) => r.tables.find((t) => t.title === title)!;
-  const viewOf = async (query = "", business: { slug: string; name: string } | null = null) => {
+  const viewOf = async (query = "", business: BusinessScope = null) => {
     const catalog = await getCatalog(store);
     return calendarView({
       data, fyStart, today: TODAY.slice(0, 7), businessOf: catalog.businessOf, brandOf: catalog.brandOf, business,
@@ -133,6 +134,14 @@ describe.skipIf(!hasClientFiles)("calendarReport on his Activity Calendar", () =
     expect(r.filters[0]).toBe("Business: Salt");
     expect(r.business).toBe("Salt");
     expect(table(r, "Spend by month").rows.at(-1)!.cells.at(-1)).toBe(view.chart.at(-1)!.total);
+  });
+  it("a set of businesses keeps only the set's rows", async () => {
+    const r = (await build("sheet=2026-10", { slugs: ["salt"], name: "Your businesses" }))!;
+    const single = (await build("sheet=2026-10", { slug: "salt", name: "Salt" }))!;
+    const t = table(r, "Sheet Oct'26");
+    expect([...new Set(t.rows.filter((x) => !x.total).map((x) => x.cells[0]))]).toEqual(["Salt"]);
+    expect(t.rows.at(-1)!.cells.at(-1)).toBe(table(single, "Sheet Oct'26").rows.at(-1)!.cells.at(-1));
+    expect(r.filters[0]).toBe("Business: Your businesses");
   });
   it("a business with no rows gives no report", async () => {
     await createBusiness(store, "Ghost");

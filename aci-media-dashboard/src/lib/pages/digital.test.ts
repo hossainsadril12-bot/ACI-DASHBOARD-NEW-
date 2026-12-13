@@ -161,6 +161,17 @@ describe("digitalView: filters", () => {
     expect(v.showBusiness).toBe(false);
     expect(view().showBusiness).toBe(true);
   });
+  it("a set of businesses keeps only the set's datasets, named and charted by business as under All", () => {
+    const v = view({}, { business: { slugs: ["hygiene"], name: "Your businesses" } });
+    expect(v.cards.spend).toBe(20000);
+    expect(v.businesses).toEqual(["Hygiene"]);
+    expect(v.brands).toEqual(["Freedom Sanitary Napkin"]);
+    const both = view({}, { business: { slugs: ["hygiene", "toiletries-biz"], name: "Your businesses" } });
+    expect(both.cards.spend).toBe(52000);
+    expect(both.showBusiness).toBe(true);
+    expect(both.bars.title).toBe("Spend by business");
+    expect(view({}, { business: { slugs: ["salt"], name: "Your businesses" } }).empty).toBe("no-business");
+  });
   it("matches the business by its slug (the digital:<slug> key), never by its name", () => {
     expect(view({}, { business: { slug: "toiletries-biz", name: "Toiletries Business" } }).cards.spend).toBe(32000);
     expect(view({}, { business: { slug: "toiletries", name: "Toiletries" } }).empty).toBe("no-business");

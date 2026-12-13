@@ -1,3 +1,4 @@
+import { inScope, type BusinessScope } from "@/lib/business-scope";
 import { DCOLS, xnum, type DigitalAd, type DigitalData, type DigitalRawRow } from "@/lib/ingest/readers/digital";
 import { monthLabel } from "@/lib/ingest/cells";
 import { isMonth } from "@/lib/month";
@@ -13,7 +14,7 @@ export type PlatformChoice = Platform | "all";
 /** One `digital:<slug>` dataset with its business's name. */
 export type DigitalSource = { slug: string; name: string; data: DigitalData };
 export type BrandOf = (name: string) => { name: string } | null;
-export type Business = { slug: string; name: string } | null;
+export type Business = BusinessScope;
 export type DigitalParams = { platform: PlatformChoice; brand: string | null; month: string | null; tab: Platform | null; all: boolean };
 
 /** The single-character marker for a value that cannot be worked out. */
@@ -98,7 +99,7 @@ export const digitalMonthText = (m: DigitalView["monthly"][number]) => monthText
  *  before digitalSources left any out. */
 export function sourcesInView(sources: DigitalSource[], business: Business, files = sources.length): { empty: Empty; sources: DigitalSource[] } {
   if (!sources.length) return { empty: files > 0 ? "none-shown" : "no-data", sources: [] };
-  const kept = business ? sources.filter((s) => s.slug === business.slug) : sources;
+  const kept = sources.filter((s) => inScope(business, s.slug));
   return { empty: kept.length ? null : "no-business", sources: kept };
 }
 
@@ -268,7 +269,8 @@ export function digitalView(input: DigitalInput): DigitalView {
     return { month: m, label: monthLabel(m), values, total: r6(sum(PLATFORMS.map((p) => values[p]))) };
   });
 
-  const bars = input.business
+  const one = !!input.business && "slug" in input.business;
+  const bars = one
     ? { title: "Spend by brand", sub: "USD, current filters", items: barsOf(shown, (a) => a.brand, (a) => a.o.spend ?? 0) }
     : { title: "Spend by business", sub: "USD", items: barsOf(shown, (a) => a.biz, (a) => a.o.spend ?? 0) };
 
@@ -282,7 +284,7 @@ export function digitalView(input: DigitalInput): DigitalView {
   return {
     empty,
     businesses: sources.map((s) => s.name),
-    showBusiness: input.business === null,
+    showBusiness: !one,
     params: { platform, brand, month, tab: asked.tab, all: asked.all },
     brands,
     months: monthKeys.map((m) => ({ key: m, label: monthLabel(m) })),

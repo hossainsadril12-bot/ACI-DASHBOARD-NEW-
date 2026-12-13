@@ -1,3 +1,4 @@
+import type { BusinessScope } from "@/lib/business-scope";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readBilling, type BillingData } from "@/lib/ingest/readers/billing";
 import { chartProblems, mainColumnIndexes } from "@/lib/export/report";
@@ -15,7 +16,7 @@ import { overviewReport, sheetReport, vendorReport, billingHasReport, sheetHasRe
 const FILE = "Dashboard_Media_Final_Fixed_26th_October_2026.xlsx";
 const TODAY = "2026-12-07";
 type Biz = { slug: string; name: string };
-const ctx = (store: Store, query = "", business: Biz | null = null) => ({ store, business, query: new URLSearchParams(query), today: TODAY });
+const ctx = (store: Store, query = "", business: BusinessScope = null) => ({ store, business, query: new URLSearchParams(query), today: TODAY });
 
 describe("billingHasReport and sheetHasReport", () => {
   it("are true only when the dataset has lines, as the builders' null rule", async () => {
@@ -142,6 +143,18 @@ describe.skipIf(!hasClientFiles)("billing reports on his Dashboard Media Final f
     expect(t.rows.map((x) => x.cells[0])).toEqual([biz.name]);
     expect(t.rows[0].cells[1]).toBe(v.byBusiness[0].po);
     expect(v.cards.po).toBeLessThan((full.keys.find((x) => x.label === "PO value")!.value as number));
+  });
+
+  it("5.1 and 5.3: a set of businesses keeps only the set's lines and is named Your businesses", async () => {
+    const mine: BusinessScope = { slugs: [biz.slug], name: "Your businesses" };
+    const r = (await overviewReport(ctx(store, "fy=all", mine)))!;
+    expect(r.business).toBe("Your businesses");
+    expect(r.filters[0]).toBe("Business: Your businesses");
+    expect(table(r, "By business").rows.map((x) => x.cells[0])).toEqual([biz.name]);
+    const s = (await sheetReport(ctx(store, "fy=all", mine)))!;
+    const one = await sh("fy=all", biz);
+    expect(table(s, "Master sheet").rows).toHaveLength(one.matched + 1);
+    expect(table(s, "Master sheet").rows.slice(0, -1).every((x) => x.cells[2] === biz.name)).toBe(true);
   });
 
   // ---- 5.2 ----

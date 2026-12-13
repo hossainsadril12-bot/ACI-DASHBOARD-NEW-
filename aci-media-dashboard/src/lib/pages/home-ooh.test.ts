@@ -97,6 +97,15 @@ describe("oohSnapshot (hand-made sites)", () => {
     expect(s.ending!.rows.map((r) => r.id)).toEqual(["e", "a"]);
     expect(s.map!.pins.map((p) => p.id).sort()).toEqual(["a", "d"]);
   });
+  it("a set of businesses narrows like the one business; Mystery sites (no known business) are hidden", () => {
+    const s = oohSnapshot(input(ALL, { business: { slugs: ["salt"], name: "Your businesses" } }));
+    expect(s.figures!.map((x) => x.value)).toEqual(["3", "0.66", "0.23", "2"]);
+    expect(s.ending!.rows.map((r) => r.id)).toEqual(["e", "a"]);
+    const both = oohSnapshot(input(ALL, { business: { slugs: ["salt", "toiletries"], name: "Your businesses" } }));
+    expect(both.figures![0].value).toBe("5"); // a, b, d, e, f; never c or g
+    expect(both.endingAll.map((x) => x.location)).not.toContain("Comilla Road");
+    expect(oohSnapshot(input(ALL, { business: { slugs: ["hygiene"], name: "Your businesses" } })).message).toBe("No billboard sites for Your businesses.");
+  });
   it("map: one pin per 2.3 pin, at 2.3's spot, labelled by location and brand", () => {
     const s = oohSnapshot(input(ALL));
     const v = oohView({ sites: ALL, catalog, business: null, fy: null, params: { fy: null, metric: "sites" }, today: TODAY });

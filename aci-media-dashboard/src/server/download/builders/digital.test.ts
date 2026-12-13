@@ -1,3 +1,4 @@
+import type { BusinessScope } from "@/lib/business-scope";
 import { beforeAll, describe, expect, it } from "vitest";
 import { chartProblems, mainColumnIndexes } from "@/lib/export/report";
 import { readDigital } from "@/lib/ingest/readers/digital";
@@ -21,12 +22,12 @@ const HIS = [
 
 const publish = (store: Store, slug: string, data: unknown) =>
   publishVersion(store, { datasetKey: `digital:${slug}`, kind: "digital", label: slug, source: "upload", summary: {}, data });
-const build = (store: Store, query = "", business: { slug: string; name: string } | null = null) =>
+const build = (store: Store, query = "", business: BusinessScope = null) =>
   digitalReport({ store, business, query: new URLSearchParams(query), today: TODAY });
 type R = NonNullable<Awaited<ReturnType<typeof build>>>;
 const table = (r: R, title: string) => r.tables.find((t) => t.title === title)!;
 
-async function viewOf(store: Store, query: string, business: { slug: string; name: string } | null, files: { key: string; data: never }[]): Promise<DigitalView> {
+async function viewOf(store: Store, query: string, business: BusinessScope, files: { key: string; data: never }[]): Promise<DigitalView> {
   const catalog = await getCatalog(store);
   return digitalView({
     sources: digitalSources(files, catalog.businesses), files: files.length, brandOf: catalog.brandOf, business,
@@ -163,6 +164,15 @@ describe("digitalReport on synthetic files", () => {
     expect(table(r, "Meta").rows.length).toBe(5 - 1 + 1); // Toiletries has 4 Meta rows (Hygiene's one is out), plus Total
     expect(table(r, "Meta").columns.map((c) => c.heading)).not.toContain("Business");
     expect(r.tables.map((t) => t.title)).toContain("Spend by brand");
+  });
+  it("a set of businesses keeps only the set's files and still names the business under each row", async () => {
+    const r = (await build(store, "", { slugs: ["hygiene"], name: "Your businesses" }))!;
+    expect(r.business).toBe("Your businesses");
+    expect(r.filters[0]).toBe("Business: Your businesses");
+    expect(table(r, "Meta").rows.length).toBe(1 + 1); // Hygiene's one Meta row, plus Total
+    expect(table(r, "Meta").columns.map((c) => c.heading)).toContain("Business");
+    expect(r.keys.find((k) => k.label === "Spend")!.value).toBe(20000);
+    expect(await build(store, "", { slugs: ["salt"], name: "Your businesses" })).toBeNull();
   });
 });
 

@@ -1,3 +1,4 @@
+import type { BusinessScope } from "@/lib/business-scope";
 import type { FyRow } from "@/lib/ingest/readers/fy";
 import { monthLabel } from "@/lib/ingest/cells";
 import { FY_MEDIA } from "@/lib/manual/rules";
@@ -12,7 +13,7 @@ import { rateText, usableRate } from "@/lib/usd-rate";
 // Home's figures always agree with those pages. Pure; the page only renders this. The only Home number rules are the
 // shares, the month change and the top-N; text is rounded here, at display.
 
-type Business = { slug: string; name: string } | null;
+type Business = BusinessScope;
 export type HomeInput = {
   /** The active FY rows and the FY they are about; null without FY data. */
   fy: { rows: FyRow[]; fyStart: number } | null;
@@ -121,7 +122,7 @@ function fyPart(input: HomeInput, fy: NonNullable<HomeInput["fy"]>) {
 
   const lines = view.groups.flatMap((g) => g.lines.map((l) => ({ group: g.name, l })));
   const desc = <T extends { value: number }>(xs: T[]) => xs.filter((x) => x.value > 0).sort((a, b) => b.value - a.value);
-  const bars = input.business
+  const bars = input.business && "slug" in input.business
     ? { title: "Top brands", sub: "FY to date, BDT Mn", items: desc(lines.map(({ l }) => ({ name: l.name, value: l.fytd }))).slice(0, TOP_BRANDS) }
     : { title: "Spend by business", sub: "FY to date, BDT Mn", items: desc(view.groups.map((g) => ({ name: g.name, value: g.total.fytd }))) };
 

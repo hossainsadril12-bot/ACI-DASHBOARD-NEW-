@@ -1,3 +1,4 @@
+import { inScope, type BusinessScope } from "@/lib/business-scope";
 import type { FyRow } from "@/lib/ingest/readers/fy";
 import { fyMonthLabels, fyMonths, fyName, fyStartOfDate } from "@/lib/fy";
 import { formatTaka } from "@/lib/money";
@@ -31,7 +32,7 @@ export type OohInput = {
   sites: OohSite[];
   catalog: Pick<Catalog, "brandOf" | "businessOf" | "businesses">;
   /** The Business filter; null = All businesses. */
-  business: { slug: string; name: string } | null;
+  business: BusinessScope;
   /** The active FY report; null without one. */
   fy: { rows: FyRow[]; fyStart: number } | null;
   params: OohParams;
@@ -150,7 +151,7 @@ export function oohView(input: OohInput): OohView {
   const { catalog, params, today } = input;
   const placed: Placed[] = input.sites
     .map((s) => ({ s, biz: siteBusiness(s.brand, catalog), division: divisionOf(s.lat, s.lng) }))
-    .filter((p) => !input.business || p.biz?.slug === input.business.slug);
+    .filter((p) => inScope(input.business, p.biz?.slug));
   const shown = placed.map((p) => p.s);
 
   const current = fyStartOfDate(today);

@@ -1,3 +1,4 @@
+import { inScope, type BusinessScope } from "@/lib/business-scope";
 import type { CalendarData } from "@/lib/ingest/readers/calendar";
 import { normName } from "@/lib/names-normal";
 import { FY_MEDIA, fyMonthLabels, fyMonths, fyName } from "@/lib/manual/rules";
@@ -62,7 +63,7 @@ export type CalendarInput = {
   today: string; // "YYYY-MM" in Dhaka
   businessOf: (name: string) => { slug: string; name: string } | null;
   brandOf: (name: string) => { name: string } | null;
-  business: { slug: string; name: string } | null;
+  business: BusinessScope;
   params: CalendarParams;
 };
 export type Cell = { total: number; media: number[]; lanes: { medium: FyMedium; on: boolean; start: boolean; end: boolean }[] } | null; // null = month not uploaded
@@ -198,7 +199,7 @@ export function calendarView(input: CalendarInput): CalendarView {
       const key = biz ? `list:${biz.slug}` : `own:${normName(r.biz)}`;
       let g = groups.find((x) => x.key === key);
       if (!g) groups.push((g = { key, name: biz?.name ?? tidy(r.biz), brands: new Map() }));
-      if (business && biz?.slug !== business.slug) continue;
+      if (!inScope(business, biz?.slug)) continue;
       rowsInBusiness++;
       const name = brandOf(r.b)?.name ?? tidy(r.b);
       const bk = normName(name);

@@ -1,3 +1,4 @@
+import type { BusinessScope } from "@/lib/business-scope";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readBillboard, type BillboardData } from "@/lib/ingest/readers/billboard";
 import { chartProblems, mainColumnIndexes, type ReportTable } from "@/lib/export/report";
@@ -13,7 +14,7 @@ import { oohBillsHasReport, oohBillsReport } from "./ooh-bills";
 const FILE = "Billboard_Billing_Status_Updated_10th_Nov26.xlsx";
 const TODAY = "2026-12-07";
 type Biz = { slug: string; name: string };
-const ctx = (store: Store, query = "", business: Biz | null = null) => ({ store, business, query: new URLSearchParams(query), today: TODAY });
+const ctx = (store: Store, query = "", business: BusinessScope = null) => ({ store, business, query: new URLSearchParams(query), today: TODAY });
 
 describe("oohBillsHasReport", () => {
   it("is true only when the dataset has at least one bill, as the builder's null rule", async () => {
@@ -177,6 +178,13 @@ describe.skipIf(!hasClientFiles)("oohBillsReport on his Billboard Billing Status
     expect(bills(r).rows).toHaveLength(b.matched + 1);
     expect(bills(r).rows.slice(0, -1).every((x) => x.cells[9] === biz.name)).toBe(true);
     expect(r.keys.find((x) => x.label === "Bills")!.value).toBe(b.cards.bills);
+  });
+  it("a set of businesses keeps only the set's bills", async () => {
+    const one = await view("fy=all", biz);
+    const r = (await oohBillsReport(ctx(store, "fy=all", { slugs: [biz.slug], name: "Your businesses" })))!;
+    expect(r.business).toBe("Your businesses");
+    expect(bills(r).rows).toHaveLength(one.matched + 1);
+    expect(bills(r).rows.slice(0, -1).every((x) => x.cells[9] === biz.name)).toBe(true);
   });
   it("a business with no bills still gives a report: empty Bills table (just the total row) and the charts", async () => {
     const r = (await oohBillsReport(ctx(store, "fy=all", empty)))!;

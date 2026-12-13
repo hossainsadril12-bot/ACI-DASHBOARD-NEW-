@@ -6,6 +6,7 @@ import {
   RAW, SHEET_NOTE, SHEET_NUMBER_COLUMNS, SHEET_ROWS, SHEET_TOTALS_LABEL, billingSheet, parseSheetParams, sheetCaption, sheetCell, sheetHref, sheetMoreText,
   type SheetParams,
 } from "./billing";
+import type { BusinessScope } from "@/lib/business-scope";
 
 // 5.3 Media Billing Data Sheet: his Master sheet as it is, 22 columns plus the reader's two hidden fields.
 
@@ -42,7 +43,7 @@ const BIZ: Record<string, { slug: string; name: string }> = {
 const businessOf = (n: string) => BIZ[n.trim().toLowerCase()] ?? null;
 const brandOf = (n: string) => (n.trim().toLowerCase() === "savlon la" ? { name: "Savlon Liquid Antiseptic" } : null);
 const P = (p: Partial<SheetParams> = {}): SheetParams => ({ fy: null, q: null, unbilled: false, all: false, ...p });
-const sheet = (p: Partial<SheetParams> = {}, more: { r?: Cell[][]; business?: { slug: string; name: string } | null } = {}) =>
+const sheet = (p: Partial<SheetParams> = {}, more: { r?: Cell[][]; business?: BusinessScope } = {}) =>
   billingSheet({ br: { h: HEADINGS, r: more.r ?? ROWS }, businessOf, brandOf, business: more.business ?? null, params: P(p) });
 const sl = (v: { rows: string[][] }) => v.rows.map((r) => r[RAW.SL]);
 
@@ -121,6 +122,11 @@ describe("billingSheet: rows in view", () => {
   it("the Business filter keeps only lines the catalog places in that business", () => {
     expect(sl(sheet({ fy: "all" }, { business: { slug: "salt", name: "Salt" } }))).toEqual(["4"]);
     expect(sl(sheet({ fy: "all" }, { business: { slug: "hygiene", name: "Hygiene" } }))).toEqual(["2"]);
+  });
+  it("a set of businesses keeps only its lines; a line whose business is not on the list is hidden", () => {
+    expect(sl(sheet({ fy: "all" }, { business: { slugs: ["salt"], name: "Your businesses" } }))).toEqual(["4"]);
+    expect(sl(sheet({ fy: "all" }, { business: { slugs: ["salt", "hygiene"], name: "Your businesses" } }))).toEqual(["2", "4"]); // never 3 (Foods, unknown)
+    expect(sl(sheet({ fy: "all" }, { r: [R({ SL: 9, BIZ: "Foods" })], business: { slugs: ["salt"], name: "Your businesses" } }))).toEqual([]);
   });
   it("the unbilled filter keeps lines whose Unbilled Amount is a number above 0", () => {
     expect(sl(sheet({ unbilled: true }))).toEqual(["1", "4"]); // row 2 is 0, row 3 is his "-" text

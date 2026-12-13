@@ -1,3 +1,4 @@
+import type { BusinessScope } from "@/lib/business-scope";
 import { beforeAll, describe, expect, it } from "vitest";
 import { chartProblems } from "@/lib/export/report";
 import { readDigital } from "@/lib/ingest/readers/digital";
@@ -22,12 +23,12 @@ const HIS = [
 
 const publish = (store: Store, slug: string, data: unknown) =>
   publishVersion(store, { datasetKey: `digital:${slug}`, kind: "digital", label: slug, source: "upload", summary: {}, data });
-const build = (store: Store, query = "", business: { slug: string; name: string } | null = null) =>
+const build = (store: Store, query = "", business: BusinessScope = null) =>
   influencerReport({ store, business, query: new URLSearchParams(query), today: TODAY });
 type R = NonNullable<Awaited<ReturnType<typeof build>>>;
 const table = (r: R, title: string) => r.tables.find((t) => t.title === title)!;
 
-async function viewOf(store: Store, files: { key: string; data: never }[], platform: "all" | "Meta" | "YouTube" | "TikTok" = "all", business: { slug: string; name: string } | null = null) {
+async function viewOf(store: Store, files: { key: string; data: never }[], platform: "all" | "Meta" | "YouTube" | "TikTok" = "all", business: BusinessScope = null) {
   const catalog = await getCatalog(store);
   return influencerView({ sources: digitalSources(files, catalog.businesses), files: files.length, brandOf: catalog.brandOf, business, platform, rate: 123 });
 }
@@ -94,6 +95,14 @@ describe("influencerReport on synthetic files", () => {
     const hyg = (await build(store, "", { slug: "hygiene", name: "Hygiene" }))!;
     expect(hyg.tables.map((t) => t.title)).not.toContain("Posts");
     expect(hyg.keys.find((k) => k.label === "Influencer posts boosted")!.value).toBe(0);
+  });
+  it("a set of businesses keeps only the set's files", async () => {
+    const toi = (await build(store, "", { slugs: ["toiletries"], name: "Your businesses" }))!;
+    expect(toi.business).toBe("Your businesses");
+    expect(table(toi, "Posts").rows).toHaveLength(4);
+    const hyg = (await build(store, "", { slugs: ["hygiene"], name: "Your businesses" }))!;
+    expect(hyg.tables.map((t) => t.title)).not.toContain("Posts");
+    expect(await build(store, "", { slugs: ["salt"], name: "Your businesses" })).toBeNull();
   });
 });
 

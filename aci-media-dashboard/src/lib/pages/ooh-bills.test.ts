@@ -6,6 +6,7 @@ import {
   CHECK_TIP, OOH_EMPTY, OOH_HEADINGS, OOH_NOTE, OOH_ROWS, OOH_STATUS_CAPTION, OOH_VENDOR_CAPTION, PAID, oohBills, oohCaption, oohCards, oohHref, oohMoreText,
   oohSubline, oohTotalLabel, parseOohParams, vendorBars, type OohParams,
 } from "./ooh-bills";
+import type { BusinessScope } from "@/lib/business-scope";
 
 // 5.4 OOH Media Bill Details: the billboard bills as the reader keeps them.
 
@@ -39,7 +40,7 @@ const BIZ: Record<string, { slug: string; name: string }> = {
 const businessOf = (n: string) => BIZ[n.trim().toLowerCase()] ?? null;
 const brandOf = (n: string) => (n.trim().toLowerCase() === "savlon la" ? { name: "Savlon Liquid Antiseptic" } : null);
 const P = (p: Partial<OohParams> = {}): OohParams => ({ fy: null, q: null, status: null, all: false, ...p });
-const ooh = (p: Partial<OohParams> = {}, more: { data?: BillboardData; business?: { slug: string; name: string } | null } = {}) =>
+const ooh = (p: Partial<OohParams> = {}, more: { data?: BillboardData; business?: BusinessScope } = {}) =>
   oohBills({ data: more.data ?? DATA, businessOf, brandOf, business: more.business ?? null, params: P(p) });
 const sls = (v: { rows: { sl: number }[] }) => v.rows.map((r) => r.sl);
 const mnOf = (bdt: number) => bdt / 1e6;
@@ -89,6 +90,11 @@ describe("oohBills: cards follow FY and Business only", () => {
   });
   it("do not move with the status chip or the search", () => {
     expect(ooh({ status: "open", q: "visiontec" }).cards).toEqual(ooh().cards);
+  });
+  it("a set of businesses keeps only the set's bills; a bill whose business is not on the list (AI) is hidden", () => {
+    expect(sls(ooh({ fy: "all" }, { business: { slugs: ["salt"], name: "Your businesses" } }))).toEqual([4]);
+    expect(sls(ooh({ fy: "all" }, { business: { slugs: ["salt", "hygiene"], name: "Your businesses" } }))).toEqual([4, 2]);
+    expect(sls(ooh({ fy: "all" }))).toContain(3); // All still shows it
   });
   it("the Business filter keeps bills the catalog places in that business", () => {
     const v = ooh({ fy: "all" }, { business: { slug: "toiletries", name: "Toiletries" } });

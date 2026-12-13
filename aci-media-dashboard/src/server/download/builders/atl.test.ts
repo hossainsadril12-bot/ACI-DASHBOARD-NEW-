@@ -1,3 +1,4 @@
+import type { BusinessScope } from "@/lib/business-scope";
 import { beforeAll, describe, expect, it } from "vitest";
 import { chartProblems } from "@/lib/export/report";
 import { ATL_CATEGORIES, atlBrands, readAtl, readAtlTitle, type AtlCategory, type AtlRow } from "@/lib/ingest/readers/atl";
@@ -31,13 +32,13 @@ const FREEDOM = cat("Freedom", ["Freedom"], ["Freedom"], { "2026-10": [row("Free
 
 const publish = (store: Store, slug: string, data: AtlCategory, fileName: string) =>
   publishVersion(store, { datasetKey: `atl:${slug}`, kind: "atl", label: slug, source: "upload", summary: {}, data, file: { name: fileName, bytes: Buffer.from("x") } });
-const build = (store: Store, query = "", business: { slug: string; name: string } | null = null) =>
+const build = (store: Store, query = "", business: BusinessScope = null) =>
   atlReport({ store, business, query: new URLSearchParams(query), today: TODAY });
 type R = NonNullable<Awaited<ReturnType<typeof build>>>;
 const table = (r: R, title: string) => r.tables.find((t) => t.title === title)!;
 const heads = (t: { columns: { heading: string }[] }) => t.columns.map((c) => c.heading);
 
-async function viewOf(store: Store, sources: AtlSource[], query = "", business: { slug: string; name: string } | null = null) {
+async function viewOf(store: Store, sources: AtlSource[], query = "", business: BusinessScope = null) {
   const catalog = await getCatalog(store);
   return atlView({ sources, catalog, business, params: parseAtlParams(Object.fromEntries(new URLSearchParams(query))) });
 }
@@ -159,6 +160,30 @@ describe("atlReport on synthetic categories", () => {
     expect(table(r, "Categories").rows).toHaveLength(1);
     expect(r.subtitle).toBe(atlSubtitle(1));
     expect((await viewOf(store, sources, "", { slug: "hygiene", name: "Hygiene" })).detail!.slug).toBe("freedom");
+  });
+});
+
+describe("atlReport under a set of businesses", () => {
+  let store: Store;
+  beforeAll(async () => {
+    store = await createTestStore();
+    await store.transaction((tx) => applyCatalogChanges(tx, [
+      { op: "addBusiness", name: "Toiletries" }, { op: "addBusiness", name: "Hygiene" },
+      { op: "addAtl", name: "Savlon Soap", businessSlug: "toiletries", ownBrands: ["Savlon Soap"] },
+      { op: "addAtl", name: "Freedom", businessSlug: "hygiene", ownBrands: ["Freedom"] },
+    ]));
+    await publish(store, "savlon-soap", SOAP, "1._Soap.xlsx");
+    await publish(store, "freedom", FREEDOM, "2._Freedom.xlsx");
+  });
+  it("lists only the set's categories and names the set", async () => {
+    const r = (await build(store, "", { slugs: ["hygiene"], name: "Your businesses" }))!;
+    expect(r.business).toBe("Your businesses");
+    expect(r.filters[0]).toBe("Business: Your businesses");
+    expect(table(r, "Categories").rows).toHaveLength(1);
+    expect(table((await build(store))!, "Categories").rows).toHaveLength(2); // positive control
+  });
+  it("a set with none of the categories' businesses gives no report", async () => {
+    expect(await build(store, "", { slugs: ["salt"], name: "Your businesses" })).toBeNull();
   });
 });
 
