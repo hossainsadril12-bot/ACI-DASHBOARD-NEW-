@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,6 +32,7 @@ export default function ChangePasswordPage() {
 
 /** Only a signed-in person sets a password here. A visitor goes to Sign in; the admin's password lives on the server. */
 async function OnlyForPeople() {
+  await connection();
   const person = await getPerson();
   if (person.kind === "visitor") redirect("/sign-in");
   if (person.kind === "admin") redirect("/");

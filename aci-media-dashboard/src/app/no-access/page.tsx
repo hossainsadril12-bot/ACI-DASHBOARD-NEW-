@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { firstPage, getPerson } from "@/auth/access";
@@ -29,5 +30,6 @@ export default function NoAccessPage() {
 }
 
 async function FirstPageLink() {
+  await connection();
   return <Link href={firstPage(await getPerson())} className={buttonVariants({ variant: "secondary" })}>{LINK_TEXT}</Link>;
 }
