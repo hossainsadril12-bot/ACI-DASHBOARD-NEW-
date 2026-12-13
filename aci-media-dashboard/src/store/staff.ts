@@ -20,6 +20,9 @@ export type Staff = {
 };
 export type StaffInput = { name: string; role: StaffRole; sections: SectionKey[]; businesses: string[] | null };
 
+/** changeOwnPassword's refusal for a wrong current password (or a switched-off person); the action counts these. */
+export const WRONG_CURRENT_PASSWORD = "Your current password is wrong.";
+
 const REQUIRE_SIGN_IN = "require_sign_in";
 const ID_RE = /^[A-Z0-9._-]{2,40}$/;
 const ROLES: readonly string[] = ["editor", "viewer"];
@@ -188,7 +191,7 @@ export async function changeOwnPassword(store: Store, id: string, current: strin
   const norm = idOrThrow(id);
   const found = await getStaffHash(store, norm);
   const ok = found !== null && found.active && typeof current === "string" && (await verifyPassword(current, found.hash));
-  if (!found || !ok) throw new ValidationError("Your current password is wrong.");
+  if (!found || !ok) throw new ValidationError(WRONG_CURRENT_PASSWORD);
   checkPassword(next);
   if (next === current) throw new ValidationError("Use a new password, not the one you were given.");
   const passwordHash = await hashPassword(next);

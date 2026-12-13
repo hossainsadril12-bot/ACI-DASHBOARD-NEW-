@@ -1,25 +1,76 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { BRAND_COOKIE, MONTH_COOKIE, MONTH_RE } from "@/lib/view-cookies";
+import { firstPage, gate, personFromToken, type Person } from "@/auth/access";
+import { SESSION_COOKIE } from "@/auth/session";
+import { getStore } from "@/store/client";
+import { getRequireSignIn } from "@/store/staff";
+
+// The page gate: visitors to Sign in when it is required, people with a password to change to Set your own password,
+// blocked pages to No access. Then, on the old pages with a month (and brand) filter, the remembered view.
+// Actions and API routes check access themselves; this file only guards page requests.
+
+/** The pages with a month (and brand) filter, as before. */
+const VIEW_PATHS: ReadonlySet<string> = new Set(["/old-home", "/plan", "/spend", "/performance", "/digital", "/competitors"]);
+
+export type SavedView = { month?: string; brand?: string };
+export type ProxyAction = { do: "next" } | { do: "redirect"; to: string } | { do: "rewrite"; to: string };
+
+/** What to do with one page request. Pure: the caller reads the session, the setting and the cookies. */
+export function decide(
+  person: Person,
+  requireSignIn: boolean,
+  pathname: string,
+  searchParams: URLSearchParams,
+  saved: SavedView = {},
+): ProxyAction {
+  const g = gate(person, requireSignIn, pathname);
+  if (g.do === "sign-in") return { do: "redirect", to: "/sign-in" };
+  if (g.do === "change-password") return { do: "redirect", to: "/change-password" };
+  if (g.do === "no-access") {
+    if (pathname === "/") return { do: "redirect", to: firstPage(person) };
+    return { do: "rewrite", to: `/no-access?${new URLSearchParams({ from: pathname })}` };
+  }
+  return viewRewrite(pathname, searchParams, saved);
+}
 
 // When the address has no month or brand, render the page with the ones the person last looked at,
 // so a refresh, a menu click or a quick action keeps the same view. The address bar stays as typed.
 // This only reads the remembered view; the page itself stores it (RememberView), so background
 // prefetches of links with other months can never change it.
-export function proxy(request: NextRequest) {
-  const url = request.nextUrl;
-  const savedMonth = request.cookies.get(MONTH_COOKIE)?.value;
-  const savedBrand = request.cookies.get(BRAND_COOKIE)?.value;
-
-  const target = new URL(url);
-  if (!url.searchParams.has("month") && savedMonth && MONTH_RE.test(savedMonth)) target.searchParams.set("month", savedMonth);
-  // Competitors keeps its own brand choice, so the shared brand does not apply there.
-  if (url.pathname !== "/competitors" && !url.searchParams.has("brand") && savedBrand && /^\d+$/.test(savedBrand)) {
-    target.searchParams.set("brand", savedBrand);
+function viewRewrite(pathname: string, searchParams: URLSearchParams, saved: SavedView): ProxyAction {
+  if (!VIEW_PATHS.has(pathname)) return { do: "next" };
+  const target = new URLSearchParams(searchParams);
+  let changed = false;
+  if (!searchParams.has("month") && saved.month && MONTH_RE.test(saved.month)) {
+    target.set("month", saved.month);
+    changed = true;
   }
-  return target.search === url.search ? NextResponse.next() : NextResponse.rewrite(target);
+  // Competitors keeps its own brand choice, so the shared brand does not apply there.
+  if (pathname !== "/competitors" && !searchParams.has("brand") && saved.brand && /^\d+$/.test(saved.brand)) {
+    target.set("brand", saved.brand);
+    changed = true;
+  }
+  return changed ? { do: "rewrite", to: `${pathname}?${target}` } : { do: "next" };
 }
 
-// Only the pages that have a month (and brand) filter. Keep /api/uploads and /data-entry OUT of this matcher: proxy buffers bodies with a 10 MB cap and would truncate uploads.
+export async function proxy(request: NextRequest) {
+  const url = request.nextUrl;
+  const store = await getStore();
+  const [person, requireSignIn] = await Promise.all([
+    personFromToken(store, request.cookies.get(SESSION_COOKIE)?.value),
+    getRequireSignIn(store),
+  ]);
+  const action = decide(person, requireSignIn, url.pathname, url.searchParams, {
+    month: request.cookies.get(MONTH_COOKIE)?.value,
+    brand: request.cookies.get(BRAND_COOKIE)?.value,
+  });
+  if (action.do === "next") return NextResponse.next();
+  const target = new URL(action.to, request.url);
+  return action.do === "redirect" ? NextResponse.redirect(target) : NextResponse.rewrite(target);
+}
+
+// Every page, never /api, /_next, a file with an extension, or a request with a next-action header (server actions):
+// proxy buffers request bodies with a 10 MB cap, and actions and API routes check access themselves.
 export const config = {
-  matcher: ["/old-home", "/plan", "/spend", "/performance", "/digital", "/competitors"],
+  matcher: [{ source: "/((?!_next/|api/|.*\\..*).*)", missing: [{ type: "header", key: "next-action" }] }],
 };

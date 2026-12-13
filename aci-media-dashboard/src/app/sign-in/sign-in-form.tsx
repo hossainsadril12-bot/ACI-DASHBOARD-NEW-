@@ -11,7 +11,7 @@ export function SignInForm() {
   return (
     <form action={formAction} className="grid gap-4" aria-busy={pending}>
       <div className="grid gap-1.5">
-        <Label htmlFor="user">User name</Label>
+        <Label htmlFor="user">Staff ID or user name</Label>
         <Input id="user" name="user" autoComplete="username" required />
       </div>
       <div className="grid gap-1.5">
