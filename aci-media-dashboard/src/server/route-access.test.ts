@@ -12,16 +12,20 @@ const { routeGate } = await import("./route-access");
 
 beforeEach(async () => { h.store = await createTestStore(); h.jar.clear(); });
 
-async function expectRefused(res: Response | null, status: number, message: string) {
+type G = Awaited<ReturnType<typeof routeGate>>;
+async function expectRefused(g: G, status: number, message: string) {
+  const res = g.refused;
   expect(res).not.toBeNull();
+  expect(g.person).toBeUndefined();
   expect(res!.status).toBe(status);
   expect(res!.headers.get("cache-control")).toBe("no-store");
   expect(await res!.text()).toBe(message);
 }
+const passed = (g: G) => g.refused === null;
 
 describe("routeGate", () => {
   it("lets a visitor through when sign-in is not required, and refuses with 401 when it is", async () => {
-    expect(await routeGate("/atl")).toBeNull();
+    expect(passed(await routeGate("/atl"))).toBe(true);
     await setRequireSignIn(h.store, true);
     await expectRefused(await routeGate("/atl"), 401, "Please sign in.");
   });
@@ -29,19 +33,19 @@ describe("routeGate", () => {
   it("lets the admin through everywhere, also with Require sign-in on", async () => {
     await setRequireSignIn(h.store, true);
     await signInAsAdmin(h.store, h.jar);
-    for (const p of ["/atl", "/billing", "/data-entry", "/businesses"]) expect(await routeGate(p)).toBeNull();
+    for (const p of ["/atl", "/billing", "/data-entry", "/businesses"]) expect(passed(await routeGate(p))).toBe(true);
   });
 
   it("lets a person open their own section only", async () => {
     await signInAsStaff(h.store, h.jar, { role: "viewer", sections: ["campaign"] });
-    expect(await routeGate("/atl")).toBeNull();
+    expect(passed(await routeGate("/atl"))).toBe(true);
     await expectRefused(await routeGate("/billing/overview"), 403, "You do not have access to this page.");
     await expectRefused(await routeGate("/billing"), 403, "You do not have access to this page.");
   });
 
   it("passes when any one of several pages is open to the person", async () => {
     await signInAsStaff(h.store, h.jar, { role: "viewer", sections: ["spend"] });
-    expect(await routeGate(["/", "/fy-spend"])).toBeNull();
+    expect(passed(await routeGate(["/", "/fy-spend"]))).toBe(true);
     await expectRefused(await routeGate(["/", "/atl"]), 403, "You do not have access to this page.");
     await expectRefused(await routeGate([]), 403, "You do not have access to this page.");
   });
@@ -49,6 +53,15 @@ describe("routeGate", () => {
   it("refuses a person who must set their own password first", async () => {
     await signInAsStaff(h.store, h.jar, { role: "editor", sections: ["campaign"], mustChange: true });
     await expectRefused(await routeGate("/atl"), 403, "Please set your own password first.");
+  });
+
+  it("hands back the person it checked, so a route need not read the session again", async () => {
+    expect((await routeGate("/atl")).person).toEqual({ kind: "visitor" });
+    await signInAsAdmin(h.store, h.jar);
+    expect((await routeGate("/atl")).person).toEqual({ kind: "admin" });
+    h.jar.clear();
+    await signInAsStaff(h.store, h.jar, { role: "viewer", sections: ["campaign"] });
+    expect((await routeGate("/atl")).person).toMatchObject({ kind: "staff", id: "ACI-1", sections: ["campaign"] });
   });
 
   it("treats a switched-off person as a visitor", async () => {

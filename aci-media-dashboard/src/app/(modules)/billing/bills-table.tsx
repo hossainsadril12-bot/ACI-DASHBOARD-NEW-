@@ -23,7 +23,7 @@ import {
 import { FormSelect } from "@/components/ui/form-select";
 
 type Option = { id: number; name: string };
-type History = Awaited<ReturnType<typeof billHistoryAction>>;
+type History = Awaited<ReturnType<typeof billHistoryAction>>["rows"];
 type Mode = { kind: "bill"; bill: BillView | null } | { kind: "note"; bill: BillView } | null;
 
 export function BillsTable({
@@ -159,7 +159,7 @@ export function BillForm({ bill, vendors, brands, month, onDone }: { bill: BillV
   const pick = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
 
   useEffect(() => {
-    if (bill) billHistoryAction(bill.id).then(setHistory, () => setHistory([]));
+    if (bill) billHistoryAction(bill.id).then((r) => setHistory(r.rows), () => setHistory([]));
   }, [bill]);
 
   function save() {

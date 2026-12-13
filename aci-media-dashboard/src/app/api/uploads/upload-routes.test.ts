@@ -106,15 +106,15 @@ describe("upload routes: people", () => {
     expect((await listHistory(h.store)).length).toBe(1);
   });
   it.each([
-    ["a viewer", { role: "viewer" as const, sections: ["home" as const] }],
-    ["an editor who must set their own password", { role: "editor" as const, mustChange: true }],
-  ])("refuses %s with the plain message and never reads the body", async (_name, who) => {
+    ["a viewer", { role: "viewer" as const, sections: ["home" as const] }, NOT_ALLOWED_MESSAGE],
+    ["an editor who must set their own password", { role: "editor" as const, mustChange: true }, "Please set your own password first."],
+  ])("refuses %s with the plain message and never reads the body", async (_name, who, message) => {
     await signInAsStaff(h.store, h.jar, who);
     for (const route of [preview, publish]) {
       const { req, state } = unreadable();
       const res = await route.POST(req);
       expect(res.status).toBe(403);
-      expect(await res.json()).toEqual({ error: NOT_ALLOWED_MESSAGE });
+      expect(await res.json()).toEqual({ error: message });
       expect(state.pulled).toBe(false);
     }
   });

@@ -1,4 +1,4 @@
-import { businessScopeFor, getPerson } from "@/auth/access";
+import { businessScopeFor } from "@/auth/access";
 import { getBusinessChoice } from "@/components/shell/business-filter";
 import { CSV_TYPE, reportCsv } from "@/lib/export/csv";
 import { reportFileName } from "@/lib/export/report";
@@ -31,9 +31,9 @@ export async function GET(req: Request, ctx: RouteContext<"/api/download/[page]/
   if (!isDownloadPage(page) || !(FORMATS as readonly string[]).includes(format)) return text("Not found.", 404);
   const ext = format as (typeof FORMATS)[number];
   try {
-    const refused = await routeGate(PAGE_HREF[page]);
-    if (refused) return refused;
-    const business = businessScopeFor(await getPerson(), await getBusinessChoice());
+    const g = await routeGate(PAGE_HREF[page]);
+    if (g.refused) return g.refused;
+    const business = businessScopeFor(g.person, await getBusinessChoice());
     const report = await buildReport(page, {
       store: await getStore(), business, query: new URL(req.url).searchParams, today: todayDhaka(),
     });

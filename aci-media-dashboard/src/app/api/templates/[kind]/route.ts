@@ -4,7 +4,7 @@ import { routeGate } from "@/server/route-access";
 
 /** An empty upload template. Same rule as Data Entry. */
 export async function GET(_req: Request, { params }: { params: Promise<{ kind: string }> }) {
-  const refused = await routeGate("/data-entry");
+  const { refused } = await routeGate("/data-entry");
   if (refused) return refused;
   const { kind } = await params;
   if (!UPLOAD_KINDS.includes(kind as UploadKind)) return new Response("Unknown template", { status: 404 });

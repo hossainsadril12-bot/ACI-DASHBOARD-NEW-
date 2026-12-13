@@ -1,4 +1,4 @@
-import { canEnterData, canGetSourceFiles, getPerson } from "@/auth/access";
+import { canEnterData, canGetSourceFiles } from "@/auth/access";
 import { getStore } from "@/store/client";
 import { getFile } from "@/store/files";
 import { contentDisposition } from "@/lib/http/content-disposition";
@@ -8,9 +8,8 @@ const text = (body: string, status: number) => new Response(body, { status, head
 
 /** The original uploaded file, unchanged (Upload History). The admin, or an editor who sees every business. */
 export async function GET(_req: Request, ctx: RouteContext<"/api/uploads/[fileId]">): Promise<Response> {
-  const refused = await routeGate("/data-entry");
+  const { refused, person } = await routeGate("/data-entry");
   if (refused) return refused;
-  const person = await getPerson();
   if (!canEnterData(person)) return text("Only the admin can download uploaded files. Please sign in.", 403);
   if (!canGetSourceFiles(person)) return text("You do not have access to this file.", 403);
   const raw = (await ctx.params).fileId;

@@ -3,7 +3,7 @@ import { NOT_ADMIN_MESSAGE, NOT_ALLOWED_MESSAGE } from "@/auth/admin";
 import { MAX_FILE_BYTES } from "@/store/files";
 import { ValidationError } from "@/server/errors";
 import { type UploadInput } from "@/server/ingest";
-import { mustSignIn, SIGN_IN_MESSAGE } from "@/server/route-access";
+import { mustSignIn, SET_PASSWORD_MESSAGE, SIGN_IN_MESSAGE } from "@/server/route-access";
 import { readUploadForm, TOO_BIG } from "@/server/upload-form";
 
 /** Who a write route admits: only the admin, or anyone who may enter data (the admin and editors). */
@@ -27,7 +27,7 @@ export const json = (body: unknown, status = 200) => Response.json(body, { statu
 export async function readCappedForm(req: Request, cap: number, allow: UploadAllow): Promise<CappedForm> {
   const person = await getPerson();
   if (!(allow === "admin" ? person.kind === "admin" : canEnterData(person))) {
-    if (person.kind === "staff") return refuse(403, NOT_ALLOWED_MESSAGE);
+    if (person.kind === "staff") return refuse(403, person.mustChange ? SET_PASSWORD_MESSAGE : NOT_ALLOWED_MESSAGE);
     if (await mustSignIn(person)) return refuse(401, SIGN_IN_MESSAGE);
     return refuse(403, NOT_ADMIN_MESSAGE);
   }

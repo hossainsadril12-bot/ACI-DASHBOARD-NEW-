@@ -16,20 +16,34 @@ export async function mustSignIn(person: Person): Promise<boolean> {
 const text = (body: string, status: number) =>
   new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 
+/** A refusal from the page rules: its status and plain message. */
+export type PageRefusal = { status: 401 | 403; message: string };
+
 /**
- * The page gate for an API route. null when the person may open at least one of these pages; else a plain 401
- * (sign in) or 403. No pages at all is a refusal.
+ * The page rules for a route or a read action: the person when they may open at least one of these pages, else why not
+ * (sign in, set your own password, or no access). No pages at all is a refusal.
  */
-export async function routeGate(paths: string | readonly string[]): Promise<Response | null> {
+export async function checkPages(paths: string | readonly string[]): Promise<{ person: Person; refusal: PageRefusal | null }> {
   const person = await getPerson();
   const requireSignIn = await mustSignIn(person);
   let refusal: Gate | null = null;
   for (const p of typeof paths === "string" ? [paths] : paths) {
     const g = gate(person, requireSignIn, p);
-    if (g.do === "next") return null;
+    if (g.do === "next") return { person, refusal: null };
     refusal ??= g;
   }
-  if (refusal?.do === "sign-in") return text(SIGN_IN_MESSAGE, 401);
-  if (refusal?.do === "change-password") return text(SET_PASSWORD_MESSAGE, 403);
-  return text(NO_ACCESS_MESSAGE, 403);
+  if (refusal?.do === "sign-in") return { person, refusal: { status: 401, message: SIGN_IN_MESSAGE } };
+  if (refusal?.do === "change-password") return { person, refusal: { status: 403, message: SET_PASSWORD_MESSAGE } };
+  return { person, refusal: { status: 403, message: NO_ACCESS_MESSAGE } };
+}
+
+export type RouteGate = { refused: Response; person?: undefined } | { refused: null; person: Person };
+
+/**
+ * The page gate for an API route: the person (refused null) when they may open at least one of these pages; else a
+ * plain 401 (sign in) or 403 to return as is.
+ */
+export async function routeGate(paths: string | readonly string[]): Promise<RouteGate> {
+  const { person, refusal } = await checkPages(paths);
+  return refusal ? { refused: text(refusal.message, refusal.status) } : { refused: null, person };
 }

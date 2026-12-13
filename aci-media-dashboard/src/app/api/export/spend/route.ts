@@ -6,7 +6,7 @@ import { routeGate } from "@/server/route-access";
 
 /** The old Spend page's Excel export: same rule as that page (the admin, and visitors unless sign-in is required). */
 export async function GET(req: Request) {
-  const refused = await routeGate("/spend");
+  const { refused } = await routeGate("/spend");
   if (refused) return refused;
   const q = parseSpendQuery(Object.fromEntries(new URL(req.url).searchParams), todayDhaka());
   const data = await spendWorkbook(getDb(), q);

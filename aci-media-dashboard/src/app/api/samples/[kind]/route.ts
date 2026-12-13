@@ -6,7 +6,7 @@ import { sampleUploadFile } from "@/server/samples";
 
 // Sample Excel files for this month, matching the sample brands from Settings → Sample data. Same rule as Data Entry.
 export async function GET(_req: Request, { params }: { params: Promise<{ kind: string }> }) {
-  const refused = await routeGate("/data-entry");
+  const { refused } = await routeGate("/data-entry");
   if (refused) return refused;
   const { kind } = await params;
   if (!UPLOAD_KINDS.includes(kind as UploadKind)) return new Response("Unknown sample file", { status: 404 });

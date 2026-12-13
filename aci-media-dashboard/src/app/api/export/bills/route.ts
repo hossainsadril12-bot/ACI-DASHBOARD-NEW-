@@ -6,7 +6,7 @@ import { routeGate } from "@/server/route-access";
 
 /** The old Billing page's Excel export: same rule as that page (the admin, and visitors unless sign-in is required). */
 export async function GET(req: Request) {
-  const refused = await routeGate("/billing");
+  const { refused } = await routeGate("/billing");
   if (refused) return refused;
   const today = todayDhaka();
   const data = await billsWorkbook(getDb(), today, parseBillFilter(Object.fromEntries(new URL(req.url).searchParams)));

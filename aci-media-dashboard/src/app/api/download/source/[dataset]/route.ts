@@ -1,4 +1,4 @@
-import { canGetSourceFiles, getPerson } from "@/auth/access";
+import { canGetSourceFiles } from "@/auth/access";
 import { contentDisposition } from "@/lib/http/content-disposition";
 import { clientKey, namedRateLimiter } from "@/server/rate-limit";
 import { isHiddenSource, isSourceKey, sourcePages } from "@/server/download/sources";
@@ -24,9 +24,9 @@ export async function GET(req: Request, ctx: RouteContext<"/api/download/source/
   const key = (await ctx.params).dataset;
   if (!isSourceKey(key)) return text("Not found.", 404);
   try {
-    const refused = await routeGate(sourcePages(key));
-    if (refused) return refused;
-    if (!canGetSourceFiles(await getPerson())) return text("You do not have access to this file.", 403);
+    const g = await routeGate(sourcePages(key));
+    if (g.refused) return g.refused;
+    if (!canGetSourceFiles(g.person)) return text("You do not have access to this file.", 403);
     const store = await getStore();
     if (await isHiddenSource(store, key)) return text("Not found.", 404);
     const src = await sourceFileFor(store, key);

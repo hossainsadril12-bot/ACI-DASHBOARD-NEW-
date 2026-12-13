@@ -1,5 +1,6 @@
 import { createReadStream } from "node:fs";
-import { isAdmin } from "@/auth/admin";
+import { getPerson } from "@/auth/access";
+import { mustSignIn, SIGN_IN_MESSAGE } from "@/server/route-access";
 import { getStore } from "@/store/client";
 import { backupFileName, createBackupFile, type BackupFile } from "@/store/backup";
 
@@ -42,6 +43,14 @@ function streamThenCleanup(file: BackupFile): ReadableStream<Uint8Array> {
 }
 
 const FORBIDDEN = "Only the admin can download a backup. Please sign in.";
+const PLAIN = { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" };
+
+/** null for the admin; else 401 for a visitor when Require sign-in is on, 403 for anyone else. */
+async function refusalStatus(): Promise<{ status: 401 | 403; message: string } | null> {
+  const person = await getPerson();
+  if (person.kind === "admin") return null;
+  return (await mustSignIn(person)) ? { status: 401, message: SIGN_IN_MESSAGE } : { status: 403, message: FORBIDDEN };
+}
 
 function downloadHeaders(): Record<string, string> {
   return {
@@ -53,17 +62,15 @@ function downloadHeaders(): Record<string, string> {
 }
 
 export async function GET(): Promise<Response> {
-  if (!(await isAdmin())) {
-    return new Response(FORBIDDEN, { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-  }
+  const refused = await refusalStatus();
+  if (refused) return new Response(refused.message, { status: refused.status, headers: PLAIN });
   const file = await createBackupFile(await getStore());
   return new Response(streamThenCleanup(file), { headers: { ...downloadHeaders(), "Content-Length": String(file.size) } });
 }
 
 /** Without this, Next answers HEAD by running GET and never reads the body, so the temp copy would stay on disk. */
 export async function HEAD(): Promise<Response> {
-  if (!(await isAdmin())) {
-    return new Response(null, { status: 403, headers: { "Cache-Control": "no-store" } });
-  }
+  const refused = await refusalStatus();
+  if (refused) return new Response(null, { status: refused.status, headers: { "Cache-Control": "no-store" } });
   return new Response(null, { status: 200, headers: downloadHeaders() });
 }

@@ -223,7 +223,8 @@ describe("GET /api/ooh/photos/:id", () => {
     expect(Buffer.from(await res.arrayBuffer())).toEqual(Buffer.from(PNG));
     expect(res.headers.get("content-type")).toBe("image/png");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(res.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+    // Five minutes, not for good: a person who loses the Campaign section must stop seeing cached photos soon.
+    expect(res.headers.get("cache-control")).toBe("private, max-age=300");
     expect(res.headers.get("content-security-policy")).toBe("default-src 'none'; img-src 'self'");
   });
 
