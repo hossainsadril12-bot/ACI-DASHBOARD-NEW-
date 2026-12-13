@@ -12,10 +12,10 @@ import type { BudgetRow } from "@/server/plan";
 import { setBudgetAction } from "./actions";
 
 const LEVEL: Record<BudgetLevel, { label: string; className: string }> = {
-  ok: { label: "On track", className: "bg-emerald-100 text-emerald-800" },
-  orange: { label: "Near limit", className: "bg-orange-100 text-orange-800" },
-  red: { label: "Over budget", className: "bg-red-100 text-red-800" },
-  "no-budget": { label: "No budget set", className: "bg-gray-100 text-gray-600" },
+  ok: { label: "On track", className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" },
+  orange: { label: "Near limit", className: "bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200" },
+  red: { label: "Over budget", className: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200" },
+  "no-budget": { label: "No budget set", className: "bg-gray-100 text-gray-600 dark:bg-muted dark:text-muted-foreground" },
 };
 
 /** `admin` shows the Set budget form; a visitor reads the table (setting a budget requires the admin). */
@@ -58,11 +58,11 @@ export function BudgetPanel({ month, rows, admin = false }: { month: string; row
             </TableBody>
           </Table>
         </div>
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-muted-foreground">
           Planned cost is split across months by campaign days. Actual spend comes from the Spend page. Used % compares actual spend with budget.
         </p>
 
-        {admin && <ActionForm action={setBudgetAction} className="flex flex-wrap items-end gap-2 border-t border-gray-200 pt-4">
+        {admin && <ActionForm action={setBudgetAction} className="flex flex-wrap items-end gap-2 border-t border-border pt-4">
           <input type="hidden" name="month" value={month} />
           <label className="flex flex-col gap-1 text-sm">
             Brand
