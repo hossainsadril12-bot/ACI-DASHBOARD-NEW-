@@ -43,6 +43,9 @@ const NOT_NAMES = new Set(["", "others", "total", "all"]);
 
 export { normName };
 
+/** Blank, "Others", "Total" or "All" (by normName): never a brand or competitor name. */
+export const isNotName = (s: string) => NOT_NAMES.has(normName(s));
+
 /** Trims and collapses whitespace, keeping the case. Refuses empty or over-long names. */
 export function cleanName(s: string): string {
   const name = s.trim().replace(/\s+/g, " ");
@@ -175,6 +178,7 @@ async function addCompetitors(db: StoreTx, atlName: string, names: string[]) {
   for (const raw of names) {
     const norm = normName(raw);
     if (NOT_NAMES.has(norm) || own.has(norm)) continue;
+    if (norm.length > MAX_NAME || raw.trim().replace(/\s+/g, " ").length > MAX_NAME) continue; // a name the lists can't take is skipped, never a reason to fail the publish
     const name = cleanName(raw);
     if (await findCompetitorName(db, atl.slug, norm)) continue;
     const [row] = await db.insert(atlCompetitor).values({ atlSlug: atl.slug, name, normName: norm }).returning({ id: atlCompetitor.id });

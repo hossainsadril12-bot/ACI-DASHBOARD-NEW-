@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ValidationError } from "@/server/errors";
 import { createTestStore } from "./test-store";
 import { applyCatalogChanges, createBusiness, getCatalog } from "./catalog";
@@ -37,6 +37,12 @@ describe("addCompetitors", () => {
     const c = await getCatalog(store);
     expect(c.competitors.map((x) => x.name)).toEqual(["Dettol", "Lifebuoy", "Lux", "Sandalina"]);
     expect(c.competitors[0]).toEqual({ id: expect.any(Number), atlSlug: "savlon-soap", name: "Dettol", hidden: false, skippedAt: null, names: ["Dettol"] });
+  });
+
+  it("skips a name over 120 characters instead of failing the publish", async () => {
+    const store = await storeWithCategory();
+    await add(store, ["x".repeat(121), "Lux"]);
+    expect((await getCatalog(store)).competitors.map((x) => x.name)).toEqual(["Lux"]);
   });
 
   it("refuses an unknown TV category", async () => {
@@ -125,6 +131,44 @@ describe("renameCompetitor", () => {
     expect((await getCatalog(store)).competitors).toHaveLength(2);
   });
 
+  it("refuses not-names", async () => {
+    const store = await storeWithCategory();
+    await add(store, ["Lux"]);
+    const id = await idOf(store, "Lux");
+    for (const bad of ["Others", " TOTAL ", "all", "   "]) {
+      await expect(renameCompetitor(store, id, bad)).rejects.toThrow("That name can't be used.");
+    }
+    expect(await renameCompetitor(store, id, "Lux Beauty")).toEqual({ merged: false }); // positive control
+  });
+
+  it("refuses a name that belongs to a deleted competitor of the same category", async () => {
+    const store = await storeWithCategory();
+    await add(store, ["Lux", "Lx"]);
+    const lux = await idOf(store, "Lux");
+    const lx = await idOf(store, "Lx");
+    await skipCompetitor(store, lux);
+    await expect(renameCompetitor(store, lx, "LUX")).rejects.toThrow("That name was deleted. Restore it first.");
+    let c = await getCatalog(store);
+    expect(c.competitors).toHaveLength(2);
+    expect(c.competitorOf("savlon-soap", "lx")).toMatchObject({ id: lx, name: "Lx", names: ["Lx"] });
+    // Once restored, the same rename merges.
+    await restoreCompetitor(store, lux);
+    expect(await renameCompetitor(store, lx, "LUX")).toEqual({ merged: true });
+    c = await getCatalog(store);
+    expect(c.competitors).toHaveLength(1);
+  });
+
+  it("still merges into a hidden competitor", async () => {
+    const store = await storeWithCategory();
+    await add(store, ["Lux", "Lx"]);
+    const lux = await idOf(store, "Lux");
+    await setCompetitorHidden(store, lux, true);
+    expect(await renameCompetitor(store, await idOf(store, "Lx"), "lux")).toEqual({ merged: true });
+    const c = await getCatalog(store);
+    expect(c.competitors).toHaveLength(1);
+    expect(c.competitors[0]).toMatchObject({ id: lux, hidden: true, names: ["Lux", "Lx"] });
+  });
+
   it("refuses one of our brands, bad names and unknown ids", async () => {
     const store = await storeWithCategory();
     await add(store, ["Lux"]);
@@ -165,6 +209,22 @@ describe("hide, skip and restore", () => {
     expect(c.competitorOf("savlon-soap", "lux")?.skippedAt).toBeNull();
   });
 
+  it("skipping an already-skipped competitor keeps the first skip time", async () => {
+    const store = await storeWithCategory();
+    await add(store, ["Lux"]);
+    const id = await idOf(store, "Lux");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+      await skipCompetitor(store, id);
+      vi.setSystemTime(new Date("2026-02-01T00:00:00Z"));
+      await skipCompetitor(store, id);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect((await getCatalog(store)).competitorOf("savlon-soap", "lux")?.skippedAt?.toISOString()).toBe("2026-01-01T00:00:00.000Z");
+  });
+
   it("refuses unknown ids", async () => {
     const store = await storeWithCategory();
     const gone = "That competitor doesn't exist.";
@@ -201,6 +261,18 @@ describe("migration seed", () => {
     await publishVersion(store, atl([" SAVLON ", "savlon\tfresh", "Lux", "LUX", "Dettol  Cool", "", "Others", "total", "ALL", 7, "x".repeat(121)]));
     // A dataset whose category is not in the catalog adds nothing.
     await publishVersion(store, { ...atl(["Ghost"]), datasetKey: "atl:ghost" });
+    // brands that is not a list, and data that is not JSON at all, add nothing and do not stop the seed.
+    await store.transaction((tx) =>
+      applyCatalogChanges(tx, [
+        { op: "addAtl", name: "Savlon Liquid", businessSlug: "hygiene", ownBrands: ["Savlon Liquid"] },
+        { op: "addAtl", name: "Savlon Bar", businessSlug: "hygiene", ownBrands: ["Savlon Bar"] },
+      ]),
+    );
+    await publishVersion(store, { ...atl([]), datasetKey: "atl:savlon-liquid", data: { name: "Savlon Liquid", own: [], brands: "x", months: {} } });
+    await store.run(
+      sql`INSERT INTO dataset_version (dataset_key, kind, label, source, summary, data, created_at) VALUES ('atl:savlon-bar', 'atl', 'Savlon Bar', 'upload', '{}', '{"brands": ["Broken"', 0)`,
+    );
+    await store.run(sql`INSERT INTO dataset (key, kind, active_version_id, updated_at) SELECT 'atl:savlon-bar', 'atl', max(id), 0 FROM dataset_version`);
     const stmts = seedStatements();
     expect(stmts).toHaveLength(2);
     for (const s of stmts) await store.run(sql.raw(s));
