@@ -60,6 +60,15 @@ describe("applyCompetitors", () => {
     expect([...named.hidden]).toEqual([]);
   });
 
+  it("a competitor whose shown name is one of our brands keeps its file spelling: never merged into ours", () => {
+    const d = data(["Savlon Soap", "Savlon Sop"], {
+      "2026-10": [row("Savlon Soap", { grp: 100, sov: 0.6 }), row("Savlon Sop", { grp: 10, sov: 0.4 })],
+    });
+    const out = applyCompetitors(d, OWN, [rule("Savlon Soap", ["Savlon Sop"])]);
+    expect(out.data.months["2026-10"]).toEqual([row("Savlon Soap", { grp: 100, sov: 0.6 }), row("Savlon Sop", { grp: 10, sov: 0.4 })]);
+    expect(out.data.brands).toEqual(["Savlon Soap", "Savlon Sop"]);
+  });
+
   it("hidden competitors: their shown names (normName) come back; rows stay; skipped ones are not listed", () => {
     const out = applyCompetitors(SOAP, OWN, [rule("LUX", ["lux soap"], { hidden: true }), rule("Junk", ["Junk Row"], { hidden: true, skippedAt: new Date() })]);
     expect([...out.hidden]).toEqual(["lux"]);

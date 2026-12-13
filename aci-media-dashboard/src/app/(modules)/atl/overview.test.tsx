@@ -70,6 +70,14 @@ describe("Overview", () => {
     expect(tr).toMatch(/<span[^>]*class="[^"]*\bbg-muted\b[^"]*"[^>]*>Not on air<\/span>/);
   });
 
+  it("no leader (only hidden brands ahead): – in the leader cell, so category spend stays under its own heading", () => {
+    const noLeader = (v: ReturnType<typeof testView>) =>
+      ({ ...v, overview: { ...v.overview, rows: v.overview.rows.map((r) => (r.slug === "soap" ? { ...r, leader: null } : r)) } });
+    const html = (p: Parameters<typeof testView>[0]) => rows(withoutPhoneMore(renderToStaticMarkup(<Overview view={noLeader(testView(p))} />))).soap;
+    expect(cells(html({}))).toEqual(["Savlon Soap", "Toiletries", "100", "2.00", "25.0%", "20.0%", "#3 of 4", "–", "10.00"]);
+    expect(cells(html({ month: "2026-08" }))).toEqual(["Savlon Soap", "Toiletries", "–", "–", "Not on air", "–", "–", "–", "1.00"]);
+  });
+
   it("no data that month: one merged cell naming the month and the latest", () => {
     const r = rows(render());
     expect(r.septex).toMatch(/<td[^>]*colSpan="7"[^>]*>No TV monitoring for Oct&#x27;26 · latest Sep&#x27;26<\/td>/i);

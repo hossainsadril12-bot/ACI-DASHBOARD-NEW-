@@ -18,13 +18,16 @@ export const TAG = "inline-flex h-5 items-center rounded-md px-2 text-xs font-me
 export const OURS_TAG = "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-400/30";
 
 function Cells({ r }: { r: Row }) {
-  const lead = r.leader && (
+  // Always one cell, so the columns stay under their heads: "–" when no listed brand leads (only hidden ones ahead).
+  const lead = (
     <TableCell className="whitespace-normal">
-      <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
-        <span className="text-foreground">{r.leader.name}</span>
-        <span className="text-muted-foreground tabular-nums">{wholePct(r.leader.sov)}</span>
-        {r.leader.ours && <span className={cn(TAG, OURS_TAG)}>ACI leads</span>}
-      </span>
+      {r.leader ? (
+        <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          <span className="text-foreground">{r.leader.name}</span>
+          <span className="text-muted-foreground tabular-nums">{wholePct(r.leader.sov)}</span>
+          {r.leader.ours && <span className={cn(TAG, OURS_TAG)}>ACI leads</span>}
+        </span>
+      ) : ZERO}
     </TableCell>
   );
   const catSp = <TableCell className={right}>{mnNum(r.categorySp)}</TableCell>;

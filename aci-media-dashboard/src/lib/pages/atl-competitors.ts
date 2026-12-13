@@ -8,9 +8,9 @@ import { r6, sum } from "@/lib/pages/numbers";
 /** The fields of a catalog competitor the rules need (structurally a `CatalogCompetitor`). */
 export type CompetitorRule = { atlSlug: string; name: string; hidden: boolean; skippedAt: Date | null; names: string[] };
 
-/** Rows of one competitor in one month as one row: sums, largest reach, GRP-weighted ACD, CPRP = spend / NGRP. */
-function merge(b: string, rows: AtlRow[]): AtlRow {
-  if (rows.length === 1) return { ...rows[0], b };
+/** Several rows as one row named b: sums, largest reach, GRP-weighted ACD, CPRP = spend / NGRP (0 without NGRP).
+ *  The one merge formula: competitor spellings here, our variants in atl.ts. */
+export function mergeRows(b: string, rows: AtlRow[]): AtlRow {
   const total = (k: "grp" | "ngrp" | "sp" | "sov" | "soe" | "spots") => r6(sum(rows.map((r) => r[k])));
   const grp = total("grp"), ngrp = total("ngrp"), sp = total("sp");
   return {
@@ -28,12 +28,13 @@ export function applyCompetitors(data: AtlCategory, own: Set<string>, rules: Com
   const hidden = new Set(rules.filter((r) => r.hidden && !r.skippedAt).map((r) => normName(r.name)).filter((n) => !own.has(n)));
   if (!rules.length) return { data, hidden };
   const bySpelling = new Map<string, CompetitorRule>();
-  for (const r of rules) for (const n of [r.name, ...r.names]) if (!bySpelling.has(normName(n))) bySpelling.set(normName(n), r);
-  /** The name a file row is shown under; null = skipped. Our own brands keep their spelling. */
+  for (const r of rules) for (const n of new Set([r.name, ...r.names].map(normName))) if (!bySpelling.has(n)) bySpelling.set(n, r);
+  /** The name a file row is shown under; null = skipped. Our own brands keep their spelling, and so does a competitor
+   *  whose shown name is one of ours (it must never be counted as ours). */
   const shownAs = (b: string): string | null => {
     if (own.has(normName(b))) return b;
     const r = bySpelling.get(normName(b));
-    return !r ? b : r.skippedAt ? null : r.name;
+    return !r ? b : r.skippedAt ? null : own.has(normName(r.name)) ? b : r.name;
   };
 
   const months: Record<string, AtlRow[]> = {};
@@ -49,7 +50,7 @@ export function applyCompetitors(data: AtlCategory, own: Set<string>, rules: Com
       if (g) g.rows.push(r);
       else groups.set(key, { b, rows: [r] });
     }
-    months[m] = [...groups.values()].map((g) => merge(g.b, g.rows));
+    months[m] = [...groups.values()].map((g) => (g.rows.length === 1 ? { ...g.rows[0], b: g.b } : mergeRows(g.b, g.rows)));
   }
 
   const brands: string[] = [];

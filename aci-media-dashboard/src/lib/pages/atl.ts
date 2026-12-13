@@ -3,7 +3,7 @@ import type { AtlCategory, AtlRow } from "@/lib/ingest/readers/atl";
 import { monthLabel } from "@/lib/ingest/cells";
 import { isMonth } from "@/lib/month";
 import { normName } from "@/lib/names-normal";
-import { applyCompetitors, type CompetitorRule } from "@/lib/pages/atl-competitors";
+import { applyCompetitors, mergeRows, type CompetitorRule } from "@/lib/pages/atl-competitors";
 import { formatMn } from "@/lib/pages/fy-spend";
 import { r6, sum, tidy } from "@/lib/pages/numbers";
 
@@ -95,26 +95,19 @@ function combine(name: string, rows: AtlRow[]): OwnLine {
     const r = rows[0];
     return { name, grp: r.grp, ngrp: r.ngrp, acd: r.acd, sp: r.sp, sov: r.sov, soe: r.soe, reach: r.reach, spots: r.spots, cprp: cprpOf(r) };
   }
-  const grp = r6(sum(rows.map((r) => r.grp)));
-  const ngrp = r6(sum(rows.map((r) => r.ngrp)));
-  const sp = r6(sum(rows.map((r) => r.sp)));
-  return {
-    name: `${name} (all variants)`,
-    grp, ngrp, sp,
-    sov: r6(sum(rows.map((r) => r.sov))),
-    soe: r6(sum(rows.map((r) => r.soe))),
-    spots: r6(sum(rows.map((r) => r.spots))),
-    reach: Math.max(...rows.map((r) => r.reach)),
-    acd: grp ? r6(sum(rows.map((r) => r.acd * r.grp)) / grp) : 0,
-    cprp: ngrp ? sp / ngrp : 0,
-  };
+  const { b, ...merged } = mergeRows(`${name} (all variants)`, rows);
+  return { name: b, ...merged };
 }
 
-/** The focus rows' SOV position among the month's rows on air: the focus rows count as one, ties go to the higher sheet row. */
-function rankOf(rows: AtlRow[], isFocus: (r: AtlRow) => boolean, sov: number): number {
+/** The other rows ahead of the focus in SOV order: higher SOV, or tied and higher in the sheet (the focus rows count
+ *  as one, at the first one's place). */
+function aheadOf(rows: AtlRow[], isFocus: (r: AtlRow) => boolean, sov: number): AtlRow[] {
   const at = rows.findIndex(isFocus);
-  return 1 + rows.filter((r, i) => !isFocus(r) && (r.sov > sov || (r.sov === sov && i < at))).length;
+  return rows.filter((r, i) => !isFocus(r) && (r.sov > sov || (r.sov === sov && i < at)));
 }
+
+/** The focus rows' SOV position among the month's rows on air: one more than the rows ahead of it. */
+const rankOf = (rows: AtlRow[], isFocus: (r: AtlRow) => boolean, sov: number) => 1 + aheadOf(rows, isFocus, sov).length;
 
 /** The N of "rank n of N": the month's rows on air with the focus rows (our variants) counted as one entry, as rank does. */
 const entriesOf = (rows: AtlRow[], isFocus: (r: AtlRow) => boolean) => rows.filter((r) => !isFocus(r)).length + (rows.some(isFocus) ? 1 : 0);
@@ -174,9 +167,10 @@ export function atlView(input: AtlInput): AtlView {
     const mine = rs.filter(isOwn(c));
     const own = mine.length ? combine(c.name, mine) : null;
     const rank = own ? rankOf(rs, isOwn(c), own.sov) : null;
-    // Our variants compete as one line, so the leader agrees with rank #1; otherwise the top other listed brand leads
-    // (none when only hidden competitors are ahead).
-    const other = leaderOf(rs.filter((r) => !isOwn(c)(r) && isListed(c)(r.b)));
+    // At rank #1 our line leads (our variants count as one, as in rank). Below #1 the leader is the top listed
+    // competitor ahead of us in rank order, none when only hidden ones are ahead, so it never ranks below us.
+    // Not on air: the top listed competitor.
+    const other = leaderOf((own ? aheadOf(rs, isOwn(c), own.sov) : rs).filter((r) => !isOwn(c)(r) && isListed(c)(r.b)));
     const leader = own && rank === 1
       ? { name: mine.length === 1 ? nameOf(mine[0].b) : own.name, sov: own.sov, ours: true }
       : other ? { name: nameOf(other.b), sov: other.sov, ours: false } : null;

@@ -566,6 +566,31 @@ describe("atlView: competitor rules (rename, hide, skip)", () => {
     expect(soapRow(w)).toMatchObject({ rank: 1, leader: { name: "Savlon Soap", sov: 0.6, ours: true } });
   });
 
+  describe("the leader is never a brand ranked below ours", () => {
+    const mk = (rows: AtlRow[]) => atlView({
+      sources: [{ slug: "soap", data: cat("Savlon Soap", ["Savlon Soap"], rows.map((r) => r.b), { "2026-10": rows }), fileName: null }],
+      catalog: { ...CATALOG, competitors: [rule("soap", "Lux", [], { hidden: true })] }, business: null, params: P(),
+    }).overview.rows[0];
+    const r = (b: string, sov: number) => row(b, { grp: 10, sp: 10, sov });
+
+    it("a hidden brand ahead and a listed one behind us: no leader, not the brand behind", () => {
+      expect(mk([r("Lux", 0.5), r("Savlon Soap", 0.3), r("Septex", 0.2)])).toMatchObject({ rank: 2, onAir: 3, leader: null });
+    });
+    it("only a hidden brand ahead, we on air: no leader", () => {
+      expect(mk([r("Lux", 0.6), r("Savlon Soap", 0.4)])).toMatchObject({ rank: 2, onAir: 2, leader: null });
+    });
+    it("a listed brand ahead of us leads, past a hidden one above it and a listed one behind", () => {
+      expect(mk([r("Lux", 0.5), r("Septex", 0.3), r("Savlon Soap", 0.15), r("Dove", 0.05)]))
+        .toMatchObject({ rank: 3, leader: { name: "Septex", sov: 0.3, ours: false } });
+    });
+  });
+
+  it("a competitor shown under one of our brand names keeps its file spelling and is not counted as ours", () => {
+    const d = ruled([rule("soap", "Savlon Soap", ["Septex"])]).detail!;
+    expect(d.set.map((s) => [s.name, s.tag])).toEqual([["Lux", null], ["Septex", "aci"], ["Savlon Soap", "ours"]]);
+    expect(d.cards).toMatchObject({ grp: 100, sov: 0.25, rank: 3, onAir: 3 });
+  });
+
   it("our own brand is never matched by a competitor rule", () => {
     const d = ruled([rule("soap", "Not Ours", ["savlon soap"], { skippedAt: new Date() }), rule("soap", "Savlon Soap", [], { hidden: true })]).detail!;
     expect(d.set.map((s) => [s.name, s.tag])).toEqual([["Lux", null], ["Septex", "aci"], ["Savlon Soap", "ours"]]);
