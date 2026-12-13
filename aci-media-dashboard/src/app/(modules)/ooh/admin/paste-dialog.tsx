@@ -45,7 +45,7 @@ export function PastePreview({ result }: { result: PasteResult }) {
           {/* Phone cards: every column (six short ones). The row lines are the rows' own (TableRow's), not the last. */}
           <Table className="w-full text-sm" phone={{ keys: "all" }} container={{ className: "max-h-64 overflow-auto rounded-lg border border-border" }}>
             <thead className="sticky top-0 bg-gray-50 dark:bg-muted">
-              <TableRow className="border-b-0">{["SL", "Location", "Brand", "Start", "End"].map((h) => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Cost (BDT)</th></TableRow>
+              <TableRow className="border-b-0">{["SL", "Location", "Brand", "Start", "End"].map((h) => <th key={h} scope="col" className={TH}>{h}</th>)}<th scope="col" className={cn(TH, "text-right")}>Cost (BDT)</th></TableRow>
             </thead>
             <tbody>
               {rows.map((r, i) => (
@@ -86,7 +86,7 @@ export function PastePreview({ result }: { result: PasteResult }) {
 export function PasteExample() {
   return (
     <Table className="w-full text-xs" phone={{ keys: "all" }} container={{ className: "rounded-md border border-border" }}>
-      <thead className="bg-gray-50 dark:bg-muted"><TableRow className="border-b-0">{COLUMNS.map((c) => <th key={c} className="px-2 py-1 text-left font-medium whitespace-nowrap text-muted-foreground">{c}</th>)}</TableRow></thead>
+      <thead className="bg-gray-50 dark:bg-muted"><TableRow className="border-b-0">{COLUMNS.map((c) => <th key={c} scope="col" className="px-2 py-1 text-left font-medium whitespace-nowrap text-muted-foreground">{c}</th>)}</TableRow></thead>
       <tbody><TableRow className="border-b-0">{EXAMPLE.map((c, i) => <td key={i} className="px-2 py-1 whitespace-nowrap text-foreground">{c}</td>)}</TableRow></tbody>
     </Table>
   );

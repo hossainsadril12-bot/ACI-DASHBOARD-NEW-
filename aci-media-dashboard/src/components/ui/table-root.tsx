@@ -7,7 +7,7 @@ import { cn } from "cn"
 import { HIDDEN, nextHover } from "./animated-sidebar-utils/hover-box"
 import { Input } from "./input"
 import { glidesOnRow, ignoresPointer, rowBoxIn, rowFacts, rowGlideAnimate, rowGlideTransition } from "./table-hover"
-import { DEFAULT_PHONE_KEYS, PHONE_QUERY, ROW_KEYS, ROW_TITLE, watchPhoneTable, type PhoneKeys, type PhoneOptions } from "./table-phone"
+import { DEFAULT_PHONE_KEYS, PHONE_QUERY, ROW_KEYS, ROW_TITLE, changesRows, watchPhoneTable, type PhoneKeys, type PhoneOptions } from "./table-phone"
 import {
   columnCount,
   liveMessage,
@@ -140,9 +140,10 @@ function Table({
     return watchPhoneTable(table, keysFrom(phoneKeys), {
       media: typeof window.matchMedia === "function" ? window.matchMedia(PHONE_QUERY) : null,
       observe: (apply) => {
-        const observer = new MutationObserver(apply)
+        const observer = new MutationObserver((records) => { if (changesRows(records)) apply() })
         // characterData: a header's (or a cell's) text changed in place relabels the cards. attributes, filtered: a
         // row's own keys or title changed in place relabels its card. The phone code writes other attributes, so no loop.
+        // A Show all tap's own words are not a row change (changesRows), here or in the search below.
         observer.observe(table, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: [ROW_KEYS, ROW_TITLE] })
         return () => observer.disconnect()
       },
@@ -167,7 +168,7 @@ function Table({
       focused: () => document.activeElement,
       // Rows added, removed or re-rendered: filter again. Our own `hidden` writes are attributes, so they do not loop.
       observe: (apply) => {
-        const observer = new MutationObserver(apply)
+        const observer = new MutationObserver((records) => { if (changesRows(records)) apply() })
         observer.observe(table, { childList: true, subtree: true, characterData: true })
         return () => observer.disconnect()
       },

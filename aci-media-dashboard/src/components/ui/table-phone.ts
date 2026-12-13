@@ -26,6 +26,20 @@ export const ROW_TITLE = "data-phone-row-title";
 
 type Role = "title" | "key" | "more";
 
+/** A node a mutation record names: an element (it has `closest`), or a text node (its parent element is asked). */
+type Located = { closest(selector: string): unknown };
+export type MutationLike = { target: Partial<Located> & { parentElement?: Located | null } };
+/** Whether a batch of mutation records holds a change outside every Show all cell. A Show all tap rewrites the cell's
+ *  own words ("Show all" / "Show less"): not a row change, so neither the phone labels nor the table search run again
+ *  over the whole table for it (5.3 draws 65,000 cells under Show all rows). A row gaining its Show all cell is a
+ *  change: the record's target is the row. */
+export function changesRows(records: readonly MutationLike[]): boolean {
+  return records.some(({ target }) => {
+    const el = typeof target.closest === "function" ? (target as Located) : target.parentElement;
+    return !el?.closest(`[data-slot="${MORE_SLOT}"]`);
+  });
+}
+
 /** Text a sighted user does not see: Tailwind's `sr-only`, its `hidden` class (5.3's totals label sits in every text
  *  column, `hidden` but in the first one shown) and the `hidden` attribute. A class or attribute check, never a style
  *  read: the 5.3 sheet has 65,000 cells. So the one label that shows also reads as blank; it is the totals card's title

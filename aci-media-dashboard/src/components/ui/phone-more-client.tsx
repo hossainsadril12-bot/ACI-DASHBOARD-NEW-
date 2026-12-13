@@ -17,13 +17,18 @@ export function phoneMoreText(open: boolean): string {
  *  - The label's words are real text, so they name the checkbox: "Show all", and "Show less" once checked (its change
  *    sets the state the words read). Words from CSS `content` left the accessibility tree naming it "on".
  *  - The words are not row text: the table search leaves the cell out (table-search.ts), `columnCount` and the phone
- *    labels skip it, and a desktop never shows it, so copy never takes it either. */
+ *    labels skip it, and a desktop never shows it, so copy never takes it either.
+ *  - The words start from the checkbox itself: a back navigation's form restore can tick it before hydration. */
 export function PhoneMoreCell() {
   const [open, setOpen] = React.useState(false)
+  const box = React.useRef<HTMLInputElement>(null)
+  React.useLayoutEffect(() => {
+    if (box.current?.checked) setOpen(true)
+  }, [])
   return (
     <td data-slot="phone-more">
       <label>
-        <input type="checkbox" onChange={(e) => setOpen(e.currentTarget.checked)} />
+        <input ref={box} type="checkbox" onChange={(e) => setOpen(e.currentTarget.checked)} />
         {phoneMoreText(open)}
       </label>
     </td>

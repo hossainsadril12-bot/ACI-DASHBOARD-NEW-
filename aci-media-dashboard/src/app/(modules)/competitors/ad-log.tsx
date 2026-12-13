@@ -79,7 +79,7 @@ export function AdLog({ brandId, rows, rivals }: { brandId: number; rows: Compet
                     <TableCell>{r.cta ?? "–"}</TableCell>
                     <TableCell>{[r.visualStyle, r.tone].filter(Boolean).join(" · ") || "–"}</TableCell>
                     <TableCell>
-                      {r.adUrl ? <a href={r.adUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">Open</a> : "–"}
+                      {r.adUrl ? <a href={r.adUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Open</a> : "–"}
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
                       <IconAction label="Edit" icon={Pencil} onClick={() => edit(r)} />

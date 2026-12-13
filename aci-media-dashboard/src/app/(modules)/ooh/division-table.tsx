@@ -50,7 +50,7 @@ export function DivisionTable({ view, selected, onSelect }: { view: OohView; sel
                 className={cn("cursor-pointer", on && "bg-primary/10 dark:bg-primary/20")}>
                 <TableCell className="border-b">
                   <button type="button" aria-pressed={on} onClick={(e) => { e.stopPropagation(); onSelect(d.name); }}
-                    className="flex items-center gap-2 rounded-sm font-semibold text-foreground focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none">
+                    className="flex items-center gap-2 rounded-sm font-semibold max-sm:min-h-11 text-foreground focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none">
                     <span className="size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: d.color }} aria-hidden />
                     {d.name}
                   </button>

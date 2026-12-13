@@ -459,7 +459,7 @@ test.describe("phone width (375 px)", () => {
   /** The table's own scroll box ends inside the screen. */
   const tableBox = (section: Locator) => section.locator('[data-slot="table-container"]').first();
 
-  test("each editor's table scrolls inside its card and the page does not scroll sideways", async ({ page }) => {
+  test("each editor's table fits inside its card and the page does not scroll sideways", async ({ page }) => {
     await openManual(page);
     await page.waitForLoadState("networkidle");
     expect(await noSideScroll(page)).toBe(true);
@@ -468,10 +468,15 @@ test.describe("phone width (375 px)", () => {
       expect(await noSideScroll(page), label).toBe(true);
       expect(await tableBox(section).evaluate((el) => el.getBoundingClientRect().right <= 375), label).toBe(true);
     }
-    // The 12-month channel table is wider than a phone: it scrolls inside its own box.
+    // Since the mobile makeover (12 Dec) the 12-month channel table is cards on a phone: every month's box is on its
+    // row's card, full width, so its own box has nothing to scroll sideways either.
     const channel = await showView(page, "Channel cost", "manual-channel");
     await pickQuarter(channel, "Full year");
-    expect(await tableBox(channel).evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    const table = channel.getByTestId("channel-table");
+    await expect(table).toHaveAttribute("data-phone-table", "");
+    await expect(table.locator("tbody tr").first()).toHaveCSS("display", "grid");
+    await expect(channel.getByLabel("Channel 1 Jun'27", { exact: true })).toBeVisible();
+    expect(await tableBox(channel).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 
   test("the bill dialog fits the screen", async ({ page }) => {

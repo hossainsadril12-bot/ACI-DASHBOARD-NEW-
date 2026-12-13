@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ROW_TITLE, cellRoles, headerLabels, headerSrOnly, labelTable, watchPhoneTable, type PhoneKeys } from "./table-phone";
+import { ROW_TITLE, cellRoles, changesRows, headerLabels, headerSrOnly, labelTable, watchPhoneTable, type PhoneKeys } from "./table-phone";
 
 // The test env has no DOM, so the tables are plain objects with the parts of the DOM the helpers read and write
 // (rows, cells, colSpan, rowSpan, textContent, attributes), cast to the element types.
@@ -481,5 +481,26 @@ describe("watchPhoneTable", () => {
     const stop = watchPhoneTable(asTable(t), keys, { media: null, observe: observer().observe });
     expect(t.hasAttribute("data-phone-table")).toBe(false);
     stop();
+  });
+});
+
+describe("changesRows", () => {
+  // A node: an element answers closest(); a text node has none, so its parent element is asked.
+  const el = (inMore: boolean) => ({ closest: (sel: string) => (sel === '[data-slot="phone-more"]' && inMore ? {} : null) });
+  const text = (inMore: boolean) => ({ parentElement: el(inMore) });
+
+  it("a Show all tap's own records (its words' text, its label's children) are not a row change", () => {
+    expect(changesRows([{ target: text(true) }])).toBe(false);
+    expect(changesRows([{ target: el(true) }, { target: text(true) }])).toBe(false);
+  });
+  it("any record outside a Show all cell is a row change: a cell's text, a row added, a row's own keys", () => {
+    expect(changesRows([{ target: text(false) }])).toBe(true);
+    expect(changesRows([{ target: el(true) }, { target: el(false) }])).toBe(true);
+    // A row gaining its Show all cell (5.3's lines on a phone): the record's target is the row, outside the cell.
+    expect(changesRows([{ target: el(false) }])).toBe(true);
+  });
+  it("a text node with no parent, or no records, counts as a change only when there is a record", () => {
+    expect(changesRows([{ target: { parentElement: null } }])).toBe(true);
+    expect(changesRows([])).toBe(false);
   });
 });

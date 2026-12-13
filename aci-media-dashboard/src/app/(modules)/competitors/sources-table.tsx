@@ -17,8 +17,9 @@ export function SourcesTable({ rows, staleDays }: { rows: SourceRow[]; staleDays
         <p className="text-xs text-gray-500">Who keeps each source up to date. A source turns stale after {staleDays} days without an update.</p>
       </CardHeader>
       <CardContent>
-        {/* Phone cards: owner, last updated and status under the source. */}
-        <Table data-testid="sources-table" searchLabel="Search sources" phone={{ keys: [1, 2, 3] }}>
+        {/* Phone cards: owner, last updated and status under the source. An edit table (data-phone-edit): the Owner
+            field spans the card. */}
+        <Table data-testid="sources-table" data-phone-edit="" searchLabel="Search sources" phone={{ keys: [1, 2, 3] }}>
           <TableHeader>
             <TableRow><TableHead>Source</TableHead><TableHead>Owner</TableHead><TableHead>Last updated</TableHead><TableHead>Status</TableHead></TableRow>
           </TableHeader>
@@ -50,7 +51,7 @@ function SourceLine({ row }: { row: SourceRow }) {
       <TableCell>{row.label}</TableCell>
       <TableCell>
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); save(); }}>
-          <Input aria-label={`${row.label} owner`} className="h-8 max-w-48" placeholder="Name" value={owner} onChange={(e) => setOwner(e.target.value)} />
+          <Input aria-label={`${row.label} owner`} className="h-8 max-w-48 max-sm:max-w-none" placeholder="Name" value={owner} onChange={(e) => setOwner(e.target.value)} />
           {dirty && <Button size="sm" type="submit" variant="outline" disabled={pending}>Save</Button>}
         </form>
       </TableCell>

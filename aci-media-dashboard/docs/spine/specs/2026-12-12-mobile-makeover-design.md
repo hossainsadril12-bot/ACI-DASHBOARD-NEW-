@@ -32,7 +32,7 @@ Make the ACI Media Dashboard comfortable on a phone without changing how it look
    - Each body row is one card.
    - The row's first cell is the card's title.
    - The **key fields** (about 5, chosen per table) show under the title as label and value pairs in two columns. Each label is the column header's text.
-   - A **Show all** button inside the card opens the remaining fields. It reads "Show less" when open, and it is a real control with `aria-expanded`.
+   - A **Show all** button inside the card opens the remaining fields. It reads "Show less" when open. It is a real control: a visually hidden checkbox inside a 44 px label styled as a button, named by its own words ("Show all", then "Show less"), so a screen reader hears its name and its checked state.
    - A table that fits within the title plus the key fields shows no Show all button.
    - The **Total row** becomes the last card, in bold, with the same fields.
    - A row that opens something when tapped (2.1 ATL categories) opens it when its card is tapped. Show all does not trigger that.

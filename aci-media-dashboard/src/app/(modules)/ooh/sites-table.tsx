@@ -18,7 +18,8 @@ import { photoUrl } from "./site-dialog";
 
 const RIGHT = "text-right tabular-nums";
 const MUTED = "text-muted-foreground";
-const LINK = "rounded-sm text-left font-medium text-foreground underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none";
+// On a phone each of these text buttons is a 44 px touch target (max-sm:min-h-11).
+const LINK = "rounded-sm max-sm:min-h-11 text-left font-medium text-foreground underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none";
 const CELL = "border-b";
 
 export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: string }) {

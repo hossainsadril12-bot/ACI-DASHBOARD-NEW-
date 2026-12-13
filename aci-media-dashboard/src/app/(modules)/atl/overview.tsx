@@ -71,7 +71,7 @@ function OverviewRow({ r, href, monthLabel }: { r: Row; href: string; monthLabel
           href={href}
           prefetch={false}
           aria-current={r.selected ? "true" : undefined}
-          className="flex min-h-10 items-center font-semibold text-foreground underline-offset-2 group-hover:text-primary group-hover:underline"
+          className="flex min-h-10 max-sm:min-h-11 items-center font-semibold text-foreground underline-offset-2 group-hover:text-primary group-hover:underline"
         >
           {r.own?.name ?? r.name}
         </Link>

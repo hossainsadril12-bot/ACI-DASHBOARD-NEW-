@@ -67,10 +67,13 @@ function TableRow({ className, children, ...props }: React.ComponentProps<"tr">)
   )
 }
 
+// scope="col": every header row (a `TableRow`) ends with the hidden phone Show all td, and Chromium reads a th followed
+// by a td as a row header unless its scope says otherwise. A caller can still pass its own scope.
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   return (
     <th
       data-slot="table-head"
+      scope="col"
       className={cn(
         // The last cell's rounding: the last cell but the phone Show all cell (always last, and hidden), so not `last:`.
         "h-10 border-y border-border bg-muted px-3 text-left align-middle text-xs font-semibold whitespace-nowrap text-muted-foreground first:rounded-l-md first:border-l [&:not(:has(~:not([data-slot=phone-more])))]:rounded-r-md [&:not(:has(~:not([data-slot=phone-more])))]:border-r [&:has([role=checkbox])]:pr-0",

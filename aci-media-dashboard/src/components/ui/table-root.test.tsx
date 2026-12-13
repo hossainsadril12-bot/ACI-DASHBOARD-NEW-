@@ -65,6 +65,26 @@ describe("phone cards: the Show all cell on every TableRow", () => {
   /** A class list with the HTML escapes undone (`&amp;`, `&#x27;`). */
   const classList = (attrs: string) => attrs.match(/class="([^"]*)"/)![1].replace(/&amp;/g, "&").replace(/&#x27;/g, "'").split(" ");
 
+  it("header cells head a column (scope=col): the Show all cell after them must not turn the last into a row header", () => {
+    // Chromium reads a th followed by a td in its row as a row header without a scope; the header row ends with the
+    // hidden Show all td, so its last heading became a "rowheader" (getByRole("columnheader") no longer found it).
+    const heads = [...html.matchAll(/<th\b[^>]*>/g)].map((m) => m[0]);
+    expect(heads).toHaveLength(2);
+    for (const th of heads) expect(th).toContain('scope="col"');
+    expect(renderToStaticMarkup(<table><thead><tr><TableHead scope="row">A</TableHead></tr></thead></table>)).toContain('scope="row"');
+  });
+  it("every raw th in a TableRow says scope=col too (the shared TableRow ends every row with the Show all td)", () => {
+    const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      const p = path.join(dir, e.name);
+      return e.isDirectory() ? walk(p) : /\.tsx$/.test(e.name) && !/\.test\.tsx$/.test(e.name) ? [p] : [];
+    });
+    const bare = walk(path.join(process.cwd(), "src")).flatMap((f) => {
+      const src = fs.readFileSync(f, "utf8");
+      return [...src.matchAll(/<TableRow\b[\s\S]*?<\/TableRow>/g)].flatMap((row) =>
+        [...row[0].matchAll(/<th\b[^>]*>/g)].filter((th) => !/\bscope=/.test(th[0])).map((th) => `${path.relative(process.cwd(), f)}: ${th[0]}`));
+    });
+    expect(bare).toEqual([]);
+  });
   it("appends one lean cell after the row's own cells: no classes, its look lives once in globals.css", () => {
     expect(more).not.toBeNull();
     expect(html.match(/data-slot="phone-more"/g), "one per row, the header row too").toHaveLength(2);
@@ -85,6 +105,12 @@ describe("phone cards: the Show all cell on every TableRow", () => {
     expect(src.split(/\r?\n/)[0]).toBe('"use client"');
     expect(src).toMatch(/onChange=\{\(e\) => setOpen\(e\.currentTarget\.checked\)\}/);
     expect(src).toMatch(/\{phoneMoreText\(open\)\}/);
+  });
+  it("the words start from the checkbox's own state (a form restore on back navigation ticks it before hydration)", () => {
+    const src = fs.readFileSync(path.join(process.cwd(), "src/components/ui/phone-more-client.tsx"), "utf8");
+    const cell = src.slice(src.indexOf("export function PhoneMoreCell("), src.indexOf("export function PhoneMoreCellOnPhone"));
+    expect(cell).toMatch(/useLayoutEffect\(\(\) => \{\s*if \(box\.current\?\.checked\) setOpen\(true\)\s*\}, \[\]\)/);
+    expect(cell).toMatch(/<input ref=\{box\} type="checkbox"/);
   });
   it("keeps the phone prop off the DOM", () => {
     expect(html).not.toMatch(/<table[^>]*\sphone=/);
@@ -116,6 +142,12 @@ describe("phone cards: Table wiring", () => {
     // are other attributes, so it never loops).
     expect(phone).toMatch(/observe\(table, \{ childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: \[ROW_KEYS, ROW_TITLE\] \}\)/);
     expect(src).toMatch(/import \{[^}]*\bROW_KEYS\b[^}]*\bROW_TITLE\b[^}]*\} from "\.\/table-phone"/);
+  });
+  it("a Show all tap (its words change) re-runs neither the phone labels nor the search: both observers skip it", () => {
+    const observers = [...src.matchAll(/new MutationObserver\(([^\n]*)\)/g)].map((m) => m[1]);
+    expect(observers).toHaveLength(2);
+    for (const o of observers) expect(o).toBe("(records) => { if (changesRows(records)) apply() }");
+    expect(src).toMatch(/import \{[^}]*\bchangesRows\b[^}]*\} from "\.\/table-phone"/);
   });
   it("hides the hidden cell from the search's column count via columnCount", () => {
     expect(src).toContain("columnCount(");

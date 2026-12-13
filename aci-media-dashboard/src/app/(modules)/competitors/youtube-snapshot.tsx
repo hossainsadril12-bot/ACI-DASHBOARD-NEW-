@@ -103,13 +103,13 @@ export function SnapshotForm({ brandId, month, rows, onDone }: { brandId: number
   return (
     <>
       <DialogHeader><DialogTitle>YouTube snapshot · {formatMonth(month)}</DialogTitle></DialogHeader>
-      {/* An edit table: every input on the phone card. Its rows draw no line of their own, as before. */}
-      <Table className="w-full text-sm" phone={{ keys: "all" }}>
+      {/* An edit table (data-phone-edit): every input on the phone card, full width. Its rows draw no line of their own, as before. */}
+      <Table className="w-full text-sm" data-phone-edit="" phone={{ keys: "all" }}>
         <thead>
           <TableRow className="border-b-0 text-left text-gray-500">
-            <th className="py-1 font-normal">Channel</th>
-            {NUMBERS.map((n) => <th key={n.key} className="py-1 font-normal">{n.label}</th>)}
-            <th className="py-1 font-normal">Latest upload</th>
+            <th scope="col" className="py-1 font-normal">Channel</th>
+            {NUMBERS.map((n) => <th key={n.key} scope="col" className="py-1 font-normal">{n.label}</th>)}
+            <th scope="col" className="py-1 font-normal">Latest upload</th>
           </TableRow>
         </thead>
         <tbody>

@@ -80,7 +80,7 @@ describe("5.3 Columns: the totals card's title on a phone", () => {
   });
   it("points the totals row's own title at it, so hiding SL never leaves the totals card without its title", () => {
     const attrs = new Map<string, string>();
-    const row = { setAttribute: (k: string, v: string) => attrs.set(k, v), removeAttribute: (k: string) => attrs.delete(k) };
+    const row = { getAttribute: (k: string) => attrs.get(k) ?? null, setAttribute: (k: string, v: string) => attrs.set(k, v), removeAttribute: (k: string) => attrs.delete(k) };
     const asked: string[] = [];
     const scope = { querySelector: (sel: string) => (asked.push(sel), row) };
     titleTotals(scope, [0]);
@@ -94,6 +94,24 @@ describe("5.3 Columns: the totals card's title on a phone", () => {
     // No scope or no totals row (an empty sheet): nothing to do.
     expect(() => titleTotals(null, [0])).not.toThrow();
     expect(() => titleTotals({ querySelector: () => null }, [0])).not.toThrow();
+  });
+  it("writes only a changed title, so an unchanged one never sets off a relabel of the whole table", () => {
+    const attrs = new Map<string, string>([["data-phone-row-title", "0"]]);
+    const writes: string[] = [];
+    const row = {
+      getAttribute: (k: string) => attrs.get(k) ?? null,
+      setAttribute: (k: string, v: string) => (writes.push(`set ${v}`), attrs.set(k, v)),
+      removeAttribute: (k: string) => (writes.push("remove"), attrs.delete(k)),
+    };
+    const scope = { querySelector: () => row };
+    titleTotals(scope, []);
+    expect(writes, "already 0").toEqual([]);
+    titleTotals(scope, [0]);
+    expect(writes, "positive control: a change is written").toEqual(["set 1"]);
+    const none = [0, 1, 2, 3, 4, 5, 6, 9, 17, 18, 19, 20, 21];
+    titleTotals(scope, none);
+    titleTotals(scope, none);
+    expect(writes, "removed once").toEqual(["set 1", "remove"]);
   });
   it("the Columns scope runs it before paint whenever the hidden columns change", () => {
     const src = fs.readFileSync(path.resolve("src/app/(modules)/billing/sheet/sheet-columns.tsx"), "utf8");

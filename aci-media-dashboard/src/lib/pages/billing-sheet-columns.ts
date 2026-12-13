@@ -90,15 +90,18 @@ export function scopeClass(hidden: readonly number[]): string {
  *  client island's helpers import only the sheet's shape). */
 const ROW_TITLE = "data-phone-row-title";
 
-type TotalsRow = { setAttribute(name: string, value: string): void; removeAttribute(name: string): void };
+type TotalsRow = { getAttribute(name: string): string | null; setAttribute(name: string, value: string): void; removeAttribute(name: string): void };
 
 /** Points the totals row's phone card title at the label column, so the card keeps "Column totals" as its title when
  *  SL is hidden. One query per Columns change, no style reads (the sheet has 65,000 cells). The table's phone watcher
- *  sees the attribute change and relabels the card. No label column: the table's own title again. */
+ *  sees the attribute change and relabels the card. No label column: the table's own title again. Only a change is
+ *  written: any write sets off that relabel of the whole table. */
 export function titleTotals(scope: { querySelector(selector: string): TotalsRow | null } | null, hidden: readonly number[]): void {
   const row = scope?.querySelector("tr[data-total-row]");
   if (!row) return;
   const label = labelColumn(hidden);
-  if (label === null) row.removeAttribute(ROW_TITLE);
-  else row.setAttribute(ROW_TITLE, String(label));
+  const want = label === null ? null : String(label);
+  if (row.getAttribute(ROW_TITLE) === want) return;
+  if (want === null) row.removeAttribute(ROW_TITLE);
+  else row.setAttribute(ROW_TITLE, want);
 }

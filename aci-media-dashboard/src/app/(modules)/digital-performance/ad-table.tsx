@@ -93,7 +93,7 @@ export function AdTable({ view }: { view: DigitalView }) {
                   href={`${digitalHref({ ...params, all: !params.all })}#${ANCHOR}`}
                   prefetch={false}
                   data-testid="dg-show-all"
-                  className="inline-flex h-10 items-center rounded-lg border border-gray-300 bg-card px-4 text-sm font-medium text-foreground shadow-xs hover:bg-gray-50 dark:border-input dark:hover:bg-muted"
+                  className="inline-flex h-10 max-sm:h-11 items-center rounded-lg border border-gray-300 bg-card px-4 text-sm font-medium text-foreground shadow-xs hover:bg-gray-50 dark:border-input dark:hover:bg-muted"
                 >
                   {toggle}
                 </Link>
