@@ -36,7 +36,7 @@ Date: 13 Dec 2026. Branch: `per-person-access`. PRD v2.1 says per-person access 
 
 - One Sign in page for the admin and for people. Fields: "Staff ID or user name", "Password".
 - The admin signs in exactly as today. A staff ID can never equal the admin user name.
-- Wrong tries: 5 then a 10-minute lock, as today, counted per account (admin, each staff ID, and one shared count for IDs that do not exist).
+- Wrong tries: 5 then a 10-minute lock, as today, counted per typed name (the admin, and each well-formed staff ID whether or not it exists, so the lock never tells which IDs exist; badly formed input shares one count). Old unlocked counts are pruned. Every wrong try shows the same message, "Wrong staff ID or password.", with no tries count. A per-address limit on sign-in tries stops one password being tried against many IDs.
 - A person who is switched off cannot sign in ("Wrong staff ID or password", same message as a wrong password).
 - First sign-in (or after the admin gives a new password): the person goes to "Set your own password" and can do nothing else until it is done. New password: at least 12 characters, not the same as the one the admin gave.
 - Sessions stay 8 hours, cookie `mm_admin`, only the token hash stored. A session row now says whose it is (admin or a staff ID). Switching a person off, giving them a new password, or the person changing it ends all their sessions.
@@ -52,7 +52,7 @@ Date: 13 Dec 2026. Branch: `per-person-access`. PRD v2.1 says per-person access 
 ## Server rules (where the checks live)
 
 - `src/auth/access.ts` (new, the one seam): who is asking (`getPerson()`), what a person may open (`canOpen(person, pathname)`), may they enter data (`canEnterData`), their business scope, and whether source files are allowed.
-- `src/proxy.ts`: for every page request (not `/api/*`, not server-action POSTs, not `/_next`), visitors are sent to Sign in when required; people with a password to change are sent to "Set your own password"; other blocked pages are rewritten to "No access". The month and brand rewrite stays as it is.
+- `src/proxy.ts`: for every page request and every server-action POST (not `/api/*`, not `/_next`, not files), visitors are sent to Sign in when required; people with a password to change are sent to "Set your own password"; other blocked pages are redirected to "No access" (`/no-access`). A server-action POST on a blocked page is refused too, because Next can render the page after an action. The month and brand rewrite stays as it is.
 - Server actions: data entry (`saveChannelAction`, `saveFyAction`, `changeBillboardAction`) use the new `requireDataEntry()`; every other write stays `requireAdmin()`. The guard test is extended: an Editor is refused every admin action, a Viewer every action, a person with a password to change every action.
 - API routes: each route checks access itself (same rules as its page). Upload preview/publish accept Editors. OOH master and photos stay admin only. Source download and Upload History file links refuse people limited to some businesses.
 - Business scope: the page builders and the download builders take a scope (one business, a set of businesses, or all). TypeScript forces every builder to handle the set case.
