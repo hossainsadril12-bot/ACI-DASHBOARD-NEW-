@@ -1,11 +1,9 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { ValidationError } from "@/server/errors";
 import { hashPassword, verifyPassword } from "@/auth/password";
-import { deleteSessionsFor } from "@/auth/session";
 import { SECTION_KEYS, type SectionKey } from "@/auth/sections";
-import { getCatalog } from "./catalog";
-import { setting, staff } from "./schema";
-import type { Store } from "./client";
+import { adminSession, business, setting, staff } from "./schema";
+import type { Store, StoreTx } from "./client";
 
 export type StaffRole = "editor" | "viewer";
 /** A person, never with the password hash. */
@@ -57,10 +55,16 @@ export function normStaffId(raw: string): string | null {
   return ID_RE.test(id) ? id : null;
 }
 
+/** At least 12 characters (as hashPassword wants) and at most 72 bytes (bcrypt's limit; a Bangla letter is 3 bytes). */
 function checkPassword(password: string): void {
   if (typeof password !== "string" || password.length < 12 || Buffer.byteLength(password, "utf8") > 72) {
-    throw new ValidationError("Use a password of 12 to 72 characters.");
+    throw new ValidationError("Use a password of at least 12 characters and at most 72 bytes.");
   }
+}
+
+/** Ends every session of one person, inside the caller's transaction. */
+async function endSessionsTx(tx: StoreTx, staffId: string): Promise<void> {
+  await tx.delete(adminSession).where(eq(adminSession.staffId, staffId));
 }
 
 /** Checks name, role, sections and businesses; returns the cleaned values. */
@@ -77,11 +81,11 @@ async function cleanInput(store: Store, input: StaffInput): Promise<StaffInput> 
     if (!Array.isArray(input.businesses) || input.businesses.length === 0) {
       throw new ValidationError("Pick at least one business, or all businesses.");
     }
-    const known = new Set((await getCatalog(store)).businesses.map((b) => b.slug));
-    if (input.businesses.some((slug) => typeof slug !== "string" || !known.has(slug))) {
-      throw new ValidationError("Unknown business.");
-    }
-    businesses = [...new Set(input.businesses)];
+    if (input.businesses.some((slug) => typeof slug !== "string")) throw new ValidationError("Unknown business.");
+    const wanted = [...new Set(input.businesses)];
+    const found = await store.select({ slug: business.slug }).from(business).where(inArray(business.slug, wanted));
+    if (found.length !== wanted.length) throw new ValidationError("Unknown business.");
+    businesses = wanted;
   }
   return { name, role: input.role, sections, businesses };
 }
@@ -107,8 +111,10 @@ export async function getStaffHash(store: Store, id: string): Promise<{ hash: st
   return row ? { hash: row.passwordHash, active: row.active } : null;
 }
 
+/** Ordered by name, ignoring case (as the catalog lists are), then by id. */
 export async function listStaff(store: Store): Promise<Staff[]> {
-  return store.query.staff.findMany({ columns: PUBLIC_COLUMNS, orderBy: [asc(staff.name), asc(staff.id)] });
+  const rows = await store.query.staff.findMany({ columns: PUBLIC_COLUMNS });
+  return rows.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 
 export async function createStaff(
@@ -148,13 +154,15 @@ export async function updateStaff(store: Store, id: string, input: StaffInput): 
 /** Switching a person off also ends all their sessions. */
 export async function setStaffActive(store: Store, id: string, active: boolean): Promise<void> {
   const norm = idOrThrow(id);
-  const [row] = await store
-    .update(staff)
-    .set({ active: active === true, updatedAt: new Date() })
-    .where(eq(staff.id, norm))
-    .returning({ id: staff.id });
-  if (!row) throw new ValidationError("No person with that staff ID.");
-  if (active !== true) await deleteSessionsFor(store, norm);
+  await store.transaction(async (tx) => {
+    const [row] = await tx
+      .update(staff)
+      .set({ active: active === true, updatedAt: new Date() })
+      .where(eq(staff.id, norm))
+      .returning({ id: staff.id });
+    if (!row) throw new ValidationError("No person with that staff ID.");
+    if (active !== true) await endSessionsTx(tx, norm);
+  });
 }
 
 /** The admin gives a new password: the person must change it, and their sessions end. */
@@ -162,14 +170,17 @@ export async function setStaffPassword(store: Store, id: string, password: strin
   const norm = idOrThrow(id);
   checkPassword(password);
   if (!(await getStaff(store, norm))) throw new ValidationError("No person with that staff ID.");
+  // Hash before the transaction: bcrypt is slow and must not hold the write lock.
   const passwordHash = await hashPassword(password);
-  const [row] = await store
-    .update(staff)
-    .set({ passwordHash, mustChange: true, updatedAt: new Date() })
-    .where(eq(staff.id, norm))
-    .returning({ id: staff.id });
-  if (!row) throw new ValidationError("No person with that staff ID.");
-  await deleteSessionsFor(store, norm);
+  await store.transaction(async (tx) => {
+    const [row] = await tx
+      .update(staff)
+      .set({ passwordHash, mustChange: true, updatedAt: new Date() })
+      .where(eq(staff.id, norm))
+      .returning({ id: staff.id });
+    if (!row) throw new ValidationError("No person with that staff ID.");
+    await endSessionsTx(tx, norm);
+  });
 }
 
 /** The person sets their own password. All their sessions end; the caller makes a new one. */
@@ -181,13 +192,16 @@ export async function changeOwnPassword(store: Store, id: string, current: strin
   checkPassword(next);
   if (next === current) throw new ValidationError("Use a new password, not the one you were given.");
   const passwordHash = await hashPassword(next);
-  const [row] = await store
-    .update(staff)
-    .set({ passwordHash, mustChange: false, updatedAt: new Date() })
-    .where(and(eq(staff.id, norm), eq(staff.passwordHash, found.hash)))
-    .returning({ id: staff.id });
-  if (!row) throw new ValidationError("Your password was changed elsewhere. Sign in again.");
-  await deleteSessionsFor(store, norm);
+  await store.transaction(async (tx) => {
+    // Only while the hash is still the one checked and the person is still on.
+    const [row] = await tx
+      .update(staff)
+      .set({ passwordHash, mustChange: false, updatedAt: new Date() })
+      .where(and(eq(staff.id, norm), eq(staff.passwordHash, found.hash), eq(staff.active, true)))
+      .returning({ id: staff.id });
+    if (!row) throw new ValidationError("Your password was changed elsewhere. Sign in again.");
+    await endSessionsTx(tx, norm);
+  });
 }
 
 /** "Require sign-in": off by default, so visitors read every page as today. */

@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ValidationError } from "@/server/errors";
 import { createSession, getSession } from "@/auth/session";
-import { verifyPassword } from "@/auth/password";
+import { hashPassword, verifyPassword } from "@/auth/password";
 import { createTestStore } from "./test-store";
 import { createBusiness } from "./catalog";
 import { staff as staffTable } from "./schema";
@@ -20,7 +20,15 @@ import {
   updateStaff,
 } from "./staff";
 
+// Wraps the real hashPassword so a test can see whether it ran.
+vi.mock("@/auth/password", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/auth/password")>();
+  return { ...real, hashPassword: vi.fn(real.hashPassword) };
+});
+
 const ADMIN = "admin";
+/** 3 bytes each in UTF-8. */
+const BN = "\u0986";
 const PW = "first-password-123";
 const PW2 = "second-password-456";
 const base = { name: "Rahim Uddin", role: "editor" as const, sections: ["home" as const, "spend" as const], businesses: null };
@@ -82,12 +90,24 @@ describe("createStaff", () => {
       [{ businesses: [] }],
       [{ role: "owner" as never }],
       [{ password: "short" }],
-      [{ password: "p".repeat(73) }],
+      [{ password: "p".repeat(73) }, /72 bytes/],
+      [{ password: BN.repeat(25) }, /72 bytes/],
     ];
+    vi.mocked(hashPassword).mockClear();
     for (const [patch, msg] of bad) {
       await expectValidation(createStaff(store, { ...base, id: "ACI-2", password: PW, ...patch }, ADMIN), msg);
     }
+    expect(hashPassword).not.toHaveBeenCalled();
     expect((await listStaff(store)).map((s) => s.id)).toEqual(["ACI-1"]);
+  });
+
+  it("counts password bytes, not characters, for the top limit", async () => {
+    const store = await createTestStore();
+    // 24 Bangla letters = 72 bytes: allowed. 25 = 75 bytes: refused, with a message that says bytes.
+    await createStaff(store, { ...base, id: "ACI-1", password: BN.repeat(24) }, ADMIN);
+    expect(await verifyPassword(BN.repeat(24), (await getStaffHash(store, "ACI-1"))!.hash)).toBe(true);
+    await expectValidation(setStaffPassword(store, "ACI-1", BN.repeat(25)), /at least 12 characters and at most 72 bytes/);
+    await expectValidation(setStaffPassword(store, "ACI-1", "short"), /at least 12 characters and at most 72 bytes/);
   });
 
   it("the database refuses a bad id or role even past the checks", async () => {
@@ -172,19 +192,71 @@ describe("switching off, new passwords and own password", () => {
     expect(await getSession(store, s.token)).toBeNull();
     expect(await verifyPassword(PW2, (await getStaffHash(store, "ACI-1"))!.hash)).toBe(true);
   });
+
+  it("changeOwnPassword refuses a switched-off person even with the right password", async () => {
+    const store = await createTestStore();
+    await createStaff(store, { ...base, id: "ACI-1", password: PW }, ADMIN);
+    const hash = (await getStaffHash(store, "ACI-1"))!.hash;
+    await setStaffActive(store, "ACI-1", false);
+    await expectValidation(changeOwnPassword(store, "ACI-1", PW, PW2), /current password is wrong/);
+    expect((await getStaffHash(store, "ACI-1"))!.hash).toBe(hash);
+    expect((await getStaff(store, "ACI-1"))!.mustChange).toBe(true);
+  });
+});
+
+describe("each change and its session delete are one transaction", () => {
+  /** Makes every session delete fail, so a change that is not in one transaction with it would stay saved. */
+  async function blockSessionDeletes(store: Store) {
+    await store.$client.execute(
+      "CREATE TRIGGER block_session_delete BEFORE DELETE ON admin_session BEGIN SELECT RAISE(ABORT, 'blocked'); END",
+    );
+  }
+
+  it("setStaffActive(false) leaves the person on when the delete fails", async () => {
+    const store = await createTestStore();
+    await createStaff(store, { ...base, id: "ACI-1", password: PW }, ADMIN);
+    const session = await createSession(store, undefined, "ACI-1");
+    await blockSessionDeletes(store);
+    await expect(setStaffActive(store, "ACI-1", false)).rejects.toThrow();
+    expect((await getStaff(store, "ACI-1"))!.active).toBe(true);
+    expect(await getSession(store, session.token)).toEqual({ staffId: "ACI-1" });
+  });
+
+  it("setStaffPassword keeps the old password when the delete fails", async () => {
+    const store = await createTestStore();
+    await createStaff(store, { ...base, id: "ACI-1", password: PW }, ADMIN);
+    const hash = (await getStaffHash(store, "ACI-1"))!.hash;
+    const session = await createSession(store, undefined, "ACI-1");
+    await blockSessionDeletes(store);
+    await expect(setStaffPassword(store, "ACI-1", PW2)).rejects.toThrow();
+    expect((await getStaffHash(store, "ACI-1"))!.hash).toBe(hash);
+    expect(await getSession(store, session.token)).toEqual({ staffId: "ACI-1" });
+  });
+
+  it("changeOwnPassword keeps the old password when the delete fails", async () => {
+    const store = await createTestStore();
+    await createStaff(store, { ...base, id: "ACI-1", password: PW }, ADMIN);
+    const hash = (await getStaffHash(store, "ACI-1"))!.hash;
+    const session = await createSession(store, undefined, "ACI-1");
+    await blockSessionDeletes(store);
+    await expect(changeOwnPassword(store, "ACI-1", PW, PW2)).rejects.toThrow();
+    expect((await getStaffHash(store, "ACI-1"))!.hash).toBe(hash);
+    expect((await getStaff(store, "ACI-1"))!.mustChange).toBe(true);
+    expect(await getSession(store, session.token)).toEqual({ staffId: "ACI-1" });
+  });
 });
 
 describe("listStaff", () => {
-  it("is ordered by name", async () => {
+  it("is ordered by name, ignoring case", async () => {
     const store = await createTestStore();
     const row = { passwordHash: "h", role: "viewer" as const, sections: [] };
     await store.insert(staffTable).values([
       { ...row, id: "BB", name: "Zara" },
-      { ...row, id: "CC", name: "Amin" },
+      { ...row, id: "CC", name: "amin" },
       { ...row, id: "AA", name: "Mita" },
     ]);
     const list = await listStaff(store);
-    expect(list.map((s) => s.name)).toEqual(["Amin", "Mita", "Zara"]);
+    expect(list.map((s) => s.name)).toEqual(["amin", "Mita", "Zara"]);
     for (const s of list) expect(s).not.toHaveProperty("passwordHash");
   });
 });
