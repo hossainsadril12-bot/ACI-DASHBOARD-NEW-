@@ -1,10 +1,29 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Store } from "@/store/client";
+import { getStaff, getStaffHash, normStaffId } from "@/store/staff";
 import { verifyPassword } from "./password";
-import { LOCK_MS, beginAttempt, clearFailures, failAttempt, getLockState } from "./lockout";
-import { createSession } from "./session";
+import {
+  ADMIN_LOCK_KEY,
+  LOCK_MS,
+  UNKNOWN_STAFF_KEY,
+  beginAttempt,
+  clearFailures,
+  failAttempt,
+  getLockState,
+  staffLockKey,
+} from "./lockout";
+import { createSession, deleteSession } from "./session";
 
-export type SignInResult = { ok: true; token: string; expiresAt: Date } | { ok: false; error: string };
+export type SignInResult =
+  | { ok: true; token: string; expiresAt: Date; staffId: string | null; mustChange: boolean }
+  | { ok: false; error: string };
+
+/**
+ * A cost-12 bcrypt hash of a random string nobody kept. An unknown staff ID is checked against it,
+ * so it takes as long as a real one and the reply cannot tell an attacker which IDs exist.
+ */
+const DUMMY_HASH =
+  "bcrypt:JDJiJDEyJC5RY2RJNi81RWloTHRpZ1FvMW8yeC5jeEhMV1hxTWxnTEMyeDBvV3pQYk9qRC84NzZQQzMu";
 
 const sameText = (a: string, b: string) =>
   timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
@@ -14,27 +33,74 @@ export function lockedMessage(retryAt: Date): string {
   return `Too many wrong tries. Sign-in is locked until ${time} (Dhaka time).`;
 }
 
-/** The one place that decides a sign-in. Counts the try first, so a locked account never reaches the password check and parallel guesses cannot overrun the limit. */
+const triesText = (n: number) => `${n} ${n === 1 ? "try" : "tries"} left.`;
+
+/**
+ * The one place that decides a sign-in, for the admin and for people. Counts the try first, per account,
+ * so a locked account never reaches the password check and parallel guesses cannot overrun the limit.
+ */
 export async function attemptSignIn(
   store: Store,
   admin: { user: string; passwordHash: string },
   input: { user: string; password: string },
   now: Date = new Date(),
 ): Promise<SignInResult> {
-  const ticket = await beginAttempt(store, now);
+  const typed = input.user.trim();
+  if (sameText(typed, admin.user)) return adminSignIn(store, admin, input.password, now);
+  return staffSignIn(store, typed, input.password, now);
+}
+
+async function adminSignIn(
+  store: Store,
+  admin: { user: string; passwordHash: string },
+  password: string,
+  now: Date,
+): Promise<SignInResult> {
+  const key = ADMIN_LOCK_KEY;
+  const ticket = await beginAttempt(store, now, key);
   if (!ticket.allowed) return { ok: false, error: lockedMessage(ticket.state.retryAt ?? new Date(now.getTime() + LOCK_MS)) };
 
-  const userOk = sameText(input.user.trim(), admin.user);
-  const passOk = await verifyPassword(input.password, admin.passwordHash); // always runs, so a wrong user name takes the same time
-  if (!userOk || !passOk) {
-    const after = await failAttempt(store, ticket, now);
+  if (!(await verifyPassword(password, admin.passwordHash))) {
+    const after = await failAttempt(store, ticket, now, key);
     if (after.locked && after.retryAt) return { ok: false, error: lockedMessage(after.retryAt) };
-    return { ok: false, error: `Wrong user name or password. ${after.triesLeft} ${after.triesLeft === 1 ? "try" : "tries"} left.` };
+    return { ok: false, error: `Wrong user name or password. ${triesText(after.triesLeft)}` };
   }
   // A right password while a lock exists (set by a parallel request) is still refused.
-  const lock = await getLockState(store, now);
+  const lock = await getLockState(store, now, key);
   if (lock.locked && lock.retryAt) return { ok: false, error: lockedMessage(lock.retryAt) };
-  await clearFailures(store, now);
+  await clearFailures(store, now, key);
   const { token, expiresAt } = await createSession(store, now);
-  return { ok: true, token, expiresAt };
+  return { ok: true, token, expiresAt, staffId: null, mustChange: false };
+}
+
+async function staffSignIn(store: Store, typed: string, password: string, now: Date): Promise<SignInResult> {
+  const id = normStaffId(typed);
+  const found = id ? await getStaffHash(store, id) : null;
+  const key = id && found ? staffLockKey(id) : UNKNOWN_STAFF_KEY;
+
+  const ticket = await beginAttempt(store, now, key);
+  if (!ticket.allowed) return { ok: false, error: lockedMessage(ticket.state.retryAt ?? new Date(now.getTime() + LOCK_MS)) };
+
+  const wrong = async (): Promise<SignInResult> => {
+    const after = await failAttempt(store, ticket, now, key);
+    if (after.locked && after.retryAt) return { ok: false, error: lockedMessage(after.retryAt) };
+    return { ok: false, error: `Wrong staff ID or password. ${triesText(after.triesLeft)}` };
+  };
+
+  // Always runs, so an unknown ID takes the same time as a known one.
+  const passOk = await verifyPassword(password, found?.hash ?? DUMMY_HASH);
+  if (!id || !found || !found.active || !passOk) return wrong();
+
+  const lock = await getLockState(store, now, key);
+  if (lock.locked && lock.retryAt) return { ok: false, error: lockedMessage(lock.retryAt) };
+
+  // Make the session, then read the person again: if they were switched off meanwhile, the session goes.
+  const { token, expiresAt } = await createSession(store, now, id);
+  const person = await getStaff(store, id);
+  if (!person || !person.active) {
+    await deleteSession(store, token);
+    return wrong();
+  }
+  await clearFailures(store, now, key);
+  return { ok: true, token, expiresAt, staffId: id, mustChange: person.mustChange };
 }

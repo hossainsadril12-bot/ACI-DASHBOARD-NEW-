@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { createTestStore } from "@/store/test-store";
-import { LOCK_MS, MAX_TRIES, beginAttempt, clearFailures, failAttempt, getLockState, recordFailure } from "./lockout";
+import {
+  LOCK_MS,
+  MAX_TRIES,
+  UNKNOWN_STAFF_KEY,
+  beginAttempt,
+  clearFailures,
+  failAttempt,
+  getLockState,
+  recordFailure,
+  staffLockKey,
+} from "./lockout";
 
 const t0 = new Date("2026-11-15T10:00:00Z");
 
@@ -103,6 +113,37 @@ describe("sign-in lock", () => {
     for (let i = 0; i < 5; i++) await recordFailure(store, t0);
     await Promise.all(Array.from({ length: 5 }, () => beginAttempt(store, new Date(t0.getTime() + 1000))));
     expect(await beginAttempt(store, new Date(t0.getTime() + LOCK_MS))).toEqual({ allowed: true, count: 1 });
+  });
+
+  it("names the staff keys", () => {
+    expect(UNKNOWN_STAFF_KEY).toBe("staff:?");
+    expect(staffLockKey("RAHIM")).toBe("staff:RAHIM");
+  });
+
+  it("counts each key on its own: a locked person never locks the admin or another person", async () => {
+    const store = await createTestStore();
+    const a = staffLockKey("RAHIM");
+    for (let i = 0; i < 5; i++) await recordFailure(store, t0, a);
+    expect((await getLockState(store, t0, a)).locked).toBe(true);
+    expect(await getLockState(store, t0)).toEqual({ locked: false, retryAt: null, triesLeft: 5 });
+    expect(await getLockState(store, t0, "admin")).toEqual({ locked: false, retryAt: null, triesLeft: 5 });
+    expect((await getLockState(store, t0, staffLockKey("KARIM"))).triesLeft).toBe(5);
+    expect(await beginAttempt(store, t0)).toEqual({ allowed: true, count: 1 });
+    expect((await beginAttempt(store, t0, a)).allowed).toBe(false);
+  });
+
+  it("begin, fail and clear touch only their own key", async () => {
+    const store = await createTestStore();
+    const a = staffLockKey("RAHIM");
+    await recordFailure(store, t0);
+    await recordFailure(store, t0, a);
+    const t = await beginAttempt(store, t0, a);
+    if (!t.allowed) throw new Error("should be allowed");
+    expect((await failAttempt(store, t, t0, a)).triesLeft).toBe(3);
+    expect((await getLockState(store, t0)).triesLeft).toBe(4);
+    await clearFailures(store, t0, a);
+    expect((await getLockState(store, t0, a)).triesLeft).toBe(5);
+    expect((await getLockState(store, t0)).triesLeft).toBe(4);
   });
 
   it("begin after the lock expires is allowed with count 1", async () => {
