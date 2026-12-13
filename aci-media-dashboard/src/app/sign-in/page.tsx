@@ -9,9 +9,7 @@ export default function SignInPage() {
     <div className="mx-auto max-w-sm py-6 md:py-10">
       <Card>
         <CardHeader>
-          <h1>
-            <CardTitle className="text-xl">Admin sign in</CardTitle>
-          </h1>
+          <CardTitle as="h1" className="text-xl">Admin sign in</CardTitle>
           <CardDescription>Only the admin signs in. Everyone else can read every page without signing in.</CardDescription>
         </CardHeader>
         <CardContent>
