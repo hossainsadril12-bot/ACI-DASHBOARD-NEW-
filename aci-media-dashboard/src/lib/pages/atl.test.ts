@@ -497,6 +497,82 @@ describe("atlView: brands shown by their official name", () => {
   });
 });
 
+describe("atlView: competitor rules (rename, hide, skip)", () => {
+  type Rule = { atlSlug: string; name: string; hidden: boolean; skippedAt: Date | null; names: string[] };
+  const rule = (atlSlug: string, name: string, names: string[], o: Partial<Rule> = {}): Rule =>
+    ({ atlSlug, name, hidden: false, skippedAt: null, names: [name, ...names], ...o });
+  const ruled = (competitors: Rule[], p: Partial<AtlParams> = {}) =>
+    atlView({ sources: SOURCES, catalog: { ...CATALOG, competitors }, business: null, params: P(p) });
+  const soapRow = (v: ReturnType<typeof atlView>) => v.overview.rows.find((r) => r.slug === "soap")!;
+
+  it("no competitors in the catalog, or an empty list: nothing changes", () => {
+    expect(ruled([])).toEqual(view());
+    expect(ruled([], { cat: "soap", focus: "Lux" })).toEqual(view({ cat: "soap", focus: "Lux" }));
+  });
+
+  it("a skipped competitor is gone from the set, its totals, rank and brands on air", () => {
+    const v = ruled([rule("soap", "Septex", [], { skippedAt: new Date("2026-12-01") })]);
+    const d = v.detail!;
+    expect(d.set.map((s) => s.name)).toEqual(["Lux", "Savlon Soap"]);
+    expect(d.setTotal).toEqual({ grp: 300, sp: 8_000_000, spots: 150 });
+    expect([d.cards!.rank, d.cards!.onAir, d.cards!.categorySp]).toEqual([2, 2, 8_000_000]);
+    expect(d.focusOptions.map((o) => o.key)).toEqual(["", "Lux", "Savlon Soap"]);
+    expect([soapRow(v).rank, soapRow(v).onAir, soapRow(v).categorySp]).toEqual([2, 2, 8_000_000]);
+  });
+
+  it("a rule of another category does nothing here", () => {
+    const v = ruled([rule("spice", "Septex", [], { skippedAt: new Date() }), rule("spice", "Lux", [], { hidden: true })]);
+    expect(v.detail!.set.map((s) => s.name)).toEqual(["Lux", "Septex", "Savlon Soap"]);
+  });
+
+  it("a renamed competitor shows its new name; the file's spelling still matches", () => {
+    const d = ruled([rule("soap", "Lux Beauty", ["lux"])]).detail!;
+    expect(d.set.map((s) => s.name)).toEqual(["Lux Beauty", "Septex", "Savlon Soap"]);
+    expect(d.focusOptions.map((o) => o.label)).toEqual(["Savlon Soap (ours)", "Lux Beauty", "Septex", "Savlon Soap"]);
+    expect(ruled([rule("soap", "Lux Beauty", ["lux"])], { focus: "Lux Beauty" }).detail!.focus).toEqual({ key: "Lux Beauty", label: "Lux Beauty", ours: false });
+  });
+
+  it("two spellings of one competitor in a month merge into one row", () => {
+    const d = ruled([rule("soap", "Lux", ["Septex"])]).detail!;
+    expect(d.set).toEqual([
+      { name: "Lux", tag: null, grp: 300, acd: 16.666667, sp: 8_000_000, sov: 0.75, soe: 0.8, reach: 0.7, spots: 140, cprp: 8_000_000 / 300 },
+      expect.objectContaining({ name: "Savlon Soap" }),
+    ]);
+    expect(d.setTotal).toEqual({ grp: 400, sp: 10_000_000, spots: 190 });
+  });
+
+  it("a hidden competitor is off every list but still counts in totals, SOV, rank and brands on air", () => {
+    const v = ruled([rule("soap", "Lux", [], { hidden: true })]);
+    const d = v.detail!;
+    expect(d.set.map((s) => s.name)).toEqual(["Septex", "Savlon Soap"]);
+    expect(d.ranking.map((r) => r.name)).toEqual(["Septex", "Savlon Soap"]);
+    expect(d.focusOptions.map((o) => o.key)).toEqual(["", "Septex", "Savlon Soap"]);
+    expect(d.sovLines.map((l) => l.name)).toEqual(["Savlon Soap", "Septex"]);
+    expect(d.setTotal).toEqual({ grp: 400, sp: 10_000_000, spots: 190 });
+    expect(d.cards).toMatchObject({ sov: 0.25, rank: 3, onAir: 3, categorySp: 10_000_000 });
+    // the overview leader is the top brand that is not hidden; rank and brands on air keep Lux
+    expect(soapRow(v)).toMatchObject({ rank: 3, onAir: 3, categorySp: 10_000_000, leader: { name: "Septex", sov: 0.25, ours: false } });
+  });
+
+  it("a focus naming a hidden competitor falls back to ours", () => {
+    const d = ruled([rule("soap", "Lux", [], { hidden: true })], { focus: "Lux" }).detail!;
+    expect(d.focus).toEqual({ key: "", label: "Savlon Soap", ours: true });
+  });
+
+  it("only hidden brands beat ours: no leader is shown rather than a hidden one", () => {
+    const v = ruled([rule("soap", "Lux", [], { hidden: true })], { month: "2026-08" });
+    expect(soapRow(v)).toMatchObject({ state: "not-on-air", leader: null, onAir: 1 });
+    const w = ruled([rule("soap", "Lux", [], { hidden: true })], { month: "2026-09" });
+    expect(soapRow(w)).toMatchObject({ rank: 1, leader: { name: "Savlon Soap", sov: 0.6, ours: true } });
+  });
+
+  it("our own brand is never matched by a competitor rule", () => {
+    const d = ruled([rule("soap", "Not Ours", ["savlon soap"], { skippedAt: new Date() }), rule("soap", "Savlon Soap", [], { hidden: true })]).detail!;
+    expect(d.set.map((s) => [s.name, s.tag])).toEqual([["Lux", null], ["Septex", "aci"], ["Savlon Soap", "ours"]]);
+    expect(d.cards).toMatchObject({ grp: 100, rank: 3 });
+  });
+});
+
 // ---- Display helpers -----------------------------------------------------------------------------------------------
 
 describe("atl display text", () => {

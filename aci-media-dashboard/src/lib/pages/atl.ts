@@ -3,6 +3,7 @@ import type { AtlCategory, AtlRow } from "@/lib/ingest/readers/atl";
 import { monthLabel } from "@/lib/ingest/cells";
 import { isMonth } from "@/lib/month";
 import { normName } from "@/lib/names-normal";
+import { applyCompetitors, type CompetitorRule } from "@/lib/pages/atl-competitors";
 import { formatMn } from "@/lib/pages/fy-spend";
 import { r6, sum, tidy } from "@/lib/pages/numbers";
 
@@ -63,7 +64,9 @@ export type AtlInput = {
   sources: AtlSource[];
   catalog: { atl: { slug: string; name: string; businessSlug: string; ownBrands: string[]; hidden: boolean }[];
              businesses: { slug: string; name: string }[];
-             brandOf: (name: string) => { name: string } | null };
+             brandOf: (name: string) => { name: string } | null;
+             /** Each TV category's competitors: rename, hide and skip rules applied to its numbers. None = as filed. */
+             competitors?: CompetitorRule[] };
   business: BusinessScope;
   params: AtlParams;
 };
@@ -71,8 +74,9 @@ export type AtlInput = {
 const SERIES_MONTHS = 16;
 const TONES = ["c1", "c2", "c3"] as const;
 
-/** A category as shown: catalog identity, our brands as a normName set, months ascending. */
-type Cat = { slug: string; name: string; businessSlug: string; business: string; own: Set<string>; data: AtlCategory; fileNo: number | null; months: string[] };
+/** A category as shown: catalog identity, our brands as a normName set, its competitor rules applied to the data,
+ *  hidden competitors as a normName set (off every brand list, still in totals, SOV and rank), months ascending. */
+type Cat = { slug: string; name: string; businessSlug: string; business: string; own: Set<string>; hidden: Set<string>; data: AtlCategory; fileNo: number | null; months: string[] };
 
 const onAir = (r: AtlRow) => r.grp > 0 || r.sp > 0;
 const rowsOf = (c: Cat, m: string) => (c.data.months[m] ?? []).filter(onAir);
@@ -125,17 +129,19 @@ export function atlView(input: AtlInput): AtlView {
   const bizIndex = new Map(catalog.businesses.map((b, i) => [b.slug, i]));
   const bizName = (slug: string) => catalog.businesses.find((b) => b.slug === slug)?.name ?? slug;
   const entries = new Map(catalog.atl.filter((a) => !a.hidden).map((a) => [a.slug, a]));
+  const rulesFor = (slug: string) => (catalog.competitors ?? []).filter((x) => x.atlSlug === slug);
 
   // Categories with a visible catalog entry, then the Business filter.
   const listed: Cat[] = sources.flatMap((s) => {
     const e = entries.get(s.slug);
     if (!e) return [];
-    const own = e.ownBrands.length ? e.ownBrands : s.data.own;
+    const own = new Set((e.ownBrands.length ? e.ownBrands : s.data.own).map(normName));
+    const { data, hidden } = applyCompetitors(s.data, own, rulesFor(e.slug));
     const n = s.fileName?.match(/^\s*(\d+)/);
     return [{
       slug: e.slug, name: e.name, businessSlug: e.businessSlug, business: bizName(e.businessSlug),
-      own: new Set(own.map(normName)), data: s.data, fileNo: n ? Number(n[1]) : null,
-      months: Object.keys(s.data.months).filter((m) => s.data.months[m].some(onAir)).sort(),
+      own, hidden, data, fileNo: n ? Number(n[1]) : null,
+      months: Object.keys(data.months).filter((m) => data.months[m].some(onAir)).sort(),
     }];
   });
   const bi = (c: Cat) => bizIndex.get(c.businessSlug) ?? Number.MAX_SAFE_INTEGER;
@@ -150,6 +156,8 @@ export function atlView(input: AtlInput): AtlView {
   if (!cats.length) return { empty: "no-business", categoryCount: 0, overview: emptyOverview, detail: null };
 
   const isOwn = (c: Cat) => (r: AtlRow) => c.own.has(normName(r.b));
+  /** On the brand lists: every brand but a hidden competitor (whose numbers still count in totals, SOV and rank). */
+  const isListed = (c: Cat) => (b: string) => !c.hidden.has(normName(b));
   const isAci = (c: Cat, b: string) => !c.own.has(normName(b)) && catalog.brandOf(b) !== null;
   /** A brand as shown: its official catalog name, else as written in the file. The file's name stays the key. */
   const nameOf = (b: string) => catalog.brandOf(b)?.name ?? b;
@@ -166,11 +174,12 @@ export function atlView(input: AtlInput): AtlView {
     const mine = rs.filter(isOwn(c));
     const own = mine.length ? combine(c.name, mine) : null;
     const rank = own ? rankOf(rs, isOwn(c), own.sov) : null;
-    // Our variants compete as one line, so the leader agrees with rank #1; otherwise the top other brand leads.
-    const other = leaderOf(rs.filter((r) => !isOwn(c)(r)));
+    // Our variants compete as one line, so the leader agrees with rank #1; otherwise the top other listed brand leads
+    // (none when only hidden competitors are ahead).
+    const other = leaderOf(rs.filter((r) => !isOwn(c)(r) && isListed(c)(r.b)));
     const leader = own && rank === 1
       ? { name: mine.length === 1 ? nameOf(mine[0].b) : own.name, sov: own.sov, ours: true }
-      : { name: nameOf(other!.b), sov: other!.sov, ours: false };
+      : other ? { name: nameOf(other.b), sov: other.sov, ours: false } : null;
     return {
       ...base,
       state: own ? ("on-air" as const) : ("not-on-air" as const),
@@ -189,7 +198,8 @@ export function atlView(input: AtlInput): AtlView {
   const askedFocus = switched ? null : params.focus;
   const cmonth = askedMonth && c.months.includes(askedMonth) ? askedMonth : c.months[c.months.length - 1] ?? "";
   const seen = new Set(c.months.flatMap((m) => rowsOf(c, m).map((r) => normName(r.b))));
-  const brands = c.data.brands.filter((b) => seen.has(normName(b)));
+  // The listed brands seen on air: the focus choices and competitor lines (a hidden focus falls back to ours).
+  const brands = c.data.brands.filter((b) => seen.has(normName(b)) && isListed(c)(b));
   const focusBrand = askedFocus ? brands.find((b) => normName(b) === normName(askedFocus)) ?? null : null;
   const isFocus = focusBrand ? (r: AtlRow) => normName(r.b) === normName(focusBrand) : isOwn(c);
   const focusName = focusBrand ? nameOf(focusBrand) : c.name;
@@ -229,7 +239,8 @@ export function atlView(input: AtlInput): AtlView {
   }
 
   const tag = (b: string) => (c.own.has(normName(b)) ? ("ours" as const) : isAci(c, b) ? ("aci" as const) : null);
-  const set = [...rs].sort((a, b) => b.grp - a.grp).map((r) => ({ name: nameOf(r.b), tag: tag(r.b), grp: r.grp, acd: r.acd, sp: r.sp, sov: r.sov, soe: r.soe, reach: r.reach, spots: r.spots, cprp: cprpOf(r) }));
+  const listedRows = rs.filter((r) => isListed(c)(r.b));
+  const set = [...listedRows].sort((a, b) => b.grp - a.grp).map((r) => ({ name: nameOf(r.b), tag: tag(r.b), grp: r.grp, acd: r.acd, sp: r.sp, sov: r.sov, soe: r.soe, reach: r.reach, spots: r.spots, cprp: cprpOf(r) }));
   const tone = (r: AtlRow) => (isFocus(r) ? ("focus" as const) : isOwn(c)(r) || isAci(c, r.b) ? ("aci" as const) : ("other" as const));
 
   return {
@@ -251,7 +262,7 @@ export function atlView(input: AtlInput): AtlView {
       ],
       set,
       setTotal: { grp: r6(sum(rs.map((r) => r.grp))), sp: categorySp, spots: r6(sum(rs.map((r) => r.spots))) },
-      ranking: [...rs].sort((a, b) => b.sov - a.sov).map((r) => ({ name: nameOf(r.b), sov: r.sov, grp: r.grp, sp: r.sp, tone: tone(r) })),
+      ranking: [...listedRows].sort((a, b) => b.sov - a.sov).map((r) => ({ name: nameOf(r.b), sov: r.sov, grp: r.grp, sp: r.sp, tone: tone(r) })),
     },
   };
 }
