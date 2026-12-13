@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { blob, check, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import type { SectionKey } from "../auth/sections";
 
 const now = () => new Date();
 
@@ -149,9 +150,34 @@ export const nameMatch = sqliteTable(
   ],
 );
 
-/** Admin sessions. Only the SHA-256 of the cookie token is stored. */
+/** People the admin makes (per-person access). The id is the upper-case staff ID. Never holds the admin. */
+export const staff = sqliteTable(
+  "staff",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    /** "bcrypt:" + base64url, the same format as ADMIN_PASSWORD_HASH. */
+    passwordHash: text("password_hash").notNull(),
+    mustChange: integer("must_change", { mode: "boolean" }).notNull().default(true),
+    role: text("role", { enum: ["editor", "viewer"] }).notNull(),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+    sections: text("sections", { mode: "json" }).$type<SectionKey[]>().notNull(),
+    /** null = all businesses. */
+    businesses: text("businesses", { mode: "json" }).$type<string[] | null>(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
+  },
+  (t) => [
+    check("staff_id_format", sql`length(${t.id}) BETWEEN 2 AND 40 AND ${t.id} NOT GLOB '*[^A-Z0-9._-]*'`),
+    check("staff_name_length", sql`length(${t.name}) BETWEEN 1 AND 80`),
+    check("staff_role_valid", sql`${t.role} IN ('editor', 'viewer')`),
+  ],
+);
+
+/** Sessions for the admin (staffId null) and for people. Only the SHA-256 of the cookie token is stored. */
 export const adminSession = sqliteTable("admin_session", {
   tokenHash: text("token_hash").primaryKey(),
+  staffId: text("staff_id").references(() => staff.id),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
   expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
 });

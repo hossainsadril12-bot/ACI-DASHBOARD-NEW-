@@ -29,6 +29,13 @@
       "when": 1796203778572,
       "tag": "0003_dapper_vermin",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797163671092,
+      "tag": "0004_far_synch",
+      "breakpoints": true
     }
   ]
 }
