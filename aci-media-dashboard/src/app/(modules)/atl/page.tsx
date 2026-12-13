@@ -5,7 +5,7 @@ import { isAdmin } from "@/auth/admin";
 import { EmptyState } from "@/components/data/empty-state";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
-import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { BusinessFilter, getBusinessScope } from "@/components/shell/business-filter";
 import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { AtlCategory } from "@/lib/ingest/readers/atl";
@@ -50,7 +50,7 @@ function Header({ subtitle, menu }: { subtitle?: string; menu?: ReactNode }) {
 async function Atl({ searchParams }: { searchParams: Search }) {
   await connection();
   const store = await getStore();
-  const [versions, catalog, choice, admin, sp] = await Promise.all([listActiveVersions(store), getCatalog(store), getBusinessChoice(), isAdmin(), searchParams]);
+  const [versions, catalog, choice, admin, sp] = await Promise.all([listActiveVersions(store), getCatalog(store), getBusinessScope(), isAdmin(), searchParams]);
 
   const atl = versions.filter((v) => v.datasetKey.startsWith("atl:"));
   const loaded = await Promise.all(atl.map(async (v) => ({ v, active: await getActiveData<AtlCategory>(store, v.datasetKey) })));

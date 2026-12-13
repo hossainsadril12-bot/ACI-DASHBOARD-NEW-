@@ -6,7 +6,7 @@ import { isAdmin } from "@/auth/admin";
 import { EmptyState } from "@/components/data/empty-state";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
-import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { BusinessFilter, getBusinessScope } from "@/components/shell/business-filter";
 import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { FyRow } from "@/lib/ingest/readers/fy";
@@ -55,7 +55,7 @@ async function Ooh({ searchParams }: { searchParams: Search }) {
   await connection();
   const store = await getStore();
   const [sites, fy, catalog, choice, admin, sp] = await Promise.all([
-    getActiveData<OohSite[]>(store, OOH_SITES_KEY), getActiveData<FyRow[]>(store, "fy"), getCatalog(store), getBusinessChoice(), isAdmin(), searchParams,
+    getActiveData<OohSite[]>(store, OOH_SITES_KEY), getActiveData<FyRow[]>(store, "fy"), getCatalog(store), getBusinessScope(), isAdmin(), searchParams,
   ]);
   // Only the admin's page carries the editing data: the version to check writes against, the businesses a new brand can
   // go under, slice A's brand → business lookup, and the stored sites at full precision for the edit form.

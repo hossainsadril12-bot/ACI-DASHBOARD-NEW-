@@ -7,7 +7,7 @@ import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
 import { SegmentedLinks } from "@/components/data/segmented";
 import { StatCard, StatGrid } from "@/components/data/stat-card";
-import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { BusinessFilter, getBusinessScope } from "@/components/shell/business-filter";
 import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -63,7 +63,7 @@ async function FySpend({ searchParams }: { searchParams: Search }) {
   const [active, catalog, choice, admin, sp] = await Promise.all([
     getActiveData<FyRow[]>(store, "fy"),
     getCatalog(store),
-    getBusinessChoice(),
+    getBusinessScope(),
     isAdmin(),
     searchParams,
   ]);

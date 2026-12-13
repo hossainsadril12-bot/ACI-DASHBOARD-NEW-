@@ -30,3 +30,22 @@ describe("businessFilterView", () => {
     expect(view.options.find((o) => o.slug === "b1")?.name).toBe("Renamed Co");
   });
 });
+
+// Per-person access: a person limited to some businesses only ever sees theirs in the filter.
+describe("businessFilterView for a person limited to some businesses", () => {
+  it("lists only their businesses, in catalog order, still without hidden ones", () => {
+    expect(businessFilterView(biz(5), undefined, ["b3", "b1"]).options.map((o) => o.slug)).toEqual(["b1", "b3"]);
+    expect(businessFilterView(biz(5, [3]), undefined, ["b3", "b1", "b4"]).options.map((o) => o.slug)).toEqual(["b1", "b4"]);
+  });
+  it("drops a saved choice that is not theirs (All of theirs)", () => {
+    expect(businessFilterView(biz(5), "b0", ["b1", "b2"]).value).toBe("");
+    expect(businessFilterView(biz(5), "b2", ["b1", "b2"]).value).toBe("b2");
+  });
+  it("hides the filter with one business and picks it", () => {
+    expect(businessFilterView(biz(5), undefined, ["b2"])).toEqual({ mode: "none", options: [{ slug: "b2", name: "Business 2" }], value: "b2" });
+    expect(businessFilterView(biz(5), "b0", ["b2"]).value).toBe("b2");
+  });
+  it("is unchanged with null (all businesses)", () => {
+    expect(businessFilterView(biz(5), "b0", null)).toEqual(businessFilterView(biz(5), "b0"));
+  });
+});

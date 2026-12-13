@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { isAdmin } from "@/auth/admin";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
-import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { BusinessFilter, getBusinessScope } from "@/components/shell/business-filter";
 import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { BillboardData } from "@/lib/ingest/readers/billboard";
@@ -55,7 +55,7 @@ async function Ooh({ searchParams }: { searchParams: Search }) {
   await connection();
   const store = await getStore();
   const [active, catalog, choice, admin, sp] = await Promise.all([
-    getActiveData<BillboardData>(store, "billboard"), getCatalog(store), getBusinessChoice(), isAdmin(), searchParams,
+    getActiveData<BillboardData>(store, "billboard"), getCatalog(store), getBusinessScope(), isAdmin(), searchParams,
   ]);
 
   if (!active) {

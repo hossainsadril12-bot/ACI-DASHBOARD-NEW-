@@ -5,7 +5,7 @@ import { isAdmin } from "@/auth/admin";
 import { EmptyState } from "@/components/data/empty-state";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
-import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { BusinessFilter, getBusinessScope } from "@/components/shell/business-filter";
 import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { DigitalData } from "@/lib/ingest/readers/digital";
@@ -51,7 +51,7 @@ function Header({ view, menu }: { view?: DigitalView; menu?: ReactNode }) {
 async function Digital({ searchParams }: { searchParams: Search }) {
   await connection();
   const store = await getStore();
-  const [versions, catalog, choice, admin, sp] = await Promise.all([listActiveVersions(store), getCatalog(store), getBusinessChoice(), isAdmin(), searchParams]);
+  const [versions, catalog, choice, admin, sp] = await Promise.all([listActiveVersions(store), getCatalog(store), getBusinessScope(), isAdmin(), searchParams]);
 
   const keys = versions.map((v) => v.datasetKey).filter((k) => k.startsWith("digital:"));
   const loaded = await Promise.all(keys.map(async (key) => ({ key, active: await getActiveData<DigitalData>(store, key) })));

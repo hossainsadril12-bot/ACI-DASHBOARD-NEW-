@@ -3,7 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { isAdmin } from "@/auth/admin";
 import { PageSkeleton } from "@/components/data/page-skeleton";
-import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { BusinessFilter, getBusinessScope } from "@/components/shell/business-filter";
 import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { AtlCategory } from "@/lib/ingest/readers/atl";
@@ -55,7 +55,7 @@ async function Home() {
   await connection();
   const store = await getStore();
   const [fy, versions, catalog, choice, admin, rate, oohSites] = await Promise.all([
-    getActiveData<FyRow[]>(store, "fy"), listActiveVersions(store), getCatalog(store), getBusinessChoice(), isAdmin(), getUsdRate(store), getActiveData<OohSite[]>(store, OOH_SITES_KEY),
+    getActiveData<FyRow[]>(store, "fy"), listActiveVersions(store), getCatalog(store), getBusinessScope(), isAdmin(), getUsdRate(store), getActiveData<OohSite[]>(store, OOH_SITES_KEY),
   ]);
 
   // ATL and Digital load as 2.1 and 2.4 load them.
