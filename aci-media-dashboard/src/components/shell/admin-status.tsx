@@ -28,7 +28,8 @@ export async function AdminStatus() {
         <Download className="xl:hidden" aria-hidden />
         <span className="hidden xl:inline">Download backup</span>
       </a>
-      <button type="submit" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "max-sm:w-10 max-sm:px-0")}>
+      {/* Outline style in the design system's red (owner, 13 Dec): signing out ends the admin session. */}
+      <button type="submit" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive dark:border-destructive/60 dark:hover:bg-destructive/20 max-sm:w-10 max-sm:px-0")}>
         <LogOut className="sm:hidden" aria-hidden />
         <span className="sr-only sm:not-sr-only">Sign out</span>
       </button>
