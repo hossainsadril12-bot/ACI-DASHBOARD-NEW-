@@ -7,7 +7,8 @@ import { getRequireSignIn } from "@/store/staff";
 
 // The page gate: visitors to Sign in when it is required, people with a password to change to Set your own password,
 // blocked pages to No access. Then, on the old pages with a month (and brand) filter, the remembered view.
-// Actions and API routes check access themselves; this file only guards page requests.
+// API routes check access themselves. Server actions do too, but an action posted to a page path can make Next
+// render that page in its reply (after a revalidate or notFound()), so an action on a blocked page is turned away.
 
 /** The pages with a month (and brand) filter, as before. */
 const VIEW_PATHS: ReadonlySet<string> = new Set(["/old-home", "/plan", "/spend", "/performance", "/digital", "/competitors"]);
@@ -60,6 +61,16 @@ export async function proxy(request: NextRequest) {
     personFromToken(store, request.cookies.get(SESSION_COOKIE)?.value),
     getRequireSignIn(store),
   ]);
+  // A server action is a POST with a next-action header. Only the method and header together count:
+  // a GET with the header is a page request and Next renders the page for it.
+  if (request.method === "POST" && request.headers.has("next-action")) {
+    if (gate(person, requireSignIn, url.pathname).do === "next") return NextResponse.next();
+    // Blocked: no page render. The client router reads x-action-redirect and does a full load of the target,
+    // where the page gate runs again (Sign in, Set your own password, or No access).
+    const blocked = decide(person, requireSignIn, url.pathname, new URLSearchParams());
+    const to = blocked.do === "next" ? "/no-access" : blocked.to;
+    return new NextResponse(null, { status: 403, headers: { "x-action-redirect": `${to};replace`, "content-type": "text/plain" } });
+  }
   const action = decide(person, requireSignIn, url.pathname, url.searchParams, {
     month: request.cookies.get(MONTH_COOKIE)?.value,
     brand: request.cookies.get(BRAND_COOKIE)?.value,
@@ -69,8 +80,8 @@ export async function proxy(request: NextRequest) {
   return action.do === "redirect" ? NextResponse.redirect(target) : NextResponse.rewrite(target);
 }
 
-// Every page, never /api, /_next, a file with an extension, or a request with a next-action header (server actions):
-// proxy buffers request bodies with a 10 MB cap, and actions and API routes check access themselves.
+// Every page and every server action POST, never /api, /_next or a file with an extension. Server action bodies
+// stay under proxy's 10 MB buffer cap (uploads go to /api), and API routes check access themselves.
 export const config = {
-  matcher: [{ source: "/((?!_next/|api/|.*\\..*).*)", missing: [{ type: "header", key: "next-action" }] }],
+  matcher: ["/((?!_next/|api/|.*\\..*).*)"],
 };

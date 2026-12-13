@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { NextRequest, type NextResponse } from "next/server";
 import { getRedirectUrl, getRewrittenUrl, isRewrite, unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import type { Store } from "@/store/client";
 import { createTestStore } from "@/store/test-store";
@@ -93,13 +93,16 @@ describe("config.matcher", () => {
     for (const url of ["/", "/billing/sheet", "/plan", "/settings/users", "/change-password"]) expect(runs(url)).toBe(true);
   });
 
-  it("never runs for the API, Next's own files, files with an extension, or server actions and uploads", () => {
+  it("never runs for the API, Next's own files or files with an extension", () => {
     expect(runs("/api/uploads/preview")).toBe(false);
     expect(runs("/api/download/source/1")).toBe(false);
     expect(runs("/_next/static/chunks/app.js")).toBe(false);
     expect(runs("/favicon.ico")).toBe(false);
-    expect(runs("/data-entry", { "next-action": "abc123" })).toBe(false);
-    expect(runs("/plan", { "next-action": "abc123" })).toBe(false);
+  });
+
+  it("still runs when a request carries a next-action header, so the header cannot skip the gate", () => {
+    expect(runs("/data-entry", { "next-action": "abc123" })).toBe(true);
+    expect(runs("/plan", { "next-action": "abc123" })).toBe(true);
   });
 });
 
@@ -111,10 +114,19 @@ describe("proxy(): reads the session and the setting from the store", () => {
     opened.push(h.store);
   });
 
-  const request = (path: string, cookies: Record<string, string> = {}) =>
+  const request = (path: string, cookies: Record<string, string> = {}, init: { method?: string; headers?: Record<string, string> } = {}) =>
     new NextRequest(`http://localhost:3000${path}`, {
-      headers: { cookie: Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join("; ") },
+      method: init.method ?? "GET",
+      headers: { cookie: Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join("; "), ...init.headers },
     });
+  const ACTION = { "next-action": "7f0000000000000000000000000000000000000000" };
+  const actionPost = (path: string, cookies: Record<string, string> = {}) => request(path, cookies, { method: "POST", headers: ACTION });
+  const passes = (res: NextResponse) => res.headers.get("x-middleware-next") === "1" && !isRewrite(res) && getRedirectUrl(res) === null;
+  const signedIn = async (id: string, sections: ("billing" | "home" | "plan")[]) => {
+    await addPerson(id, sections);
+    await changeOwnPassword(h.store, id, "first-password-1", "second-password-2");
+    return (await createSession(h.store, new Date(), id)).token;
+  };
   const addPerson = async (id: string, sections: ("billing" | "home" | "plan")[]) =>
     createStaff(h.store, { id, name: id, password: "first-password-1", role: "viewer", sections, businesses: null }, "admin");
 
@@ -137,6 +149,37 @@ describe("proxy(): reads the session and the setting from the store", () => {
     const open = await proxy(request("/billing/sheet", { [SESSION_COOKIE]: token }));
     expect(isRewrite(open)).toBe(false);
     expect(getRedirectUrl(open)).toBeNull();
+  });
+
+  it("gates a GET that carries a next-action header like any other page request", async () => {
+    const token = await signedIn("RINA", ["billing"]);
+    const res = await proxy(request("/atl", { [SESSION_COOKIE]: token }, { headers: ACTION }));
+    expect(isRewrite(res)).toBe(true);
+    expect(getRewrittenUrl(res)).toBe("http://localhost:3000/no-access?from=%2Fatl");
+    await setRequireSignIn(h.store, true);
+    expect(getRedirectUrl(await proxy(request("/billing/sheet", {}, { headers: ACTION })))).toBe("http://localhost:3000/sign-in");
+  });
+
+  it("lets a server action through on a page the person may open, untouched by the remembered view", async () => {
+    const token = await signedIn("RINA", ["billing", "plan"]);
+    expect(passes(await proxy(actionPost("/billing/sheet", { [SESSION_COOKIE]: token })))).toBe(true);
+    expect(passes(await proxy(actionPost("/plan", { [SESSION_COOKIE]: token, "aci-month": "2026-03" })))).toBe(true);
+    await setRequireSignIn(h.store, true);
+    expect(passes(await proxy(actionPost("/sign-in")))).toBe(true);
+  });
+
+  it("never lets a server action reach a page the person may not open (it could render that page)", async () => {
+    const token = await signedIn("RINA", ["billing"]);
+    const blocked = await proxy(actionPost("/atl", { [SESSION_COOKIE]: token }));
+    expect(passes(blocked)).toBe(false);
+    expect(blocked.status).toBe(403);
+    expect(blocked.headers.get("x-action-redirect")).toBe("/no-access?from=%2Fatl;replace");
+    expect(await blocked.text()).toBe("");
+
+    await setRequireSignIn(h.store, true);
+    const visitor = await proxy(actionPost("/billing/sheet"));
+    expect(passes(visitor)).toBe(false);
+    expect(visitor.headers.get("x-action-redirect")).toBe("/sign-in;replace");
   });
 
   it("still adds the remembered month on /plan", async () => {
