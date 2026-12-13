@@ -51,6 +51,10 @@ const CONTENT = "input, select, textarea, button, a, img, svg, [role]";
 const isMoreCell = (cell: Element) => cell.getAttribute("data-slot") === MORE_SLOT;
 const dataCells = (row: HTMLTableRowElement) => Array.from(row.cells).filter((c) => !isMoreCell(c));
 const span = (n: number) => (n > 0 ? n : 1);
+/** A cell's own span: a big table's Columns menu shrinks colSpan over hidden columns and keeps the original in
+ *  data-col-span, so the labels and roles still line up with the header's full grid. */
+const ownSpan = (cell: { colSpan: number; getAttribute?: (name: string) => string | null }) =>
+  Number(cell.getAttribute?.("data-col-span")) || cell.colSpan;
 const textOf = (el: Element) => (el.textContent ?? "").replace(/\s+/g, " ").trim();
 /** No child elements: plain text only, so no query is needed (most cells; the 5.3 sheet has 65,000 of them). */
 const textOnly = (el: Element) => el.childElementCount === 0;
@@ -89,8 +93,8 @@ function headerColumns(thead: HTMLTableSectionElement | null): Element[][] {
       while (grid[r][col]) col++;
       const down = cell.rowSpan === 0 ? rows.length - r : span(cell.rowSpan);
       for (let dr = 0; dr < down && r + dr < rows.length; dr++)
-        for (let dc = 0; dc < span(cell.colSpan); dc++) grid[r + dr][col + dc] = cell;
-      col += span(cell.colSpan);
+        for (let dc = 0; dc < span(ownSpan(cell)); dc++) grid[r + dr][col + dc] = cell;
+      col += span(ownSpan(cell));
     }
   });
   const width = Math.max(0, ...grid.map((r) => r.length));
@@ -119,7 +123,7 @@ export function cellRoles(row: HTMLTableRowElement, keys: PhoneKeys, title = 0):
   let col = 0;
   return dataCells(row).map((cell) => {
     const start = col;
-    col += span(cell.colSpan);
+    col += span(ownSpan(cell));
     if (start <= title && title < col) return "title";
     if (keys === "all") return "key";
     for (let c = start; c < col; c++) if (keys.includes(c)) return "key";
@@ -169,7 +173,7 @@ export function labelTable(table: HTMLTableElement, keys: PhoneKeys, title = 0):
         setAttr(cell, "data-phone-role", roles[i]);
         setAttr(cell, "data-phone-blank", blank && roles[i] !== "title" ? "" : null);
         if (roles[i] === "more" && !blank) more = true;
-        col += span(cell.colSpan);
+        col += span(ownSpan(cell));
       });
       setAttr(row, "data-phone-more", more ? "true" : null);
     }

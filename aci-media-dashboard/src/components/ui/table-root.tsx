@@ -16,7 +16,9 @@ import {
   searchTable,
   showsSearch,
 } from "./table-search"
-import { TableBody, TableCaption, TableFooter, TableHeader } from "./table-parts"
+import { TableBody, TableCaption, TableFooter, TableHead, TableHeader, TableRow } from "./table-parts"
+import { isBigTable } from "./table-columns"
+import { TableColumnsMenu, TableColumnsPlaceholder, useTableColumns, type TableColumns } from "./table-columns-menu"
 
 /** No `ref`: the scroll box's ref is the table's own (it places the gliding highlight), so a caller's would be dropped. */
 type ContainerProps = Omit<React.ComponentProps<"div">, "ref"> & {
@@ -33,9 +35,14 @@ type TableProps = React.ComponentProps<"table"> & {
   /** Phone cards (under 640 px): the columns on the card face. `{ keys: "all" }` for edit tables; omitted, the first 5
    *  columns after the title. `title`: the column whose cell is the card title (the first when omitted). */
   phone?: PhoneOptions
+  /** The Columns menu, on by default for a big table (BIG_TABLE_COLUMNS; owner, 13 Dec). Off for a table with its own. */
+  columns?: boolean
+  /** The headings a big table starts without (its less-used columns); the reader can tick them back in. */
+  hiddenColumns?: readonly string[]
 }
 
 const EMPTY_SLOT = "table-search-empty"
+const noSubscribe = () => () => {}
 const BODY_ROWS = `:scope > tbody:not([data-slot=${EMPTY_SLOT}]) > tr`
 const SECTIONS: unknown[] = ["thead", "tfoot", "caption", "colgroup"]
 
@@ -55,6 +62,33 @@ function bodyRowCount(children: React.ReactNode): number | null {
     if (child.type === TableHeader || child.type === TableFooter || child.type === TableCaption || SECTIONS.includes(child.type)) continue
     if (child.type !== TableBody && child.type !== "tbody") return null
     count = (count ?? 0) + rowsIn((child.props as { children?: React.ReactNode }).children)
+  }
+  return count
+}
+
+/** Flattened elements, a Fragment's children in its place. */
+function elementsIn(nodes: React.ReactNode): React.ReactElement<Record<string, unknown>>[] {
+  return React.Children.toArray(nodes).flatMap((n) => {
+    if (!React.isValidElement<Record<string, unknown>>(n)) return []
+    return n.type === React.Fragment ? elementsIn(n.props.children as React.ReactNode) : [n]
+  })
+}
+
+/** The header's column count from the children (its first row spans every column), so a big table's toolbar is in the
+ *  first HTML and the table does not jump when the Columns menu mounts. Null when the header comes from another
+ *  component: then only the DOM can tell, after mount. */
+export function headerColumnCount(children: React.ReactNode): number | null {
+  const head = elementsIn(children).find((c) => c.type === TableHeader || c.type === "thead")
+  if (!head) return null
+  const row = elementsIn(head.props.children as React.ReactNode)[0]
+  if (!row || (row.type !== TableRow && row.type !== "tr")) return null
+  // Only header cells count. From a server page the parts arrive already rendered (th, td), and a client cell may still
+  // be a lazy reference, so anything else (the Show all cell, a custom cell) is passed over: an undercount only means
+  // the toolbar comes in after mount, as before.
+  let count = 0
+  for (const cell of elementsIn(row.props.children as React.ReactNode)) {
+    if (cell.type !== TableHead && cell.type !== "th") continue
+    count += Number(cell.props.colSpan) || 1
   }
   return count
 }
@@ -95,6 +129,8 @@ function Table({
   searchLabel = "Search table",
   container,
   phone,
+  columns: columnsOn = true,
+  hiddenColumns,
   children,
   onPointerOver,
   onPointerMove,
@@ -102,6 +138,11 @@ function Table({
   ...props
 }: TableProps) {
   const tableRef = React.useRef<HTMLTableElement>(null)
+  const columns = useTableColumns(tableRef, columnsOn, phone?.title ?? 0, hiddenColumns)
+  // Known big from the children: the toolbar (and a stand-in Columns button) is there from the first paint.
+  const bigFromChildren = columnsOn && isBigTable(headerColumnCount(children) ?? 0)
+  const mounted = React.useSyncExternalStore(noSubscribe, () => true, () => false)
+  const columnsPending = bigFromChildren && !mounted
   const boxRef = React.useRef<HTMLDivElement>(null)
   const reduce = useReducedMotion() ?? false
   // One highlight per table glides between the body rows (the sidebar's state machine and timing): placed and faded
@@ -182,8 +223,11 @@ function Table({
 
   return (
     <>
-      {on && (
+      {(on || columns || columnsPending) && (
         <TableSearchField
+          search={on}
+          columns={columns}
+          columnsPending={columnsPending}
           label={searchLabel}
           query={query}
           onQueryChange={(next) => {
@@ -252,12 +296,20 @@ function Table({
 
 /** The toolbar above a long table: the search field, its clear button and the polite live count. */
 function TableSearchField({
+  search = true,
+  columns = null,
+  columnsPending = false,
   label,
   query,
   onQueryChange,
   shown,
   total,
 }: {
+  /** False: a big table under the search's row count still gets its Columns menu, without the field. */
+  search?: boolean
+  columns?: TableColumns | null
+  /** Before mount, on a table known big from its children: an inert Columns button holds the place. */
+  columnsPending?: boolean
   label: string
   query: string
   onQueryChange: (query: string) => void
@@ -266,7 +318,9 @@ function TableSearchField({
 }) {
   const inputRef = React.useRef<HTMLInputElement>(null)
   return (
-    <div data-slot="table-search" className="flex justify-end pb-3">
+    <div data-slot="table-search" className="flex justify-end gap-2 pb-3">
+      {columns ? <TableColumnsMenu columns={columns} /> : columnsPending && <TableColumnsPlaceholder />}
+      {search && (
       <div className="relative w-full sm:w-64">
         <SearchIcon
           aria-hidden
@@ -303,6 +357,7 @@ function TableSearchField({
           {liveMessage(shown, total, query)}
         </span>
       </div>
+      )}
     </div>
   )
 }

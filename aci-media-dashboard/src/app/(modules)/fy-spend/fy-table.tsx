@@ -3,6 +3,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatMn, type FyLine, type FySpendView } from "@/lib/pages/fy-spend";
 import { lastMonthColumns } from "@/lib/pages/phone-keys";
 import { cn } from "@/lib/utils";
+import { monthsHiddenByDefault } from "@/components/ui/table-columns";
 
 // The brand by month table of 3.2. Only maps the view model to markup: every figure comes from fySpendView.
 
@@ -61,7 +62,7 @@ function phoneKeys(view: FySpendView): number[] {
 
 export function FyTable({ view }: { view: FySpendView }) {
   return (
-    <Table data-testid="fy-table" phone={{ keys: phoneKeys(view) }}>
+    <Table data-testid="fy-table" phone={{ keys: phoneKeys(view) }} hiddenColumns={monthsHiddenByDefault(view.monthLabels, view.reported)}>
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           <TableHead className={cn(sticky, "bg-gray-50 dark:bg-muted")}>Brand</TableHead>

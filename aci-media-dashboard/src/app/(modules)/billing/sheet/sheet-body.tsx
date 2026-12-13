@@ -67,7 +67,7 @@ function Lines({ view }: { view: SheetView }) {
           <SheetColumnsScope>
             {/* The search box above already searches these lines on the server (q), so no table search. Phone cards:
                 vendor, brand, month, PO amount (incl. VAT) and unbilled. */}
-            <ScrollTable label={title} search={false} phone={{ keys: [RAW.VENDOR, RAW.BRAND, RAW.MONTH_TEXT, RAW.PO_AMOUNT, RAW.UNBILLED] }}>
+            <ScrollTable label={title} search={false} columns={false} phone={{ keys: [RAW.VENDOR, RAW.BRAND, RAW.MONTH_TEXT, RAW.PO_AMOUNT, RAW.UNBILLED] }}>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   {view.columns.map((c, i) => (

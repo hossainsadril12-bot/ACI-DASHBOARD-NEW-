@@ -14,6 +14,13 @@ const brandCol = "sticky left-0 min-w-36 max-w-56 whitespace-normal shadow-[inse
 const FIRST_FIGURE = 5;
 /** Phone cards: month, content type, impressions, views and spend, by each platform's own heading for them. */
 const PHONE_HEADINGS = new Set(["Month", "Content Type", "Impressions", "ThruPlays", "TrueView", "Video views", "Spent (USD)", "Cost"]);
+/** Starts hidden: the bid/objective, the in-between play rates and the frequency figures, by each platform's own
+ *  heading (DCOLS). A name a platform lacks is skipped. Views, spend, CPV, CTR and the phone-card fields stay. */
+const DIGITAL_HIDDEN = [
+  "Bid Type", "Objectives", "CPE", "Frequency", "VTR (6/10/15 Sec)", "Avg. Imp. Freq. /User",
+  "Video Play at % 25%", "Video Play at % 50%", "Video Play at % 75%", "Video Play at % 95%",
+  "Video Plays at % 25%", "Video Plays at % 50%", "Video Plays at % 75%",
+];
 const phoneKeys = (columns: string[]) => columns.flatMap((h, i) => (PHONE_HEADINGS.has(h) ? [i] : []));
 
 /** His text as React text; a link only when the builder vouched for it (http or https). */
@@ -53,7 +60,7 @@ export function AdTable({ view }: { view: DigitalView }) {
           <>
             {/* The table scrolls inside its card both ways with its header kept on top; the page never scrolls
                 sideways. A focusable region, so a keyboard can scroll it. */}
-            <Table data-testid="dg-table" data-platform={t.platform} phone={{ keys: phoneKeys(t.columns) }} className="w-full caption-bottom border-separate border-spacing-0 text-sm"
+            <Table data-testid="dg-table" data-platform={t.platform} phone={{ keys: phoneKeys(t.columns) }} hiddenColumns={DIGITAL_HIDDEN} className="w-full caption-bottom border-separate border-spacing-0 text-sm"
               container={{ tabIndex: 0, role: "region", "aria-label": t.title, className: "max-h-[640px] overflow-auto rounded-md" }}>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">

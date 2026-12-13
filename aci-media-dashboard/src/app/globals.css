@@ -394,3 +394,8 @@ td[data-slot="phone-more"] {
     font-weight: 700;
   }
 }
+
+/* A big table's Columns menu hides a cell whose columns are all unticked (table-columns-menu.tsx), on phone cards too. */
+[data-col-hidden] {
+  display: none !important;
+}

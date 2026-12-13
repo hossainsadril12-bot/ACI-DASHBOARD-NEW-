@@ -505,7 +505,12 @@ test.describe("the table glide, on Savlon Soap's seeded ATL file", () => {
   test("10. after a sideways scroll the row highlight hides, and comes back on the next pointer move in the same row", async ({ page }) => {
     test.skip(!hasClientFiles, "client files not present");
     const { rows, highlight } = await openSet(page);
+    // The set starts with its important columns only (owner, 13 Dec); every column makes it wide enough to scroll.
+    await page.getByTestId("atl-detail").filter({ visible: true }).locator('[data-slot="table-columns"]').click();
+    await page.getByRole("menuitem", { name: "Show all columns" }).click();
+    await page.keyboard.press("Escape");
     const box = page.locator('[data-slot="table-container"]:has([data-testid="atl-set"])');
+    await expect.poll(() => box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(120);
     const size = await box.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
     expect(size.scroll, "the table box scrolls sideways").toBeGreaterThan(size.client + 120);
     const row = rows.nth(2);

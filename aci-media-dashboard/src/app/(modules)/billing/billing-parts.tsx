@@ -49,11 +49,15 @@ export function BillingCards({ prefix, cards }: { prefix: "bo" | "vs" | "ob"; ca
  *  clipped inside the scroller; without it that text sat past the page's right edge and the page scrolled sideways.
  *  The shared Table's search field sits above the scroller, so it never scrolls away. `phone` picks the columns on the
  *  phone cards (the shared Table's prop). */
-export function ScrollTable({ label, search, searchLabel, phone, children }: {
-  label: string; search?: boolean; searchLabel?: string; phone?: PhoneOptions; children: ReactNode;
+export function ScrollTable({ label, search, searchLabel, phone, columns, hiddenColumns, children }: {
+  label: string; search?: boolean; searchLabel?: string; phone?: PhoneOptions;
+  /** The shared Columns menu (on for big tables, 9+ named columns); off where the page has its own (5.3). */
+  columns?: boolean;
+  /** The headings this table starts without (owner, 13 Dec: important columns first). */
+  hiddenColumns?: readonly string[]; children: ReactNode;
 }) {
   return (
-    <Table search={search} searchLabel={searchLabel} phone={phone} className="w-full caption-bottom border-separate border-spacing-0 text-sm"
+    <Table search={search} searchLabel={searchLabel} phone={phone} columns={columns} hiddenColumns={hiddenColumns} className="w-full caption-bottom border-separate border-spacing-0 text-sm"
       container={{ tabIndex: 0, role: "region", "aria-label": label, className: "relative max-h-[640px] overflow-auto rounded-md" }}>
       {children}
     </Table>

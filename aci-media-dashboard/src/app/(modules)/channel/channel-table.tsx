@@ -4,6 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cellText, footnoteText, formatBdt, mnNum, pctText, tintPct, ZERO, type ChannelView } from "@/lib/pages/channel";
 import { lastMonthColumns } from "@/lib/pages/phone-keys";
 import { cn } from "@/lib/utils";
+import { monthsHiddenByDefault } from "@/components/ui/table-columns";
 
 // The row by month table of 4.1 to 4.3, laid out like his sheet. Only maps the view to markup: every figure comes from channelView.
 
@@ -47,7 +48,7 @@ export function ChannelTable({ view, noun }: { view: ChannelView; noun: string }
       </CardHeader>
       {/* The table scrolls inside its card (the Table wrapper is overflow-x-auto); the page never scrolls sideways. */}
       <CardContent className="space-y-3">
-        <Table data-testid="ch-table" phone={{ keys: phoneKeys(view), title: NAME_COL }}>
+        <Table data-testid="ch-table" phone={{ keys: phoneKeys(view), title: NAME_COL }} hiddenColumns={[...monthsHiddenByDefault(view.monthLabels, view.reported), "In Million"]}>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className={cn(slCol, "bg-gray-50 dark:bg-muted")}>SL</TableHead>

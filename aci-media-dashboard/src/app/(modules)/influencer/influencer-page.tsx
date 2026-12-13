@@ -47,7 +47,7 @@ function Posts({ posts }: { posts: InfluencerView["posts"] }) {
         ) : (
           // The table scrolls inside its card both ways with its header kept on top; the page never scrolls sideways.
           // A focusable region, so a keyboard can scroll it. Phone cards: platform, month, spend, reach and views.
-          <Table data-testid="inf-table" phone={{ keys: [1, 2, 4, 5, 6] }} className="w-full caption-bottom border-separate border-spacing-0 text-sm"
+          <Table data-testid="inf-table" phone={{ keys: [1, 2, 4, 5, 6] }} hiddenColumns={["Content", "CPV", "CTR"]} className="w-full caption-bottom border-separate border-spacing-0 text-sm"
             container={{ tabIndex: 0, role: "region", "aria-label": "Influencer posts", className: "max-h-[640px] overflow-auto rounded-md" }}>
             <TableHeader>
               <TableRow className="hover:bg-transparent">

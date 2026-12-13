@@ -9,6 +9,7 @@ import { calendarQuery, carriedParams, cellMedia, cellTitle, toggleMedium, type 
 import { formatMn } from "@/lib/pages/fy-spend";
 import { filledColumns } from "@/lib/pages/phone-keys";
 import { cn } from "@/lib/utils";
+import { monthsHiddenByDefault } from "@/components/ui/table-columns";
 
 // The 3.1 Activity Gantt. Only maps the view model to markup: every figure and rule comes from calendarView.
 
@@ -194,7 +195,7 @@ export function Gantt({ view, params: asked }: { view: CalendarView; params: Cal
 
         {/* Not a row list: a month grid of business, brand and total rows, so no table search. Phone cards: FYTD, plus
             each row's own first 5 months with spend (phoneRow). */}
-        <Table search={false} phone={{ keys: [1 + view.monthLabels.length] }}>
+        <Table search={false} phone={{ keys: [1 + view.monthLabels.length] }} hiddenColumns={monthsHiddenByDefault(view.monthLabels, view.uploaded)}>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className={cn(sticky, "bg-gray-50 dark:bg-muted")}>Brand</TableHead>

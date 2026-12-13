@@ -19,6 +19,9 @@ import { OohSnapshot } from "./home-ooh";
 type Fy = NonNullable<HomeView["fy"]>;
 type Month = Fy["monthly"][number];
 
+/** Owner, 13 Dec: the Home brand table starts without these; the Columns menu brings them back. */
+/** Last FY full year stays: a phone card shows it, and a hidden column leaves the card too. */
+const HOME_HIDDEN = ["Print", "OOH"];
 /** The medium colours, and "Other" in gray-400 with a gray-500 edge (gray-400 alone is under 3:1 against white). */
 const SEGMENT_BG: Record<HomeMedium, string> = { ...MEDIUM_BG, Other: "bg-gray-400" };
 const SEGMENT_EDGE: Record<HomeMedium, string> = { ...MEDIUM_EDGE, Other: "ring-1 ring-inset ring-gray-500" };
@@ -121,6 +124,7 @@ const brandCol = "sticky left-0 min-w-36 max-w-56 whitespace-normal shadow-[inse
 const TABLE_TITLE = "Brand spend, FY to date";
 
 function Brands({ fy, business }: { fy: Fy; business: string | null }) {
+  // Starts with brand, business, TV, Digital, FY to date and % of last FY; the reader adds Print and OOH from the Columns menu.
   const heads = ["Brand", "Business", ...fy.shownMedia, "FY to date", `FY ${fy.lastFyLabel} full year`, `% of FY ${fy.lastFyLabel}`];
   // Phone cards: business, FY to date, last FY full year and % of last FY (the three after the media columns).
   const fytd = 2 + fy.shownMedia.length;
@@ -137,7 +141,7 @@ function Brands({ fy, business }: { fy: Fy; business: string | null }) {
         ) : (
           // The table scrolls inside its card both ways with its header kept on top; the page never scrolls sideways.
           // A focusable region, so a keyboard can scroll it.
-          <Table className="w-full caption-bottom border-separate border-spacing-0 text-sm" phone={{ keys: phoneKeys }}
+          <Table className="w-full caption-bottom border-separate border-spacing-0 text-sm" phone={{ keys: phoneKeys }} hiddenColumns={HOME_HIDDEN}
             container={{ tabIndex: 0, role: "region", "aria-label": TABLE_TITLE, className: "max-h-[640px] overflow-auto rounded-md" }}>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
