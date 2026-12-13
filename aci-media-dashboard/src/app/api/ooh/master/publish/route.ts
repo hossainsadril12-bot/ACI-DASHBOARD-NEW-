@@ -18,7 +18,7 @@ function decisionsOf(v: FormDataEntryValue | null): unknown {
 /** Publishes his master sheet as a new upload version. Admin only, same origin; checked before the body is read. */
 export async function POST(req: Request): Promise<Response> {
   try {
-    const r = await readUploadRequest(req);
+    const r = await readUploadRequest(req, "admin");
     if (!r.ok) return json({ error: r.error }, r.status);
     if (r.inputs.length !== 1) return json({ error: ONE_MASTER }, 400);
     const { versionId, summary } = await publishMaster(await getStore(), r.inputs[0], decisionsOf(r.form.get("decisions")));

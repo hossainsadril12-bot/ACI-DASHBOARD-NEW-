@@ -1,3 +1,4 @@
+import type { BusinessScope } from "@/lib/business-scope";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readFy, type FyRow } from "@/lib/ingest/readers/fy";
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
@@ -33,11 +34,11 @@ describe.skipIf(!hasClientFiles)("fySpendReport on his FY spend report", () => {
     rows = read.data;
     await publishVersion(store, { datasetKey: "fy", kind: "fy", label: read.label, source: "upload", summary: { fyStart }, data: rows });
   });
-  const build = (query = "", business: { slug: string; name: string } | null = null) =>
+  const build = (query = "", business: BusinessScope = null) =>
     fySpendReport({ store, business, query: new URLSearchParams(query), today: TODAY });
   type R = NonNullable<Awaited<ReturnType<typeof build>>>;
   const table = (r: R) => r.tables.find((t) => t.title === "Brand by month")!;
-  const viewOf = async (media: "All" | "TV" | "Digital" | "Print" | "OOH" = "All", business: { slug: string; name: string } | null = null) => {
+  const viewOf = async (media: "All" | "TV" | "Digital" | "Print" | "OOH" = "All", business: BusinessScope = null) => {
     const catalog = await getCatalog(store);
     return fySpendView({ rows, fyStart, businessOf: catalog.businessOf, brandOf: catalog.brandOf, business, media });
   };
@@ -96,6 +97,14 @@ describe.skipIf(!hasClientFiles)("fySpendReport on his FY spend report", () => {
     expect(t.rows.at(-1)!.cells.at(-3)).toBe(view.grandTotal.fytd);
     expect(r.keys.find((k) => k.label === "TV: FY to date")!.value).toBe(view.cards[0].fytd);
     expect(r.filters[0]).toBe("Business: Salt");
+  });
+  it("a set of businesses keeps only the set's groups", async () => {
+    const r = (await build("", { slugs: ["salt"], name: "Your businesses" }))!;
+    const view = await viewOf("All", { slug: "salt", name: "Salt" });
+    const t = table(r);
+    expect(new Set(t.rows.filter((x) => !x.total).map((x) => x.cells[0]))).toEqual(new Set(["Salt"]));
+    expect(t.rows.at(-1)!.cells.at(-3)).toBe(view.grandTotal.fytd);
+    expect(r.filters[0]).toBe("Business: Your businesses");
   });
   it("a business with no spend gives no report", async () => {
     await createBusiness(store, "Ghost");

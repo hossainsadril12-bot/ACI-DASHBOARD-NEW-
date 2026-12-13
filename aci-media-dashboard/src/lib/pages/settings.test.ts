@@ -3,7 +3,8 @@ import type { ActiveVersion } from "@/store/datasets";
 import type { CatalogBusiness } from "@/store/catalog";
 import { PRD_PAGES } from "@/components/shell/nav-items";
 import { UPLOAD_CARDS } from "@/lib/ingest/cards";
-import { RATE_MESSAGE, dataSourceRows, parseRate, roleView } from "./settings";
+import type { Person } from "@/auth/access";
+import { RATE_MESSAGE, dataSourceRows, dataSourcesRights, parseRate, roleView } from "./settings";
 
 const v = (datasetKey: string, iso: string, more: Partial<ActiveVersion> = {}): ActiveVersion => ({
   datasetKey, kind: datasetKey.split(":")[0], label: `${datasetKey} label`, fileName: `${datasetKey}.xlsx`, createdAt: new Date(iso), source: "upload", ...more,
@@ -123,6 +124,42 @@ describe("dataSourceRows (7.2)", () => {
       .toMatchObject({ nowShowing: "Now showing: Hygiene Digital.xlsx · 9 Oct 2026", loaded: "1 business loaded" });
   });
 
+  it("names and counts only the Digital files of a person's own businesses", () => {
+    const active = [
+      v("digital:toiletries", "2026-10-02T05:00:00Z", { fileName: "Toiletries Digital.xlsx" }),
+      v("digital:hygiene", "2026-10-09T05:00:00Z", { fileName: "Hygiene Digital.xlsx" }),
+    ];
+    const mine = (slugs: string[]) => dataSourceRows(active, PRD_PAGES, catalog, { slugs, name: "Your businesses" }).find((r) => r.key === "digital")!;
+    // Hygiene's later file is another business's: not named, not counted.
+    expect(mine(["toiletries"])).toMatchObject({ nowShowing: "Now showing: Toiletries Digital.xlsx · 2 Oct 2026", loaded: "1 business loaded" });
+    expect(JSON.stringify(mine(["toiletries"]))).not.toContain("Hygiene");
+    // Only other businesses have Digital data: nothing shown for this person.
+    expect(mine(["salt"])).toMatchObject({ nowShowing: "Nothing uploaded yet", tag: "Empty", loaded: null, file: null });
+    // One business picked by the scope works the same; no scope (all businesses) counts both (positive control).
+    expect(dataSourceRows(active, PRD_PAGES, catalog, { slug: "hygiene", name: "Hygiene" }).find((r) => r.key === "digital"))
+      .toMatchObject({ nowShowing: "Now showing: Hygiene Digital.xlsx · 9 Oct 2026", loaded: "1 business loaded" });
+    expect(dataSourceRows(active, PRD_PAGES, catalog, null).find((r) => r.key === "digital")).toMatchObject({ loaded: "2 businesses loaded" });
+  });
+
+  it("names and counts only the ATL categories of a person's own businesses", () => {
+    const atl = [
+      { slug: "savlon-soap", name: "Savlon Soap", businessSlug: "toiletries", ownBrands: [], hidden: false },
+      { slug: "septex", name: "Septex", businessSlug: "hygiene", ownBrands: [], hidden: false },
+    ];
+    const active = [
+      v("atl:savlon-soap", "2026-10-02T05:00:00Z", { fileName: "Savlon Soap ATL.xlsx" }),
+      v("atl:septex", "2026-10-09T05:00:00Z", { fileName: "Septex ATL.xlsx" }),
+      v("atl:gone", "2026-10-12T05:00:00Z", { fileName: "Gone ATL.xlsx" }), // a category not on the list: its business is unknown
+    ];
+    const mine = (scope: Parameters<typeof dataSourceRows>[3]) => dataSourceRows(active, PRD_PAGES, { ...catalog, atl }, scope).find((r) => r.key === "atl")!;
+    // Septex is Hygiene's and Gone's business is unknown: neither is named or counted.
+    expect(mine({ slugs: ["toiletries"], name: "Your businesses" })).toMatchObject({ nowShowing: "Now showing: Savlon Soap ATL.xlsx · 2 Oct 2026", loaded: "1 category loaded" });
+    expect(JSON.stringify(mine({ slugs: ["toiletries"], name: "Your businesses" }))).not.toMatch(/Septex|Gone/);
+    expect(mine({ slugs: ["salt"], name: "Your businesses" })).toMatchObject({ nowShowing: "Nothing uploaded yet", tag: "Empty", loaded: null, file: null });
+    // All businesses counts every category, as before (positive control).
+    expect(mine(null)).toMatchObject({ nowShowing: "Now showing: 3 files, latest Gone ATL.xlsx · 12 Oct 2026", loaded: "3 categories loaded" });
+  });
+
   it("treats Digital data of a hidden business only as nothing shown", () => {
     expect(row([v("digital:salt", "2026-10-30T05:00:00Z")], "digital")).toMatchObject({ nowShowing: "Nothing uploaded yet", tag: "Empty", loaded: null });
   });
@@ -132,19 +169,63 @@ describe("dataSourceRows (7.2)", () => {
   });
 });
 
+describe("dataSourcesRights (7.2)", () => {
+  const staff = (role: "editor" | "viewer", businesses: string[] | null, mustChange = false): Person =>
+    ({ kind: "staff", id: "ACI-1", name: "Rahim", role, sections: ["home"], businesses, mustChange });
+
+  it("the admin: the rate form, the upload card links, every business", () => {
+    expect(dataSourcesRights({ kind: "admin" })).toEqual({ admin: true, links: true, scope: null });
+  });
+  it("an editor: the upload card links but never the rate form, and only their own businesses' Digital files", () => {
+    expect(dataSourcesRights(staff("editor", null))).toEqual({ admin: false, links: true, scope: null });
+    expect(dataSourcesRights(staff("editor", ["salt"]))).toEqual({ admin: false, links: true, scope: { slugs: ["salt"], name: "Your businesses" } });
+  });
+  it("a viewer, an editor with a password to change and a visitor: no links, no form", () => {
+    expect(dataSourcesRights(staff("viewer", ["salt"]))).toEqual({ admin: false, links: false, scope: { slugs: ["salt"], name: "Your businesses" } });
+    expect(dataSourcesRights(staff("editor", null, true))).toMatchObject({ admin: false, links: false });
+    expect(dataSourcesRights({ kind: "visitor" })).toEqual({ admin: false, links: false, scope: null });
+  });
+});
+
 describe("roleView (7.3)", () => {
+  const catalogBiz = [{ slug: "salt", name: "Salt" }, { slug: "foods", name: "Foods" }, { slug: "toiletries", name: "Toiletries" }];
+  const staff = (role: "editor" | "viewer", businesses: string[] | null): Person =>
+    ({ kind: "staff", id: "ACI-1", name: "Rahim", role, sections: ["home"], businesses, mustChange: false });
+
   it("tells the admin what they can do, with no sign-in link", () => {
-    expect(roleView(true)).toEqual({
+    expect(roleView({ kind: "admin" }, catalogBiz)).toEqual({
       role: "Admin",
       text: "You can see every page, upload Excel files and edit data in 6 Data Entry, and set the USD rate.",
       signIn: null,
+      changePassword: null,
+      businesses: null,
     });
   });
-  it("tells a viewer what they can do, with a sign-in link", () => {
-    expect(roleView(false)).toEqual({
+  it("tells a visitor what they can do, with a sign-in link", () => {
+    expect(roleView({ kind: "visitor" }, catalogBiz)).toEqual({
       role: "Viewer",
       text: "You can see every page. Only the admin uploads or edits data.",
       signIn: "/sign-in",
+      changePassword: null,
+      businesses: null,
+    });
+  });
+  it("tells an editor their role and businesses, with Change password", () => {
+    expect(roleView(staff("editor", null), catalogBiz)).toEqual({
+      role: "Editor",
+      text: "You can see the sections below, and upload Excel files and enter data in 6 Data Entry.",
+      signIn: null,
+      changePassword: "/change-password",
+      businesses: "All businesses",
+    });
+  });
+  it("tells a viewer limited to some businesses which, in catalog order", () => {
+    expect(roleView(staff("viewer", ["toiletries", "salt", "gone"]), catalogBiz)).toEqual({
+      role: "Viewer",
+      text: "You can see the sections below. You cannot upload or edit data.",
+      signIn: null,
+      changePassword: "/change-password",
+      businesses: "Salt, Toiletries",
     });
   });
 });

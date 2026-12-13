@@ -1,3 +1,4 @@
+import type { BusinessScope } from "@/lib/business-scope";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readCalendar } from "@/lib/ingest/readers/calendar";
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
@@ -5,7 +6,7 @@ import { openWorkbook } from "@/lib/ingest/workbook";
 import { chartProblems } from "@/lib/export/report";
 import { FY_MEDIA } from "@/lib/manual/rules";
 import { calendarView, parseCalendarParams } from "@/lib/pages/calendar";
-import { createBusiness, getCatalog } from "@/store/catalog";
+import { createBrand, createBusiness, getCatalog } from "@/store/catalog";
 import type { Store } from "@/store/client";
 import { publishVersion } from "@/store/datasets";
 import { createTestStore } from "@/store/test-store";
@@ -24,6 +25,24 @@ describe("calendarHasReport", () => {
   });
 });
 
+describe("calendarReport Notes under a scope", () => {
+  it("the TV count notes list only brands of the businesses in view", async () => {
+    const store = await createTestStore();
+    for (const n of ["Hygiene", "Toiletries"]) await createBusiness(store, n);
+    await createBrand(store, "hygiene", "Angel");
+    await createBrand(store, "toiletries", "Lux");
+    const data = { months: [{ m: "2026-10", label: "Oct", notes: { tvCount: "Angel: 03 ; Lux: 07 ; Mystery: 02" }, rows: [
+      { biz: "Hygiene", b: "Angel", v: [1, 0, 0, 0], t: 1 }, { biz: "Toiletries", b: "Lux", v: [2, 0, 0, 0], t: 2 },
+    ] }] };
+    await publishVersion(store, { datasetKey: "calendar", kind: "calendar", label: "Cal", source: "upload", summary: { fyStart: 2026 }, data });
+    const notes = async (business: BusinessScope) =>
+      (await calendarReport({ store, business, query: new URLSearchParams("sheet=2026-10"), today: TODAY }))!.tables.find((t) => t.title === "Notes")?.rows.map((r) => r.cells[1]) ?? [];
+    expect(await notes(null)).toEqual(["TV channels used by brand: Angel · 3 channels", "TV channels used by brand: Lux · 7 channels", "TV channels used by brand: Mystery · 2 channels"]);
+    expect(await notes({ slugs: ["hygiene"], name: "Your businesses" })).toEqual(["TV channels used by brand: Angel · 3 channels"]);
+    expect(await notes({ slug: "toiletries", name: "Toiletries" })).toEqual(["TV channels used by brand: Lux · 7 channels"]);
+  });
+});
+
 describe.skipIf(!hasClientFiles)("calendarReport on his Activity Calendar", () => {
   let store: Store;
   let data: ReturnType<typeof readCalendar>["data"];
@@ -35,11 +54,11 @@ describe.skipIf(!hasClientFiles)("calendarReport on his Activity Calendar", () =
     data = read.data;
     await publishVersion(store, { datasetKey: "calendar", kind: "calendar", label: read.label, source: "upload", summary: { fyStart }, data });
   });
-  const build = (query = "", business: { slug: string; name: string } | null = null) =>
+  const build = (query = "", business: BusinessScope = null) =>
     calendarReport({ store, business, query: new URLSearchParams(query), today: TODAY });
   type R = NonNullable<Awaited<ReturnType<typeof build>>>;
   const table = (r: R, title: string) => r.tables.find((t) => t.title === title)!;
-  const viewOf = async (query = "", business: { slug: string; name: string } | null = null) => {
+  const viewOf = async (query = "", business: BusinessScope = null) => {
     const catalog = await getCatalog(store);
     return calendarView({
       data, fyStart, today: TODAY.slice(0, 7), businessOf: catalog.businessOf, brandOf: catalog.brandOf, business,
@@ -133,6 +152,14 @@ describe.skipIf(!hasClientFiles)("calendarReport on his Activity Calendar", () =
     expect(r.filters[0]).toBe("Business: Salt");
     expect(r.business).toBe("Salt");
     expect(table(r, "Spend by month").rows.at(-1)!.cells.at(-1)).toBe(view.chart.at(-1)!.total);
+  });
+  it("a set of businesses keeps only the set's rows", async () => {
+    const r = (await build("sheet=2026-10", { slugs: ["salt"], name: "Your businesses" }))!;
+    const single = (await build("sheet=2026-10", { slug: "salt", name: "Salt" }))!;
+    const t = table(r, "Sheet Oct'26");
+    expect([...new Set(t.rows.filter((x) => !x.total).map((x) => x.cells[0]))]).toEqual(["Salt"]);
+    expect(t.rows.at(-1)!.cells.at(-1)).toBe(table(single, "Sheet Oct'26").rows.at(-1)!.cells.at(-1));
+    expect(r.filters[0]).toBe("Business: Your businesses");
   });
   it("a business with no rows gives no report", async () => {
     await createBusiness(store, "Ghost");

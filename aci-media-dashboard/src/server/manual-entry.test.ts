@@ -2,15 +2,15 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BillboardData, BillboardRow } from "@/lib/ingest/readers/billboard";
 import type { ChannelData } from "@/lib/ingest/readers/channel";
 import type { FyRow } from "@/lib/ingest/readers/fy";
-import { BAD_AMOUNT, BAD_DATE, BAD_STATUS, NO_BILL, VENDOR_REQUIRED, type BillInput } from "@/lib/manual/rules";
-import { createBrand, createBusiness, getCatalog, setBusinessHidden } from "@/store/catalog";
+import { BAD_AMOUNT, BAD_DATE, BAD_STATUS, NO_BILL, VENDOR_REQUIRED, fyRowKey, type BillInput } from "@/lib/manual/rules";
+import { applyCatalogChanges, createBrand, createBusiness, getCatalog, setBusinessHidden } from "@/store/catalog";
 import type { Store } from "@/store/client";
 import * as datasets from "@/store/datasets";
 import { STALE_MESSAGE, getActiveData, listHistory, publishVersion, restoreVersion } from "@/store/datasets";
 import { createTestStore as openTestStore } from "@/store/test-store";
 import { ValidationError } from "./errors";
 import { INVALID_INPUT } from "@/lib/messages";
-import { changeBillboard, saveChannel, saveFy } from "./manual-entry";
+import { NOT_YOUR_ROW, changeBillboard, saveChannel, saveFy } from "./manual-entry";
 
 const opened: Store[] = [];
 afterAll(() => { for (const s of opened.splice(0)) s.$client.close(); });
@@ -269,5 +269,128 @@ describe("changeBillboard", () => {
   ])("refuses %s", async (_n, payload, message) => {
     await expect(changeBillboard(store, payload)).rejects.toThrow(message);
     expect(await versions()).toBe(0);
+  });
+});
+
+describe("a person limited to some businesses", () => {
+  const HYGIENE = { slugs: ["hygiene"], name: "Your businesses" } as const;
+  const uploadFy = (rows: FyRow[]) => publishVersion(store, {
+    datasetKey: "fy", kind: "fy", label: "FY spend, FY 2026-27", source: "upload", summary: { months: ["2026-07"] }, data: rows,
+  });
+  const uploadBills = (rows: BillboardRow[]) => publishVersion(store, {
+    datasetKey: "billboard", kind: "billboard", label: "Billboard billing", source: "upload", summary: {}, data: { legend: ["Payment Done", "Finance/Audit"], rows },
+  });
+
+  it("saves FY rows of their own businesses and keeps every other row as stored, where it was", async () => {
+    await createBrand(store, "hygiene", "Septex");
+    const up = await uploadFy([fyRow("Savlon", "TV", 1), fyRow("Septex", "TV", 2, "Hygiene"), fyRow("Mystery", "TV", 3, "AI")]);
+    const res = await saveFy(store, {
+      baseVersionId: up.versionId, newBrands: [], opened: [fyRowKey(fyRow("Septex", "TV", 2, "Hygiene"))],
+      rows: [fyRow("Septex", "TV", 5, "Hygiene"), fyRow("Septex", "Print", 1, "Hygiene")],
+    }, NOW, HYGIENE);
+    expect((await getActiveData<FyRow[]>(store, "fy"))?.data.map((r) => `${r.b}/${r.med}/${r.m[0]}->${r.biz}`))
+      .toEqual(["Savlon/TV/1->Toiletries", "Septex/TV/5->Hygiene", "Septex/Print/1->Hygiene", "Mystery/TV/3->AI"]);
+    // The saved line counts only their own rows.
+    expect(res.summary).toBe("1 brands · FY spend 6.00 Mn");
+  });
+
+  it("refuses an FY row or a new brand of another business, and stores nothing", async () => {
+    const up = await uploadFy([fyRow("Savlon", "TV", 1)]);
+    // An existing row of Toiletries, sent back changed.
+    await expect(saveFy(store, { baseVersionId: up.versionId, newBrands: [], rows: [fyRow("Savlon", "TV", 9)] }, NOW, HYGIENE)).rejects.toThrow(NOT_YOUR_ROW);
+    // A new row for a brand the list has under Toiletries, though the row says Hygiene.
+    await expect(saveFy(store, { baseVersionId: up.versionId, newBrands: [], rows: [fyRow("Savlon", "Print", 9, "Hygiene")] }, NOW, HYGIENE)).rejects.toThrow(NOT_YOUR_ROW);
+    // A new brand added under Toiletries.
+    await expect(saveFy(store, { baseVersionId: up.versionId, newBrands: [{ name: "Neem", businessSlug: "toiletries" }], rows: [fyRow("Neem", "TV", 1, "Toiletries")] }, NOW, HYGIENE))
+      .rejects.toThrow(NOT_YOUR_ROW);
+    expect(await versions()).toBe(1);
+    expect((await getCatalog(store)).brandOf("Neem")).toBeNull();
+  });
+
+  describe("an FY save merges only against the rows the form opened", () => {
+    const TOILETRIES = { slugs: ["toiletries"], name: "Your businesses" } as const;
+    const BOTH = { slugs: ["toiletries", "hygiene"], name: "Your businesses" } as const;
+    const stored = async () => (await getActiveData<FyRow[]>(store, "fy"))?.data.map((r) => `${r.b}/${r.med}/${r.m[0]}->${r.biz}`);
+
+    it("refuses with the stale message when a business was granted after opening, and keeps that business's rows", async () => {
+      await createBrand(store, "hygiene", "Septex");
+      const up = await uploadFy([fyRow("Savlon", "TV", 1), fyRow("Septex", "TV", 2, "Hygiene")]);
+      // Opened while limited to Toiletries; the admin then grants Hygiene before the save.
+      const input = { baseVersionId: up.versionId, newBrands: [], opened: [fyRowKey(fyRow("Savlon", "TV", 1))], rows: [fyRow("Savlon", "TV", 5)] };
+      await expect(saveFy(store, input, NOW, BOTH)).rejects.toThrow(STALE_MESSAGE);
+      expect(await versions()).toBe(1);
+      expect(await stored()).toEqual(["Savlon/TV/1->Toiletries", "Septex/TV/2->Hygiene"]);
+      // The same save with the scope it opened with goes through, and the Hygiene row stays as stored.
+      await saveFy(store, input, NOW, TOILETRIES);
+      expect(await stored()).toEqual(["Savlon/TV/5->Toiletries", "Septex/TV/2->Hygiene"]);
+    });
+
+    it("refuses with the stale message when a business name was matched to theirs after opening, and keeps that row", async () => {
+      const up = await uploadFy([fyRow("Savlon", "TV", 1), fyRow("Mystery", "TV", 3, "Toilet Care")]);
+      const input = { baseVersionId: up.versionId, newBrands: [], opened: [fyRowKey(fyRow("Savlon", "TV", 1))], rows: [fyRow("Savlon", "TV", 5)] };
+      // "Toilet Care" was no business on the list when the page opened; the admin then matches it to Toiletries.
+      await store.transaction((tx) => applyCatalogChanges(tx, [{ op: "businessSameAs", name: "Toilet Care", slug: "toiletries" }]));
+      await expect(saveFy(store, input, NOW, TOILETRIES)).rejects.toThrow(STALE_MESSAGE);
+      expect(await versions()).toBe(1);
+      expect(await stored()).toEqual(["Savlon/TV/1->Toiletries", "Mystery/TV/3->Toilet Care"]);
+    });
+
+    it("refuses opened rows that are not theirs, so a crafted list cannot drop another business's rows", async () => {
+      const up = await uploadFy([fyRow("Savlon", "TV", 1)]);
+      await expect(saveFy(store, { baseVersionId: up.versionId, newBrands: [], opened: [fyRowKey(fyRow("Savlon", "TV", 1))], rows: [] }, NOW, HYGIENE))
+        .rejects.toThrow(STALE_MESSAGE);
+      expect(await stored()).toEqual(["Savlon/TV/1->Toiletries"]);
+    });
+
+    it("refuses a save that leaves out the rows it opened (an old form), and stores nothing", async () => {
+      const up = await uploadFy([fyRow("Savlon", "TV", 1), fyRow("Septex", "TV", 2, "Hygiene")]);
+      await expect(saveFy(store, { baseVersionId: up.versionId, newBrands: [], rows: [fyRow("Septex", "TV", 5, "Hygiene")] }, NOW, HYGIENE))
+        .rejects.toThrow(STALE_MESSAGE);
+      expect(await versions()).toBe(1);
+    });
+
+    it("the admin's save ignores the opened list, as before", async () => {
+      const up = await uploadFy([fyRow("Savlon", "TV", 1), fyRow("Mystery", "TV", 3, "AI")]);
+      await saveFy(store, { baseVersionId: up.versionId, newBrands: [], opened: [], rows: [fyRow("Savlon", "TV", 4)] }, NOW);
+      expect(await stored()).toEqual(["Savlon/TV/4->Toiletries"]);
+    });
+  });
+
+  describe("a new brand in a limited FY save", () => {
+    it("is refused under another business, even with no row sent (a crafted request), and nothing is added", async () => {
+      const up = await uploadFy([fyRow("Mystery", "TV", 3)]);
+      await expect(saveFy(store, { baseVersionId: up.versionId, opened: [], rows: [], newBrands: [{ name: "Mystery", businessSlug: "toiletries" }] }, NOW, HYGIENE))
+        .rejects.toThrow(NOT_YOUR_ROW);
+      expect((await getCatalog(store)).brandOf("Mystery")).toBeNull();
+      expect(await versions()).toBe(1);
+    });
+
+    it("is added only when one of their own rows has it, not because another business's row does", async () => {
+      const up = await uploadFy([fyRow("Mystery", "TV", 3)]);
+      await saveFy(store, { baseVersionId: up.versionId, opened: [], rows: [], newBrands: [{ name: "Mystery", businessSlug: "hygiene" }] }, NOW, HYGIENE);
+      expect((await getCatalog(store)).brandOf("Mystery")).toBeNull();
+      expect((await getActiveData<FyRow[]>(store, "fy"))?.data).toEqual([fyRow("Mystery", "TV", 3)]);
+    });
+  });
+
+  it("adds, edits and deletes only their own bills, and keeps the others", async () => {
+    const up = await uploadBills([uploaded(1, { biz: "Toiletries" }), uploaded(2, { biz: "Hygiene" }), uploaded(3, { biz: "" })]);
+    const a = await changeBillboard(store, { baseVersionId: up.versionId, op: "edit", sl: 2, bill: bill({ biz: "Hygiene", v: "Mine" }) }, HYGIENE);
+    const b = await changeBillboard(store, { baseVersionId: a.versionId, op: "add", bill: bill({ biz: "Hygiene" }) }, HYGIENE);
+    await changeBillboard(store, { baseVersionId: b.versionId, op: "delete", sl: 4 }, HYGIENE);
+    expect((await getActiveData<BillboardData>(store, "billboard"))?.data.rows.map((r) => `${r.v}->${r.biz}`)).toEqual(["Vendor 1->Toiletries", "Mine->Hygiene", "Vendor 3->"]);
+  });
+
+  it.each([
+    ["an edit of another business's bill", (base: number) => ({ baseVersionId: base, op: "edit", sl: 1, bill: bill({ biz: "Hygiene" }) })],
+    ["a delete of another business's bill", (base: number) => ({ baseVersionId: base, op: "delete", sl: 1 })],
+    ["a delete of a bill with no business", (base: number) => ({ baseVersionId: base, op: "delete", sl: 3 })],
+    ["moving their own bill to another business", (base: number) => ({ baseVersionId: base, op: "edit", sl: 2, bill: bill({ biz: "Toiletries" }) })],
+    ["a new bill for another business", (base: number) => ({ baseVersionId: base, op: "add", bill: bill({ biz: "Toiletries" }) })],
+    ["a new bill with no business", (base: number) => ({ baseVersionId: base, op: "add", bill: bill({ biz: "" }) })],
+  ])("refuses %s, and stores nothing", async (_n, payload) => {
+    const up = await uploadBills([uploaded(1, { biz: "Toiletries" }), uploaded(2, { biz: "Hygiene" }), uploaded(3, { biz: "" })]);
+    await expect(changeBillboard(store, payload(up.versionId), HYGIENE)).rejects.toThrow(NOT_YOUR_ROW);
+    expect(await versions()).toBe(1);
   });
 });

@@ -1,3 +1,4 @@
+import type { BusinessScope } from "@/lib/business-scope";
 import { beforeAll, describe, expect, it } from "vitest";
 import { chartProblems } from "@/lib/export/report";
 import type { AtlCategory, AtlRow } from "@/lib/ingest/readers/atl";
@@ -42,7 +43,7 @@ const SITES = [
 
 const publish = (store: Store, datasetKey: string, kind: string, data: unknown, label = datasetKey) =>
   publishVersion(store, { datasetKey, kind, label, source: "upload", summary: {}, data, file: { name: `${label}.xlsx`, bytes: Buffer.from("x") } });
-const build = (store: Store, business: { slug: string; name: string } | null = null) =>
+const build = (store: Store, business: BusinessScope = null) =>
   homeReport({ store, business, query: new URLSearchParams(), today: TODAY });
 type R = NonNullable<Awaited<ReturnType<typeof build>>>;
 const table = (r: R, title: string) => r.tables.find((t) => t.title === title)!;
@@ -82,7 +83,7 @@ describe("homeReport", () => {
     await store.transaction((tx) => applyCatalogChanges(tx, [{ op: "addAtl", name: "Savlon Soap", businessSlug: "toiletries", ownBrands: ["Savlon Soap"] }]));
   });
 
-  async function views(business: { slug: string; name: string } | null = null) {
+  async function views(business: BusinessScope = null) {
     const catalog = await getCatalog(store);
     const files = [{ key: "digital:hygiene", data: SOURCES[1].data }, { key: "digital:toiletries", data: SOURCES[0].data }] as never[];
     const view = homeView({
@@ -194,6 +195,29 @@ describe("homeReport", () => {
     expect(r.tables.map((t) => t.title)).not.toContain("OOH snapshot"); // no billboard site for Hygiene: the page shows its message
     expect(r.tables.map((t) => t.title)).not.toContain("Sites ending soon");
     expect((await build(store))!.tables.map((t) => t.title)).toContain("OOH snapshot"); // positive control: All has them
+  });
+});
+
+describe("homeReport under a set of businesses", () => {
+  let store: Store;
+  beforeAll(async () => {
+    store = await createTestStore();
+    await store.transaction((tx) => applyCatalogChanges(tx, [{ op: "addBusiness", name: "Toiletries" }, { op: "addBusiness", name: "Hygiene" }]));
+    await setUsdRate(store, 110);
+    await publish(store, "fy", "fy", [...FY, { biz: "Foods", b: "Mustard", med: "TV", m: z(9), py: 0 }], "FY 2026-27");
+    await publish(store, "digital:toiletries", "digital", SOURCES[0].data);
+    await publish(store, "digital:hygiene", "digital", SOURCES[1].data);
+  });
+  it("only the set's figures; Foods (not on the list) is left out; named Your businesses", async () => {
+    const r = (await build(store, { slugs: ["hygiene"], name: "Your businesses" }))!;
+    expect(r.business).toBe("Your businesses");
+    expect(r.filters[0]).toBe("Business: Your businesses");
+    expect(r.keys.find((k) => k.label === "Spend to date")!.value).toBe(1.7);
+    expect(table(r, "Spend by brand").rows.map((x) => x.cells[1])).toEqual(["Hygiene"]);
+    const both = (await build(store, { slugs: ["hygiene", "toiletries"], name: "Your businesses" }))!;
+    expect(both.keys.find((k) => k.label === "Spend to date")!.value).toBe(15.5);
+    expect(table(both, "Spend by business").rows.map((x) => x.cells[0])).toEqual(["Toiletries", "Hygiene"]);
+    expect((await build(store))!.keys.find((k) => k.label === "Spend to date")!.value).toBe(24.5); // All counts Foods
   });
 });
 

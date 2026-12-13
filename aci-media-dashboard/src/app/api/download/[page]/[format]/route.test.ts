@@ -8,12 +8,21 @@ import { createBrand, createBusiness } from "@/store/catalog";
 import { publishVersion } from "@/store/datasets";
 import { createTestStore } from "@/store/test-store";
 
-const h = vi.hoisted(() => ({ store: undefined as unknown as Store, cookie: undefined as string | undefined }));
-vi.mock("next/headers", () => ({ cookies: async () => ({ get: (n: string) => (n === "aci-business" && h.cookie ? { name: n, value: h.cookie } : undefined) }) }));
+const h = vi.hoisted(() => ({
+  store: undefined as unknown as Store, cookie: undefined as string | undefined, jar: new Map<string, string>(), scopes: [] as unknown[],
+}));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: (n: string) =>
+  n === "aci-business" ? (h.cookie ? { name: n, value: h.cookie } : undefined) : h.jar.has(n) ? { name: n, value: h.jar.get(n)! } : undefined }) }));
 vi.mock("next/server", async (o) => ({ ...(await o<typeof import("next/server")>()), connection: async () => {} }));
 vi.mock("@/store/client", async (o) => ({ ...(await o<typeof import("@/store/client")>()), getStore: async () => h.store }));
+vi.mock("@/server/download/pages", async (o) => {
+  const real = await o<typeof import("@/server/download/pages")>();
+  return { ...real, buildReport: async (...a: Parameters<typeof real.buildReport>) => { h.scopes.push(a[1].business); return real.buildReport(...a); } };
+});
 
 const { GET } = await import("./route");
+const { setRequireSignIn } = await import("@/store/staff");
+const { signInAsAdmin, signInAsStaff } = await import("@/auth/test-people");
 const { resetNamedRateLimiters } = await import("@/server/rate-limit");
 const call = (page: string, format: string, query = "", ip = "1.1.1.1") =>
   GET(new Request(`http://x/api/download/${page}/${format}${query}`, { headers: { "x-forwarded-for": ip } }), { params: Promise.resolve({ page, format }) });
@@ -29,7 +38,56 @@ async function seed(store: Store) {
   });
 }
 
-beforeEach(async () => { h.store = await createTestStore(); h.cookie = undefined; resetNamedRateLimiters(); });
+beforeEach(async () => { h.store = await createTestStore(); h.cookie = undefined; h.jar.clear(); h.scopes.length = 0; resetNamedRateLimiters(); });
+
+describe("GET /api/download/:page/:format, who may download", () => {
+  const refusedWith = async (res: Response, status: number, message: string) => {
+    expect(res.status).toBe(status);
+    expect(await res.text()).toBe(message);
+    expect(h.scopes).toEqual([]); // refused before anything is built
+  };
+  it("lets a visitor download while sign-in is not required, and 401s once it is", async () => {
+    expect(await (await call("ooh", "xlsx")).text()).toBe("No data yet.");
+    h.scopes.length = 0;
+    await setRequireSignIn(h.store, true);
+    await refusedWith(await call("ooh", "xlsx"), 401, "Please sign in.");
+  });
+  it("lets the admin download every page, also with Require sign-in on", async () => {
+    await setRequireSignIn(h.store, true);
+    await signInAsAdmin(h.store, h.jar);
+    for (const p of ["home", "ooh", "billing-overview", "channel-digital"]) expect((await call(p, "csv")).status, p).toBe(404);
+    expect(h.scopes).toEqual([null, null, null, null]);
+  });
+  it("gives a person the pages of their sections only", async () => {
+    await signInAsStaff(h.store, h.jar, { role: "viewer", sections: ["campaign"] });
+    expect(await (await call("ooh", "csv")).text()).toBe("No data yet.");
+    h.scopes.length = 0;
+    for (const p of ["home", "billing-overview", "billing-ooh", "fy-spend", "channel-electronic"])
+      await refusedWith(await call(p, "csv"), 403, "You do not have access to this page.");
+  });
+  it("refuses a person who must set their own password first", async () => {
+    await signInAsStaff(h.store, h.jar, { role: "editor", sections: ["campaign"], mustChange: true });
+    await refusedWith(await call("ooh", "csv"), 403, "Please set your own password first.");
+  });
+  it("builds with the person's businesses: their choice when it is theirs, else all of theirs", async () => {
+    for (const b of ["Salt", "Hygiene", "Tea"]) await createBusiness(h.store, b);
+    await signInAsStaff(h.store, h.jar, { role: "viewer", sections: ["campaign"], businesses: ["salt", "hygiene"] });
+    await call("ooh", "csv");
+    h.cookie = "tea";
+    await call("ooh", "csv");
+    h.cookie = "salt";
+    await call("ooh", "csv");
+    const theirs = { slugs: ["salt", "hygiene"], name: "Your businesses" };
+    expect(h.scopes).toEqual([theirs, theirs, { slug: "salt", name: "Salt" }]);
+  });
+  it("builds with the chosen business for a person with all businesses", async () => {
+    await createBusiness(h.store, "Hygiene");
+    await signInAsStaff(h.store, h.jar, { role: "viewer", sections: ["campaign"] });
+    h.cookie = "hygiene";
+    await call("ooh", "csv");
+    expect(h.scopes).toEqual([{ slug: "hygiene", name: "Hygiene" }]);
+  });
+});
 
 describe("GET /api/download/:page/:format", () => {
   it("404s for an unknown page or format, with a plain message", async () => {

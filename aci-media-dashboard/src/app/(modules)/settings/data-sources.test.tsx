@@ -22,8 +22,9 @@ const v = (datasetKey: string, more: Partial<ActiveVersion> = {}): ActiveVersion
   datasetKey, kind: datasetKey.split(":")[0], label: datasetKey, fileName: `${datasetKey}.xlsx`, createdAt: new Date("2026-10-20T05:00:00Z"), source: "upload", ...more,
 });
 const rows = (active: ActiveVersion[] = []) => dataSourceRows(active, PRD_PAGES, catalog);
-const render = (admin: boolean, active: ActiveVersion[] = [], rate = 123) =>
-  renderToStaticMarkup(<DataSourcesBody rows={rows(active)} rate={rate} admin={admin} />);
+/** `admin`: the rate form, and the upload card links unless `links` says otherwise (an editor: links, no form). */
+const render = (admin: boolean, active: ActiveVersion[] = [], rate = 123, links = admin) =>
+  renderToStaticMarkup(<DataSourcesBody rows={rows(active)} rate={rate} admin={admin} links={links} />);
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 const block = (html: string, id: string) => {
   const m = html.match(new RegExp(`<(\\w+)[^>]*data-testid="${id}"[^>]*>`));
@@ -134,6 +135,14 @@ describe("DataSourcesBody (7.2)", () => {
     const html = render(false);
     expect(html).not.toContain("/data-entry#card-");
     for (const k of KEYS) expect(block(html, `ds-row-${k}`), k).not.toBeNull();
+  });
+
+  it("gives an editor the upload card links, and the rate as text with no form", () => {
+    const html = render(false, [], 123, true);
+    for (const k of KEYS) expect(block(html, `ds-row-${k}`)!, k).toContain(`href="/data-entry#card-${k}"`);
+    expect(block(html, "ds-rate-form")).toBeNull();
+    expect(html).not.toContain("<form");
+    expect(html).not.toContain("Save rate");
   });
 
   it("gives the admin the rate form: a number field with step 0.01, Save rate and a live message", () => {

@@ -7,6 +7,7 @@ import {
   BL, BILLING_NOTE, NO_UNBILLED, TABLE_EMPTY, VENDOR_EMPTY, billingFys, chartColumnText, billingHref, billingOverview, fyLabel, fyOfMonth, fyOptions, overviewCards, overviewChartTitle,
   parseBillingParams, statementCell, vendorCards, vendorStatement, type BillingParams,
 } from "./billing";
+import type { BusinessScope } from "@/lib/business-scope";
 
 type Cell = BillingData["bl"][number][number];
 type LineSpec = {
@@ -51,9 +52,9 @@ const SALT = { slug: "salt", name: "Salt" };
 const HYG = { slug: "hygiene", name: "Hygiene" };
 
 const P = (p: Partial<BillingParams> = {}): BillingParams => ({ fy: null, vendor: null, ...p });
-const overview = (p: Partial<BillingParams> = {}, more: { bl?: Cell[][]; business?: { slug: string; name: string } | null } = {}) =>
+const overview = (p: Partial<BillingParams> = {}, more: { bl?: Cell[][]; business?: BusinessScope } = {}) =>
   billingOverview({ bl: more.bl ?? BLINES, businessOf, brandOf, business: more.business ?? null, params: P(p) });
-const vendors = (p: Partial<BillingParams> = {}, more: { bl?: Cell[][]; business?: { slug: string; name: string } | null } = {}) =>
+const vendors = (p: Partial<BillingParams> = {}, more: { bl?: Cell[][]; business?: BusinessScope } = {}) =>
   vendorStatement({ bl: more.bl ?? BLINES, businessOf, brandOf, business: more.business ?? null, params: P(p) });
 const mnOf = (bdt: number) => bdt / 1e6;
 
@@ -189,6 +190,26 @@ describe("billingOverview: Business filter", () => {
     expect(v.cards).toEqual({ po: 0, billed: 0, unbilled: 0, asf: 0, vat: 0, pos: 0, invoices: 0, openLines: 0, billedPct: null });
     expect([v.byMedia, v.byBusiness, v.unbilledByMedia]).toEqual([[], [], []]);
     expect(v.chart.columns.every((c) => c.po === 0 && c.billed === 0 && c.unbilled === 0)).toBe(true);
+  });
+});
+
+describe("billing: a set of businesses (a person limited to some)", () => {
+  const MINE: BusinessScope = { slugs: ["salt", "hygiene"], name: "Your businesses" };
+  it("overview keeps only lines in the set; a line whose business is not on the list is hidden", () => {
+    const v = overview({ fy: "all" }, { business: MINE });
+    expect(v.cards.po).toBe(mnOf(800_000 + 2_000_000));
+    expect(v.byBusiness.map((b) => b.name).sort()).toEqual(["Hygiene", "Salt"]); // never Toiletries, never "Foods" (unknown)
+    expect(overview({ fy: "all" }, { business: { slugs: ["salt"], name: "Your businesses" } }).byBusiness.map((b) => b.name)).toEqual(["Salt"]);
+  });
+  it("vendor statement: only the set's lines and vendors", () => {
+    const v = vendors({ fy: "all" }, { business: { slugs: ["salt"], name: "Your businesses" } });
+    expect(v.vendors.map((x) => x.name)).toEqual(["Beta Ads"]);
+    expect(v.statement!.lines.map((l) => l.business)).toEqual(["Salt"]);
+  });
+  it("only an unknown business's lines: nothing shows", () => {
+    const v = overview({ fy: "all" }, { bl: [L({ biz: "Foods", poAmt: 5 })], business: MINE });
+    expect(v.empty).toBe(true);
+    expect(v.cards.po).toBe(0);
   });
 });
 

@@ -4,13 +4,13 @@ import { connection } from "next/server";
 import { isAdmin } from "@/auth/admin";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
-import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { BusinessFilter, getBusinessScope } from "@/components/shell/business-filter";
 import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { BillboardData } from "@/lib/ingest/readers/billboard";
 import { oohBills, oohSubline, parseOohParams, type OohView } from "@/lib/pages/ooh-bills";
 import { oohBillsHasReport } from "@/server/download/builders/ooh-bills";
-import { pageSources } from "@/server/download/sources";
+import { getMenuSources } from "@/components/shell/menu-sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData } from "@/store/datasets";
@@ -55,7 +55,7 @@ async function Ooh({ searchParams }: { searchParams: Search }) {
   await connection();
   const store = await getStore();
   const [active, catalog, choice, admin, sp] = await Promise.all([
-    getActiveData<BillboardData>(store, "billboard"), getCatalog(store), getBusinessChoice(), isAdmin(), searchParams,
+    getActiveData<BillboardData>(store, "billboard"), getCatalog(store), getBusinessScope(), isAdmin(), searchParams,
   ]);
 
   if (!active) {
@@ -72,7 +72,7 @@ async function Ooh({ searchParams }: { searchParams: Search }) {
   });
   return (
     <>
-      <Header menu={oohBillsHasReport(active) ? <DownloadMenu page="billing-ooh" sources={await pageSources(store, "billing-ooh", {})} /> : undefined} view={view} asOf={active.createdAt} />
+      <Header menu={oohBillsHasReport(active) ? <DownloadMenu page="billing-ooh" sources={await getMenuSources("billing-ooh", {}, choice)} /> : undefined} view={view} asOf={active.createdAt} />
       <OohBody view={view} />
     </>
   );

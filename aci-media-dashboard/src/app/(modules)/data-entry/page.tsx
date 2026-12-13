@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { Lock } from "lucide-react";
-import { isAdmin } from "@/auth/admin";
+import { businessScopeFor, getPerson } from "@/auth/access";
 import { PageHeader } from "@/components/shell/page-header";
 import { PageSkeleton } from "@/components/data/page-skeleton";
 import { SegmentedLinks } from "@/components/data/segmented";
@@ -13,9 +11,12 @@ import { getStore } from "@/store/client";
 import { CardFace } from "./card-face";
 import { anotherBusinessOptions, cardStates } from "./cards-state";
 import { DataCard } from "./data-card";
+import { historyFor } from "./history-scope";
 import { HistoryTable } from "./history-table";
 import { loadManualEntry } from "./manual-data";
 import { ManualEntry } from "./manual-entry";
+import { ReadOnlyNote } from "./read-only-note";
+import { dataEntryRights } from "./rights";
 
 export const metadata: Metadata = { title: "Data Entry" };
 
@@ -55,30 +56,34 @@ async function Tabs({ searchParams }: { searchParams: Search }) {
 async function DataEntryContent({ searchParams }: { searchParams: Search }) {
   await connection();
   const tab = tabOf(await searchParams);
-  const admin = await isAdmin(); // one cookie read; passed down as a prop
+  // One cookie read; passed down as props. Uploads and entries: the admin or an editor. Restore: the admin only.
+  // Download of the original files: the admin or an editor who sees every business.
+  const person = await getPerson();
+  const { enter, restore, download, lock } = dataEntryRights(person);
+  // A person limited to some businesses sees only their own rows, uploads and files named (spec: Businesses).
+  const scope = businessScopeFor(person, null);
   const store = await getStore();
 
   if (tab === "history") {
-    return <HistoryTable rows={await listHistory(store, { limit: 200 })} admin={admin} />;
+    // A limited person's uploads are a few among many: read further back so their latest 200 still show.
+    const rows = await listHistory(store, { limit: scope === null ? 200 : 1000 });
+    const atl = scope === null ? [] : (await getCatalog(store)).atl;
+    return <HistoryTable rows={historyFor(rows, atl, scope).slice(0, 200)} restore={restore} download={download} limited={scope !== null} />;
   }
-  if (tab === "manual") return <ManualEntry admin={admin} data={await loadManualEntry(store)} />;
+  if (tab === "manual") return <ManualEntry enter={enter} lock={lock} data={await loadManualEntry(store, new Date(), scope)} />;
   const catalog = await getCatalog(store);
-  const cards = cardStates(await listActiveVersions(store), catalog.businesses);
-  // The visible businesses for the pickers; the server checks every pick again.
+  const active = await listActiveVersions(store);
+  const cards = cardStates(active, catalog.businesses, scope, catalog.atl);
+  // The visible businesses for the pickers (uploads are whole files, spec decision 3); the server checks every pick again.
   const businesses = catalog.businesses.filter((b) => !b.hidden).map(({ slug, name }) => ({ slug, name }));
-  // The Digital card for another business never offers a business with its own card.
-  const pickBusinesses = anotherBusinessOptions(cards, businesses);
+  // The Digital card for another business never offers a business with its own card, though a limited person does
+  // not see that card.
+  const pickBusinesses = anotherBusinessOptions(scope === null ? cards : cardStates(active, catalog.businesses), businesses);
   return (
     <div className="space-y-4">
-      {!admin && (
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-gray-50 px-4 py-3 text-sm text-gray-700 dark:bg-muted dark:text-foreground">
-          <Lock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          <span>Only the admin can upload. Sign in to upload.</span>
-          <Link href="/sign-in" className="font-medium text-primary underline underline-offset-2">Sign in</Link>
-        </p>
-      )}
+      <ReadOnlyNote lock={lock} what="upload" />
       <div data-card-grid="" className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        {cards.map((c) => (admin ? <DataCard key={c.id} state={c} businesses={businesses} pickBusinesses={pickBusinesses} /> : <CardFace key={c.id} state={c} />))}
+        {cards.map((c) => (enter ? <DataCard key={c.id} state={c} businesses={businesses} pickBusinesses={pickBusinesses} /> : <CardFace key={c.id} state={c} />))}
       </div>
     </div>
   );

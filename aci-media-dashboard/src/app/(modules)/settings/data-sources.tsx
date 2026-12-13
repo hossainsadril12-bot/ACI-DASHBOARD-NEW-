@@ -45,7 +45,7 @@ function NowShowing({ row }: { row: DataSourceRow }) {
 
 /** A grid row: the name, then the lines under it across the free width. On a row of 28rem or more (the list is the
  *  container) the tag and link sit at the right of the name and keep their size; on a narrower row they go below. */
-function Row({ row, admin }: { row: DataSourceRow; admin: boolean }) {
+function Row({ row, links }: { row: DataSourceRow; links: boolean }) {
   return (
     <li
       data-testid={`ds-row-${row.key}`}
@@ -60,7 +60,7 @@ function Row({ row, admin }: { row: DataSourceRow; admin: boolean }) {
       </div>
       <div data-part="actions" className="col-start-2 row-start-3 mt-1.5 flex flex-wrap items-center gap-2 @md:col-start-3 @md:row-start-1 @md:mt-0 @md:justify-self-end">
         <Badge variant="outline" className={TAG[row.tag]}>{row.tag}</Badge>
-        {admin && (
+        {links && (
           <Link href={row.href} className={buttonVariants({ variant: "outline", size: "lg" })}>
             Open its upload card<span className="sr-only">{` for ${row.name}`}</span>
           </Link>
@@ -70,7 +70,8 @@ function Row({ row, admin }: { row: DataSourceRow; admin: boolean }) {
   );
 }
 
-export function DataSourcesBody({ rows, rate, admin }: { rows: DataSourceRow[]; rate: number; admin: boolean }) {
+/** `admin`: the rate form. `links`: each row's upload card link (the admin, an editor). */
+export function DataSourcesBody({ rows, rate, admin, links }: { rows: DataSourceRow[]; rate: number; admin: boolean; links: boolean }) {
   return (
     <div className="grid gap-6 lg:grid-cols-5">
       <Card className="min-w-0 lg:col-span-3">
@@ -80,7 +81,7 @@ export function DataSourcesBody({ rows, rate, admin }: { rows: DataSourceRow[]; 
         </CardHeader>
         <CardContent>
           <ul className="@container divide-y divide-gray-100 dark:divide-border">
-            {rows.map((r) => <Row key={r.key} row={r} admin={admin} />)}
+            {rows.map((r) => <Row key={r.key} row={r} links={links} />)}
           </ul>
         </CardContent>
       </Card>

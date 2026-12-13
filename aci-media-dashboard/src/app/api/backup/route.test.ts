@@ -19,6 +19,8 @@ const HEAD = autoImplementMethods(route as Parameters<typeof autoImplementMethod
 const { SESSION_COOKIE, createSession } = await import("@/auth/session");
 const { createBackupFile } = await import("@/store/backup");
 const spy = vi.mocked(createBackupFile);
+const { setRequireSignIn } = await import("@/store/staff");
+const { signInAsStaff } = await import("@/auth/test-people");
 const realBackup = await vi.importActual<typeof import("@/store/backup")>("@/store/backup");
 
 async function signInAdmin() {
@@ -94,6 +96,28 @@ describe("GET /api/backup", () => {
     } finally {
       errors.mockRestore();
     }
+  });
+});
+
+describe("GET and HEAD /api/backup, people", () => {
+  const FORBIDDEN = "Only the admin can download a backup. Please sign in.";
+  it("401s a visitor once Require sign-in is on, and makes no temp file", async () => {
+    await setRequireSignIn(h.store, true);
+    const res = await GET();
+    expect(res.status).toBe(401);
+    expect(await res.text()).toBe("Please sign in.");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect((await HEAD()).status).toBe(401);
+    expect(spy).not.toHaveBeenCalled();
+  });
+  it("keeps 403 for a staff member, also with Require sign-in on", async () => {
+    await setRequireSignIn(h.store, true);
+    await signInAsStaff(h.store, h.jar, { role: "editor", sections: ["home"] });
+    const res = await GET();
+    expect(res.status).toBe(403);
+    expect(await res.text()).toBe(FORBIDDEN);
+    expect((await HEAD()).status).toBe(403);
+    expect(spy).not.toHaveBeenCalled();
   });
 });
 

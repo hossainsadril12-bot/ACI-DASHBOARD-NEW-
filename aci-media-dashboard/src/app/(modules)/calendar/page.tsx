@@ -7,7 +7,7 @@ import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
 import { SegmentedLinks } from "@/components/data/segmented";
 import { StatCard, StatGrid } from "@/components/data/stat-card";
-import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { BusinessFilter, getBusinessScope } from "@/components/shell/business-filter";
 import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { CalendarData } from "@/lib/ingest/readers/calendar";
@@ -17,7 +17,7 @@ import { calendarHref, calendarView, carriedParams, changeNote, monthsNote, pars
 import { formatMn } from "@/lib/pages/fy-spend";
 import { cn } from "@/lib/utils";
 import { calendarHasReport } from "@/server/download/builders/calendar";
-import { pageSources } from "@/server/download/sources";
+import { getMenuSources } from "@/components/shell/menu-sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData } from "@/store/datasets";
@@ -70,7 +70,7 @@ async function Calendar({ searchParams }: { searchParams: Search }) {
   const [active, catalog, choice, admin, sp] = await Promise.all([
     getActiveData<CalendarData>(store, "calendar"),
     getCatalog(store),
-    getBusinessChoice(),
+    getBusinessScope(),
     isAdmin(),
     searchParams,
   ]);
@@ -98,7 +98,7 @@ async function Calendar({ searchParams }: { searchParams: Search }) {
 
   return (
     <>
-      <Header params={carriedParams(params, view)} menu={calendarHasReport(view) ? <DownloadMenu page="calendar" sources={await pageSources(store, "calendar", {})} /> : undefined} />
+      <Header params={carriedParams(params, view)} menu={calendarHasReport(view) ? <DownloadMenu page="calendar" sources={await getMenuSources("calendar", {}, choice)} /> : undefined} />
       <div className="space-y-6">
         {view.cards && <Cards view={view} cards={view.cards} />}
         {view.empty && choice ? (

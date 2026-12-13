@@ -4,13 +4,13 @@ import { connection } from "next/server";
 import { isAdmin } from "@/auth/admin";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
-import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { BusinessFilter, getBusinessScope } from "@/components/shell/business-filter";
 import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { BillingData } from "@/lib/ingest/readers/billing";
 import { billingSheet, parseSheetParams, type SheetView } from "@/lib/pages/billing";
 import { sheetHasReport, SHEET_SUBLINE } from "@/server/download/builders/billing";
-import { pageSources } from "@/server/download/sources";
+import { getMenuSources } from "@/components/shell/menu-sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData } from "@/store/datasets";
@@ -54,7 +54,7 @@ async function Sheet({ searchParams }: { searchParams: Search }) {
   await connection();
   const store = await getStore();
   const [active, catalog, choice, admin, sp] = await Promise.all([
-    getActiveData<BillingData>(store, "billing"), getCatalog(store), getBusinessChoice(), isAdmin(), searchParams,
+    getActiveData<BillingData>(store, "billing"), getCatalog(store), getBusinessScope(), isAdmin(), searchParams,
   ]);
 
   if (!active) {
@@ -71,7 +71,7 @@ async function Sheet({ searchParams }: { searchParams: Search }) {
   });
   return (
     <>
-      <Header menu={sheetHasReport(active) ? <DownloadMenu page="billing-sheet" sources={await pageSources(store, "billing-sheet", {})} /> : undefined} view={view} />
+      <Header menu={sheetHasReport(active) ? <DownloadMenu page="billing-sheet" sources={await getMenuSources("billing-sheet", {}, choice)} /> : undefined} view={view} />
       <SheetBody view={view} />
     </>
   );

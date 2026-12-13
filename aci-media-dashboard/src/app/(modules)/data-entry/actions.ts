@@ -1,7 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/auth/admin";
+import { businessScopeFor, getPerson } from "@/auth/access";
+import { requireAdmin, requireDataEntry } from "@/auth/admin";
+import type { BusinessScope } from "@/lib/business-scope";
 import { getStore, type Store } from "@/store/client";
 import { restoreVersion } from "@/store/datasets";
 import { ValidationError } from "@/server/errors";
@@ -20,11 +22,15 @@ export async function restoreVersionAction(versionId: number): Promise<ActionSta
   }
 }
 
-/** The admin check first, then the save; the service parses and checks every value. */
-async function manualSave(save: (store: Store) => Promise<ManualSaved>): Promise<ManualSaveState> {
+// Channel cost has no business split: an editor's save covers it whole, as the spec gives the whole section.
+
+/** The data-entry check first (the admin or an editor), then the save with the person's own businesses (all for the
+ *  admin); the service parses and checks every value, and refuses a row of another business. */
+async function manualSave(save: (store: Store, scope: BusinessScope) => Promise<ManualSaved>): Promise<ManualSaveState> {
   try {
-    await requireAdmin();
-    const { versionId, summary } = await save(await getStore());
+    await requireDataEntry();
+    const scope = businessScopeFor(await getPerson(), null);
+    const { versionId, summary } = await save(await getStore(), scope);
     revalidatePath("/data-entry");
     return { error: null, ok: true, versionId, summary };
   } catch (e) {
@@ -37,9 +43,9 @@ export async function saveChannelAction(input: unknown): Promise<ManualSaveState
 }
 
 export async function saveFyAction(input: unknown): Promise<ManualSaveState> {
-  return manualSave((store) => saveFy(store, input));
+  return manualSave((store, scope) => saveFy(store, input, new Date(), scope));
 }
 
 export async function changeBillboardAction(input: unknown): Promise<ManualSaveState> {
-  return manualSave((store) => changeBillboard(store, input));
+  return manualSave((store, scope) => changeBillboard(store, input, scope));
 }

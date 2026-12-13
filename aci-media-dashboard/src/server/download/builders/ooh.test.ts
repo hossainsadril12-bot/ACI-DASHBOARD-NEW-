@@ -1,3 +1,4 @@
+import type { BusinessScope } from "@/lib/business-scope";
 import { beforeAll, describe, expect, it } from "vitest";
 import { chartProblems, mainColumnIndexes } from "@/lib/export/report";
 import { clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
@@ -46,7 +47,7 @@ describe.skipIf(!hasClientFiles)("oohReport on his Billboard master sheet", () =
     sites = read.data.map((r, i) => siteFromRow(r, `s${i + 1}`));
     await publishVersion(store, { datasetKey: OOH_SITES_KEY, kind: "ooh-sites", label: read.label, source: "upload", summary: {}, data: sites });
   });
-  const build = (query: string, business: { slug: string; name: string } | null = null) =>
+  const build = (query: string, business: BusinessScope = null) =>
     oohReport({ store, business, query: new URLSearchParams(query), today: TODAY });
   type R = NonNullable<Awaited<ReturnType<typeof build>>>;
   const table = (r: R, title: string) => r.tables.find((t) => t.title === title)!;
@@ -168,5 +169,14 @@ describe.skipIf(!hasClientFiles)("oohReport on his Billboard master sheet", () =
     expect(t.rows.every((x) => x.cells[bi] === "Salt")).toBe(true);
     expect(r.filters[0]).toBe("Business: Salt");
     expect(r.business).toBe("Salt");
+  });
+  it("a set of businesses keeps only the set's sites; sites with no known business are hidden", async () => {
+    const one = table((await build("", { slug: "salt", name: "Salt" }))!, "All billboard sites");
+    const r = (await build("", { slugs: ["salt"], name: "Your businesses" }))!;
+    const t = table(r, "All billboard sites");
+    const bi = t.columns.findIndex((c) => c.heading === "Business");
+    expect(t.rows).toHaveLength(one.rows.length);
+    expect(t.rows.every((x) => x.cells[bi] === "Salt")).toBe(true);
+    expect(r.business).toBe("Your businesses");
   });
 });

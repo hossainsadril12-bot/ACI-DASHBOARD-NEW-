@@ -1,3 +1,4 @@
+import type { BusinessScope } from "@/lib/business-scope";
 import type { Report } from "@/lib/export/report";
 import type { Store } from "@/store/client";
 import type { DownloadPageId } from "./sources";
@@ -12,7 +13,7 @@ import { influencerReport } from "./builders/influencer";
 import { oohBillsReport } from "./builders/ooh-bills";
 import { oohReport } from "./builders/ooh";
 
-export type BuildCtx = { store: Store; business: { slug: string; name: string } | null; query: URLSearchParams; today: string };
+export type BuildCtx = { store: Store; business: BusinessScope; query: URLSearchParams; today: string };
 /** null = the page has no data yet. */
 export type ReportBuilder = (ctx: BuildCtx) => Promise<Report | null>;
 

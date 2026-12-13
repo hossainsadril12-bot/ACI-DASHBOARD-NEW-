@@ -223,6 +223,34 @@ describe("homeView Other medium", () => {
   });
 });
 
+// ---- A set of businesses (a person limited to some) ----------------------------------------------------------------
+
+describe("homeView: a set of businesses", () => {
+  const MINE = { slugs: ["hygiene"], name: "Your businesses" };
+  it("names the set in the subline", () => {
+    expect(home({ business: MINE }).subline).toBe("ACI Consumer Brands · Your businesses · FY 2026-27, Jul'26 to Oct'26 reported · BDT Mn unless noted");
+  });
+  it("FY figures, brands, ATL and Digital follow the set only", () => {
+    const f = fyOf(ROWS, { business: MINE });
+    expect(f.spendToDate).toBe(1.7);
+    expect(f.brands.map((b) => [b.brand, b.business])).toEqual([["Angel", "Hygiene"]]);
+    expect(home({ business: MINE }).atl.title).toBe("ATL snapshot · Freedom, Oct'26");
+    expect(home({ business: MINE, rate: 123 }).digital.title).toBe("Digital snapshot · Hygiene, Jul'26");
+  });
+  it("a row whose business is not on the list is hidden; several businesses chart by business", () => {
+    const rows: FyRow[] = [...ROWS, { biz: "Foods", b: "Mustard", med: "TV", m: z(9), py: 0 }];
+    const both = fyOf(rows, { business: { slugs: ["toiletries", "hygiene"], name: "Your businesses" } });
+    expect(both.spendToDate).toBe(15.5);
+    expect(both.bars).toEqual({ title: "Spend by business", sub: "FY to date, BDT Mn", items: [{ name: "Toiletries", value: 13.8 }, { name: "Hygiene", value: 1.7 }] });
+    expect(fyOf(rows).spendToDate).toBe(24.5); // All still counts it
+  });
+  it("a set with no ATL category or Digital file names the set", () => {
+    const none = home({ business: { slugs: ["nowhere"], name: "Your businesses" } });
+    expect(none.atl.message).toBe("No ATL category for your businesses.");
+    expect(none.digital.message).toBe("No digital file for your businesses.");
+  });
+});
+
 // ---- Bars ----------------------------------------------------------------------------------------------------------
 
 describe("homeView bars", () => {

@@ -5,13 +5,13 @@ import { isAdmin } from "@/auth/admin";
 import { EmptyState } from "@/components/data/empty-state";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
-import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { BusinessFilter, getBusinessScope } from "@/components/shell/business-filter";
 import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { DigitalData } from "@/lib/ingest/readers/digital";
 import { digitalSources, digitalSubline, digitalView, emptyTitle, parseDigitalParams, sourcesInView, type DigitalView } from "@/lib/pages/digital";
 import { digitalHasReport } from "@/server/download/builders/digital";
-import { pageSources } from "@/server/download/sources";
+import { getMenuSources } from "@/components/shell/menu-sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData, listActiveVersions } from "@/store/datasets";
@@ -51,7 +51,7 @@ function Header({ view, menu }: { view?: DigitalView; menu?: ReactNode }) {
 async function Digital({ searchParams }: { searchParams: Search }) {
   await connection();
   const store = await getStore();
-  const [versions, catalog, choice, admin, sp] = await Promise.all([listActiveVersions(store), getCatalog(store), getBusinessChoice(), isAdmin(), searchParams]);
+  const [versions, catalog, choice, admin, sp] = await Promise.all([listActiveVersions(store), getCatalog(store), getBusinessScope(), isAdmin(), searchParams]);
 
   const keys = versions.map((v) => v.datasetKey).filter((k) => k.startsWith("digital:"));
   const loaded = await Promise.all(keys.map(async (key) => ({ key, active: await getActiveData<DigitalData>(store, key) })));
@@ -79,7 +79,7 @@ async function Digital({ searchParams }: { searchParams: Search }) {
 
   return (
     <>
-      <Header view={view} menu={digitalHasReport(view) ? <DownloadMenu page="digital-performance" sources={await pageSources(store, "digital-performance", { digitalBusinesses: sourcesInView(sources, choice, files.length).sources.map((s) => s.slug) })} /> : undefined} />
+      <Header view={view} menu={digitalHasReport(view) ? <DownloadMenu page="digital-performance" sources={await getMenuSources("digital-performance", { digitalBusinesses: sourcesInView(sources, choice, files.length).sources.map((s) => s.slug) }, choice)} /> : undefined} />
       <DigitalPage view={view} />
     </>
   );

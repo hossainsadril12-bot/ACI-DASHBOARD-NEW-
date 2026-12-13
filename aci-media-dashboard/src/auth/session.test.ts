@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { createTestStore } from "@/store/test-store";
-import { adminSession } from "@/store/schema";
-import { SESSION_COOKIE_OPTIONS, SESSION_MS, createSession, deleteSession, isValidSession } from "./session";
+import { adminSession, staff } from "@/store/schema";
+import {
+  SESSION_COOKIE_OPTIONS,
+  SESSION_MS,
+  createSession,
+  deleteSession,
+  deleteSessionsFor,
+  getSession,
+  isValidSession,
+} from "./session";
 
 const t0 = new Date("2026-11-15T10:00:00Z");
 
@@ -37,6 +45,48 @@ describe("admin sessions", () => {
     await createSession(store, t0);
     await createSession(store, new Date(t0.getTime() + SESSION_MS + 1));
     expect(await store.select().from(adminSession)).toHaveLength(1);
+  });
+});
+
+describe("sessions per person", () => {
+  async function storeWithPeople() {
+    const store = await createTestStore();
+    const row = { name: "P", passwordHash: "h", role: "viewer" as const, sections: [] };
+    await store.insert(staff).values([{ ...row, id: "ACI-1" }, { ...row, id: "ACI-2" }]);
+    return store;
+  }
+
+  it("a staff session is not an admin session", async () => {
+    const store = await storeWithPeople();
+    const person = await createSession(store, t0, "ACI-1");
+    const admin = await createSession(store, t0);
+    expect(await isValidSession(store, person.token, t0)).toBe(false);
+    expect(await isValidSession(store, admin.token, t0)).toBe(true);
+  });
+
+  it("getSession says whose session it is, and refuses bad or expired tokens", async () => {
+    const store = await storeWithPeople();
+    const person = await createSession(store, t0, "ACI-1");
+    const admin = await createSession(store, t0);
+    expect(await getSession(store, person.token, t0)).toEqual({ staffId: "ACI-1" });
+    expect(await getSession(store, admin.token, t0)).toEqual({ staffId: null });
+    expect(await getSession(store, undefined, t0)).toBeNull();
+    expect(await getSession(store, "nope", t0)).toBeNull();
+    expect(await getSession(store, "x".repeat(500), t0)).toBeNull();
+    expect(await getSession(store, person.token, new Date(t0.getTime() + SESSION_MS))).toBeNull();
+  });
+
+  it("deleteSessionsFor ends only that person's sessions", async () => {
+    const store = await storeWithPeople();
+    const a = await createSession(store, t0, "ACI-1");
+    const b = await createSession(store, t0, "ACI-1");
+    const other = await createSession(store, t0, "ACI-2");
+    const admin = await createSession(store, t0);
+    await deleteSessionsFor(store, "ACI-1");
+    expect(await getSession(store, a.token, t0)).toBeNull();
+    expect(await getSession(store, b.token, t0)).toBeNull();
+    expect(await getSession(store, other.token, t0)).toEqual({ staffId: "ACI-2" });
+    expect(await getSession(store, admin.token, t0)).toEqual({ staffId: null });
   });
 });
 

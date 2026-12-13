@@ -54,4 +54,40 @@ describe("loadManualEntry", () => {
     await setBrandHidden(store, old.id, true);
     expect((await loadManualEntry(store, NOW)).brandNames).toEqual({ "savlon handwash": "Savlon Handwash", "savlon hw": "Savlon Handwash", "old brand": "Old Brand" });
   });
+
+  it("opens only a limited person's own rows, businesses and brands", async () => {
+    const store = await createTestStore();
+    await createBusiness(store, "Toiletries");
+    await createBusiness(store, "Hygiene");
+    await createBrand(store, "toiletries", "Savlon");
+    await createBrand(store, "hygiene", "Septex");
+    const m = Array.from({ length: 12 }, () => 1);
+    const fyRows = [
+      { biz: "Toiletries", b: "Savlon", med: "TV", m, py: 0 },
+      { biz: "Hygiene", b: "Septex", med: "TV", m, py: 0 },
+      { biz: "Mystery Co", b: "Odd", med: "TV", m, py: 0 }, // business unknown
+    ];
+    await publishVersion(store, { datasetKey: "fy", kind: "fy", label: "FY spend, FY 2025-26", source: "upload", summary: {}, data: fyRows });
+    const bill = (sl: number, biz: string) => ({
+      sl0: sl, v: `Vendor ${sl}`, po: "", bill: `U-${sl}`, poa: 0, ba: 0, diff: 0, st: null, en: null, sb: null, pr: null, stR: null, enR: null,
+      biz, bz: "Others", b: "", billc: null, chq: null, loc: "", cm: "", show: "", status: "Paid", sl,
+    });
+    await publishVersion(store, {
+      datasetKey: "billboard", kind: "billboard", label: "Billboard billing, 3 bills", source: "upload", summary: {},
+      data: { legend: ["Paid"], rows: [bill(1, "Hygiene"), bill(2, "toiletries"), bill(3, "")] },
+    });
+
+    const mine = await loadManualEntry(store, NOW, { slugs: ["toiletries"], name: "Your businesses" });
+    expect(mine.fy.rows.map((r) => r.b)).toEqual(["Savlon"]);
+    expect(mine.billboard.data.rows.map((r) => r.sl)).toEqual([2]);
+    expect(mine.businesses).toEqual([{ slug: "toiletries", name: "Toiletries", brands: ["Savlon"] }]);
+    expect(mine.brandNames).toEqual({ savlon: "Savlon" });
+    expect(JSON.stringify(mine)).not.toMatch(/Hygiene|Septex|Mystery/);
+
+    // All businesses: every row, as before (positive control).
+    const all = await loadManualEntry(store, NOW, null);
+    expect(all.fy.rows).toHaveLength(3);
+    expect(all.billboard.data.rows).toHaveLength(3);
+    expect(all.businesses).toHaveLength(2);
+  });
 });

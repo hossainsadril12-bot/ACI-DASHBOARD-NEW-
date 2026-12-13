@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { Lock } from "lucide-react";
 import { SegmentedButtons } from "@/components/data/segmented";
 import type { ChannelKey } from "@/lib/manual/rules";
 import { BillboardEditor } from "./billboard-editor";
 import { ChannelEditor } from "./channel-editor";
 import { FyEditor } from "./fy-editor";
+import { ReadOnlyNote } from "./read-only-note";
+import type { DataEntryLock } from "./rights";
 import { ANY_RANGE, defaultQuarter, type BillRange, type ManualEntryData, type Quarter } from "./manual-drafts";
 
 type View = "channel" | "fy" | "bills";
@@ -19,9 +19,10 @@ const VIEWS: { key: View; label: string }[] = [
 
 /**
  * Manual Entry (design 3). Every editor stays mounted (only hidden), so unsaved edits survive switching. A viewer sees the
- * same editors with the inputs off; the server refuses a viewer's save anyway.
+ * same editors with the inputs off; the server refuses a viewer's save anyway. `enter`: the admin or an editor.
+ * `lock`: why someone only reads (the note over the editors).
  */
-export function ManualEntry({ admin, data }: { admin: boolean; data: ManualEntryData }) {
+export function ManualEntry({ enter, lock, data }: { enter: boolean; lock: DataEntryLock; data: ManualEntryData }) {
   const [view, setView] = useState<View>("channel");
   const [sheet, setSheet] = useState<ChannelKey>("elec");
   const [fyBrand, setFyBrand] = useState<string | null>(null);
@@ -34,26 +35,20 @@ export function ManualEntry({ admin, data }: { admin: boolean; data: ManualEntry
   const [quarter, setQuarter] = useState<Quarter>(() => defaultQuarter(new Date(), data.channel.fyStart));
   return (
     <div className="min-w-0 space-y-4">
-      {!admin && (
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-gray-50 px-4 py-3 text-sm text-gray-700 dark:bg-muted dark:text-foreground">
-          <Lock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          <span>Only the admin can change data. Sign in to edit.</span>
-          <Link href="/sign-in" className="font-medium text-primary underline underline-offset-2">Sign in</Link>
-        </p>
-      )}
+      {!enter && <ReadOnlyNote lock={lock} what="edit" />}
       <div className="max-w-full overflow-x-auto">
         <SegmentedButtons label="Manual Entry sections" items={VIEWS} value={view} onChange={setView} />
       </div>
       <section data-testid="manual-channel" hidden={view !== "channel"} className="min-w-0">
-        <ChannelEditor key={`channel-${data.channel.versionId ?? "none"}`} {...data.channel} readOnly={!admin} sheet={sheet} onSheet={setSheet}
+        <ChannelEditor key={`channel-${data.channel.versionId ?? "none"}`} {...data.channel} readOnly={!enter} sheet={sheet} onSheet={setSheet}
           quarter={quarter} onQuarter={setQuarter} />
       </section>
       <section data-testid="manual-fy" hidden={view !== "fy"} className="min-w-0">
-        <FyEditor key={`fy-${data.fy.versionId ?? "none"}`} {...data.fy} businesses={data.businesses} brandNames={data.brandNames} readOnly={!admin} brand={fyBrand} onBrand={setFyBrand}
+        <FyEditor key={`fy-${data.fy.versionId ?? "none"}`} {...data.fy} businesses={data.businesses} brandNames={data.brandNames} readOnly={!enter} brand={fyBrand} onBrand={setFyBrand}
           quarter={quarter} onQuarter={setQuarter} />
       </section>
       <section data-testid="manual-bills" hidden={view !== "bills"} className="min-w-0">
-        <BillboardEditor key={`bills-${data.billboard.versionId ?? "none"}`} {...data.billboard} businesses={data.businesses} brandNames={data.brandNames} readOnly={!admin}
+        <BillboardEditor key={`bills-${data.billboard.versionId ?? "none"}`} {...data.billboard} businesses={data.businesses} brandNames={data.brandNames} readOnly={!enter}
           query={billQuery} onQuery={setBillQuery} range={billRange} onRange={setBillRange} />
       </section>
     </div>

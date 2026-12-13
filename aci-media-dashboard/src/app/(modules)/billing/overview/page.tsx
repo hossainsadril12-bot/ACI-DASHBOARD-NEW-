@@ -4,13 +4,13 @@ import { connection } from "next/server";
 import { isAdmin } from "@/auth/admin";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
-import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { BusinessFilter, getBusinessScope } from "@/components/shell/business-filter";
 import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { BillingData } from "@/lib/ingest/readers/billing";
 import { billingOverview, parseBillingParams, type OverviewView } from "@/lib/pages/billing";
 import { billingHasReport, OVERVIEW_SUBLINE } from "@/server/download/builders/billing";
-import { pageSources } from "@/server/download/sources";
+import { getMenuSources } from "@/components/shell/menu-sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData } from "@/store/datasets";
@@ -52,7 +52,7 @@ async function Overview({ searchParams }: { searchParams: Search }) {
   await connection();
   const store = await getStore();
   const [active, catalog, choice, admin, sp] = await Promise.all([
-    getActiveData<BillingData>(store, "billing"), getCatalog(store), getBusinessChoice(), isAdmin(), searchParams,
+    getActiveData<BillingData>(store, "billing"), getCatalog(store), getBusinessScope(), isAdmin(), searchParams,
   ]);
 
   if (!active) {
@@ -69,7 +69,7 @@ async function Overview({ searchParams }: { searchParams: Search }) {
   });
   return (
     <>
-      <Header menu={billingHasReport(active) ? <DownloadMenu page="billing-overview" sources={await pageSources(store, "billing-overview", {})} /> : undefined} view={view} />
+      <Header menu={billingHasReport(active) ? <DownloadMenu page="billing-overview" sources={await getMenuSources("billing-overview", {}, choice)} /> : undefined} view={view} />
       <OverviewBody view={view} />
     </>
   );

@@ -1,4 +1,5 @@
 // src/lib/pages/home-ooh.ts
+import { scopeText } from "@/lib/business-scope";
 import { fyName, fyStartOfDate } from "@/lib/fy";
 import { monthLabel } from "@/lib/ingest/cells";
 import { isIsoDate } from "@/lib/month";
@@ -19,7 +20,7 @@ export type HomeOohInput = {
   /** The active "ooh-sites" data; null when the store has no OOH sites dataset. */
   sites: OohSite[] | null;
   catalog: OohInput["catalog"];
-  /** The Business filter; null = All businesses. */
+  /** The Business filter; null = All businesses, else one business or a set (a person's businesses; a row of an unknown business is hidden). */
   business: OohInput["business"];
   /** "YYYY-MM-DD", Dhaka. */
   today: string;
@@ -64,7 +65,7 @@ export function oohSnapshot(input: HomeOohInput): HomeOoh {
   const view = oohView({ sites, catalog, business, fy: null, params: { fy: null, metric: "sites" }, today });
   const ids = new Set(view.sites.map((s) => s.id));
   const shown = sites.filter((s) => ids.has(s.id));
-  if (!shown.length) return { ...none, hasData: true, message: business ? `No billboard sites for ${business.name}.` : "No billboard sites yet." };
+  if (!shown.length) return { ...none, hasData: true, message: business ? `No billboard sites for ${scopeText(business)}.` : "No billboard sites yet." };
 
   const month = today.slice(0, 7);
   const live = shown.filter((s) => isLive(s, today));

@@ -4,16 +4,63 @@ import { createTestStore } from "@/store/test-store";
 import { publishVersion } from "@/store/datasets";
 import { applyCatalogChanges, setAtlHidden } from "@/store/catalog";
 
-const h = vi.hoisted(() => ({ store: undefined as unknown as Store }));
-vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
+const h = vi.hoisted(() => ({ store: undefined as unknown as Store, jar: new Map<string, string>() }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: (n: string) => (h.jar.has(n) ? { name: n, value: h.jar.get(n)! } : undefined) }) }));
 vi.mock("@/store/client", async (o) => ({ ...(await o<typeof import("@/store/client")>()), getStore: async () => h.store }));
 
 const { GET } = await import("./route");
 const { resetNamedRateLimiters } = await import("@/server/rate-limit");
+const { setRequireSignIn } = await import("@/store/staff");
+const { signInAsAdmin, signInAsStaff } = await import("@/auth/test-people");
 const call = (dataset: string, ip = "1.1.1.1") =>
   GET(new Request("http://x/api/download/source/x", { headers: { "x-forwarded-for": ip } }), { params: Promise.resolve({ dataset }) });
 
-beforeEach(async () => { h.store = await createTestStore(); resetNamedRateLimiters(); });
+beforeEach(async () => { h.store = await createTestStore(); h.jar.clear(); resetNamedRateLimiters(); });
+
+describe("GET /api/download/source/:dataset, who may get the file", () => {
+  const withFiles = async () => {
+    await publishVersion(h.store, { datasetKey: "atl:savlon", kind: "atl", label: "L", source: "upload", summary: {}, data: {}, file: { name: "s.xlsx", bytes: Buffer.from("PKs") } });
+    await publishVersion(h.store, { datasetKey: "billing", kind: "billing", label: "L", source: "upload", summary: {}, data: {}, file: { name: "b.xlsx", bytes: Buffer.from("PKb") } });
+  };
+  const refusedWith = async (res: Response, status: number, message: string) => {
+    expect(res.status).toBe(status);
+    expect(await res.text()).toBe(message);
+  };
+  it("401s a visitor once Require sign-in is on", async () => {
+    await withFiles();
+    await setRequireSignIn(h.store, true);
+    await refusedWith(await call("atl:savlon"), 401, "Please sign in.");
+  });
+  it("gives the admin every file, also with Require sign-in on", async () => {
+    await withFiles();
+    await setRequireSignIn(h.store, true);
+    await signInAsAdmin(h.store, h.jar);
+    expect((await call("atl:savlon")).status).toBe(200);
+    expect((await call("billing")).status).toBe(200);
+  });
+  it("gives a person with all businesses the files of their own pages only", async () => {
+    await withFiles();
+    await signInAsStaff(h.store, h.jar, { role: "viewer", sections: ["campaign"] });
+    expect(Buffer.from(await (await call("atl:savlon")).arrayBuffer()).toString()).toBe("PKs");
+    await refusedWith(await call("billing"), 403, "You do not have access to this page.");
+  });
+  it("gives an ATL file to a person who has only Home", async () => {
+    await withFiles();
+    await signInAsStaff(h.store, h.jar, { role: "viewer", sections: ["home"] });
+    expect((await call("atl:savlon")).status).toBe(200);
+  });
+  it("never gives a file to a person limited to some businesses", async () => {
+    await withFiles();
+    await signInAsStaff(h.store, h.jar, { role: "editor", sections: ["campaign", "billing"], businesses: ["salt"] });
+    await refusedWith(await call("atl:savlon"), 403, "You do not have access to this file.");
+    await refusedWith(await call("billing"), 403, "You do not have access to this file.");
+  });
+  it("refuses a person who must set their own password first", async () => {
+    await withFiles();
+    await signInAsStaff(h.store, h.jar, { role: "viewer", sections: ["campaign"], mustChange: true });
+    await refusedWith(await call("atl:savlon"), 403, "Please set your own password first.");
+  });
+});
 
 describe("GET /api/download/source/:dataset", () => {
   it("gives a signed-out viewer the exact original bytes with safe headers", async () => {

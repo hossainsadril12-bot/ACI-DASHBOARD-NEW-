@@ -1,3 +1,4 @@
+import { inScope, type BusinessScope } from "@/lib/business-scope";
 import type { Store } from "@/store/client";
 import { getCatalog } from "@/store/catalog";
 import { listActiveVersions, sourceFileFor } from "@/store/datasets";
@@ -21,14 +22,35 @@ const SINGLE: Partial<Record<DownloadPageId, string>> = {
   "billing-overview": "billing", "billing-vendors": "billing", "billing-sheet": "billing", "billing-ooh": "billboard",
 };
 
-/** The Source Excel items for a page, in menu order. Only datasets with an active version are listed. */
-export async function pageSources(store: Store, page: DownloadPageId, ctx: { atlFirst?: string | null; digitalBusinesses?: string[] | null }): Promise<SourceItem[]> {
+/** The sidebar page each download belongs to: its access rule is that page's rule. */
+export const PAGE_HREF: Readonly<Record<DownloadPageId, string>> = {
+  home: "/", atl: "/atl", "digital-performance": "/digital-performance", ooh: "/ooh", influencer: "/influencer",
+  calendar: "/calendar", "fy-spend": "/fy-spend",
+  "channel-electronic": "/channel/electronic", "channel-digital": "/channel/digital", "channel-press-radio": "/channel/press-radio",
+  "billing-overview": "/billing/overview", "billing-vendors": "/billing/vendors", "billing-sheet": "/billing/sheet", "billing-ooh": "/billing/ooh",
+};
+
+/** The pages whose Source Excel menu can list this dataset. A person may get the file if they may open one of them. */
+export function sourcePages(key: string): string[] {
+  const family = key.split(":")[0];
+  if (family === "atl") return ["/", "/atl"];
+  if (family === "digital") return ["/", "/digital-performance", "/influencer"];
+  if (family === "fy") return ["/", "/fy-spend"];
+  if (family === "ooh-sites") return ["/", "/ooh"];
+  return (Object.keys(SINGLE) as DownloadPageId[]).filter((p) => SINGLE[p] === key).map((p) => PAGE_HREF[p]);
+}
+
+/** The Source Excel items for a page, in menu order. Only datasets with an active version are listed. Under a scope
+ *  (null = all), an ATL category or Digital file of a business out of it is left out. */
+export async function pageSources(
+  store: Store, page: DownloadPageId, ctx: { atlFirst?: string | null; digitalBusinesses?: string[] | null }, scope: BusinessScope = null,
+): Promise<SourceItem[]> {
   const active = (await listActiveVersions(store)).map((v) => v.datasetKey);
   const activeSet = new Set(active);
   // The pages drop an ATL category or a Digital business that is hidden in the catalog (or not in it): so does the menu.
   const catalog = await getCatalog(store);
-  const shownAtl = new Set(catalog.atl.filter((a) => !a.hidden).map((a) => a.slug));
-  const shownBiz = new Set(catalog.businesses.filter((b) => !b.hidden).map((b) => b.slug));
+  const shownAtl = new Set(catalog.atl.filter((a) => !a.hidden && inScope(scope, a.businessSlug)).map((a) => a.slug));
+  const shownBiz = new Set(catalog.businesses.filter((b) => !b.hidden && inScope(scope, b.slug)).map((b) => b.slug));
   const atl = active.filter((k) => k.startsWith("atl:") && shownAtl.has(k.slice(4)));
   const digital = active.filter((k) => k.startsWith("digital:") && shownBiz.has(k.slice(8)));
   let keys: string[];

@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { isAdmin } from "@/auth/admin";
-import { PRD_PAGES } from "@/components/shell/nav-items";
+import { getPerson, visibleHrefs } from "@/auth/access";
 import { PageHeader } from "@/components/shell/page-header";
 import { roleView } from "@/lib/pages/settings";
-import { MyAccessBody } from "./my-access";
+import { getCatalog } from "@/store/catalog";
+import { getStore } from "@/store/client";
+import { MyAccessBody, myAccessPages } from "./my-access";
 import { MyAccessSkeleton } from "../skeletons";
 
-// 7.3 My Access: the role (Admin or Viewer) and every PRD page, all open while per-person access is switched off.
+// 7.3 My Access: the role (Admin, Editor or Viewer), a person's businesses, and the pages they can open.
 
 export const metadata: Metadata = { title: "My Access" };
 
@@ -25,5 +26,6 @@ export default function Page() {
 
 async function MyAccess() {
   await connection();
-  return <MyAccessBody role={roleView(await isAdmin())} pages={PRD_PAGES} />;
+  const [person, catalog] = await Promise.all([getPerson(), getStore().then(getCatalog)]);
+  return <MyAccessBody role={roleView(person, catalog.businesses)} pages={myAccessPages(visibleHrefs(person))} />;
 }

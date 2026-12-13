@@ -1,3 +1,4 @@
+import { inScope, isOneBusiness, scopeText, type BusinessScope } from "@/lib/business-scope";
 import { DCOLS, xnum, type DigitalAd, type DigitalData, type DigitalRawRow } from "@/lib/ingest/readers/digital";
 import { monthLabel } from "@/lib/ingest/cells";
 import { isMonth } from "@/lib/month";
@@ -13,7 +14,7 @@ export type PlatformChoice = Platform | "all";
 /** One `digital:<slug>` dataset with its business's name. */
 export type DigitalSource = { slug: string; name: string; data: DigitalData };
 export type BrandOf = (name: string) => { name: string } | null;
-export type Business = { slug: string; name: string } | null;
+export type Business = BusinessScope;
 export type DigitalParams = { platform: PlatformChoice; brand: string | null; month: string | null; tab: Platform | null; all: boolean };
 
 /** The single-character marker for a value that cannot be worked out. */
@@ -98,7 +99,7 @@ export const digitalMonthText = (m: DigitalView["monthly"][number]) => monthText
  *  before digitalSources left any out. */
 export function sourcesInView(sources: DigitalSource[], business: Business, files = sources.length): { empty: Empty; sources: DigitalSource[] } {
   if (!sources.length) return { empty: files > 0 ? "none-shown" : "no-data", sources: [] };
-  const kept = business ? sources.filter((s) => s.slug === business.slug) : sources;
+  const kept = sources.filter((s) => inScope(business, s.slug));
   return { empty: kept.length ? null : "no-business", sources: kept };
 }
 
@@ -223,7 +224,7 @@ export type DigitalView = {
   empty: Empty;
   /** The businesses in view, in source order. */
   businesses: string[];
-  /** Business is All: the tables name the business under each brand. */
+  /** Business is All or a set of businesses: the tables name the business under each brand. */
   showBusiness: boolean;
   /** The parameters in force: a brand or month not in view is dropped. */
   params: DigitalParams;
@@ -268,7 +269,8 @@ export function digitalView(input: DigitalInput): DigitalView {
     return { month: m, label: monthLabel(m), values, total: r6(sum(PLATFORMS.map((p) => values[p]))) };
   });
 
-  const bars = input.business
+  const one = isOneBusiness(input.business);
+  const bars = one
     ? { title: "Spend by brand", sub: "USD, current filters", items: barsOf(shown, (a) => a.brand, (a) => a.o.spend ?? 0) }
     : { title: "Spend by business", sub: "USD", items: barsOf(shown, (a) => a.biz, (a) => a.o.spend ?? 0) };
 
@@ -282,7 +284,7 @@ export function digitalView(input: DigitalInput): DigitalView {
   return {
     empty,
     businesses: sources.map((s) => s.name),
-    showBusiness: input.business === null,
+    showBusiness: !one,
     params: { platform, brand, month, tab: asked.tab, all: asked.all },
     brands,
     months: monthKeys.map((m) => ({ key: m, label: monthLabel(m) })),
@@ -342,11 +344,12 @@ export function digitalSubline(businesses: string[]): string {
   return `${listNames(businesses)} business · Meta (Facebook, Instagram), YouTube and TikTok · spend in USD`;
 }
 
-export const noFileText = (business: string) => `No digital file for ${business} yet.`;
+/** "No digital file for Salt yet." Takes a name, or the scope (read mid-sentence: "your businesses" for a set). */
+export const noFileText = (business: string | BusinessScope) => `No digital file for ${typeof business === "string" ? business : scopeText(business)} yet.`;
 const NONE_SHOWN = "No digital file for the businesses shown.";
 
 /** The empty-state title on 2.2 and 2.4 when files exist but none is in view. */
-export const emptyTitle = (empty: "none-shown" | "no-business", business: string) => (empty === "none-shown" ? NONE_SHOWN : noFileText(business));
+export const emptyTitle = (empty: "none-shown" | "no-business", business: string | BusinessScope) => (empty === "none-shown" ? NONE_SHOWN : noFileText(business));
 
 const rate = (prefix: string, v: number | null, text: (n: number) => string) => `${prefix} ${v === null ? ZERO : text(v)}`;
 

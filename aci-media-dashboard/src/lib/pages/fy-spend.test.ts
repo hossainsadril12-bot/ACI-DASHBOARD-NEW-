@@ -126,6 +126,15 @@ describe("fySpendView", () => {
     expect(v.reported).toBe(4); // still from all rows
   });
 
+  it("a set of businesses keeps only the set's rows; Foods (not on the list) is hidden", () => {
+    const v = fySpendView(base(ROWS, { business: { slugs: ["hygiene"], name: "Your businesses" } }));
+    expect(v.groups.map((g) => g.name)).toEqual(["Hygiene"]);
+    const both = fySpendView(base(ROWS, { business: { slugs: ["toiletries", "hygiene"], name: "Your businesses" } }));
+    expect(both.groups.map((g) => g.name)).toEqual(["Toiletries", "Hygiene"]);
+    expect(both.cards.find((c) => c.medium === "TV")!.fytd).toBe(6); // Foods' 2 is not counted
+    expect(fySpendView(base(ROWS)).cards.find((c) => c.medium === "TV")!.fytd).toBe(8);
+  });
+
   it("adds an Other card for media outside the four, so the cards add up to the Grand total", () => {
     const rows: FyRow[] = [...ROWS, { biz: "Toiletries", b: "Lux", med: "Radio", m: z(2, 1), py: 3 }];
     const v = fySpendView(base(rows));

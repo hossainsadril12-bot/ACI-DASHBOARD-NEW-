@@ -1,3 +1,4 @@
+import { inScope, type BusinessScope } from "@/lib/business-scope";
 import type { AtlCategory, AtlRow } from "@/lib/ingest/readers/atl";
 import { monthLabel } from "@/lib/ingest/cells";
 import { isMonth } from "@/lib/month";
@@ -63,7 +64,7 @@ export type AtlInput = {
   catalog: { atl: { slug: string; name: string; businessSlug: string; ownBrands: string[]; hidden: boolean }[];
              businesses: { slug: string; name: string }[];
              brandOf: (name: string) => { name: string } | null };
-  business: { slug: string; name: string } | null;
+  business: BusinessScope;
   params: AtlParams;
 };
 
@@ -142,7 +143,7 @@ export function atlView(input: AtlInput): AtlView {
     || (a.fileNo === null ? 1 : 0) - (b.fileNo === null ? 1 : 0)
     || (a.fileNo ?? 0) - (b.fileNo ?? 0)
     || a.name.localeCompare(b.name, "en"));
-  const cats = business ? listed.filter((c) => c.businessSlug === business.slug) : listed;
+  const cats = listed.filter((c) => inScope(business, c.businessSlug));
 
   const emptyOverview = { month: "", monthLabel: "", months: [], rows: [] };
   if (!listed.length) return { empty: "no-data", categoryCount: 0, overview: emptyOverview, detail: null };

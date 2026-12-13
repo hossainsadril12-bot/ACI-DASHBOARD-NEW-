@@ -1,5 +1,5 @@
 import fs from "node:fs/promises";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { E2E_ADMIN } from "./admin-credentials";
 
 // Phase 1 user flow (https://claude.ai/artifact/4dun3iBGTYWiDwicmX9E7h#phase-1), every box and arrow.
@@ -75,22 +75,28 @@ test.describe("signed-in admin", () => {
   });
 });
 
-test("admin password: wrong tries count down, the 5th locks, and the right password is refused while locked", async ({ page }) => {
+/** One sign-in try, waiting for the server's answer: every wrong try shows the same message, so the alert alone cannot
+ *  tell one try from the next. */
+async function tryPassword(page: Page, password: string) {
+  await page.getByLabel("Staff ID or user name").fill(E2E_ADMIN.user);
+  await page.getByLabel("Password").fill(password);
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/sign-in"),
+    page.getByRole("button", { name: "Sign in" }).click(),
+  ]);
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
+}
+
+test("admin password: every wrong try gets the same message, the 5th locks, and the right password is refused while locked", async ({ page }) => {
   await page.goto("/sign-in");
-  for (const left of [4, 3, 2, 1]) {
-    await page.getByLabel("User name").fill(E2E_ADMIN.user);
-    await page.getByLabel("Password").fill("wrong-password-123");
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.locator("p[role=alert]")).toHaveText(`Wrong user name or password. ${left} ${left === 1 ? "try" : "tries"} left.`);
+  for (let i = 0; i < 4; i++) {
+    await tryPassword(page, "wrong-password-123");
+    await expect(page.locator("p[role=alert]")).toHaveText("Wrong staff ID or password.");
   }
-  await page.getByLabel("User name").fill(E2E_ADMIN.user);
-  await page.getByLabel("Password").fill("wrong-password-123");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await tryPassword(page, "wrong-password-123");
   await expect(page.locator("p[role=alert]")).toContainText("Too many wrong tries. Sign-in is locked until");
 
-  await page.getByLabel("User name").fill(E2E_ADMIN.user);
-  await page.getByLabel("Password").fill(E2E_ADMIN.password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await tryPassword(page, E2E_ADMIN.password);
   await expect(page.locator("p[role=alert]")).toContainText("Too many wrong tries");
   await expect(page).toHaveURL(/\/sign-in$/);
 });

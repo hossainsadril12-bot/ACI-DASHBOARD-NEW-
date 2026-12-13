@@ -47,6 +47,34 @@ describe("cardStates", () => {
     expect(cardStates([v("atl:lux-soap", "lux.xlsx", "2026-11-16T08:05:00Z")], [])[0].nowShowing).toBe("1 category · lux.xlsx · 16 Nov 2026, 14:05");
   });
 
+  it("names and counts only a limited person's own businesses on the ATL and Digital cards", () => {
+    const atl = [{ slug: "lux-soap", businessSlug: "salt" }, { slug: "septex", businessSlug: "hygiene" }];
+    const active = [
+      v("atl:lux-soap", "lux.xlsx", "2026-11-16T08:05:00Z"),
+      v("atl:septex", "septex.xlsx", "2026-11-17T04:30:00Z"),
+      v("atl:gone", "gone.xlsx", "2026-11-18T04:30:00Z"), // not on the list: business unknown
+      v("digital:salt", "Salt.xlsx", "2026-11-16T08:05:00Z"),
+      v("digital:hygiene", "Hygiene.xlsx", "2026-11-17T04:30:00Z"),
+      v("billing", "billing.xlsx", "2026-11-16T08:05:00Z"),
+    ];
+    const mine = cardStates(active, BIZ, { slugs: ["salt"], name: "Your businesses" }, atl);
+    expect(mine.map((c) => [c.id, c.nowShowing])).toEqual([
+      ["atl", "1 category · lux.xlsx · 16 Nov 2026, 14:05"],
+      ["digital:salt", "Salt.xlsx · 16 Nov 2026, 14:05"],
+      ["digital", "nothing yet"],
+      ["fy", "nothing yet"],
+      ["channel", "nothing yet"],
+      ["billing", "billing.xlsx · 16 Nov 2026, 14:05"],
+      ["calendar", "nothing yet"],
+      ["billboard", "nothing yet"],
+    ]);
+    expect(JSON.stringify(mine)).not.toMatch(/Hygiene|septex|gone/i);
+    // All businesses (no scope) shows every category and card, as before.
+    const all = cardStates(active, BIZ, null, atl);
+    expect(all[0].nowShowing).toBe("3 categories · gone.xlsx · 18 Nov 2026, 10:30");
+    expect(all.map((c) => c.id)).toContain("digital:hygiene");
+  });
+
   it("shows the file and time on the other cards, and Manual edit for a typed version", () => {
     const states = cardStates([
       v("billing", "billing.xlsx", "2026-11-16T08:05:00Z"),

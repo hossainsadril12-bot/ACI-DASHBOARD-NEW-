@@ -111,6 +111,13 @@ describe("oohView (hand-made sites)", () => {
     expect(s.sites.map((x) => x.id)).toEqual(["a"]);
     expect(s.total.sites).toBe(1);
   });
+  it("a set of businesses keeps only the set's sites; a site with no known business (c) is hidden", () => {
+    const s = oohView(base([a, b, c], { business: { slugs: ["salt", "toiletries"], name: "Your businesses" } }));
+    expect(s.sites.map((x) => x.id)).toEqual(["b", "a"]);
+    expect(s.total.sites).toBe(2);
+    expect(s.costByMonth.series.map((x) => x.key)).not.toContain(NONE);
+    expect(oohView(base([a, b, c], { business: { slugs: ["salt"], name: "Your businesses" } })).sites.map((x) => x.id)).toEqual(["a"]);
+  });
   it("an FY outside the options falls back to the current FY", () => {
     expect(oohView(base([a], { params: { fy: 2031, metric: "cost" } })).fyStart).toBe(2026);
   });

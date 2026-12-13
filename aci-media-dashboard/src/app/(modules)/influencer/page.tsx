@@ -5,14 +5,14 @@ import { isAdmin } from "@/auth/admin";
 import { EmptyState } from "@/components/data/empty-state";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
-import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { BusinessFilter, getBusinessScope } from "@/components/shell/business-filter";
 import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { DigitalData } from "@/lib/ingest/readers/digital";
 import { digitalSources, emptyTitle, parsePlatform, sourcesInView, type PlatformChoice } from "@/lib/pages/digital";
 import { influencerSubline, influencerView } from "@/lib/pages/influencer";
 import { influencerHasReport } from "@/server/download/builders/influencer";
-import { pageSources } from "@/server/download/sources";
+import { getMenuSources } from "@/components/shell/menu-sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData, listActiveVersions } from "@/store/datasets";
@@ -53,7 +53,7 @@ async function Influencer({ searchParams }: { searchParams: Search }) {
   await connection();
   const store = await getStore();
   const [versions, catalog, choice, admin, rate, sp] = await Promise.all([
-    listActiveVersions(store), getCatalog(store), getBusinessChoice(), isAdmin(), getUsdRate(store), searchParams,
+    listActiveVersions(store), getCatalog(store), getBusinessScope(), isAdmin(), getUsdRate(store), searchParams,
   ]);
 
   const keys = versions.map((v) => v.datasetKey).filter((k) => k.startsWith("digital:"));
@@ -86,7 +86,7 @@ async function Influencer({ searchParams }: { searchParams: Search }) {
       <Header
         subtitle={influencerSubline(view.businesses, view.rate)}
         platform={platform}
-        menu={influencerHasReport(view) ? <DownloadMenu page="influencer" sources={await pageSources(store, "influencer", { digitalBusinesses: sourcesInView(sources, choice, files.length).sources.map((s) => s.slug) })} /> : undefined}
+        menu={influencerHasReport(view) ? <DownloadMenu page="influencer" sources={await getMenuSources("influencer", { digitalBusinesses: sourcesInView(sources, choice, files.length).sources.map((s) => s.slug) }, choice)} /> : undefined}
       />
       <InfluencerPage view={view} />
     </>

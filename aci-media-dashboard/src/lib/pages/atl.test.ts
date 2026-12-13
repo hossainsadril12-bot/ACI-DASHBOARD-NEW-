@@ -135,6 +135,25 @@ describe("atlView: categories", () => {
   });
 });
 
+describe("atlView: a set of businesses (a person limited to some)", () => {
+  const MINE = { slugs: ["hygiene", "others"], name: "Your businesses" };
+  it("keeps only the set's categories, in page order", () => {
+    const v = view({ cat: "soap" }, { business: MINE });
+    expect(v.overview.rows.map((r) => r.slug)).toEqual(["freedom", "spice"]);
+    expect(v.detail!.slug).toBe("freedom");
+    expect(view({}, { business: { slugs: ["hygiene"], name: "Your businesses" } }).overview.rows.map((r) => r.slug)).toEqual(["freedom"]);
+  });
+  it("a category whose business is unknown is hidden under a set, shown under All", () => {
+    const catalog = { ...CATALOG, atl: [...CATALOG.atl, entry("stray", "Stray", "", ["Stray"])] };
+    const sources = [...SOURCES, { slug: "stray", data: one("Stray"), fileName: null }];
+    expect(view({}, { catalog, sources, business: MINE }).overview.rows.map((r) => r.slug)).toEqual(["freedom", "spice"]);
+    expect(view({}, { catalog, sources }).overview.rows.map((r) => r.slug)).toContain("stray");
+  });
+  it("a set with none of the categories' businesses: no-business", () => {
+    expect(view({}, { business: { slugs: ["salt"], name: "Your businesses" } }).empty).toBe("no-business");
+  });
+});
+
 // ---- Overview ------------------------------------------------------------------------------------------------------
 
 describe("atlView: overview", () => {

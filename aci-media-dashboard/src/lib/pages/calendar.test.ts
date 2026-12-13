@@ -249,6 +249,16 @@ describe("calendarView: Business filter, chart and empty", () => {
     const t = calendarView(base(DATA, { business: BIZ[1] }));
     expect(t.gantt.groups[0].brands[0].fytd).toBe(13.5); // the "Toilet" row is in Toiletries
   });
+  it("a set of businesses keeps only the set's rows; a row whose business is not on the list is hidden", () => {
+    const v = calendarView(base(DATA, { business: { slugs: ["hygiene"], name: "Your businesses" } }));
+    expect(v.cards!.fytd).toBe(5.5);
+    expect(v.gantt.groups.map((x) => x.name)).toEqual(["Hygiene"]);
+    const withFoods: CalendarData = { months: [...DATA.months.slice(0, 3), month("2026-10", [...DATA.months[3].rows, row("Foods", "Mustard", 7, 0, 0, 0)])] };
+    const both = calendarView(base(withFoods, { business: { slugs: ["hygiene", "toiletries"], name: "Your businesses" } }));
+    expect(both.gantt.groups.map((x) => x.name)).toEqual(["Toiletries", "Hygiene"]);
+    expect(both.cards!.fytd).toBe(25);
+    expect(calendarView(base(withFoods)).cards!.fytd).toBe(32); // All still counts it
+  });
   it("charts uploaded months only, with the four media and the total, ignoring the media toggles", () => {
     const v = calendarView(base(DATA, {}, { media: ["Print"] }));
     expect(v.chart).toEqual([
@@ -367,6 +377,18 @@ describe("calendarView: Sheet view", () => {
   it("names the TV count chips by their official brand name; a name not on the list stays as written", () => {
     const withNotes: CalendarData = { months: DATA.months.map((m) => (m.m === "2026-10" ? { ...m, notes: { tvCount: "Savlon HW: 05 ; Leona: 09" } } : m)) };
     expect(calendarView(base(withNotes)).sheet.notes!.tvByBrand).toEqual([{ brand: "Savlon Handwash", count: 5 }, { brand: "Leona", count: 9 }]);
+  });
+  it("under a scope, the TV count chips keep only brands of a business in view; an unknown brand is hidden", () => {
+    const withNotes: CalendarData = { months: DATA.months.map((m) => (m.m === "2026-10" ? { ...m, notes: { tvCount: "Savlon HW: 05 ; Angel: 03 ; Mystery: 02", channels: "Asian TV", digital: "Facebook" } } : m)) };
+    const brandOf = (n: string) => (/^savlon h(w|andwash)$/i.test(n) ? { name: "Savlon Handwash", businessSlug: "toiletries" } : /^angel$/i.test(n) ? { name: "Angel", businessSlug: "hygiene" } : null);
+    const chips = (business: CalendarInput["business"]) => calendarView(base(withNotes, { brandOf, business })).sheet.notes!.tvByBrand.map((x) => x.brand);
+    expect(chips(null)).toEqual(["Savlon Handwash", "Angel", "Mystery"]); // positive control: All shows every chip
+    expect(chips(BIZ[0])).toEqual(["Angel"]);
+    expect(chips({ slugs: ["hygiene"], name: "Your businesses" })).toEqual(["Angel"]);
+    expect(chips({ slugs: ["hygiene", "toiletries"], name: "Your businesses" })).toEqual(["Savlon Handwash", "Angel"]);
+    expect(chips({ slugs: ["salt"], name: "Your businesses" })).toEqual([]);
+    // A brand the catalog cannot place under a business is hidden under any scope.
+    expect(calendarView(base(withNotes, { business: BIZ[1] })).sheet.notes!.tvByBrand).toEqual([]);
   });
 });
 

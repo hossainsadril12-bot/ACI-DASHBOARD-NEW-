@@ -1,3 +1,4 @@
+import { inScope, type BusinessScope } from "@/lib/business-scope";
 import type { CalendarData } from "@/lib/ingest/readers/calendar";
 import { normName } from "@/lib/names-normal";
 import { FY_MEDIA, fyMonthLabels, fyMonths, fyName } from "@/lib/manual/rules";
@@ -61,8 +62,9 @@ export type CalendarInput = {
   fyStart: number;
   today: string; // "YYYY-MM" in Dhaka
   businessOf: (name: string) => { slug: string; name: string } | null;
-  brandOf: (name: string) => { name: string } | null;
-  business: { slug: string; name: string } | null;
+  /** A brand's official name and its business; a brand with no business shows only under All. */
+  brandOf: (name: string) => { name: string; businessSlug?: string } | null;
+  business: BusinessScope;
   params: CalendarParams;
 };
 export type Cell = { total: number; media: number[]; lanes: { medium: FyMedium; on: boolean; start: boolean; end: boolean }[] } | null; // null = month not uploaded
@@ -198,7 +200,7 @@ export function calendarView(input: CalendarInput): CalendarView {
       const key = biz ? `list:${biz.slug}` : `own:${normName(r.biz)}`;
       let g = groups.find((x) => x.key === key);
       if (!g) groups.push((g = { key, name: biz?.name ?? tidy(r.biz), brands: new Map() }));
-      if (business && biz?.slug !== business.slug) continue;
+      if (!inScope(business, biz?.slug)) continue;
       rowsInBusiness++;
       const name = brandOf(r.b)?.name ?? tidy(r.b);
       const bk = normName(name);
@@ -262,10 +264,15 @@ export function calendarView(input: CalendarInput): CalendarView {
 
   // Sheet: one uploaded month or FY to date, every brand listed, the Business filter only (never the media toggles).
   const latest = upIdx.length ? monthKeys[upIdx[upIdx.length - 1]] : null;
-  /** The month's notes, the TV count chips named by their official brand name (else as written). */
+  /** The month's notes, the TV count chips named by their official brand name (else as written). Under a scope, only
+   *  chips whose brand's business is in it: an unknown brand shows only under All. */
   const notesOf = (m: string) => {
     const n = parseNotes(byKey.get(m)!.notes);
-    return { ...n, tvByBrand: n.tvByBrand.map((x) => ({ brand: brandOf(x.brand)?.name ?? x.brand, count: x.count })) };
+    const tvByBrand = n.tvByBrand.flatMap((x) => {
+      const b = brandOf(x.brand);
+      return inScope(business, b?.businessSlug) ? [{ brand: b?.name ?? x.brand, count: x.count }] : [];
+    });
+    return { ...n, tvByBrand };
   };
   const choice = params.sheet === "fytd" ? "fytd" : params.sheet && byKey.has(params.sheet) && monthKeys.includes(params.sheet) ? params.sheet : latest ?? "fytd";
   const range = upIdx.length ? ` (${upIdx.length > 1 ? `${monthLabels[upIdx[0]]} to ` : ""}${monthLabels[upIdx[upIdx.length - 1]]})` : "";

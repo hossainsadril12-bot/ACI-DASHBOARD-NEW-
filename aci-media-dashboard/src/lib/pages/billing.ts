@@ -1,3 +1,4 @@
+import { inScope, type BusinessScope } from "@/lib/business-scope";
 import type { BillingData } from "@/lib/ingest/readers/billing";
 import { monthLabel } from "@/lib/ingest/cells";
 import { fyMonthLabels, fyMonths, fyName, fyStartOfDate } from "@/lib/fy";
@@ -42,7 +43,7 @@ type Cell = BillingData["bl"][number][number];
 type Line = Cell[];
 export type BusinessOf = (name: string) => { slug: string; name: string } | null;
 export type BrandOf = (name: string) => { name: string } | null;
-export type Business = { slug: string; name: string } | null;
+export type Business = BusinessScope;
 export type { FyChoice };
 /** `fy` null and `vendor` null mean "the default". */
 export type BillingParams = { fy: FyChoice | null; vendor: string | null };
@@ -103,7 +104,7 @@ function inView(input: BillingInput) {
   for (const l of input.bl) {
     const rawBiz = text(l[BL.BIZ]);
     const biz = input.businessOf(rawBiz);
-    if (input.business && biz?.slug !== input.business.slug) continue;
+    if (!inScope(input.business, biz?.slug)) continue;
     const month = monthOf(l);
     if (fy !== "all" && (!month || fyOfMonth(month) !== fy)) continue;
     const rawBrand = text(l[BL.BRAND]);
@@ -368,7 +369,7 @@ export function billingSheet(input: SheetInput): SheetView {
   for (const r of br.r) {
     const rawBiz = text(r[RAW.BIZ]);
     const biz = input.businessOf(rawBiz);
-    if (input.business && biz?.slug !== input.business.slug) continue;
+    if (!inScope(input.business, biz?.slug)) continue;
     const month = monthOfRaw(r);
     if (fy !== "all" && (!month || fyOfMonth(month) !== fy)) continue;
     const u = r[RAW.UNBILLED];

@@ -5,13 +5,13 @@ import { isAdmin } from "@/auth/admin";
 import { EmptyState } from "@/components/data/empty-state";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { PageSkeleton } from "@/components/data/page-skeleton";
-import { BusinessFilter, getBusinessChoice } from "@/components/shell/business-filter";
+import { BusinessFilter, getBusinessScope } from "@/components/shell/business-filter";
 import { DownloadMenu } from "@/components/shell/download-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import type { AtlCategory } from "@/lib/ingest/readers/atl";
 import { atlSubtitle, atlView, parseAtlParams, type AtlSource } from "@/lib/pages/atl";
 import { atlHasReport } from "@/server/download/builders/atl";
-import { pageSources } from "@/server/download/sources";
+import { getMenuSources } from "@/components/shell/menu-sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData, listActiveVersions } from "@/store/datasets";
@@ -50,7 +50,7 @@ function Header({ subtitle, menu }: { subtitle?: string; menu?: ReactNode }) {
 async function Atl({ searchParams }: { searchParams: Search }) {
   await connection();
   const store = await getStore();
-  const [versions, catalog, choice, admin, sp] = await Promise.all([listActiveVersions(store), getCatalog(store), getBusinessChoice(), isAdmin(), searchParams]);
+  const [versions, catalog, choice, admin, sp] = await Promise.all([listActiveVersions(store), getCatalog(store), getBusinessScope(), isAdmin(), searchParams]);
 
   const atl = versions.filter((v) => v.datasetKey.startsWith("atl:"));
   const loaded = await Promise.all(atl.map(async (v) => ({ v, active: await getActiveData<AtlCategory>(store, v.datasetKey) })));
@@ -77,7 +77,7 @@ async function Atl({ searchParams }: { searchParams: Search }) {
 
   return (
     <>
-      <Header subtitle={atlSubtitle(view.categoryCount)} menu={atlHasReport(view) ? <DownloadMenu page="atl" sources={await pageSources(store, "atl", { atlFirst: view.detail.slug })} /> : undefined} />
+      <Header subtitle={atlSubtitle(view.categoryCount)} menu={atlHasReport(view) ? <DownloadMenu page="atl" sources={await getMenuSources("atl", { atlFirst: view.detail.slug }, choice)} /> : undefined} />
       <div className="space-y-6">
         <Overview view={view} />
         <Detail view={view} detail={view.detail} />

@@ -8,22 +8,34 @@ import type { HistoryRow } from "@/store/datasets";
 import { whenDhaka } from "./logic";
 import { RestoreVersionButton } from "./restore-version-button";
 
-export function HistoryTable({ rows, admin }: { rows: HistoryRow[]; admin: boolean }) {
+/** Shown to a person limited to some businesses: files that cover every business are hidden from them (spec decision 5). */
+const LIMITED_NOTE = "Files that cover more than your businesses are not listed here.";
+
+/** `restore`: the admin's Restore button. `download`: the original file's Download link (the admin, an editor who sees
+ *  every business). `limited`: the person sees only some businesses, so whole-company files are left out. The route and
+ *  the action check again. */
+export function HistoryTable({ rows, restore, download, limited = false }: {
+  rows: HistoryRow[]; restore: boolean; download: boolean; limited?: boolean;
+}) {
+  const actions = restore || download;
   return (
     <Card>
       <CardHeader><CardTitle>Upload History</CardTitle></CardHeader>
       <CardContent>
         {rows.length === 0 ? (
-          <EmptyState title="No uploads yet" message="Uploaded files appear here with their original file." />
+          limited
+            ? <EmptyState title="Nothing for your businesses yet" message={LIMITED_NOTE} />
+            : <EmptyState title="No uploads yet" message="Uploaded files appear here with their original file." />
         ) : (
           <div className="overflow-x-auto">
-            {/* Phone cards: type, what, rows, status and the admin's actions under the time. */}
+            {limited && <p className="mb-3 text-sm text-muted-foreground">{LIMITED_NOTE}</p>}
+            {/* Phone cards: type, what, rows, status and the actions under the time. */}
             <Table data-testid="history-table" phone={{ keys: [1, 2, 4, 5, 6] }}>
               <TableHeader>
                 <TableRow>
                   <TableHead>When</TableHead><TableHead>Type</TableHead><TableHead>What</TableHead><TableHead>File</TableHead>
                   <TableHead className="text-right">Rows</TableHead><TableHead>Status</TableHead>
-                  {admin && <TableHead><span className="sr-only">Actions</span></TableHead>}
+                  {actions && <TableHead><span className="sr-only">Actions</span></TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -37,11 +49,11 @@ export function HistoryTable({ rows, admin }: { rows: HistoryRow[]; admin: boole
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{(r.summary.rowCount as number | undefined) ?? ""}</TableCell>
                     <TableCell>{r.isActive && <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">In use</Badge>}</TableCell>
-                    {admin && (
+                    {actions && (
                       <TableCell>
                         <div className="flex justify-end gap-2 max-sm:flex-wrap max-sm:justify-start">
-                          {!r.isActive && <RestoreVersionButton versionId={r.versionId} label={r.label} />}
-                          {r.fileId !== null && (
+                          {restore && !r.isActive && <RestoreVersionButton versionId={r.versionId} label={r.label} />}
+                          {download && r.fileId !== null && (
                             <a href={`/api/uploads/${r.fileId}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>Download</a>
                           )}
                         </div>

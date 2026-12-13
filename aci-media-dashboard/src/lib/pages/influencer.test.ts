@@ -129,6 +129,15 @@ describe("influencerView: posts", () => {
 });
 
 describe("influencerView: empty states and links", () => {
+  it("a set of businesses keeps only the set's datasets; a business outside it is hidden", () => {
+    const tOnly = view("all", { business: { slugs: ["toiletries-biz"], name: "Your businesses" } });
+    expect(tOnly.businesses).toEqual(["Toiletries"]);
+    expect(tOnly.cards.posts).toBe(4);
+    const hOnly = view("all", { business: { slugs: ["hygiene"], name: "Your businesses" } });
+    expect(hOnly.businesses).toEqual(["Hygiene"]);
+    expect(hOnly.posts).toEqual([]);
+    expect(view("all", { business: { slugs: ["salt"], name: "Your businesses" } }).empty).toBe("no-business");
+  });
   it("no Digital data, or none for the chosen business", () => {
     expect(influencerView({ sources: [], brandOf, business: null, platform: "all", rate: 123 }).empty).toBe("no-data");
     expect(view("all", { business: { slug: "salt", name: "Salt" } }).empty).toBe("no-business");
