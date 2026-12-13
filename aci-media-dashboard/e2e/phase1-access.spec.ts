@@ -75,13 +75,13 @@ test.describe("signed-in admin", () => {
   });
 });
 
-test("admin password: wrong tries count down, the 5th locks, and the right password is refused while locked", async ({ page }) => {
+test("admin password: every wrong try gets the same message, the 5th locks, and the right password is refused while locked", async ({ page }) => {
   await page.goto("/sign-in");
-  for (const left of [4, 3, 2, 1]) {
+  for (let i = 0; i < 4; i++) {
     await page.getByLabel("User name").fill(E2E_ADMIN.user);
     await page.getByLabel("Password").fill("wrong-password-123");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.locator("p[role=alert]")).toHaveText(`Wrong user name or password. ${left} ${left === 1 ? "try" : "tries"} left.`);
+    await expect(page.locator("p[role=alert]")).toHaveText("Wrong staff ID or password.");
   }
   await page.getByLabel("User name").fill(E2E_ADMIN.user);
   await page.getByLabel("Password").fill("wrong-password-123");

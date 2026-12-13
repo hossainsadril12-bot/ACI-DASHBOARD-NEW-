@@ -22,7 +22,7 @@ export type SignInResult =
  * A cost-12 bcrypt hash of a random string nobody kept. An unknown staff ID is checked against it,
  * so it takes as long as a real one and the reply cannot tell an attacker which IDs exist.
  */
-const DUMMY_HASH =
+export const DUMMY_HASH =
   "bcrypt:JDJiJDEyJC5RY2RJNi81RWloTHRpZ1FvMW8yeC5jeEhMV1hxTWxnTEMyeDBvV3pQYk9qRC84NzZQQzMu";
 
 const sameText = (a: string, b: string) =>
@@ -33,7 +33,8 @@ export function lockedMessage(retryAt: Date): string {
   return `Too many wrong tries. Sign-in is locked until ${time} (Dhaka time).`;
 }
 
-const triesText = (n: number) => `${n} ${n === 1 ? "try" : "tries"} left.`;
+/** The one reply for every wrong try, admin or person, so it never tells which names or IDs exist. */
+export const WRONG_MESSAGE = "Wrong staff ID or password.";
 
 /**
  * The one place that decides a sign-in, for the admin and for people. Counts the try first, per account,
@@ -63,7 +64,7 @@ async function adminSignIn(
   if (!(await verifyPassword(password, admin.passwordHash))) {
     const after = await failAttempt(store, ticket, now, key);
     if (after.locked && after.retryAt) return { ok: false, error: lockedMessage(after.retryAt) };
-    return { ok: false, error: `Wrong user name or password. ${triesText(after.triesLeft)}` };
+    return { ok: false, error: WRONG_MESSAGE };
   }
   // A right password while a lock exists (set by a parallel request) is still refused.
   const lock = await getLockState(store, now, key);
@@ -75,16 +76,17 @@ async function adminSignIn(
 
 async function staffSignIn(store: Store, typed: string, password: string, now: Date): Promise<SignInResult> {
   const id = normStaffId(typed);
-  const found = id ? await getStaffHash(store, id) : null;
-  const key = id && found ? staffLockKey(id) : UNKNOWN_STAFF_KEY;
+  // Keyed by the typed ID, never by whether the person exists, so a lock looks the same for every ID.
+  const key = id ? staffLockKey(id) : UNKNOWN_STAFF_KEY;
 
   const ticket = await beginAttempt(store, now, key);
   if (!ticket.allowed) return { ok: false, error: lockedMessage(ticket.state.retryAt ?? new Date(now.getTime() + LOCK_MS)) };
+  const found = id ? await getStaffHash(store, id) : null;
 
   const wrong = async (): Promise<SignInResult> => {
     const after = await failAttempt(store, ticket, now, key);
     if (after.locked && after.retryAt) return { ok: false, error: lockedMessage(after.retryAt) };
-    return { ok: false, error: `Wrong staff ID or password. ${triesText(after.triesLeft)}` };
+    return { ok: false, error: WRONG_MESSAGE };
   };
 
   // Always runs, so an unknown ID takes the same time as a known one.
@@ -94,10 +96,12 @@ async function staffSignIn(store: Store, typed: string, password: string, now: D
   const lock = await getLockState(store, now, key);
   if (lock.locked && lock.retryAt) return { ok: false, error: lockedMessage(lock.retryAt) };
 
-  // Make the session, then read the person again: if they were switched off meanwhile, the session goes.
+  // Make the session, then read the person again: if they were switched off or given a new password
+  // meanwhile, the session goes.
   const { token, expiresAt } = await createSession(store, now, id);
   const person = await getStaff(store, id);
-  if (!person || !person.active) {
+  const stored = await getStaffHash(store, id);
+  if (!person || !person.active || !stored || !stored.active || stored.hash !== found.hash) {
     await deleteSession(store, token);
     return wrong();
   }

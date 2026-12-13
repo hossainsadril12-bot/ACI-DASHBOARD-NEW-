@@ -4,7 +4,10 @@ import type { Store } from "@/store/client";
 
 export const MAX_TRIES = 5;
 export const LOCK_MS = 10 * 60 * 1000;
-/** The admin's count. Each person has `staff:<ID>`; every ID that does not exist shares one count. */
+/**
+ * The admin's count. Every well-formed staff ID has `staff:<ID>`, whether or not that person exists, so the lock
+ * never tells which IDs exist. Only badly formed input shares one count.
+ */
 export const ADMIN_LOCK_KEY = "admin";
 export const UNKNOWN_STAFF_KEY = "staff:?";
 export const staffLockKey = (id: string) => `staff:${id}`;
@@ -29,9 +32,23 @@ async function lockNow(store: Store, now: Date, key: string): Promise<void> {
     );
 }
 
+/**
+ * Drop counts nobody has touched for a lock's length and that hold no active lock, so junk IDs cannot fill the
+ * table. A count that old would be forgotten anyway; an active lock (the admin's or anyone's) is never touched.
+ */
+async function pruneStale(store: Store, now: Date): Promise<void> {
+  const ms = now.getTime();
+  await store
+    .delete(loginLock)
+    .where(
+      sql`(${loginLock.lockedUntil} IS NULL OR ${loginLock.lockedUntil} <= ${ms}) AND ${loginLock.updatedAt} < ${ms - LOCK_MS}`,
+    );
+}
+
 /** Count this try BEFORE the password is checked, in one SQL statement, so parallel tries cannot overrun the limit. */
 export async function beginAttempt(store: Store, now: Date = new Date(), key: string = ADMIN_LOCK_KEY): Promise<AttemptTicket> {
   const ms = now.getTime();
+  await pruneStale(store, now);
   const [row] = await store
     .insert(loginLock)
     .values({ key, failedCount: 1, lockedUntil: null, updatedAt: now })

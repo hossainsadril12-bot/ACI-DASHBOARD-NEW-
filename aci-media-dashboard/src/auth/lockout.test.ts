@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { loginLock } from "@/store/schema";
 import { createTestStore } from "@/store/test-store";
 import {
   LOCK_MS,
@@ -151,5 +152,24 @@ describe("sign-in lock", () => {
     for (let i = 0; i < 5; i++) await recordFailure(store, t0);
     const t = await beginAttempt(store, new Date(t0.getTime() + LOCK_MS));
     expect(t).toEqual({ allowed: true, count: 1 });
+  });
+
+  it("a try prunes only old unlocked counts: never an active lock, never a recent count", async () => {
+    const store = await createTestStore();
+    const now = new Date(t0.getTime() + 3 * LOCK_MS);
+    const old = new Date(now.getTime() - LOCK_MS - 1);
+    const recent = new Date(now.getTime() - LOCK_MS + 1);
+    await store.insert(loginLock).values([
+      { key: "staff:OLD", failedCount: 3, lockedUntil: null, updatedAt: old },
+      { key: "staff:EXPIRED", failedCount: 0, lockedUntil: new Date(old.getTime() + 1), updatedAt: old },
+      { key: "staff:RECENT", failedCount: 2, lockedUntil: null, updatedAt: recent },
+      { key: "admin", failedCount: 0, lockedUntil: new Date(now.getTime() + 1000), updatedAt: old },
+      { key: "staff:LOCKED", failedCount: 0, lockedUntil: new Date(now.getTime() + 1000), updatedAt: old },
+    ]);
+    await beginAttempt(store, now, staffLockKey("NEW"));
+    const keys = (await store.select({ key: loginLock.key }).from(loginLock)).map((r) => r.key).sort();
+    expect(keys).toEqual(["admin", "staff:LOCKED", "staff:NEW", "staff:RECENT"]);
+    expect((await getLockState(store, now, "staff:RECENT")).triesLeft).toBe(3);
+    expect((await getLockState(store, now)).locked).toBe(true);
   });
 });
