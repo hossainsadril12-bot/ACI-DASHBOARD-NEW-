@@ -91,7 +91,8 @@ test.describe("layout at 1280 x 800", () => {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
 
-      expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarGutter)).toBe("stable");
+      // No stable gutter since 13 Dec: on a short page it left the top bar 15 px short of the right edge (owner).
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarGutter)).toBe("auto");
 
       const controls = await headerControls(page);
       expect(controls.length, `${path} header controls measured`).toBeGreaterThanOrEqual(controlFloor);
