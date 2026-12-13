@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import type { BillingData } from "@/lib/ingest/readers/billing";
 import { parseBillingParams, vendorStatement, type VendorView } from "@/lib/pages/billing";
 import { billingHasReport, VENDOR_SUBLINE } from "@/server/download/builders/billing";
-import { pageSources } from "@/server/download/sources";
+import { getMenuSources } from "@/components/shell/menu-sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData } from "@/store/datasets";
@@ -71,7 +71,7 @@ async function Vendors({ searchParams }: { searchParams: Search }) {
   });
   return (
     <>
-      <Header menu={billingHasReport(active) ? <DownloadMenu page="billing-vendors" sources={await pageSources(store, "billing-vendors", {})} /> : undefined} view={view} />
+      <Header menu={billingHasReport(active) ? <DownloadMenu page="billing-vendors" sources={await getMenuSources("billing-vendors", {}, choice)} /> : undefined} view={view} />
       <VendorBody view={view} />
     </>
   );

@@ -17,7 +17,7 @@ import { digitalSources } from "@/lib/pages/digital";
 import { homeView } from "@/lib/pages/home";
 import { oohSnapshot } from "@/lib/pages/home-ooh";
 import { homeHasReport } from "@/server/download/builders/home";
-import { pageSources } from "@/server/download/sources";
+import { getMenuSources } from "@/components/shell/menu-sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData, listActiveVersions } from "@/store/datasets";
@@ -81,7 +81,7 @@ async function Home() {
 
   return (
     <>
-      <Header subtitle={view.subline} menu={homeHasReport(view, ooh) ? <DownloadMenu page="home" sources={await pageSources(store, "home", {})} /> : undefined} />
+      <Header subtitle={view.subline} menu={homeHasReport(view, ooh) ? <DownloadMenu page="home" sources={await getMenuSources("home", {}, choice)} /> : undefined} />
       <HomeBody view={view} ooh={ooh} admin={admin} business={choice?.name ?? null} />
     </>
   );

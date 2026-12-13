@@ -12,7 +12,7 @@ import type { DigitalData } from "@/lib/ingest/readers/digital";
 import { digitalSources, emptyTitle, parsePlatform, sourcesInView, type PlatformChoice } from "@/lib/pages/digital";
 import { influencerSubline, influencerView } from "@/lib/pages/influencer";
 import { influencerHasReport } from "@/server/download/builders/influencer";
-import { pageSources } from "@/server/download/sources";
+import { getMenuSources } from "@/components/shell/menu-sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData, listActiveVersions } from "@/store/datasets";
@@ -86,7 +86,7 @@ async function Influencer({ searchParams }: { searchParams: Search }) {
       <Header
         subtitle={influencerSubline(view.businesses, view.rate)}
         platform={platform}
-        menu={influencerHasReport(view) ? <DownloadMenu page="influencer" sources={await pageSources(store, "influencer", { digitalBusinesses: sourcesInView(sources, choice, files.length).sources.map((s) => s.slug) })} /> : undefined}
+        menu={influencerHasReport(view) ? <DownloadMenu page="influencer" sources={await getMenuSources("influencer", { digitalBusinesses: sourcesInView(sources, choice, files.length).sources.map((s) => s.slug) }, choice)} /> : undefined}
       />
       <InfluencerPage view={view} />
     </>

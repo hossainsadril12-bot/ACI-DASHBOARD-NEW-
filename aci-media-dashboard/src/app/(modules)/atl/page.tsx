@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import type { AtlCategory } from "@/lib/ingest/readers/atl";
 import { atlSubtitle, atlView, parseAtlParams, type AtlSource } from "@/lib/pages/atl";
 import { atlHasReport } from "@/server/download/builders/atl";
-import { pageSources } from "@/server/download/sources";
+import { getMenuSources } from "@/components/shell/menu-sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData, listActiveVersions } from "@/store/datasets";
@@ -77,7 +77,7 @@ async function Atl({ searchParams }: { searchParams: Search }) {
 
   return (
     <>
-      <Header subtitle={atlSubtitle(view.categoryCount)} menu={atlHasReport(view) ? <DownloadMenu page="atl" sources={await pageSources(store, "atl", { atlFirst: view.detail.slug })} /> : undefined} />
+      <Header subtitle={atlSubtitle(view.categoryCount)} menu={atlHasReport(view) ? <DownloadMenu page="atl" sources={await getMenuSources("atl", { atlFirst: view.detail.slug }, choice)} /> : undefined} />
       <div className="space-y-6">
         <Overview view={view} />
         <Detail view={view} detail={view.detail} />

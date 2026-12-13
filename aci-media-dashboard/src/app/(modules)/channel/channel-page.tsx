@@ -15,7 +15,7 @@ import {
 } from "@/lib/pages/channel";
 import { formatMn } from "@/lib/pages/fy-spend";
 import { CHANNEL_PAGE_ID, channelHasReport } from "@/server/download/builders/channel";
-import { pageSources } from "@/server/download/sources";
+import { getMenuSources } from "@/components/shell/menu-sources";
 import { getStore } from "@/store/client";
 import { getActiveData } from "@/store/datasets";
 import { ChannelCharts } from "./channel-charts";
@@ -56,7 +56,7 @@ async function Channel({ sheetKey, searchParams }: { sheetKey: ChannelKey; searc
     <>
       <PageHeader title={titleOf(sheetKey)} subtitle={channelSubline(sheetKey, view.fyLabel, active.createdAt)}>
         {!view.empty && <RowsSwitch sheetKey={sheetKey} view={view} rows={rows} />}
-        {channelHasReport(view) && <DownloadMenu page={CHANNEL_PAGE_ID[sheetKey]} sources={await pageSources(store, CHANNEL_PAGE_ID[sheetKey], {})} />}
+        {channelHasReport(view) && <DownloadMenu page={CHANNEL_PAGE_ID[sheetKey]} sources={await getMenuSources(CHANNEL_PAGE_ID[sheetKey], {}, null)} />}
       </PageHeader>
       <ChannelBody sheetKey={sheetKey} view={view} />
     </>

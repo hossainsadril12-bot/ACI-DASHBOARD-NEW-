@@ -15,7 +15,7 @@ import type { FyRow } from "@/lib/ingest/readers/fy";
 import { FY_MEDIA, fyStartOf } from "@/lib/manual/rules";
 import { formatMn, fySpendView, parseMedia, tableNote, type MediaChoice } from "@/lib/pages/fy-spend";
 import { fySpendHasReport } from "@/server/download/builders/fy-spend";
-import { pageSources } from "@/server/download/sources";
+import { getMenuSources } from "@/components/shell/menu-sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData } from "@/store/datasets";
@@ -89,7 +89,7 @@ async function FySpend({ searchParams }: { searchParams: Search }) {
 
   return (
     <>
-      <Header subtitle={`BDT Mn by brand and month · FY ${view.fyLabel} vs FY ${view.lastFyLabel}`} media={media} menu={fySpendHasReport(view) ? <DownloadMenu page="fy-spend" sources={await pageSources(store, "fy-spend", {})} /> : undefined} />
+      <Header subtitle={`BDT Mn by brand and month · FY ${view.fyLabel} vs FY ${view.lastFyLabel}`} media={media} menu={fySpendHasReport(view) ? <DownloadMenu page="fy-spend" sources={await getMenuSources("fy-spend", {}, choice)} /> : undefined} />
       <div className="space-y-6">
         <StatGrid>
           {view.cards.map((c) => (

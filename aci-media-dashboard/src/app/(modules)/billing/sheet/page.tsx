@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import type { BillingData } from "@/lib/ingest/readers/billing";
 import { billingSheet, parseSheetParams, type SheetView } from "@/lib/pages/billing";
 import { sheetHasReport, SHEET_SUBLINE } from "@/server/download/builders/billing";
-import { pageSources } from "@/server/download/sources";
+import { getMenuSources } from "@/components/shell/menu-sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData } from "@/store/datasets";
@@ -71,7 +71,7 @@ async function Sheet({ searchParams }: { searchParams: Search }) {
   });
   return (
     <>
-      <Header menu={sheetHasReport(active) ? <DownloadMenu page="billing-sheet" sources={await pageSources(store, "billing-sheet", {})} /> : undefined} view={view} />
+      <Header menu={sheetHasReport(active) ? <DownloadMenu page="billing-sheet" sources={await getMenuSources("billing-sheet", {}, choice)} /> : undefined} view={view} />
       <SheetBody view={view} />
     </>
   );

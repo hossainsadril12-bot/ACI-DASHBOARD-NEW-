@@ -17,7 +17,7 @@ import { OOH_SITES_KEY, type OohSite } from "@/lib/ooh/site";
 import { oohView, parseOohParams } from "@/lib/pages/ooh";
 import { OOH_NAME, OOH_SUBTITLE } from "@/lib/pages/ooh-texts";
 import { oohHasReport } from "@/server/download/builders/ooh";
-import { pageSources } from "@/server/download/sources";
+import { getMenuSources } from "@/components/shell/menu-sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData } from "@/store/datasets";
@@ -83,7 +83,7 @@ async function Ooh({ searchParams }: { searchParams: Search }) {
   // first Add swaps the body but keeps the open dialog, so Add still turns into Edit for the new site.
   return (
     <>
-      <Header menu={oohHasReport(sites) ? <DownloadMenu page="ooh" sources={await pageSources(store, "ooh", {})} /> : undefined} />
+      <Header menu={oohHasReport(sites) ? <DownloadMenu page="ooh" sources={await getMenuSources("ooh", {}, choice)} /> : undefined} />
       <OohAdminProvider data={edit ?? null}>
         {body}
         <OohAdminDialogs />

@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import type { DigitalData } from "@/lib/ingest/readers/digital";
 import { digitalSources, digitalSubline, digitalView, emptyTitle, parseDigitalParams, sourcesInView, type DigitalView } from "@/lib/pages/digital";
 import { digitalHasReport } from "@/server/download/builders/digital";
-import { pageSources } from "@/server/download/sources";
+import { getMenuSources } from "@/components/shell/menu-sources";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import { getActiveData, listActiveVersions } from "@/store/datasets";
@@ -79,7 +79,7 @@ async function Digital({ searchParams }: { searchParams: Search }) {
 
   return (
     <>
-      <Header view={view} menu={digitalHasReport(view) ? <DownloadMenu page="digital-performance" sources={await pageSources(store, "digital-performance", { digitalBusinesses: sourcesInView(sources, choice, files.length).sources.map((s) => s.slug) })} /> : undefined} />
+      <Header view={view} menu={digitalHasReport(view) ? <DownloadMenu page="digital-performance" sources={await getMenuSources("digital-performance", { digitalBusinesses: sourcesInView(sources, choice, files.length).sources.map((s) => s.slug) }, choice)} /> : undefined} />
       <DigitalPage view={view} />
     </>
   );
