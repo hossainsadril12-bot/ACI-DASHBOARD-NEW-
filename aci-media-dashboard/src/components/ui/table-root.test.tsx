@@ -3,9 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRef, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSearchField } from "./table";
 import { withoutPhoneMore } from "@/lib/test-support/table-html";
-import { phoneMoreText } from "./phone-more-client";
+import { phoneMoreText, stayInCell } from "./phone-more-client";
 
 type Container = NonNullable<ComponentProps<typeof Table>["container"]>;
 
@@ -99,6 +99,19 @@ describe("phone cards: the Show all cell on every TableRow", () => {
     expect(more![2]).not.toMatch(/aria-label|aria-labelledby|aria-hidden/);
     expect(phoneMoreText(false)).toBe("Show all");
     expect(phoneMoreText(true)).toBe("Show less");
+  });
+  it("a tap on Show all stays in its cell: it never reaches the row's own click (plan's row opens a dialog)", () => {
+    const src = fs.readFileSync(path.join(process.cwd(), "src/components/ui/phone-more-client.tsx"), "utf8");
+    // One shared handler on the cell (no per-row closure); PhoneMoreCellOnPhone draws this same cell.
+    expect(src).toContain('<td data-slot="phone-more" onClick={stayInCell}>');
+    expect(src).toMatch(/export function PhoneMoreCellOnPhone\(\) \{\s*return usePhone\(\) \? <PhoneMoreCell \/> : null/);
+    // It stops the bubble only: no preventDefault, so the label still ticks its checkbox.
+    const calls: string[] = [];
+    const tap = { stopPropagation: () => calls.push("stop"), preventDefault: () => calls.push("prevent") };
+    stayInCell(tap);
+    expect(calls).toEqual(["stop"]);
+    // A handler is not markup: the server cell is unchanged (the 5.3 sheet's size budget).
+    expect(more![0]).not.toMatch(/onclick/i);
   });
   it("the words follow the checkbox: its change sets the open state the label reads", () => {
     const src = fs.readFileSync(path.join(process.cwd(), "src/components/ui/phone-more-client.tsx"), "utf8");
@@ -274,6 +287,22 @@ describe("phone cards: the lean Show all cell's CSS (outside the phone block)", 
     const own = all.filter((r) => r.selector.includes("phone-more"));
     expect(own.length, "positive control").toBeGreaterThan(2);
     for (const r of own) expect(r.body, r.selector).not.toMatch(/content:/);
+  });
+});
+
+describe("table search: the Clear search button on a phone", () => {
+  const field = (query: string) =>
+    renderToStaticMarkup(<TableSearchField label="Search table" query={query} onQueryChange={() => {}} shown={3} total={12} />);
+  const classOf = (html: string, tag: string) => (html.match(new RegExp(`<${tag}[^>]*class="([^"]*)"`)) ?? [])[1]?.split(/\s+/) ?? [];
+  it("is 44 px under 640 px, flush right in the 44 px input; a desktop keeps its 28 px button", () => {
+    const button = classOf(field("lux"), "button");
+    expect(button).toEqual(expect.arrayContaining(["max-sm:size-11", "max-sm:right-0", "size-7", "right-1.5"]));
+  });
+  it("typed text stops short of the button: the input's right padding widens on a phone while a query shows", () => {
+    expect(classOf(field("lux"), "input")).toEqual(expect.arrayContaining(["pr-9", "max-sm:pr-12"]));
+    const empty = classOf(field(""), "input");
+    expect(empty).not.toContain("pr-9");
+    expect(empty).not.toContain("max-sm:pr-12");
   });
 });
 

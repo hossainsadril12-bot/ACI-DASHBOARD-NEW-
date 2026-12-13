@@ -8,6 +8,13 @@ export function phoneMoreText(open: boolean): string {
   return open ? "Show less" : "Show all"
 }
 
+/** Keeps a Show all tap in its cell: a row's own click (plan's row opens its campaign dialog, ATL's opens its category)
+ *  never hears it, nor the second click the label sends to its checkbox. It stops the bubble only, never the default,
+ *  so the label still ticks the checkbox. One shared handler: a handler is not markup, so the cell stays as lean. */
+export function stayInCell(e: { stopPropagation(): void }): void {
+  e.stopPropagation()
+}
+
 /** The phone card's Show all control, last in every `TableRow` (and on the 5.3 sheet's plain `tr` lines, through
  *  `PhoneMoreCellOnPhone`). It carries no classes: its whole look is one block of rules in globals.css keyed on
  *  `[data-slot="phone-more"]`, so it costs each row under 80 bytes. Hidden at every size; the card CSS shows it only on
@@ -26,7 +33,7 @@ export function PhoneMoreCell() {
     if (box.current?.checked) setOpen(true)
   }, [])
   return (
-    <td data-slot="phone-more">
+    <td data-slot="phone-more" onClick={stayInCell}>
       <label>
         <input ref={box} type="checkbox" onChange={(e) => setOpen(e.currentTarget.checked)} />
         {phoneMoreText(open)}

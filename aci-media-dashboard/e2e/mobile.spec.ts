@@ -402,6 +402,26 @@ test.describe("phone 375 x 812, review checks", () => {
     await page.keyboard.press("Escape");
   });
 
+  test("table search: the Clear search button is a 44 px target once a query is typed", async ({ page }) => {
+    test.setTimeout(120_000);
+    await loaded(page, "/fy-spend");
+    const search = page.locator('main [data-slot="table-search"] input[type="search"]').filter({ visible: true }).first();
+    await expect(search, "a table search on the page").toBeVisible();
+    const clear = page.getByRole("button", { name: "Clear search" }).filter({ visible: true });
+    // Typed until the button shows (a keystroke before hydration is lost).
+    await expect(async () => {
+      await search.fill("a");
+      await expect(clear).toHaveCount(1, { timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    const box = await clear.boundingBox();
+    expect(box, "the Clear search button has a box").not.toBeNull();
+    expect(box!.height, "Clear search height").toBeGreaterThanOrEqual(43.5);
+    expect(box!.width, "Clear search width").toBeGreaterThanOrEqual(43.5);
+    await clear.click();
+    await expect(search).toHaveValue("");
+    await expect(clear).toHaveCount(0);
+  });
+
   test("a Show all ticked before hydration (a back navigation's form restore) reads Show less once hydrated", async ({ page }) => {
     test.setTimeout(120_000);
     // Hold the page's scripts: the server's HTML is in, nothing has hydrated.

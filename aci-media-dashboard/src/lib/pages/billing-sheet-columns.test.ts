@@ -86,8 +86,9 @@ describe("5.3 Columns: the totals card's title on a phone", () => {
     titleTotals(scope, [0]);
     expect(asked).toEqual(["tr[data-total-row]"]);
     expect(attrs.get("data-phone-row-title")).toBe("1");
+    // SL shown again: the label column is the table's own title (0), so the row's own title goes.
     titleTotals(scope, []);
-    expect(attrs.get("data-phone-row-title")).toBe("0");
+    expect(attrs.has("data-phone-row-title")).toBe(false);
     // Every text column hidden: no label anywhere, the table's own title again.
     titleTotals(scope, [0, 1, 2, 3, 4, 5, 6, 9, 17, 18, 19, 20, 21]);
     expect(attrs.has("data-phone-row-title")).toBe(false);
@@ -96,7 +97,7 @@ describe("5.3 Columns: the totals card's title on a phone", () => {
     expect(() => titleTotals({ querySelector: () => null }, [0])).not.toThrow();
   });
   it("writes only a changed title, so an unchanged one never sets off a relabel of the whole table", () => {
-    const attrs = new Map<string, string>([["data-phone-row-title", "0"]]);
+    const attrs = new Map<string, string>();
     const writes: string[] = [];
     const row = {
       getAttribute: (k: string) => attrs.get(k) ?? null,
@@ -104,14 +105,24 @@ describe("5.3 Columns: the totals card's title on a phone", () => {
       removeAttribute: (k: string) => (writes.push("remove"), attrs.delete(k)),
     };
     const scope = { querySelector: () => row };
+    // Nothing hidden, the sheet's first paint: the label column is the table's own title (0), so nothing is written.
     titleTotals(scope, []);
-    expect(writes, "already 0").toEqual([]);
+    expect(writes, "no title 0 on a fresh sheet").toEqual([]);
     titleTotals(scope, [0]);
     expect(writes, "positive control: a change is written").toEqual(["set 1"]);
+    titleTotals(scope, [0]);
+    expect(writes, "an unchanged 1 is not written again").toEqual(["set 1"]);
+    titleTotals(scope, []);
+    titleTotals(scope, []);
+    expect(writes, "back to the default: removed once").toEqual(["set 1", "remove"]);
     const none = [0, 1, 2, 3, 4, 5, 6, 9, 17, 18, 19, 20, 21];
     titleTotals(scope, none);
-    titleTotals(scope, none);
-    expect(writes, "removed once").toEqual(["set 1", "remove"]);
+    expect(writes, "no label column, already absent: nothing").toEqual(["set 1", "remove"]);
+    // A stale 0 left on the row is removed, once.
+    attrs.set("data-phone-row-title", "0");
+    titleTotals(scope, []);
+    titleTotals(scope, []);
+    expect(writes, "a stale 0 is removed once").toEqual(["set 1", "remove", "remove"]);
   });
   it("the Columns scope runs it before paint whenever the hidden columns change", () => {
     const src = fs.readFileSync(path.resolve("src/app/(modules)/billing/sheet/sheet-columns.tsx"), "utf8");

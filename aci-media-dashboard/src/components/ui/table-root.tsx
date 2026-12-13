@@ -282,7 +282,8 @@ function TableSearchField({
           onChange={(e) => onQueryChange(e.currentTarget.value)}
           className={cn(
             "pl-9 [&::-webkit-search-cancel-button]:appearance-none",
-            query && "pr-9"
+            // A phone's 44 px clear button needs more room, so typed text never runs under it.
+            query && "pr-9 max-sm:pr-12"
           )}
         />
         {query && (
@@ -293,7 +294,7 @@ function TableSearchField({
               onQueryChange("")
               inputRef.current?.focus()
             }}
-            className="absolute top-1/2 right-1.5 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/20"
+            className="absolute top-1/2 right-1.5 inline-flex size-7 -translate-y-1/2 max-sm:right-0 max-sm:size-11 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/20"
           >
             <XIcon aria-hidden className="size-4" />
           </button>

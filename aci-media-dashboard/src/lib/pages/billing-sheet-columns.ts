@@ -89,18 +89,21 @@ export function scopeClass(hidden: readonly number[]): string {
 /** The phone card's own title column on a row (ROW_TITLE in components/ui/table-phone.ts; not imported, so this
  *  client island's helpers import only the sheet's shape). */
 const ROW_TITLE = "data-phone-row-title";
+/** The sheet table's own phone title column (labelTable's default: the sheet passes none). */
+const TABLE_TITLE = 0;
 
 type TotalsRow = { getAttribute(name: string): string | null; setAttribute(name: string, value: string): void; removeAttribute(name: string): void };
 
 /** Points the totals row's phone card title at the label column, so the card keeps "Column totals" as its title when
  *  SL is hidden. One query per Columns change, no style reads (the sheet has 65,000 cells). The table's phone watcher
- *  sees the attribute change and relabels the card. No label column: the table's own title again. Only a change is
- *  written: any write sets off that relabel of the whole table. */
+ *  sees the attribute change and relabels the card. No label column, or the label column is the table's own title (0,
+ *  SL shown): no row title, the table's own again. Only a change is written: any write sets off that relabel of the
+ *  whole table, so a fresh sheet with nothing hidden writes nothing. */
 export function titleTotals(scope: { querySelector(selector: string): TotalsRow | null } | null, hidden: readonly number[]): void {
   const row = scope?.querySelector("tr[data-total-row]");
   if (!row) return;
   const label = labelColumn(hidden);
-  const want = label === null ? null : String(label);
+  const want = label === null || label === TABLE_TITLE ? null : String(label);
   if (row.getAttribute(ROW_TITLE) === want) return;
   if (want === null) row.removeAttribute(ROW_TITLE);
   else row.setAttribute(ROW_TITLE, want);
