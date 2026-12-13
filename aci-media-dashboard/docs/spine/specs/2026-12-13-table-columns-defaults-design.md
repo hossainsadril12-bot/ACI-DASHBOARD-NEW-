@@ -15,9 +15,12 @@ the button gave no hint that anything could change. Approved design, same branch
 
 ## Starting columns
 
-- Home brand spend hides Print, OOH, last FY full year.
-- ATL categories hide GRP, SOE, Category spend. ATL brand detail hides ACD, SOE, Spots.
-- Digital Meta ads hide ThruPlays, Cost per view, Source.
+- Home brand spend hides Print, OOH.
+- ATL categories hide SOE, Category spend. ATL brand detail hides ACD, Spots.
+- Digital ads (all three platforms) hide the bid type or objective, the 25/50/75/95% play rates, CPE, frequency
+  and VTR, by each platform's own heading.
+- A column a phone card shows is never hidden at the start (a hidden column leaves the card too): so Home keeps last
+  FY full year, ATL categories keep GRP, ATL detail keeps SOE. (Review, 13 Dec.)
 - FY spend, Channel and Calendar show the last 3 reported months; Channel also hides In Million.
 - Vendor statement hides Invoice, Business, ASF, VAT.
 - OOH bill statement hides Bill No, Bill Difference, Start Date, End Date, Business, Payment Request Date, Bill,

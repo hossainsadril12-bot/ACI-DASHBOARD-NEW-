@@ -174,6 +174,8 @@ export function TableColumnsPlaceholder() {
     <span aria-hidden data-slot="table-columns-placeholder" className={TRIGGER}>
       <Columns3Icon aria-hidden />
       Columns
+      {/* Holds the count's room, so the live button does not widen the toolbar when it arrives. */}
+      <span className="invisible font-normal tabular-nums">00 of 00</span>
     </span>
   )
 }

@@ -96,8 +96,8 @@ function SetTable({ detail }: { detail: Detail }) {
         {!detail.set.length ? (
           <p className="py-6 text-center text-sm text-muted-foreground">No brand was on air this month.</p>
         ) : (
-          // Phone cards: GRP, spend, SOV and SOE.
-          <Table data-testid="atl-set" searchLabel="Search competitive set" phone={{ keys: [1, 3, 4, 5] }} hiddenColumns={["ACD", "SOE", "Spots"]}>
+          // Phone cards: GRP, spend, SOV and SOE (so SOE starts shown; ACD and Spots start hidden).
+          <Table data-testid="atl-set" searchLabel="Search competitive set" phone={{ keys: [1, 3, 4, 5] }} hiddenColumns={["ACD", "Spots"]}>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className={cn(brandCol, "bg-gray-50 dark:bg-muted")}>Brand</TableHead>

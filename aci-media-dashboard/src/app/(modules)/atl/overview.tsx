@@ -107,8 +107,8 @@ export function Overview({ view }: { view: AtlView }) {
             <button type="submit" aria-label="Show month" className={SHOW}>Show</button>
           </form>
         )}
-        {/* Phone cards: business, GRP, spend, SOV and SOV rank; a tap on a card opens the category, as the row does. */}
-        <Table searchLabel="Search ATL categories" phone={{ keys: [1, 2, 3, 4, 6] }} hiddenColumns={["GRP", "SOE", "Category spend (BDT Mn)"]}>
+        {/* Phone cards: business, GRP, spend, SOV and SOV rank (so GRP starts shown); a tap on a card opens the category, as the row does. */}
+        <Table searchLabel="Search ATL categories" phone={{ keys: [1, 2, 3, 4, 6] }} hiddenColumns={["SOE", "Category spend (BDT Mn)"]}>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className={cn(nameCol, "bg-gray-50 dark:bg-muted")}>Category (our brand)</TableHead>
