@@ -37,6 +37,8 @@ type TableProps = React.ComponentProps<"table"> & {
   phone?: PhoneOptions
   /** The Columns menu, on by default for a big table (BIG_TABLE_COLUMNS; owner, 13 Dec). Off for a table with its own. */
   columns?: boolean
+  /** The headings a big table starts without (its less-used columns); the reader can tick them back in. */
+  hiddenColumns?: readonly string[]
 }
 
 const EMPTY_SLOT = "table-search-empty"
@@ -128,6 +130,7 @@ function Table({
   container,
   phone,
   columns: columnsOn = true,
+  hiddenColumns,
   children,
   onPointerOver,
   onPointerMove,
@@ -135,7 +138,7 @@ function Table({
   ...props
 }: TableProps) {
   const tableRef = React.useRef<HTMLTableElement>(null)
-  const columns = useTableColumns(tableRef, columnsOn, phone?.title ?? 0)
+  const columns = useTableColumns(tableRef, columnsOn, phone?.title ?? 0, hiddenColumns)
   // Known big from the children: the toolbar (and a stand-in Columns button) is there from the first paint.
   const bigFromChildren = columnsOn && isBigTable(headerColumnCount(children) ?? 0)
   const mounted = React.useSyncExternalStore(noSubscribe, () => true, () => false)

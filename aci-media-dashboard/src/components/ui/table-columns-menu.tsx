@@ -1,18 +1,19 @@
 "use client"
 
 import * as React from "react"
-import { Columns3Icon } from "lucide-react"
+import { CheckIcon, Columns3Icon, LockIcon } from "lucide-react"
 import { cn } from "cn"
 import { buttonVariants } from "./button"
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "./dropdown-menu"
-import { cellPlan, columnsKey, headerLabels, hiddenIndexes, isBigTable, lockedColumns, parseHiddenLabels, toggleColumn } from "./table-columns"
+import { cellPlan, columnsKey, defaultHidden, headerLabels, hiddenIndexes, isBigTable, lockedColumns, parseHiddenLabels, toggleColumn } from "./table-columns"
 import { changesRows } from "./table-phone"
 
-// The Columns menu of a big table (owner, 13 Dec). The table measures its own headings after mount, so the server HTML
-// and the first paint show every column; the reader's choice is kept in this browser per page and table.
+// The Columns menu of a big table (owner, 13 Dec). A table starts with its important columns (the page names the rest,
+// `hiddenByDefault`); the reader ticks more in or out, and the choice is kept in this browser per page and table.
+// The table measures its own headings after mount, so the server HTML shows every column.
 
 /** Marks a cell whose columns are all hidden (globals.css hides it, phone cards too). */
 export const COL_HIDDEN = "data-col-hidden"
@@ -71,16 +72,26 @@ export type TableColumns = {
   labels: (string | null)[]
   hidden: string[]
   setHidden: (next: string[]) => void
+  /** Back to the table's starting columns (forgets the stored choice). */
+  reset: () => void
+  /** True while the table shows its starting columns (no stored choice). */
+  isDefault: boolean
 }
 
 /** The table's columns and the reader's choice. Null until mounted, for a table that is not big, or when `enabled` is
- *  off. `title`: the row-name column (the phone card's title), locked on like the first. */
-export function useTableColumns(tableRef: React.RefObject<HTMLTableElement | null>, enabled: boolean, title = 0): TableColumns | null {
+ *  off. `title`: the row-name column (the phone card's title), locked on like the first. `hiddenByDefault`: the
+ *  headings that start hidden until the reader chooses. */
+export function useTableColumns(
+  tableRef: React.RefObject<HTMLTableElement | null>, enabled: boolean, title = 0, hiddenByDefault: readonly string[] = [],
+): TableColumns | null {
   const locked = React.useMemo(() => lockedColumns(title), [title])
   const [labels, setLabels] = React.useState<(string | null)[]>([])
   const [key, setKey] = React.useState<string | null>(null)
-  const [hidden, setHiddenState] = React.useState<string[]>([])
+  const [stored, setStored] = React.useState<string[] | null>(null)
   const big = enabled && isBigTable(labels)
+  const defaultsId = JSON.stringify(hiddenByDefault)
+  const starting = React.useMemo(() => defaultHidden(labels, JSON.parse(defaultsId) as string[], locked), [labels, defaultsId, locked])
+  const hidden = stored ?? starting
 
   // The headings, measured now and whenever the header changes (a new month, a new FY).
   React.useLayoutEffect(() => {
@@ -104,9 +115,9 @@ export function useTableColumns(tableRef: React.RefObject<HTMLTableElement | nul
   // The stored choice for this table (before paint, so hidden columns never flash), and other tabs changing it.
   React.useLayoutEffect(() => {
     if (!key || !big) return
-    const read = () => setHiddenState((was) => {
+    const read = () => setStored((was) => {
       const next = parseHiddenLabels(storage()?.getItem(key) ?? null)
-      return sameList(was, next) ? was : next
+      return was && next && sameList(was, next) ? was : next
     })
     read()
     const onStorage = (event: StorageEvent) => { if (event.key === key) read() }
@@ -132,18 +143,27 @@ export function useTableColumns(tableRef: React.RefObject<HTMLTableElement | nul
     }
   }, [tableRef, hiddenId])
 
+  // Every choice is stored, "show all" ([]) included; only Reset goes back to the starting columns.
   const setHidden = React.useCallback((next: string[]) => {
-    setHiddenState(next)
+    setStored(next)
     if (!key) return
     try {
-      if (next.length) storage()?.setItem(key, JSON.stringify(next))
-      else storage()?.removeItem(key)
+      storage()?.setItem(key, JSON.stringify(next))
     } catch {
       // Storage refused: the choice still holds on this page until a reload.
     }
   }, [key])
+  const reset = React.useCallback(() => {
+    setStored(null)
+    if (!key) return
+    try {
+      storage()?.removeItem(key)
+    } catch {
+      // As above.
+    }
+  }, [key])
 
-  return big ? { labels, hidden, setHidden, locked } : null
+  return big ? { labels, hidden, setHidden, reset, isDefault: stored === null, locked } : null
 }
 
 const TRIGGER = cn(buttonVariants({ variant: "outline", size: "lg" }), "shrink-0 max-sm:h-11")
@@ -158,37 +178,65 @@ export function TableColumnsPlaceholder() {
   )
 }
 
-/** The "Columns" button: one tick per column, the locked ones (first column, row name) always on, and "Show all columns". */
+/** The tick box on the left of a row: an empty square when hidden, filled with a tick when shown, a lock when the column
+ *  always shows. Clearer than a lone tick at the end, where an unticked row reads as merely unselected. */
+function ColumnBox({ locked }: { locked: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex size-4 shrink-0 items-center justify-center rounded-[4px] border",
+        locked
+          ? "border-transparent text-muted-foreground"
+          : "border-input bg-background group-data-checked:border-primary group-data-checked:bg-primary group-data-checked:text-primary-foreground",
+      )}
+    >
+      {locked ? <LockIcon className="size-3.5" /> : <CheckIcon className="size-3 opacity-0 group-data-checked:opacity-100" strokeWidth={3} />}
+    </span>
+  )
+}
+
+/** The "Columns" button: how many columns show, then one tick box per column in table order (the row name locked on),
+ *  and two ways back: every column, or the table's starting columns. */
 export function TableColumnsMenu({ columns }: { columns: TableColumns }) {
-  const { labels, hidden, setHidden, locked } = columns
+  const { labels, hidden, setHidden, reset, isDefault, locked } = columns
   const off = hiddenIndexes(labels, hidden, locked)
   const named = labels.filter((l) => l !== null).length
+  const shown = named - off.size
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger data-slot="table-columns" className={TRIGGER}>
+      <DropdownMenuTrigger data-slot="table-columns" className={TRIGGER} aria-label={`Columns, ${shown} of ${named} shown`}>
         <Columns3Icon aria-hidden />
         Columns
-        {off.size > 0 && <span className="text-muted-foreground">({named - off.size}/{named})</span>}
+        <span className="font-normal text-muted-foreground tabular-nums">{shown} of {named}</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-h-96 w-64">
+      <DropdownMenuContent align="end" className="max-h-[min(28rem,var(--available-height))] w-72">
         <DropdownMenuGroup>
-          <DropdownMenuLabel>Show columns</DropdownMenuLabel>
+          <DropdownMenuLabel className="flex items-baseline justify-between gap-2">
+            <span>Show columns</span>
+            <span className="text-xs font-normal text-muted-foreground tabular-nums">{shown} of {named} shown</span>
+          </DropdownMenuLabel>
           {labels.map((label, i) => label !== null && (
             <DropdownMenuCheckboxItem
               key={`${i}-${label}`}
               checked={!off.has(i)}
               disabled={locked.has(i)}
               closeOnClick={false}
-              className="min-h-10"
+              className="group min-h-10 gap-2.5 pr-2.5 data-checked:font-normal data-disabled:opacity-100 [&>[data-slot=dropdown-menu-checkbox-item-indicator]]:hidden"
               onCheckedChange={(show) => setHidden(toggleColumn(labels, hidden, label, show, locked))}
             >
-              {label}
+              <ColumnBox locked={locked.has(i)} />
+              <span className="min-w-0 flex-1 truncate">{label}</span>
+              {locked.has(i) && <span className="text-xs text-muted-foreground">Always shown</span>}
             </DropdownMenuCheckboxItem>
           ))}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={off.size === 0} className="min-h-10" onClick={() => setHidden([])}>
+        <DropdownMenuItem disabled={off.size === 0} closeOnClick={false} className="min-h-10" onClick={() => setHidden([])}>
           Show all columns
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={isDefault} closeOnClick={false} className="min-h-10" onClick={reset}>
+          Reset to default
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

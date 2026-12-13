@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  BIG_TABLE_COLUMNS, cellPlan, columnsKey, headerLabels, hiddenIndexes, isBigTable, lockedColumns, parseHiddenLabels, place, toggleColumn,
+  BIG_TABLE_COLUMNS, cellPlan, columnsKey, headerLabels, hiddenIndexes, defaultHidden, isBigTable, lockedColumns, monthsHiddenByDefault, parseHiddenLabels, place, toggleColumn,
 } from "./table-columns";
 
 // Owner, 13 Dec: every big table (9+ named columns) gets a Columns menu; the reader picks the columns they see.
@@ -80,12 +80,28 @@ describe("hidden columns", () => {
     expect(toggleColumn(labels, [], "Total", false)).toEqual(["Total"]);
     expect(toggleColumn(labels, ["Total", "Jul'26"], "Total", true)).toEqual(["Jul'26"]);
   });
-  it("read only a list of headings from storage", () => {
+  it("read only a list of headings from storage; no choice (or an unreadable one) is null, the table's default", () => {
     expect(parseHiddenLabels('["Total"]')).toEqual(["Total"]);
-    expect(parseHiddenLabels("nonsense")).toEqual([]);
-    expect(parseHiddenLabels('{"a":1}')).toEqual([]);
+    expect(parseHiddenLabels("[]")).toEqual([]);
+    expect(parseHiddenLabels("nonsense")).toBeNull();
+    expect(parseHiddenLabels('{"a":1}')).toBeNull();
     expect(parseHiddenLabels('["Total", 3]')).toEqual(["Total"]);
-    expect(parseHiddenLabels(null)).toEqual([]);
+    expect(parseHiddenLabels(null)).toBeNull();
+  });
+});
+
+// Owner, 13 Dec: a table starts with its common, important columns; the reader adds the rest.
+describe("a table's starting columns", () => {
+  it("start hidden only where the table has them, never a locked column", () => {
+    const labels = ["SL", "Channel", "Jul'26", "Total", null];
+    expect(defaultHidden(labels, ["Jul'26", "Missing", "SL", "Channel"], lockedColumns(1))).toEqual(["Jul'26"]);
+  });
+  it("on a month table: the last 3 reported months show, the older and the unreported ones start hidden", () => {
+    const months = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    expect(monthsHiddenByDefault(months, 4)).toEqual(["Jul", "Nov", "Dec"]);
+    expect(monthsHiddenByDefault(months, 2)).toEqual(["Sep", "Oct", "Nov", "Dec"]);
+    expect(monthsHiddenByDefault(months, 0)).toEqual(months);
+    expect(monthsHiddenByDefault(months, [true, false, true, true, true, false])).toEqual(["Jul", "Aug", "Dec"]);
   });
   it("are stored per page and per table", () => {
     expect(columnsKey("/fy-spend", 0)).toBe("aci.table-columns:/fy-spend#0");

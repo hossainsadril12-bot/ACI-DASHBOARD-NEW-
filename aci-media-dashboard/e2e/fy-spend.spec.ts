@@ -99,9 +99,10 @@ test("his real FY file on the page: cards, grand total, media and business filte
   expect(await box.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
-// Owner, 13 Dec: a big table has a Columns menu. Untick a month: its heading and cells go, the choice survives a
-// reload, and "Show all columns" brings everything back. The row name can't be unticked.
-test("the Columns menu hides and restores a month, and remembers the choice", async ({ page }) => {
+// Owner, 13 Dec: a big table has a Columns menu and starts with its important columns: on FY spend, the last 3
+// reported months (the file reports Jul to Oct). Untick a month: its heading and cells go, the choice survives a
+// reload; "Show all columns" brings every column, "Reset to default" the starting ones. The row name can't be unticked.
+test("the Columns menu starts with the important columns, hides and restores a month, and remembers the choice", async ({ page }) => {
   test.skip(!hasClientFiles, "client files not present");
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/fy-spend");
@@ -109,11 +110,15 @@ test("the Columns menu hides and restores a month, and remembers the choice", as
   const heads = () => table.locator("thead th:visible").allTextContents();
   const button = page.locator("[data-slot=table-columns]");
   await expect(button).toBeVisible();
+  await expect.poll(heads).not.toContain("Jul'26");
   const before = await heads();
-  expect(before).toContain("Aug'26");
+  expect(before).toEqual(expect.arrayContaining(["Brand", "Aug'26", "Sep'26", "Oct'26", "FY to date"]));
+  expect(before).not.toContain("Nov'26");
+  await expect(button).toContainText(`${before.length} of 16`);
 
   await button.click();
-  await expect(page.getByRole("menuitemcheckbox", { name: "Brand" })).toBeDisabled();
+  await expect(page.getByRole("menuitemcheckbox", { name: /^Brand/ })).toBeDisabled();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Jul'26" })).not.toBeChecked();
   await page.getByRole("menuitemcheckbox", { name: "Aug'26" }).click();
   await page.keyboard.press("Escape");
   await expect.poll(heads).not.toContain("Aug'26");
@@ -121,12 +126,14 @@ test("the Columns menu hides and restores a month, and remembers the choice", as
   // Each body row lost the same cell as the header, so the columns stay lined up.
   const firstRow = table.locator("tbody tr").first();
   await expect(firstRow.locator("td:visible")).toHaveCount(before.length - 1);
-  await expect(button).toContainText(/\(\d+\/\d+\)/);
+  await expect(button).toContainText(`${before.length - 1} of 16`);
 
   await page.reload();
   await expect.poll(heads).not.toContain("Aug'26");
 
   await button.click();
   await page.getByRole("menuitem", { name: "Show all columns" }).click();
+  await expect.poll(async () => (await heads()).length).toBe(16);
+  await page.getByRole("menuitem", { name: "Reset to default" }).click();
   await expect.poll(heads).toEqual(before);
 });

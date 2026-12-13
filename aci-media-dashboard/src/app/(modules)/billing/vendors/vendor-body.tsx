@@ -26,7 +26,7 @@ function Statement({ view }: { view: VendorView }) {
       </CardHeader>
       <CardContent>
         {/* Phone cards: brand(s), PO amount, billed, unbilled and running unbilled under the month. */}
-        <ScrollTable label={st.title} searchLabel="Search statement" phone={{ keys: [4, 6, 7, 8, 11] }}>
+        <ScrollTable label={st.title} searchLabel="Search statement" phone={{ keys: [4, 6, 7, 8, 11] }} hiddenColumns={["Invoice", "Business", "ASF", "VAT"]}>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               {TEXTS.map((h) => <Head key={h}>{h}</Head>)}

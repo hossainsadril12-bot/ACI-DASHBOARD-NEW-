@@ -320,12 +320,12 @@ describe("withoutPhoneMore (test support)", () => {
 // Owner, 13 Dec: a big table's toolbar carries the Columns menu, beside the search or alone when the search is off.
 describe("TableSearchField with a Columns menu", () => {
   const labels = ["Brand", ...Array.from({ length: 11 }, (_, i) => `M${i + 1}`)];
-  const columns = { labels, hidden: ["M2", "M3"], setHidden: () => {}, locked: new Set([0]) };
+  const columns = { labels, hidden: ["M2", "M3"], setHidden: () => {}, reset: () => {}, isDefault: false, locked: new Set([0]) };
   it("shows the Columns button and how many columns show", () => {
     const html = renderToStaticMarkup(<TableSearchField label="Search" query="" onQueryChange={() => {}} shown={0} total={0} columns={columns} />);
     expect(html).toContain('data-slot="table-columns"');
     expect(html).toContain("Columns");
-    expect(html).toContain("(10/12)");
+    expect(html).toContain("10 of 12");
     expect(html).toContain('type="search"');
   });
   it("keeps the Columns button when the search is off", () => {

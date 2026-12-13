@@ -53,7 +53,7 @@ export function AdTable({ view }: { view: DigitalView }) {
           <>
             {/* The table scrolls inside its card both ways with its header kept on top; the page never scrolls
                 sideways. A focusable region, so a keyboard can scroll it. */}
-            <Table data-testid="dg-table" data-platform={t.platform} phone={{ keys: phoneKeys(t.columns) }} className="w-full caption-bottom border-separate border-spacing-0 text-sm"
+            <Table data-testid="dg-table" data-platform={t.platform} phone={{ keys: phoneKeys(t.columns) }} hiddenColumns={["ThruPlays", "Cost per view", "Source"]} className="w-full caption-bottom border-separate border-spacing-0 text-sm"
               container={{ tabIndex: 0, role: "region", "aria-label": t.title, className: "max-h-[640px] overflow-auto rounded-md" }}>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
