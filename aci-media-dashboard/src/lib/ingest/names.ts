@@ -24,11 +24,14 @@ type Pair = { biz: unknown; brand: unknown };
 
 const NOT_NAMES = new Set(["", "others", "total", "all"]);
 
+/** Blank, "Others", "Total" or "All": a row that is never a brand. */
+export const isNotName = (s: string) => NOT_NAMES.has(normName(s));
+
 /** The trimmed name, or null when it is blank, "Others", "Total" or "All". */
 function keep(v: unknown): string | null {
   if (v == null) return null;
   const s = String(v).trim();
-  return NOT_NAMES.has(normName(s)) ? null : s;
+  return isNotName(s) ? null : s;
 }
 
 /** The pairs of (business, brand) cells in one read result. Billing's data.br repeats data.bl's raw columns, so only bl is read. */

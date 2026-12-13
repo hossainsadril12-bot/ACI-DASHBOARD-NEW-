@@ -14,7 +14,7 @@ const preview = (over: Partial<FilePreview> = {}): FilePreview => ({
   label: "Digital, Salt", summary: "3 platforms", datasetKey: "digital:salt",
   rowCount: 12, warnings: [], errors: [], canPublish: true, blockReason: null,
   business: { slug: "salt", name: "Salt" }, businessSource: "admin", needsBusiness: false,
-  newBusinesses: [], newCategory: null, newBrands: [], knownBusinesses: [], knownBrands: [], pendingChanges: [], ...over,
+  newBusinesses: [], newCategory: null, newBrands: [], knownBusinesses: [], knownBrands: [], newCompetitors: [], atlCategory: null, pendingChanges: [], ...over,
 });
 const render = (over: Partial<FileBlockProps> = {}) => renderToStaticMarkup(createElement(FileBlock, {
   name: "digital.xlsx", cardType: "digital", fixedBusiness: false, preview: preview(), draft: emptyDraft(),

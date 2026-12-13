@@ -21,6 +21,7 @@ const MAX_NAME = 120;
 const MAX_BUSINESS_VALUE = 124; // a slug, or "new:" + a name
 const MAX_BUSINESS_ENTRIES = 200;
 const MAX_BRAND_ENTRIES = 500;
+const MAX_COMPETITOR_ENTRIES = 500;
 export const MAX_OWN_BRANDS = 50;
 /** The longest name a "New business…" box takes. */
 export const MAX_NEW_BUSINESS_NAME = MAX_NAME;
@@ -47,10 +48,12 @@ export type RowDraft = {
   type: FileType | null; // the type of the newest preview
   /** The slug the server found on its own (Digital: from the brands or file name; ATL: a known category's business). */
   foundBusiness: string | null;
+  /** ATL: the new competitor names Add all took for this file. The server counts only the ones the file offers. */
+  competitors: string[];
 };
 
 export const emptyDraft = (): RowDraft => ({
-  business: { value: "", newName: "" }, bizNames: [], businesses: [], atl: null, brands: [], type: null, foundBusiness: null,
+  business: { value: "", newName: "" }, bizNames: [], businesses: [], atl: null, brands: [], type: null, foundBusiness: null, competitors: [],
 });
 
 const tidy = (s: string) => s.trim().replace(/\s+/g, " ");
@@ -195,7 +198,7 @@ const fits = (s: string | null | undefined, max = MAX_NAME): s is string => !!s 
 
 /** The row's decisions as the server's DecisionsSchema takes them, or null when there is nothing to send. */
 export function toDecisions(draft: RowDraft, businesses: BusinessOption[]): Decisions | null {
-  const out: Decisions = { businesses: [], brands: [] };
+  const out: Decisions = { businesses: [], brands: [], competitors: [] };
   const business = pickValue(draft.business);
   if (fits(business, MAX_BUSINESS_VALUE)) out.business = business;
 
@@ -221,8 +224,58 @@ export function toDecisions(draft: RowDraft, businesses: BusinessOption[]): Deci
     if (fits(b.name) && fits(fullName) && fits(biz, MAX_BUSINESS_VALUE)) out.brands.push({ name: b.name, fullName, business: biz });
   }
 
-  return out.business || out.businesses.length || out.atl || out.brands.length ? out : null;
+  out.competitors = draft.competitors.filter((n) => fits(n)).slice(0, MAX_COMPETITOR_ENTRIES);
+
+  return hasContent(out) ? out : null;
 }
+
+// ---- New competitors, by TV category ---------------------------------------------------------------------------
+
+/** One ATL file's row in the section: its TV category, our brands, and every competitor name it offers or adds. */
+export type CompetitorRow = { index: number; category: string; ownBrands: string[]; names: string[] };
+
+/** The names Publish will add for this file, as the server worked them out. */
+const addingNames = (p: FilePreview) => p.pendingChanges.flatMap((c) => (c.op === "addCompetitors" ? c.names : []));
+
+/**
+ * The section's rows (ATL files with names to show: the new ones, then the ones Publish will add), how many names
+ * Add all would add, and how many Publish will add.
+ */
+export function competitorSection(previews: FilePreview[] | null): { rows: CompetitorRow[]; offered: number; adding: number } {
+  const rows: CompetitorRow[] = [];
+  let offered = 0, adding = 0;
+  for (const p of previews ?? []) {
+    if (!p.atlCategory) continue;
+    const added = addingNames(p);
+    offered += p.newCompetitors.length;
+    adding += added.length;
+    const names = [...p.newCompetitors, ...added];
+    if (names.length) rows.push({ index: p.index, category: p.atlCategory.name, ownBrands: p.atlCategory.ownBrands, names });
+  }
+  return { rows, offered, adding };
+}
+
+/** Add all: every file's offered names join its draft, once each (by name). */
+export function addAllCompetitors(drafts: RowDraft[], previews: FilePreview[]): RowDraft[] {
+  return drafts.map((d, i) => {
+    const offered = previews[i]?.newCompetitors ?? [];
+    const out = [...d.competitors];
+    for (const n of offered) if (!out.some((x) => same(x, n))) out.push(n);
+    return out.length === d.competitors.length ? d : { ...d, competitors: out };
+  });
+}
+
+/** Undo: the batch adds no competitors. */
+export const undoCompetitors = (drafts: RowDraft[]): RowDraft[] => drafts.map((d) => (d.competitors.length ? { ...d, competitors: [] } : d));
+
+const FIRST_NAMES = 3;
+/** The names a row shows: the first 3 and how many more, or all of them once expanded. */
+export function firstNames(names: string[], expanded: boolean): { shown: string[]; more: number } {
+  const shown = expanded ? names : names.slice(0, FIRST_NAMES);
+  return { shown, more: names.length - shown.length };
+}
+
+export const addingLine = (n: number) => `${n} ${n === 1 ? "competitor" : "competitors"} will be added when you publish.`;
 
 /** The server's warning for the brands not on the list (the Review and add button sits next to it), or null when there are none. */
 export function brandWarning(p: FilePreview): string | null {
@@ -306,8 +359,9 @@ export const whenDhaka = (d: Date) => {
   return `${dayLabel(d)}, ${time}`;
 };
 
-const hasContent = (d: Decisions | null | undefined): d is Decisions =>
-  !!d && (!!d.business || d.businesses.length > 0 || !!d.atl || d.brands.length > 0);
+function hasContent(d: Decisions | null | undefined): d is Decisions {
+  return !!d && (!!d.business || d.businesses.length > 0 || !!d.atl || d.brands.length > 0 || d.competitors.length > 0);
+}
 
 /**
  * Repeated `files`, plus `type-<i>` only where the admin picked a type and `decisions-<i>` (JSON) only where the
