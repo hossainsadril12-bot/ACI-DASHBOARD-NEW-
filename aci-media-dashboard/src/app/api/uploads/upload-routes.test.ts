@@ -14,7 +14,9 @@ vi.mock("@/store/client", async (o) => ({ ...(await o<typeof import("@/store/cli
 const preview = await import("./preview/route");
 const publish = await import("./publish/route");
 const { SESSION_COOKIE, createSession } = await import("@/auth/session");
-const { NOT_ADMIN_MESSAGE } = await import("@/auth/admin");
+const { NOT_ADMIN_MESSAGE, NOT_ALLOWED_MESSAGE } = await import("@/auth/admin");
+const { setRequireSignIn } = await import("@/store/staff");
+const { signInAsStaff } = await import("@/auth/test-people");
 
 const TOO_BIG = "The files together are larger than 60 MB. Upload them in smaller groups.";
 const calendarBook = (sheet = "Nov'26") => makeXlsx([{ name: sheet, rows: [
@@ -87,6 +89,42 @@ describe("upload routes: refusals happen before the body is read", () => {
     const res = await preview.POST(req);
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "The upload could not be read. Please try again." });
+  });
+});
+
+describe("upload routes: people", () => {
+  const unreadable = () => {
+    const state = { pulled: false };
+    const body = new ReadableStream({ pull() { state.pulled = true; throw new Error("body was read"); } }, { highWaterMark: 0 });
+    const req = new Request("http://app.test/api/uploads/preview", { method: "POST", headers: { "content-type": "multipart/form-data; boundary=x", "content-length": "10", host: "app.test" }, body, duplex: "half" } as RequestInit);
+    return { req, state };
+  };
+  it("lets an editor preview and publish", async () => {
+    await signInAsStaff(h.store, h.jar, { role: "editor" });
+    expect((await preview.POST(await post(form(xlsx(calendarBook(), "cal.xlsx")), { origin: "http://app.test" }))).status).toBe(200);
+    expect((await publish.POST(await post(form(xlsx(calendarBook(), "cal.xlsx"))))).status).toBe(200);
+    expect((await listHistory(h.store)).length).toBe(1);
+  });
+  it.each([
+    ["a viewer", { role: "viewer" as const, sections: ["home" as const] }],
+    ["an editor who must set their own password", { role: "editor" as const, mustChange: true }],
+  ])("refuses %s with the plain message and never reads the body", async (_name, who) => {
+    await signInAsStaff(h.store, h.jar, who);
+    for (const route of [preview, publish]) {
+      const { req, state } = unreadable();
+      const res = await route.POST(req);
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: NOT_ALLOWED_MESSAGE });
+      expect(state.pulled).toBe(false);
+    }
+  });
+  it("401s a visitor once Require sign-in is on, before reading the body", async () => {
+    await setRequireSignIn(h.store, true);
+    const { req, state } = unreadable();
+    const res = await preview.POST(req);
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "Please sign in." });
+    expect(state.pulled).toBe(false);
   });
 });
 

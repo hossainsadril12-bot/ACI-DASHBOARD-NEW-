@@ -1,8 +1,13 @@
-import { isAdmin, NOT_ADMIN_MESSAGE } from "@/auth/admin";
+import { canEnterData, getPerson } from "@/auth/access";
+import { NOT_ADMIN_MESSAGE, NOT_ALLOWED_MESSAGE } from "@/auth/admin";
 import { MAX_FILE_BYTES } from "@/store/files";
 import { ValidationError } from "@/server/errors";
 import { type UploadInput } from "@/server/ingest";
+import { mustSignIn, SIGN_IN_MESSAGE } from "@/server/route-access";
 import { readUploadForm, TOO_BIG } from "@/server/upload-form";
+
+/** Who a write route admits: only the admin, or anyone who may enter data (the admin and editors). */
+export type UploadAllow = "admin" | "data-entry";
 
 const CAP = MAX_FILE_BYTES + 1024 * 1024; // room for multipart framing
 
@@ -15,12 +20,17 @@ const refuse = (status: number, error: string): Refused => ({ ok: false, status,
 export const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 /**
- * The gate for every write route with a body: admin first, then same origin, then the size (Content-Length, and again
- * while streaming), all before the multipart form is parsed. Over `cap` bytes is 413 with TOO_BIG; callers with their
- * own cap may show their own message for 413.
+ * The gate for every write route with a body: who is asking first (`allow`), then same origin, then the size
+ * (Content-Length, and again while streaming), all before the multipart form is parsed. Over `cap` bytes is 413 with
+ * TOO_BIG; callers with their own cap may show their own message for 413.
  */
-export async function readCappedForm(req: Request, cap: number): Promise<CappedForm> {
-  if (!(await isAdmin())) return refuse(403, NOT_ADMIN_MESSAGE);
+export async function readCappedForm(req: Request, cap: number, allow: UploadAllow): Promise<CappedForm> {
+  const person = await getPerson();
+  if (!(allow === "admin" ? person.kind === "admin" : canEnterData(person))) {
+    if (person.kind === "staff") return refuse(403, NOT_ALLOWED_MESSAGE);
+    if (await mustSignIn(person)) return refuse(401, SIGN_IN_MESSAGE);
+    return refuse(403, NOT_ADMIN_MESSAGE);
+  }
 
   const origin = req.headers.get("origin");
   if (origin !== null) {
@@ -56,9 +66,9 @@ export async function readCappedForm(req: Request, cap: number): Promise<CappedF
   }
 }
 
-/** Checks admin, origin and size before touching the body, then reads the Excel upload form. */
-export async function readUploadRequest(req: Request): Promise<UploadRequest> {
-  const r = await readCappedForm(req, CAP);
+/** Checks who is asking, origin and size before touching the body, then reads the Excel upload form. */
+export async function readUploadRequest(req: Request, allow: UploadAllow): Promise<UploadRequest> {
+  const r = await readCappedForm(req, CAP, allow);
   if (!r.ok) return r;
   try {
     return { ok: true, inputs: await readUploadForm(r.form), form: r.form };

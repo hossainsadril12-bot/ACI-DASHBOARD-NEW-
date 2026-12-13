@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/auth/admin";
+import { requireAdmin, requireDataEntry } from "@/auth/admin";
 import { getStore, type Store } from "@/store/client";
 import { restoreVersion } from "@/store/datasets";
 import { ValidationError } from "@/server/errors";
@@ -20,10 +20,10 @@ export async function restoreVersionAction(versionId: number): Promise<ActionSta
   }
 }
 
-/** The admin check first, then the save; the service parses and checks every value. */
+/** The data-entry check first (the admin or an editor), then the save; the service parses and checks every value. */
 async function manualSave(save: (store: Store) => Promise<ManualSaved>): Promise<ManualSaveState> {
   try {
-    await requireAdmin();
+    await requireDataEntry();
     const { versionId, summary } = await save(await getStore());
     revalidatePath("/data-entry");
     return { error: null, ok: true, versionId, summary };

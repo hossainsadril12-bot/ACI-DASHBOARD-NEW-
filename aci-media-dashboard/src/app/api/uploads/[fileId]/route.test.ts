@@ -9,9 +9,43 @@ vi.mock("@/store/client", async (o) => ({ ...(await o<typeof import("@/store/cli
 
 const { GET } = await import("./route");
 const { SESSION_COOKIE, createSession } = await import("@/auth/session");
+const { setRequireSignIn } = await import("@/store/staff");
+const { signInAsStaff } = await import("@/auth/test-people");
 const call = (id: string) => GET(new Request(`http://x/api/uploads/${id}`), { params: Promise.resolve({ fileId: id }) });
 
 beforeEach(async () => { h.store = await createTestStore(); h.jar.clear(); });
+
+describe("GET /api/uploads/:fileId, people", () => {
+  const withFile = () => publishVersion(h.store, { datasetKey: "calendar", kind: "calendar", label: "L", source: "upload", summary: {}, data: {}, file: { name: "c.xlsx", bytes: Buffer.from("PKc") } });
+  const refusedWith = async (res: Response, status: number, message: string) => {
+    expect(res.status).toBe(status);
+    expect(await res.text()).toBe(message);
+  };
+  it("gives an editor with all businesses the file", async () => {
+    await withFile();
+    await signInAsStaff(h.store, h.jar, { role: "editor" });
+    const res = await call("1");
+    expect(res.status).toBe(200);
+    expect(Buffer.from(await res.arrayBuffer()).toString()).toBe("PKc");
+  });
+  it("refuses an editor limited to some businesses", async () => {
+    await withFile();
+    await signInAsStaff(h.store, h.jar, { role: "editor", businesses: ["salt"] });
+    await refusedWith(await call("1"), 403, "You do not have access to this file.");
+  });
+  it("refuses a viewer and an editor who must set their own password", async () => {
+    await withFile();
+    await signInAsStaff(h.store, h.jar, { role: "viewer", sections: ["home", "campaign", "plan", "spend", "channel", "billing"] });
+    await refusedWith(await call("1"), 403, "You do not have access to this page.");
+    await signInAsStaff(h.store, h.jar, { id: "ACI-2", role: "editor", mustChange: true });
+    await refusedWith(await call("1"), 403, "Please set your own password first.");
+  });
+  it("401s a visitor once Require sign-in is on", async () => {
+    await withFile();
+    await setRequireSignIn(h.store, true);
+    await refusedWith(await call("1"), 401, "Please sign in.");
+  });
+});
 
 describe("GET /api/uploads/:fileId", () => {
   it("refuses a viewer", async () => {

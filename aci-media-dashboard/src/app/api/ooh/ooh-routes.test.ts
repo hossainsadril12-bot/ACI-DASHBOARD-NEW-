@@ -18,7 +18,9 @@ const publish = await import("./master/publish/route");
 const photos = await import("./photos/route");
 const photo = await import("./photos/[id]/route");
 const { SESSION_COOKIE, createSession } = await import("@/auth/session");
-const { NOT_ADMIN_MESSAGE } = await import("@/auth/admin");
+const { NOT_ADMIN_MESSAGE, NOT_ALLOWED_MESSAGE } = await import("@/auth/admin");
+const { setRequireSignIn } = await import("@/store/staff");
+const { signInAsStaff } = await import("@/auth/test-people");
 const { resetNamedRateLimiters } = await import("@/server/rate-limit");
 
 // Expected texts, written out here rather than taken from the code under test.
@@ -98,6 +100,26 @@ describe("OOH write routes: refusals before the body is read", () => {
     expect(state.pulled).toBe(false);
     expect(await versions()).toBe(1);
     expect(h.revalidated).toEqual([]);
+  });
+
+  it.each(POSTS)("%s refuses an editor (admin only), never reads the body and changes nothing", async (_name, path, route) => {
+    await seed([site(A)]);
+    await signInAsStaff(h.store, h.jar, { role: "editor", sections: ["campaign"] });
+    const { req, state } = unreadable(path);
+    const res = await route()(req);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: NOT_ALLOWED_MESSAGE });
+    expect(state.pulled).toBe(false);
+    expect(await versions()).toBe(1);
+  });
+
+  it.each(POSTS)("%s 401s a visitor once Require sign-in is on, before reading the body", async (_name, path, route) => {
+    await setRequireSignIn(h.store, true);
+    const { req, state } = unreadable(path);
+    const res = await route()(req);
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "Please sign in." });
+    expect(state.pulled).toBe(false);
   });
 
   it.each(POSTS)("%s refuses a cross-site request from the admin before reading the body", async (_name, path, route) => {
@@ -201,8 +223,21 @@ describe("GET /api/ooh/photos/:id", () => {
     expect(Buffer.from(await res.arrayBuffer())).toEqual(Buffer.from(PNG));
     expect(res.headers.get("content-type")).toBe("image/png");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(res.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(res.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
     expect(res.headers.get("content-security-policy")).toBe("default-src 'none'; img-src 'self'");
+  });
+
+  it("follows the OOH page: a person with Campaign gets it, one without is refused, a visitor needs to sign in when required", async () => {
+    await savePhoto(h.store, { id: ID, type: "image/png", bytes: Buffer.from(PNG) });
+    await signInAsStaff(h.store, h.jar, { role: "viewer", sections: ["campaign"] });
+    expect((await getPhotoRes(ID)).status).toBe(200);
+    await signInAsStaff(h.store, h.jar, { id: "ACI-2", role: "editor", sections: ["billing"] });
+    const res = await getPhotoRes(ID);
+    expect(res.status).toBe(403);
+    expect(await res.text()).toBe("You do not have access to this page.");
+    h.jar.clear();
+    await setRequireSignIn(h.store, true);
+    expect((await getPhotoRes(ID)).status).toBe(401);
   });
 
   it.each([

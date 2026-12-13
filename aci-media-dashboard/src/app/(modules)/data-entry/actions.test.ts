@@ -8,7 +8,8 @@ vi.mock("next/cache", () => ({ revalidatePath: (path: string) => { h.revalidated
 vi.mock("@/store/client", async (o) => ({ ...(await o<typeof import("@/store/client")>()), getStore: async () => h.store }));
 
 const a = await import("./actions");
-const { NOT_ADMIN_MESSAGE } = await import("@/auth/admin");
+const { NOT_ADMIN_MESSAGE, NOT_ALLOWED_MESSAGE } = await import("@/auth/admin");
+const { signInAsStaff } = await import("@/auth/test-people");
 const { SESSION_COOKIE, createSession } = await import("@/auth/session");
 const { createBusiness, getCatalog } = await import("@/store/catalog");
 const { STALE_MESSAGE, getActiveData, listHistory } = await import("@/store/datasets");
@@ -44,6 +45,38 @@ describe("Manual Entry actions, called by a viewer", () => {
     expect(await call()).toEqual({ error: NOT_ADMIN_MESSAGE });
     expect(await counts()).toEqual(before);
     expect(h.revalidated).toEqual([]);
+  });
+});
+
+describe("Manual Entry actions, called by a person", () => {
+  const CALLS = [
+    ["saveChannelAction", () => a.saveChannelAction(channel())],
+    ["saveFyAction", () => a.saveFyAction(fy)],
+    ["changeBillboardAction", () => a.changeBillboardAction(addBill)],
+  ] as const;
+
+  it.each(CALLS)("%s saves for an editor", async (_name, call) => {
+    await signInAsStaff(h.store, h.jar, { role: "editor" });
+    expect((await call()).ok).toBe(true);
+    expect((await listHistory(h.store)).length).toBe(1);
+  });
+
+  it.each(CALLS)("%s refuses a viewer and an editor who must set their own password, and changes nothing", async (_name, call) => {
+    await signInAsStaff(h.store, h.jar, { role: "viewer", sections: ["home", "campaign", "plan", "spend", "channel", "billing"] });
+    const before = await counts();
+    expect(await call()).toEqual({ error: NOT_ALLOWED_MESSAGE });
+    await signInAsStaff(h.store, h.jar, { id: "ACI-2", role: "editor", mustChange: true });
+    expect(await call()).toEqual({ error: NOT_ALLOWED_MESSAGE });
+    expect(await counts()).toEqual(before);
+    expect(h.revalidated).toEqual([]);
+  });
+
+  it("restoreVersionAction stays admin only: an editor is refused", async () => {
+    h.jar.set(SESSION_COOKIE, (await createSession(h.store)).token);
+    const { versionId } = await a.saveChannelAction(channel());
+    await a.saveChannelAction(channel(versionId ?? null, "NTV"));
+    await signInAsStaff(h.store, h.jar, { role: "editor" });
+    expect(await a.restoreVersionAction(versionId!)).toEqual({ error: NOT_ADMIN_MESSAGE });
   });
 });
 

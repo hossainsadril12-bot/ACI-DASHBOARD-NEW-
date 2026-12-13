@@ -14,7 +14,7 @@ const baseOf = (v: FormDataEntryValue | null): unknown =>
 /** Adds one photo to a site as a new version. Admin only, same origin; checked before the body is read, which is capped. */
 export async function POST(req: Request): Promise<Response> {
   try {
-    const r = await readCappedForm(req, CAP);
+    const r = await readCappedForm(req, CAP, "admin");
     if (!r.ok) return json({ error: r.status === 413 ? PHOTO_TOO_LARGE : r.error }, r.status);
     const photo = r.form.get("photo");
     if (!(photo instanceof File)) throw new ValidationError(NOT_A_PHOTO);

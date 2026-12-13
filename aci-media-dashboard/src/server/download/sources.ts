@@ -22,6 +22,24 @@ const SINGLE: Partial<Record<DownloadPageId, string>> = {
   "billing-overview": "billing", "billing-vendors": "billing", "billing-sheet": "billing", "billing-ooh": "billboard",
 };
 
+/** The sidebar page each download belongs to: its access rule is that page's rule. */
+export const PAGE_HREF: Readonly<Record<DownloadPageId, string>> = {
+  home: "/", atl: "/atl", "digital-performance": "/digital-performance", ooh: "/ooh", influencer: "/influencer",
+  calendar: "/calendar", "fy-spend": "/fy-spend",
+  "channel-electronic": "/channel/electronic", "channel-digital": "/channel/digital", "channel-press-radio": "/channel/press-radio",
+  "billing-overview": "/billing/overview", "billing-vendors": "/billing/vendors", "billing-sheet": "/billing/sheet", "billing-ooh": "/billing/ooh",
+};
+
+/** The pages whose Source Excel menu can list this dataset. A person may get the file if they may open one of them. */
+export function sourcePages(key: string): string[] {
+  const family = key.split(":")[0];
+  if (family === "atl") return ["/", "/atl"];
+  if (family === "digital") return ["/", "/digital-performance", "/influencer"];
+  if (family === "fy") return ["/", "/fy-spend"];
+  if (family === "ooh-sites") return ["/", "/ooh"];
+  return (Object.keys(SINGLE) as DownloadPageId[]).filter((p) => SINGLE[p] === key).map((p) => PAGE_HREF[p]);
+}
+
 /** The Source Excel items for a page, in menu order. Only datasets with an active version are listed. Under a scope
  *  (null = all), an ATL category or Digital file of a business out of it is left out. */
 export async function pageSources(
