@@ -305,7 +305,7 @@ describe("digitalView: ad tables", () => {
     const many = (n: number) => [{ slug: "t", name: "T", data: data(Array.from({ length: n }, (_, i) => ad("Meta", T, { b: "A", m: "2026-07", spend: i + 1 }))) }];
     const cut = table(digitalView({ sources: many(51), brandOf, business: null, params: P() }), "Meta");
     expect([cut.count, cut.rows.length, cut.cut]).toEqual([51, 50, true]);
-    expect(tableSub(cut)).toBe("Same headings as the sheet · 50 of 51 rows · scroll sideways for all 23 columns");
+    expect(tableSub(cut)).toBe("Same headings as the sheet · 50 of 51 rows · 23 columns, choose them with Columns");
     expect(showToggle(cut, false)).toBe("Show all 51 rows");
     expect(cut.total[DCOLS.Meta.indexOf("Spent (USD)")]).toBe((51 * 52) / 2); // the total covers every row, not only those shown
     const all = table(digitalView({ sources: many(51), brandOf, business: null, params: P({ all: true }) }), "Meta");
@@ -314,7 +314,7 @@ describe("digitalView: ad tables", () => {
     expect(showToggle(all, true)).toBe("Show first 50");
     const fifty = table(digitalView({ sources: many(50), brandOf, business: null, params: P() }), "Meta");
     expect([fifty.rows.length, fifty.cut, showToggle(fifty, false), showToggle(fifty, true)]).toEqual([50, false, null, null]);
-    expect(tableSub(fifty)).toBe("Same headings as the sheet · 50 of 50 rows · scroll sideways for all 23 columns");
+    expect(tableSub(fifty)).toBe("Same headings as the sheet · 50 of 50 rows · 23 columns, choose them with Columns");
   });
 });
 

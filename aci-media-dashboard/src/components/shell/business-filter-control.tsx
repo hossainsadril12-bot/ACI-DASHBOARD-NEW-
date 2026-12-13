@@ -24,7 +24,7 @@ function remember(slug: string) {
 }
 
 /** The shared Business filter: buttons up to 4 businesses, a searchable dropdown above (spec: Business filter). */
-export function BusinessFilterControl({ view }: { view: BusinessFilterView }) {
+export function BusinessFilterControl({ view, label = false }: { view: BusinessFilterView; label?: boolean }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [value, setValue] = useOptimistic(view.value);
@@ -39,7 +39,9 @@ export function BusinessFilterControl({ view }: { view: BusinessFilterView }) {
   };
 
   return (
-    <div aria-busy={pending || undefined} className={cn("min-w-0 max-w-full transition-opacity", pending && "opacity-70")}>
+    <div aria-busy={pending || undefined} className={cn("min-w-0 max-w-full transition-opacity", label && "flex flex-col gap-1", pending && "opacity-70")}>
+      {/* The same look as the labels of the fields beside it; the control already names itself ("Business: ..."). */}
+      {label && <span aria-hidden className="text-xs font-semibold text-foreground">Business</span>}
       {view.mode === "buttons" ? (
         <div className="max-w-full overflow-x-auto">
           <SegmentedButtons label="Business" items={[{ key: "", label: ALL }, ...view.options.map((o) => ({ key: o.slug, label: o.name }))]} value={value} onChange={choose} />

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { Search } from "lucide-react";
 import type { FyChoice } from "@/lib/pages/billing-params";
 import { cn } from "@/lib/utils";
 import { FormSelect } from "@/components/ui/form-select";
@@ -51,7 +52,11 @@ export function SearchForm({ path, id, q, placeholder, keep }: {
       <HiddenFields pairs={keep} />
       <div className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-medium text-gray-600 max-sm:w-full dark:text-muted-foreground">
         <label htmlFor={id}>Search</label>
-        <input id={id} type="search" name="q" defaultValue={q} maxLength={100} placeholder={placeholder} className={cn(SELECT, "font-normal sm:w-72")} />
+        {/* The magnifier inside the box, as in the table search, so both searches read as one control. */}
+        <div className="relative min-w-0 max-w-full max-sm:w-full">
+          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input id={id} type="search" name="q" defaultValue={q} maxLength={100} placeholder={placeholder} className={cn(SELECT, "pl-9 font-normal sm:w-72")} />
+        </div>
       </div>
       <button type="submit" className={SHOW}>Search</button>
     </form>

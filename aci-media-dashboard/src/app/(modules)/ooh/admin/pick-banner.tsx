@@ -30,7 +30,7 @@ export function PickBanner({ location, error, saving, onCancel, onDismiss }: {
     // Clear of the zoom buttons (top left); centred over the rest of the map. The container sizes the narrow layout.
     <div className="@container pointer-events-none absolute inset-x-3 top-3 z-10 flex justify-center pl-10">
       <div ref={panel} tabIndex={-1} role="region" aria-label="Placing a pin" data-testid="ooh-pick-banner"
-        className="pointer-events-auto w-full max-w-md rounded-lg border border-l-4 border-border border-l-amber-600 bg-white p-2.5 shadow-sm shadow-slate-900/5 outline-none focus-visible:ring-2 focus-visible:ring-primary/40 @2xs:p-3 dark:border-l-amber-400 dark:bg-card dark:shadow-black/30">
+        className="pointer-events-auto w-full max-w-md rounded-lg border border-amber-600 bg-white p-2.5 shadow-sm shadow-slate-900/5 outline-none focus-visible:ring-2 focus-visible:ring-primary/40 @2xs:p-3 dark:border-amber-400 dark:bg-card dark:shadow-black/30">
         <div className="flex items-start gap-2 @2xs:gap-3">
           <Crosshair className="mt-0.5 hidden size-4 shrink-0 text-amber-700 @2xs:block dark:text-amber-400" strokeWidth={2} aria-hidden />
           <div className="min-w-0 flex-1 space-y-0.5" aria-live="polite">

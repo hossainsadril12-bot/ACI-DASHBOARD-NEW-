@@ -361,9 +361,9 @@ export function digitalCardText(c: DigitalView["cards"]): { id: string; label: s
   ];
 }
 
-/** "Same headings as the sheet · 50 of 51 rows · scroll sideways for all 23 columns". */
+/** "Same headings as the sheet · 50 of 51 rows · 23 columns, choose them with Columns". */
 export function tableSub(t: DigitalTable): string {
-  return `Same headings as the sheet · ${whole(t.rows.length)} of ${whole(t.count)} rows · scroll sideways for all ${t.columns.length} columns`;
+  return `Same headings as the sheet · ${whole(t.rows.length)} of ${whole(t.count)} rows · ${t.columns.length} columns, choose them with Columns`;
 }
 
 /** The paging button: only when there are more than 50 rows. */

@@ -35,6 +35,11 @@ function CurrentPageCrumb() {
   );
 }
 
+/** The Login / Sign out slot, except on the sign-in page itself, where a Login button would point at the page you are on. */
+function NotOnSignIn({ children }: { children: ReactNode }) {
+  return usePathname() === "/sign-in" ? null : children;
+}
+
 /**
  * Card-coloured bar above every page: the sidebar toggle (the Menu on phones) and where you are on the left; date, light and dark mode
  * and the Login / Sign out slot on the right, Login last.
@@ -70,7 +75,7 @@ export function TopBar({ adminSlot }: { adminSlot?: ReactNode }) {
             </span>
           )}
           <span className="hidden md:inline-flex"><ThemeToggle /></span>
-          {adminSlot}
+          <NotOnSignIn>{adminSlot}</NotOnSignIn>
         </div>
       </div>
     </div>
