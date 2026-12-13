@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { getDb } from "@/db/client";
 import { PageHeader } from "@/components/shell/page-header";
 import { FilterBar } from "@/components/data/filter-bar";
-import { EmptyState } from "@/components/data/empty-state";
+import { EmptyState, EmptyNote } from "@/components/data/empty-state";
 import { SourceTag } from "@/components/data/source-tag";
 import { UploadPanel } from "@/components/data/upload-panel";
 import { StatCard, StatGrid } from "@/components/data/stat-card";
@@ -167,7 +167,7 @@ function Breakdown({ title, rows, empty }: { title: string; rows: { name: string
       <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
       <CardContent>
         {rows.length === 0 ? (
-          <p className="text-sm text-gray-500">{empty}</p>
+          <EmptyNote>{empty}</EmptyNote>
         ) : (
           <ul className="space-y-2">
             {rows.map((r) => (

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { EmptyState } from "@/components/data/empty-state";
+import { EmptyState, EmptyNote } from "@/components/data/empty-state";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import {
@@ -76,7 +76,7 @@ function AllVendors({ view }: { view: VendorView }) {
       </CardHeader>
       <CardContent>
         {view.vendors.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">{TABLE_EMPTY}</p>
+          <EmptyNote>{TABLE_EMPTY}</EmptyNote>
         ) : (
           // Phone cards: every figure (lines, PO value, billed, unbilled, billed %), so no Show all inside a row that opens.
           <ScrollTable label={title} searchLabel="Search vendors" phone={{ keys: [1, 2, 3, 4, 5] }}>

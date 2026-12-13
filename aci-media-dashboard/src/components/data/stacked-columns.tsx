@@ -1,3 +1,4 @@
+import { EmptyNote } from "./empty-state";
 import { barScale } from "@/lib/pages/channel";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +32,7 @@ export function StackedColumns({ title, testId, series, columns, valueText, unit
   return (
     <div data-testid={testId} className="min-w-0 space-y-4">
       {!shown ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">{empty}</p>
+        <EmptyNote>{empty}</EmptyNote>
       ) : (
         <>
           {/* The columns scroll inside the card only when they cannot fit (a phone); the page never scrolls sideways.

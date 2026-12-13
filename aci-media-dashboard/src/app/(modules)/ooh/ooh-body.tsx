@@ -1,3 +1,4 @@
+import { EmptyNote } from "@/components/data/empty-state";
 import { StackedColumns, type StackSeries } from "@/components/data/stacked-columns";
 import { CARD_GRID, StatCard, UnitValue } from "@/components/data/stat-card";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -161,7 +162,7 @@ function Spend({ view }: { view: OohView }) {
               <CardDescription>FY to date, BDT Mn</CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="py-10 text-center text-sm text-muted-foreground">{message}</p>
+              <EmptyNote>{message}</EmptyNote>
               {spend?.creditNote && <p data-testid="ooh-bars-note" className="mt-3 text-xs leading-relaxed text-muted-foreground">{spend.creditNote}</p>}
             </CardContent>
           </Card>

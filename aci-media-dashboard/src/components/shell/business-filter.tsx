@@ -19,8 +19,9 @@ export async function getBusinessChoice(): Promise<{ slug: string; name: string 
   return v.options.find((o) => o.slug === v.value) ?? null;
 }
 
-/** The shared Business filter for the page header. Render it inside <Suspense>: it reads cookies. */
-export async function BusinessFilter() {
+/** The shared Business filter for the page header. Render it inside <Suspense>: it reads cookies. `label` shows
+ *  "Business" above it, for a header bar whose other fields carry labels (Digital, Billing). */
+export async function BusinessFilter({ label = false }: { label?: boolean } = {}) {
   const v = await view();
-  return v.mode === "none" ? null : <BusinessFilterControl view={v} />;
+  return v.mode === "none" ? null : <BusinessFilterControl view={v} label={label} />;
 }

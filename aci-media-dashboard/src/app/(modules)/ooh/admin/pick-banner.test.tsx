@@ -18,12 +18,13 @@ describe("pick banner", () => {
     expect(text(html)).toBe("Click on the map to place 'Trishal Bus Stand'Zoom in with + / − or scroll for an exact spot.Cancel");
     expect(html).toMatch(/<button[^>]*>Cancel<\/button>/);
   });
-  it("is a white panel with an amber edge that keeps 3:1 in both modes (amber-600 light, amber-400 dark)", () => {
+  it("is a white panel with a 1px amber border all round that keeps 3:1 in both modes (amber-600 light, amber-400 dark), no side stripe", () => {
     const panel = banner().match(/<div[^>]*data-testid="ooh-pick-banner"[^>]*>/)![0];
     expect(panel).toMatch(/\bbg-white\b/);
     expect(panel).toMatch(/\bdark:bg-card\b/);
-    expect(panel).toMatch(/\bborder-l-amber-600\b/);
-    expect(panel).toMatch(/\bdark:border-l-amber-400\b/);
+    expect(panel).toMatch(/\bborder-amber-600\b/);
+    expect(panel).toMatch(/\bdark:border-amber-400\b/);
+    expect(panel).not.toMatch(/\bborder-l-4\b/);
   });
   it("on a narrow map (under 18rem, e.g. 236 px at an 800 px window) drops only the icon, keeps the hint and the exact title", () => {
     const html = banner();

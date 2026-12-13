@@ -67,12 +67,13 @@ describe("SheetBody (5.3)", () => {
       ["/billing/sheet?fy=2026&q=alpha", "All lines", false],
       ["/billing/sheet?fy=2026&q=alpha&unbilled=1", "Unbilled only", true],
     ]);
-    for (const a of nav.match(/<a [^>]*>/g)!) expect(a).toMatch(/\bh-10\b/);
+    // The shared segmented control: a 40px group (44px items on a phone).
+    expect(nav).toMatch(/<nav aria-label="Lines shown" class="[^"]*\bh-10\b/);
   });
 
-  it("has the Columns menu button", () => {
+  it("has the Columns menu button in the shared look, with how many columns show", () => {
     const btn = byTestId(render(), "bs-columns")!;
-    expect(text(btn)).toBe("Columns");
+    expect(text(btn)).toBe("Columns22 of 22");
     expect(btn).toMatch(/\bh-10\b/);
   });
 

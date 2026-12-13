@@ -1,3 +1,4 @@
+import { EmptyNote } from "@/components/data/empty-state";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
@@ -82,7 +83,7 @@ function VendorChart({ view }: { view: OohView }) {
       </CardHeader>
       <CardContent>
         {items.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">{OOH_EMPTY}</p>
+          <EmptyNote>{OOH_EMPTY}</EmptyNote>
         ) : (
           // Every vendor up to 15 (the card grows); past that the 12 largest and one Other vendors bar, so no row is cut.
           <ul className="space-y-3">
@@ -161,7 +162,7 @@ function Statement({ view }: { view: OohView }) {
           key: c.value, label: c.label, active: c.active, href: oohHref({ fy: view.fy, q: view.q, status: c.value, all: view.all }),
         }))} />
         {view.empty ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">{OOH_EMPTY}</p>
+          <EmptyNote>{OOH_EMPTY}</EmptyNote>
         ) : (
           // The search box above already searches these bills on the server (q), so no table search. Phone cards: titled by
           // the vendor (column 1; column 0 is SL), with PO amount, bill amount, brand and status.

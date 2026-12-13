@@ -198,16 +198,26 @@ function ColumnBox({ locked }: { locked: boolean }) {
   )
 }
 
-/** The "Columns" button: how many columns show, then one tick box per column in table order (the row name locked on),
- *  and two ways back: every column, or the table's starting columns. */
-export function TableColumnsMenu({ columns }: { columns: TableColumns }) {
-  const { labels, hidden, setHidden, reset, isDefault, locked } = columns
-  const off = hiddenIndexes(labels, hidden, locked)
+/** The Columns menu's look, shared by every big table and the Billing Data Sheet: the button with how many columns
+ *  show, then one tick box per named column in table order, then the ways back. `onReset` is left out where the
+ *  starting view is every column (then "Show all columns" is that way back). */
+export function ColumnsMenuView({ labels, off, locked, disabled, onToggle, onShowAll, onReset, isDefault = true, testId }: {
+  labels: readonly (string | null)[]
+  off: ReadonlySet<number>
+  locked: ReadonlySet<number>
+  /** A row that may not be unticked now (the last column shown), besides the locked ones. */
+  disabled?: (i: number) => boolean
+  onToggle: (i: number, show: boolean) => void
+  onShowAll: () => void
+  onReset?: () => void
+  isDefault?: boolean
+  testId?: string
+}) {
   const named = labels.filter((l) => l !== null).length
   const shown = named - off.size
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger data-slot="table-columns" className={TRIGGER} aria-label={`Columns, ${shown} of ${named} shown`}>
+      <DropdownMenuTrigger data-slot="table-columns" data-testid={testId} className={TRIGGER} aria-label={`Columns, ${shown} of ${named} shown`}>
         <Columns3Icon aria-hidden />
         Columns
         <span className="font-normal text-muted-foreground tabular-nums">{shown} of {named}</span>
@@ -222,10 +232,12 @@ export function TableColumnsMenu({ columns }: { columns: TableColumns }) {
             <DropdownMenuCheckboxItem
               key={`${i}-${label}`}
               checked={!off.has(i)}
-              disabled={locked.has(i)}
+              disabled={locked.has(i) || (disabled?.(i) ?? false)}
               closeOnClick={false}
-              className="group min-h-10 gap-2.5 pr-2.5 data-checked:font-normal data-disabled:opacity-100 [&>[data-slot=dropdown-menu-checkbox-item-indicator]]:hidden"
-              onCheckedChange={(show) => setHidden(toggleColumn(labels, hidden, label, show, locked))}
+              // "Always shown" columns keep full colour (their label says why); any other column that can't change right
+              // now (the sheet's last shown column) dims, so it does not look clickable.
+              className={cn("group min-h-10 gap-2.5 pr-2.5 data-checked:font-normal [&>[data-slot=dropdown-menu-checkbox-item-indicator]]:hidden", locked.has(i) ? "data-disabled:opacity-100" : "data-disabled:opacity-50")}
+              onCheckedChange={(show) => onToggle(i, show)}
             >
               <ColumnBox locked={locked.has(i)} />
               <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -234,13 +246,31 @@ export function TableColumnsMenu({ columns }: { columns: TableColumns }) {
           ))}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={off.size === 0} closeOnClick={false} className="min-h-10" onClick={() => setHidden([])}>
+        <DropdownMenuItem disabled={off.size === 0} closeOnClick={false} className="min-h-10" onClick={onShowAll}>
           Show all columns
         </DropdownMenuItem>
-        <DropdownMenuItem disabled={isDefault} closeOnClick={false} className="min-h-10" onClick={reset}>
-          Reset to default
-        </DropdownMenuItem>
+        {onReset && (
+          <DropdownMenuItem disabled={isDefault} closeOnClick={false} className="min-h-10" onClick={onReset}>
+            Reset to default
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/** A big table's Columns menu: the row name locked on, and two ways back: every column, or the starting columns. */
+export function TableColumnsMenu({ columns }: { columns: TableColumns }) {
+  const { labels, hidden, setHidden, reset, isDefault, locked } = columns
+  return (
+    <ColumnsMenuView
+      labels={labels}
+      off={hiddenIndexes(labels, hidden, locked)}
+      locked={locked}
+      onToggle={(i, show) => setHidden(toggleColumn(labels, hidden, labels[i]!, show, locked))}
+      onShowAll={() => setHidden([])}
+      onReset={reset}
+      isDefault={isDefault}
+    />
   )
 }

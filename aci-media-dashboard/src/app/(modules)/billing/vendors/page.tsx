@@ -40,7 +40,7 @@ function Header({ view, menu }: { view?: VendorView; menu?: ReactNode }) {
   return (
     <PageHeader title={TITLE} subtitle={SUBLINE}>
       <Suspense fallback={null}>
-        <BusinessFilter />
+        <BusinessFilter label />
       </Suspense>
       {view && (
         <BillingControls path="/billing/vendors" fy={view.fy} fyOptions={view.fyOptions} vendors={view.vendors.map((v) => v.name)} vendor={view.vendor} />

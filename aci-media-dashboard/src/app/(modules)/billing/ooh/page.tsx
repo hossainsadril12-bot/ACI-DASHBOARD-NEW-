@@ -40,7 +40,7 @@ function Header({ view, asOf, menu }: { view?: OohView; asOf?: Date; menu?: Reac
   return (
     <PageHeader title={TITLE} subtitle={oohSubline(asOf ?? null)}>
       <Suspense fallback={null}>
-        <BusinessFilter />
+        <BusinessFilter label />
       </Suspense>
       {view && (
         <BillingControls path="/billing/ooh" fy={view.fy} fyOptions={view.fyOptions} fyLabel="Financial year (by submit date)"

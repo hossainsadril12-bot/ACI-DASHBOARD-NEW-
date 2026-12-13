@@ -1,3 +1,4 @@
+import { EmptyNote } from "@/components/data/empty-state";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -115,7 +116,7 @@ async function PerformanceContent({ searchParams }: { searchParams: Search }) {
         <CardHeader><CardTitle>TV numbers · {formatMonth(month)}</CardTitle></CardHeader>
         <CardContent>
           {tvRows.length === 0 ? (
-            <p className="text-sm text-gray-500">No TV numbers this month.</p>
+            <EmptyNote>No TV numbers this month.</EmptyNote>
           ) : (
             <div className="overflow-x-auto">
               <Table data-testid="tv-numbers" searchLabel="Search TV numbers">

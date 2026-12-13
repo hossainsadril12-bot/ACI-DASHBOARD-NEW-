@@ -60,8 +60,14 @@ describe("file controls", () => {
 describe("plan selects", () => {
   it("budget form submits brandId through its hidden input", () => {
     const rows = [{ brandId: 5, brandName: "Five", budget: null, planned: 0, actual: 0, pct: null, level: "ok", plannedOverBudget: false }];
-    const r = renderSpied(() => renderToStaticMarkup(<BudgetPanel month="2026-10" rows={rows as never} />));
+    const r = renderSpied(() => renderToStaticMarkup(<BudgetPanel month="2026-10" rows={rows as never} admin />));
     expect(hiddenValue(r.html, "brandId")).toBe("5");
     expect(r.props("brandId").required).toBe(true);
+  });
+
+  it("a visitor reads the budget table without the Set budget form (setting a budget needs the admin)", () => {
+    const html = renderToStaticMarkup(<BudgetPanel month="2026-10" rows={[] as never} />);
+    expect(html).toContain('data-testid="budget-table"');
+    expect(html).not.toContain("Set budget");
   });
 });

@@ -1,3 +1,4 @@
+import { EmptyNote } from "@/components/data/empty-state";
 import Link from "next/link";
 import { NoDataYet } from "@/components/data/no-data-yet";
 import { FigureValue, StatCard, StatGrid, UnitValue } from "@/components/data/stat-card";
@@ -46,7 +47,7 @@ function MonthlyChart({ fy, wide }: { fy: Fy; wide: boolean }) {
       </CardHeader>
       <CardContent className="space-y-4">
         {!fy.monthly.length ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">{NO_MONTHS}</p>
+          <EmptyNote>{NO_MONTHS}</EmptyNote>
         ) : (
           // The columns scroll inside the card only when they cannot fit (a phone); the page never scrolls sideways.
           // Relative, so the sr-only text is placed inside this box. A focusable region, so a keyboard can scroll it.
@@ -137,7 +138,7 @@ function Brands({ fy, business }: { fy: Fy; business: string | null }) {
       </CardHeader>
       <CardContent>
         {!fy.brands.length ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">{`No spend for ${business ?? "this selection"} in FY ${fy.fyLabel} yet.`}</p>
+          <EmptyNote>{`No spend for ${business ?? "this selection"} in FY ${fy.fyLabel} yet.`}</EmptyNote>
         ) : (
           // The table scrolls inside its card both ways with its header kept on top; the page never scrolls sideways.
           // A focusable region, so a keyboard can scroll it.

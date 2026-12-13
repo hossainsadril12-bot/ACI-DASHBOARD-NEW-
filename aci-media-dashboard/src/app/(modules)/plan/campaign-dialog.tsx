@@ -148,10 +148,12 @@ function CampaignForm({
         <legend className="mb-1 font-medium">Planned cost by channel (BDT, with VAT)</legend>
         {lines.map((l, i) => (
           <div key={i} className="flex gap-2">
-            <FormSelect aria-label={`Channel ${i + 1}`} className="min-w-0 flex-1" value={l.channelId} onValueChange={(v) => setLine(i, { channelId: v })}
+            {/* The channel keeps a fixed width so its name always shows; the amount takes the rest. */}
+            <FormSelect aria-label={`Channel ${i + 1}`} className="w-36 shrink-0 sm:w-44" value={l.channelId} onValueChange={(v) => setLine(i, { channelId: v })}
               options={channels.map((c) => ({ value: String(c.id), label: c.name }))} />
             <Input
               aria-label={`Amount ${i + 1}`}
+              className="min-w-0 flex-1"
               inputMode="numeric"
               placeholder="0"
               value={l.amount}

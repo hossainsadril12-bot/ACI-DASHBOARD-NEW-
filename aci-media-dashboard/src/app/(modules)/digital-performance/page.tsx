@@ -40,7 +40,7 @@ function Header({ view, menu }: { view?: DigitalView; menu?: ReactNode }) {
   return (
     <PageHeader title={TITLE} subtitle={view ? digitalSubline(view.businesses) : undefined}>
       <Suspense fallback={null}>
-        <BusinessFilter />
+        <BusinessFilter label />
       </Suspense>
       {view && <DigitalControls view={view} />}
       {menu}

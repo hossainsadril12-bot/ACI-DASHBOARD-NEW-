@@ -113,7 +113,7 @@ describe("DigitalPage: ad table", () => {
     const t = byTestId(html, "dg-table")!;
     expect(t).toMatch(/data-platform="Meta"/);
     expect(html).toContain("Meta (Facebook &amp; Instagram) · ads data");
-    expect(html).toContain("Same headings as the sheet · 5 of 5 rows · scroll sideways for all 23 columns");
+    expect(html).toContain("Same headings as the sheet · 5 of 5 rows · 23 columns, choose them with Columns");
     const heads = [...t.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => text(m[1]));
     expect(heads).toEqual(DCOLS.Meta);
     expect(t).toMatch(/<th[^>]*class="[^"]*\bsticky\b[^"]*\btop-0\b/);

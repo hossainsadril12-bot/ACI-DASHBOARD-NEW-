@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { Lock } from "lucide-react";
 import { useClearNewParam } from "@/lib/use-new-param";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -17,7 +19,11 @@ import { CampaignDialog } from "./campaign-dialog";
 export type PlanView = "timeline" | "calendar" | "list";
 type Option = { id: number; name: string };
 
-const STATUS_CLASS = { planned: "bg-gray-100 text-gray-700", live: "bg-emerald-100 text-emerald-800", done: "bg-sky-100 text-sky-800" };
+const STATUS_CLASS = {
+  planned: "bg-gray-100 text-gray-700 dark:bg-muted dark:text-foreground",
+  live: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
+  done: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
+};
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const colorOf = (c: CampaignView) => CHANNEL_COLORS[mainChannel(c.lines) ?? ""] ?? FALLBACK_COLOR;
@@ -32,6 +38,7 @@ export function PlanBoard({
   campaigns,
   brandId,
   autoOpen = false,
+  admin = false,
 }: {
   view: PlanView;
   month: string;
@@ -42,14 +49,17 @@ export function PlanBoard({
   brandId?: number;
   /** Open the "add campaign" dialog on load (from Quick actions). */
   autoOpen?: boolean;
+  /** Only the admin adds and edits campaigns (the save actions require it); a visitor reads the plan. */
+  admin?: boolean;
 }) {
   const [editing, setEditing] = useState<CampaignView | null>(null);
-  const [open, setOpen] = useState(autoOpen && brands.length > 0);
+  const [open, setOpen] = useState(admin && autoOpen && brands.length > 0);
   useClearNewParam(autoOpen);
   const openCampaign = (c: CampaignView | null) => {
     setEditing(c);
     setOpen(true);
   };
+  const pick = admin ? openCampaign : undefined;
   const defaultStart = today.startsWith(month) ? today : monthBounds(month).start;
 
   if (brands.length === 0) {
@@ -62,20 +72,27 @@ export function PlanBoard({
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between">
+      {!admin && (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-gray-50 px-4 py-3 text-sm text-gray-700 dark:bg-muted dark:text-foreground">
+          <Lock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <span>Only the admin can edit the plan. Sign in to edit.</span>
+          <Link href="/sign-in" className="font-medium text-primary underline underline-offset-2">Sign in</Link>
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Legend />
-        <Button onClick={() => openCampaign(null)}>Add campaign</Button>
+        {admin && <Button onClick={() => openCampaign(null)}>Add campaign</Button>}
       </div>
 
-      {view === "timeline" && <Timeline month={month} today={today} brands={brands} campaigns={campaigns} onSelect={openCampaign} />}
-      {view === "calendar" && <Calendar month={month} today={today} campaigns={campaigns} onSelect={openCampaign} />}
-      {view === "list" && <List campaigns={campaigns} onSelect={openCampaign} />}
+      {view === "timeline" && <Timeline month={month} today={today} brands={brands} campaigns={campaigns} onSelect={pick} />}
+      {view === "calendar" && <Calendar month={month} today={today} campaigns={campaigns} onSelect={pick} />}
+      {view === "list" && <List campaigns={campaigns} onSelect={pick} />}
 
       {campaigns.length === 0 && (
-        <EmptyState title="No campaigns this month" message="Add a campaign with its dates and planned cost per channel." />
+        <EmptyState title="No campaigns this month" message={admin ? "Add a campaign with its dates and planned cost per channel." : "The admin adds campaigns with their dates and planned cost per channel."} />
       )}
 
-      <CampaignDialog
+      {admin && <CampaignDialog
         open={open}
         onOpenChange={setOpen}
         campaign={editing}
@@ -83,15 +100,24 @@ export function PlanBoard({
         channels={channels}
         defaultStart={defaultStart}
         defaultBrandId={brandId}
-      />
+      />}
     </section>
+  );
+}
+
+/** A campaign on the board: a button that opens it for the admin, plain text for a visitor (who cannot edit). */
+function Pick({ c, onSelect, children, ...rest }: { c: CampaignView; onSelect?: (c: CampaignView) => void; children: React.ReactNode; className?: string; title?: string; style?: React.CSSProperties }) {
+  return onSelect ? (
+    <button type="button" onClick={() => onSelect(c)} {...rest}>{children}</button>
+  ) : (
+    <div {...rest}>{children}</div>
   );
 }
 
 function Legend() {
   const items: [string, string][] = [["TV", "TV"], ["PRESS", "Press"], ["RADIO", "Radio"], ["OOH", "OOH"], ["META", "Meta"], ["YOUTUBE", "YouTube"], ["TIKTOK", "TikTok"], ["DIGITAL", "Digital"]];
   return (
-    <ul className="flex flex-wrap gap-3 text-xs text-gray-600" aria-label="Channel colours">
+    <ul className="flex flex-wrap gap-3 text-xs text-muted-foreground" aria-label="Channel colours">
       {items.map(([code, label]) => (
         <li key={code} className="flex items-center gap-1">
           <span className={cn("inline-block size-3 rounded-sm", CHANNEL_COLORS[code])} />
@@ -104,20 +130,20 @@ function Legend() {
 
 function Timeline({
   month, today, brands, campaigns, onSelect,
-}: { month: string; today: string; brands: Option[]; campaigns: CampaignView[]; onSelect: (c: CampaignView) => void }) {
+}: { month: string; today: string; brands: Option[]; campaigns: CampaignView[]; onSelect?: (c: CampaignView) => void }) {
   const days = daysInMonth(month);
   const todayOffset = today.startsWith(month) ? Number(today.slice(8, 10)) - 1 : null;
   const pct = (n: number) => `${(n / days) * 100}%`;
   const LANE = 30;
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white" data-testid="plan-timeline">
+    <div className="overflow-x-auto rounded-lg border border-border bg-card" data-testid="plan-timeline">
       <div className="min-w-[900px]">
-        <div className="flex border-b border-gray-200 text-[11px] text-gray-500">
+        <div className="flex border-b border-border text-[11px] text-muted-foreground">
           <div className="w-40 shrink-0 px-3 py-2 font-medium">Brand</div>
           <div className="relative flex flex-1">
             {Array.from({ length: days }, (_, i) => (
-              <div key={i} className={cn("flex-1 py-2 text-center", todayOffset === i && "font-semibold text-gray-900")}>{i + 1}</div>
+              <div key={i} className={cn("flex-1 py-2 text-center", todayOffset === i && "font-semibold text-foreground")}>{i + 1}</div>
             ))}
           </div>
         </div>
@@ -126,8 +152,8 @@ function Timeline({
           const lanes = assignLanes(own.map((c) => ({ id: c.id, start: c.startDate, end: c.endDate })));
           const laneCount = Math.max(1, ...[...lanes.values()].map((l) => l + 1));
           return (
-            <div key={b.id} className="flex border-b border-gray-100 last:border-b-0">
-              <div className="w-40 shrink-0 px-3 py-2 text-sm font-medium text-gray-800">{b.name}</div>
+            <div key={b.id} className="flex border-b border-border/60 last:border-b-0">
+              <div className="w-40 shrink-0 px-3 py-2 text-sm font-medium text-foreground">{b.name}</div>
               <div className="relative flex-1" style={{ height: laneCount * LANE + 8 }}>
                 {todayOffset !== null && (
                   <div aria-hidden className="absolute inset-y-0 w-px bg-red-400" style={{ left: pct(todayOffset + 0.5) }} />
@@ -136,16 +162,16 @@ function Timeline({
                   const pos = barPosition(c.startDate, c.endDate, month);
                   if (!pos) return null;
                   return (
-                    <button
+                    <Pick
                       key={c.id}
-                      type="button"
-                      onClick={() => onSelect(c)}
+                      onSelect={onSelect}
+                      c={c}
                       title={`${c.name} · ${dateLabel(c.startDate)} to ${dateLabel(c.endDate)} · ${formatMillion(c.total)}M`}
                       className={cn("absolute truncate rounded px-2 text-left text-xs font-medium shadow-sm hover:opacity-90", colorOf(c))}
                       style={{ left: pct(pos.offset), width: pct(pos.span), top: 4 + (lanes.get(c.id) ?? 0) * LANE, height: LANE - 6 }}
                     >
                       {c.name}
-                    </button>
+                    </Pick>
                   );
                 })}
               </div>
@@ -159,7 +185,7 @@ function Timeline({
 
 function Calendar({
   month, today, campaigns, onSelect,
-}: { month: string; today: string; campaigns: CampaignView[]; onSelect: (c: CampaignView) => void }) {
+}: { month: string; today: string; campaigns: CampaignView[]; onSelect?: (c: CampaignView) => void }) {
   const days = daysInMonth(month);
   const firstWeekday = (new Date(`${month}-01T00:00:00Z`).getUTCDay() + 6) % 7;
   const cells: (string | null)[] = [
@@ -169,24 +195,24 @@ function Calendar({
   while (cells.length % 7) cells.push(null);
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white" data-testid="plan-calendar">
+    <div className="overflow-x-auto rounded-lg border border-border bg-card" data-testid="plan-calendar">
       <div className="grid min-w-[700px] grid-cols-7">
-        {WEEKDAYS.map((d) => <div key={d} className="border-b border-gray-200 px-2 py-1 text-xs font-medium text-gray-500">{d}</div>)}
+        {WEEKDAYS.map((d) => <div key={d} className="border-b border-border px-2 py-1 text-xs font-medium text-muted-foreground">{d}</div>)}
         {cells.map((date, i) => {
           const on = date ? campaigns.filter((c) => c.startDate <= date && c.endDate >= date) : [];
           return (
-            <div key={i} className={cn("min-h-24 border-b border-r border-gray-100 p-1", !date && "bg-gray-50")}>
+            <div key={i} className={cn("min-h-24 border-b border-r border-border/60 p-1", !date && "bg-muted/50")}>
               {date && (
                 <>
-                  <p className={cn("text-xs text-gray-500", date === today && "font-semibold text-red-600")}>{Number(date.slice(8))}</p>
+                  <p className={cn("text-xs text-muted-foreground", date === today && "font-semibold text-red-600 dark:text-red-400")}>{Number(date.slice(8))}</p>
                   <div className="mt-1 space-y-0.5">
                     {on.slice(0, 3).map((c) => (
-                      <button key={c.id} type="button" onClick={() => onSelect(c)}
+                      <Pick key={c.id} onSelect={onSelect} c={c}
                         className={cn("block w-full truncate rounded px-1 text-left text-[11px]", colorOf(c))}>
                         {c.brandName}: {c.name}
-                      </button>
+                      </Pick>
                     ))}
-                    {on.length > 3 && <p className="text-[11px] text-gray-500">+{on.length - 3} more</p>}
+                    {on.length > 3 && <p className="text-[11px] text-muted-foreground">+{on.length - 3} more</p>}
                   </div>
                 </>
               )}
@@ -198,10 +224,10 @@ function Calendar({
   );
 }
 
-export function List({ campaigns, onSelect }: { campaigns: CampaignView[]; onSelect: (c: CampaignView) => void }) {
+export function List({ campaigns, onSelect }: { campaigns: CampaignView[]; onSelect?: (c: CampaignView) => void }) {
   if (campaigns.length === 0) return null;
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-5" data-testid="plan-list">
+    <div className="rounded-lg border border-border bg-card p-5" data-testid="plan-list">
       <Table searchLabel="Search campaigns">
         <TableHeader>
           <TableRow>
@@ -216,7 +242,7 @@ export function List({ campaigns, onSelect }: { campaigns: CampaignView[]; onSel
         </TableHeader>
         <TableBody>
           {campaigns.map((c) => (
-            <TableRow key={c.id} className="cursor-pointer" onClick={() => onSelect(c)}>
+            <TableRow key={c.id} className={cn(onSelect && "cursor-pointer")} onClick={onSelect ? () => onSelect(c) : undefined}>
               <TableCell>{c.brandName}</TableCell>
               <TableCell className="font-medium">{c.name}</TableCell>
               <TableCell>{dateLabel(c.startDate)} to {dateLabel(c.endDate)}</TableCell>

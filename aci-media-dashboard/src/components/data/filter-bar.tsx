@@ -18,6 +18,7 @@ export function FilterBar({
   brandId,
   keep = {},
   allowAll = true,
+  monthField = true,
 }: {
   month: string;
   brands: { id: number; name: string }[];
@@ -25,6 +26,9 @@ export function FilterBar({
   keep?: Record<string, string>;
   /** False when the page always needs one brand chosen. */
   allowAll?: boolean;
+  /** False where the page moves the month itself (Plan's arrows); the month then rides along in `keep`, and with only
+   *  the brand left, which applies at once, there is no Apply button. */
+  monthField?: boolean;
 }) {
   const apply = (e: React.ChangeEvent<HTMLInputElement>) => {
     // A half-typed month is empty until complete; only submit real values.
@@ -35,11 +39,11 @@ export function FilterBar({
       {Object.entries(keep).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}
-      <label className={field}>
+      {monthField && <label className={field}>
         <CalendarDays className="size-4" aria-hidden />
         <span className="sr-only">Month</span>
         <input type="month" name="month" aria-label="Month" defaultValue={month} onChange={apply} className={control} required />
-      </label>
+      </label>}
       <FormSelect
         name="brand"
         aria-label="Brand"
@@ -48,7 +52,7 @@ export function FilterBar({
         className="min-w-40"
         options={[...(allowAll ? [{ value: "", label: "All brands" }] : []), ...brands.map((b) => ({ value: String(b.id), label: b.name }))]}
       />
-      <Button type="submit" variant="outline" size="lg">Apply</Button>
+      {monthField && <Button type="submit" variant="outline" size="lg">Apply</Button>}
     </form>
   );
 }

@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: "Data Sources and USD rate" };
 export default function Page() {
   return (
     <>
-      <PageHeader title="7.2 Data Sources" subtitle="What feeds each page, and where each dataset comes from now" />
+      <PageHeader title="7.2 Data Sources and USD rate" subtitle="What feeds each page, and where each dataset comes from now" />
       <Suspense fallback={<DataSourcesSkeleton />}>
         <DataSources />
       </Suspense>

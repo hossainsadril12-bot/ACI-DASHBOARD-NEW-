@@ -40,7 +40,7 @@ function Header({ view, menu }: { view?: OverviewView; menu?: ReactNode }) {
   return (
     <PageHeader title={TITLE} subtitle={SUBLINE}>
       <Suspense fallback={null}>
-        <BusinessFilter />
+        <BusinessFilter label />
       </Suspense>
       {view && <BillingControls path="/billing/overview" fy={view.fy} fyOptions={view.fyOptions} />}
       {menu}

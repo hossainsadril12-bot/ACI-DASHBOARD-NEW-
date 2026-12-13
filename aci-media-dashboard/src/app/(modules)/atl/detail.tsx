@@ -1,3 +1,4 @@
+import { EmptyNote } from "@/components/data/empty-state";
 import type { ReactNode } from "react";
 import { CARD_GRID, StatCard } from "@/components/data/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -94,7 +95,7 @@ function SetTable({ detail }: { detail: Detail }) {
       {/* The table scrolls inside its card (the Table wrapper is overflow-x-auto); the page never scrolls sideways. */}
       <CardContent>
         {!detail.set.length ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">No brand was on air this month.</p>
+          <EmptyNote>No brand was on air this month.</EmptyNote>
         ) : (
           // Phone cards: GRP, spend, SOV and SOE (so SOE starts shown; ACD and Spots start hidden).
           <Table data-testid="atl-set" searchLabel="Search competitive set" phone={{ keys: [1, 3, 4, 5] }} hiddenColumns={["ACD", "Spots"]}>

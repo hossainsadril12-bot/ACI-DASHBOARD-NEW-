@@ -40,7 +40,7 @@ function Header({ view, menu }: { view?: SheetView; menu?: ReactNode }) {
   return (
     <PageHeader title={TITLE} subtitle={SUBLINE}>
       <Suspense fallback={null}>
-        <BusinessFilter />
+        <BusinessFilter label />
       </Suspense>
       {view && (
         <BillingControls path="/billing/sheet" fy={view.fy} fyOptions={view.fyOptions} keep={[["q", view.q], ["unbilled", view.unbilled ? "1" : ""]]} />

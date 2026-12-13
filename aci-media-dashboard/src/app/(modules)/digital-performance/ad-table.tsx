@@ -1,3 +1,4 @@
+import { EmptyNote } from "@/components/data/empty-state";
 import Link from "next/link";
 import { SegmentedLinks } from "@/components/data/segmented";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -55,7 +56,7 @@ export function AdTable({ view }: { view: DigitalView }) {
           </div>
         )}
         {t.count === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">{tableEmptyText(t.platform)}</p>
+          <EmptyNote>{tableEmptyText(t.platform)}</EmptyNote>
         ) : (
           <>
             {/* The table scrolls inside its card both ways with its header kept on top; the page never scrolls

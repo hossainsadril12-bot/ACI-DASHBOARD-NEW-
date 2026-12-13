@@ -18,6 +18,14 @@ describe("FilterBar", () => {
     expect(apply).toContain("h-10");
   });
 
+  it("monthField={false} (Plan, whose arrows move the month) drops the month box and Apply, and keeps the month as a hidden field", () => {
+    const plan = renderToStaticMarkup(<FilterBar month="2026-12" monthField={false} brands={[{ id: 1, name: "B" }]} keep={{ view: "list", month: "2026-12" }} />);
+    expect(plan).not.toContain('type="month"');
+    expect(plan).not.toContain(">Apply<");
+    expect(plan).toMatch(/<input type="hidden" name="month" value="2026-12"/);
+    expect(plan).toMatch(/<button[^>]*role="combobox"[^>]*aria-label="Brand"/);
+  });
+
   it("the brand is a labelled combobox that submits name=brand with the chosen id", () => {
     expect(html).not.toContain("<select");
     expect(html).toMatch(/<button[^>]*role="combobox"[^>]*aria-label="Brand"/);
