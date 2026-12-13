@@ -35,7 +35,7 @@ export function SitesTable({ sites, fyShort }: { sites: OohSiteView[]; fyShort: 
     // Phone cards: titled by the location (column 2; SL, column 0, is often a dash), with brand, status, period and the
     // FY cost.
     <OohColumnsScope>
-      <Table searchLabel="Search billboard sites" phone={{ keys: [2, 4, 8, 9, 12], title: 2 }} className="w-full border-separate border-spacing-0 text-sm" container={{
+      <Table searchLabel="Search billboard sites" columns={false} phone={{ keys: [2, 4, 8, 9, 12], title: 2 }} className="w-full border-separate border-spacing-0 text-sm" container={{
         "data-testid": "ooh-sites-table", tabIndex: 0, role: "region", "aria-label": "All billboard sites",
         className: "min-w-0 overflow-x-auto rounded-md focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none",
       }}>

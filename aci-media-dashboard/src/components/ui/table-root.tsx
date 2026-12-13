@@ -17,6 +17,7 @@ import {
   showsSearch,
 } from "./table-search"
 import { TableBody, TableCaption, TableFooter, TableHeader } from "./table-parts"
+import { TableColumnsMenu, useTableColumns, type TableColumns } from "./table-columns-menu"
 
 /** No `ref`: the scroll box's ref is the table's own (it places the gliding highlight), so a caller's would be dropped. */
 type ContainerProps = Omit<React.ComponentProps<"div">, "ref"> & {
@@ -33,6 +34,8 @@ type TableProps = React.ComponentProps<"table"> & {
   /** Phone cards (under 640 px): the columns on the card face. `{ keys: "all" }` for edit tables; omitted, the first 5
    *  columns after the title. `title`: the column whose cell is the card title (the first when omitted). */
   phone?: PhoneOptions
+  /** The Columns menu, on by default for a big table (BIG_TABLE_COLUMNS; owner, 13 Dec). Off for a table with its own. */
+  columns?: boolean
 }
 
 const EMPTY_SLOT = "table-search-empty"
@@ -95,6 +98,7 @@ function Table({
   searchLabel = "Search table",
   container,
   phone,
+  columns: columnsOn = true,
   children,
   onPointerOver,
   onPointerMove,
@@ -102,6 +106,7 @@ function Table({
   ...props
 }: TableProps) {
   const tableRef = React.useRef<HTMLTableElement>(null)
+  const columns = useTableColumns(tableRef, columnsOn)
   const boxRef = React.useRef<HTMLDivElement>(null)
   const reduce = useReducedMotion() ?? false
   // One highlight per table glides between the body rows (the sidebar's state machine and timing): placed and faded
@@ -182,8 +187,10 @@ function Table({
 
   return (
     <>
-      {on && (
+      {(on || columns) && (
         <TableSearchField
+          search={on}
+          columns={columns}
           label={searchLabel}
           query={query}
           onQueryChange={(next) => {
@@ -252,12 +259,17 @@ function Table({
 
 /** The toolbar above a long table: the search field, its clear button and the polite live count. */
 function TableSearchField({
+  search = true,
+  columns = null,
   label,
   query,
   onQueryChange,
   shown,
   total,
 }: {
+  /** False: a big table under the search's row count still gets its Columns menu, without the field. */
+  search?: boolean
+  columns?: TableColumns | null
   label: string
   query: string
   onQueryChange: (query: string) => void
@@ -266,7 +278,9 @@ function TableSearchField({
 }) {
   const inputRef = React.useRef<HTMLInputElement>(null)
   return (
-    <div data-slot="table-search" className="flex justify-end pb-3">
+    <div data-slot="table-search" className="flex justify-end gap-2 pb-3">
+      {columns && <TableColumnsMenu columns={columns} />}
+      {search && (
       <div className="relative w-full sm:w-64">
         <SearchIcon
           aria-hidden
@@ -303,6 +317,7 @@ function TableSearchField({
           {liveMessage(shown, total, query)}
         </span>
       </div>
+      )}
     </div>
   )
 }

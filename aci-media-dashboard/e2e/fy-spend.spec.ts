@@ -98,3 +98,35 @@ test("his real FY file on the page: cards, grand total, media and business filte
   const box = page.getByTestId("fy-table").locator("xpath=ancestor::*[@data-slot='table-container'][1]");
   expect(await box.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
+
+// Owner, 13 Dec: a big table has a Columns menu. Untick a month: its heading and cells go, the choice survives a
+// reload, and "Show all columns" brings everything back. The row name can't be unticked.
+test("the Columns menu hides and restores a month, and remembers the choice", async ({ page }) => {
+  test.skip(!hasClientFiles, "client files not present");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/fy-spend");
+  const table = page.locator("[data-slot=table]").first();
+  const heads = () => table.locator("thead th:visible").allTextContents();
+  const button = page.locator("[data-slot=table-columns]");
+  await expect(button).toBeVisible();
+  const before = await heads();
+  expect(before).toContain("Aug'26");
+
+  await button.click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Brand" })).toBeDisabled();
+  await page.getByRole("menuitemcheckbox", { name: "Aug'26" }).click();
+  await page.keyboard.press("Escape");
+  await expect.poll(heads).not.toContain("Aug'26");
+  expect((await heads()).length).toBe(before.length - 1);
+  // Each body row lost the same cell as the header, so the columns stay lined up.
+  const firstRow = table.locator("tbody tr").first();
+  await expect(firstRow.locator("td:visible")).toHaveCount(before.length - 1);
+  await expect(button).toContainText(/\(\d+\/\d+\)/);
+
+  await page.reload();
+  await expect.poll(heads).not.toContain("Aug'26");
+
+  await button.click();
+  await page.getByRole("menuitem", { name: "Show all columns" }).click();
+  await expect.poll(heads).toEqual(before);
+});
