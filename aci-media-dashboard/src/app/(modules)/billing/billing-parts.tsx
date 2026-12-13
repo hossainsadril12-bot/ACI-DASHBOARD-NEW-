@@ -51,7 +51,7 @@ export function BillingCards({ prefix, cards }: { prefix: "bo" | "vs" | "ob"; ca
  *  phone cards (the shared Table's prop). */
 export function ScrollTable({ label, search, searchLabel, phone, columns, children }: {
   label: string; search?: boolean; searchLabel?: string; phone?: PhoneOptions;
-  /** The shared Columns menu (on for 10+ columns); off where the page has its own (5.3). */
+  /** The shared Columns menu (on for big tables, 9+ named columns); off where the page has its own (5.3). */
   columns?: boolean; children: ReactNode;
 }) {
   return (

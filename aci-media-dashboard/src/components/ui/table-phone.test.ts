@@ -504,3 +504,14 @@ describe("changesRows", () => {
     expect(changesRows([])).toBe(false);
   });
 });
+
+// A big table's Columns menu shrinks a spanning cell over hidden columns and keeps its own span in data-col-span
+// (table-columns-menu.tsx): roles still follow the full grid, so later cells keep their own column.
+describe("a cell shrunk by the Columns menu", () => {
+  it("still counts its own span", () => {
+    const r = row({ t: "Total", colSpan: 2 }, "B", "C", "D", "E", "F");
+    r.cells[0].colSpan = 1;
+    r.cells[0].setAttribute("data-col-span", "2");
+    expect(cellRoles(asRow(r), [2, 3])).toEqual(["title", "key", "key", "more", "more", "more"]);
+  });
+});

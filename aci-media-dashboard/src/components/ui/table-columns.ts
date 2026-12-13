@@ -9,7 +9,7 @@ export type SpanCell = { colSpan: number; rowSpan: number };
 /** `skip`: a cell that is not a data column (the phone cards' Show all cell): its columns get no name. */
 export type HeadCell = SpanCell & { text: string; skip?: boolean };
 
-/** Big: 10 or more named columns. */
+/** Big: BIG_TABLE_COLUMNS or more named columns. */
 export const isBigTable = (labels: number | readonly (string | null)[]) =>
   (typeof labels === "number" ? labels : labels.filter((l) => l !== null).length) >= BIG_TABLE_COLUMNS;
 
@@ -63,19 +63,24 @@ export function cellPlan(rows: readonly (readonly SpanCell[])[], hidden: Readonl
   );
 }
 
-/** The hidden columns by position. Kept by heading, so a tick follows its column; the first column always shows. */
-export function hiddenIndexes(labels: readonly (string | null)[], hiddenLabels: readonly string[]): Set<number> {
+/** Columns that always show: the first, and the row name when it is another column (the phone card's title). */
+export const lockedColumns = (title = 0): ReadonlySet<number> => new Set([0, title]);
+
+/** The hidden columns by position. Kept by heading, so a tick follows its column; a locked column always shows. */
+export function hiddenIndexes(labels: readonly (string | null)[], hiddenLabels: readonly string[], locked: ReadonlySet<number> = lockedColumns()): Set<number> {
   const out = new Set<number>();
   labels.forEach((label, i) => {
-    if (i > 0 && label !== null && hiddenLabels.includes(label)) out.add(i);
+    if (!locked.has(i) && label !== null && hiddenLabels.includes(label)) out.add(i);
   });
   return out;
 }
 
-/** Tick (show) or untick (hide) a column. The first column can't be hidden. */
-export function toggleColumn(labels: readonly (string | null)[], hiddenLabels: readonly string[], label: string, show: boolean): string[] {
+/** Tick (show) or untick (hide) a column. A locked column can't be hidden. */
+export function toggleColumn(
+  labels: readonly (string | null)[], hiddenLabels: readonly string[], label: string, show: boolean, locked: ReadonlySet<number> = lockedColumns(),
+): string[] {
   const rest = hiddenLabels.filter((l) => l !== label);
-  return show || label === labels[0] ? rest : [...rest, label];
+  return show || labels.some((l, i) => l === label && locked.has(i)) ? rest : [...rest, label];
 }
 
 /** The stored headings; anything else reads as "none hidden". */

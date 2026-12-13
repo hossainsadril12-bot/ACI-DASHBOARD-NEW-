@@ -320,7 +320,7 @@ describe("withoutPhoneMore (test support)", () => {
 // Owner, 13 Dec: a big table's toolbar carries the Columns menu, beside the search or alone when the search is off.
 describe("TableSearchField with a Columns menu", () => {
   const labels = ["Brand", ...Array.from({ length: 11 }, (_, i) => `M${i + 1}`)];
-  const columns = { labels, hidden: ["M2", "M3"], setHidden: () => {} };
+  const columns = { labels, hidden: ["M2", "M3"], setHidden: () => {}, locked: new Set([0]) };
   it("shows the Columns button and how many columns show", () => {
     const html = renderToStaticMarkup(<TableSearchField label="Search" query="" onQueryChange={() => {}} shown={0} total={0} columns={columns} />);
     expect(html).toContain('data-slot="table-columns"');
@@ -332,5 +332,30 @@ describe("TableSearchField with a Columns menu", () => {
     const html = renderToStaticMarkup(<TableSearchField search={false} label="Search" query="" onQueryChange={() => {}} shown={0} total={0} columns={columns} />);
     expect(html).toContain('data-slot="table-columns"');
     expect(html).not.toContain('type="search"');
+  });
+});
+
+// A table known big from its children has its toolbar (and a stand-in Columns button) in the server HTML, so the table
+// does not jump down when the menu mounts. A small table has none.
+describe("Table: the Columns toolbar in the first HTML", () => {
+  const render = (n: number) => renderToStaticMarkup(
+    <Table search={false}>
+      <TableHeader><TableRow>{Array.from({ length: n }, (_, i) => <TableHead key={i}>{`H${i}`}</TableHead>)}</TableRow></TableHeader>
+      <TableBody><TableRow>{Array.from({ length: n }, (_, i) => <TableCell key={i}>{i}</TableCell>)}</TableRow></TableBody>
+    </Table>,
+  );
+  it("is there for a big table", () => {
+    expect(render(9)).toContain('data-slot="table-columns-placeholder"');
+  });
+  it("is not there for a small table", () => {
+    expect(render(8)).not.toContain("table-columns");
+  });
+  it("is off with columns={false}", () => {
+    const html = renderToStaticMarkup(
+      <Table search={false} columns={false}>
+        <TableHeader><TableRow>{Array.from({ length: 12 }, (_, i) => <TableHead key={i}>{`H${i}`}</TableHead>)}</TableRow></TableHeader>
+      </Table>,
+    );
+    expect(html).not.toContain("table-columns");
   });
 });

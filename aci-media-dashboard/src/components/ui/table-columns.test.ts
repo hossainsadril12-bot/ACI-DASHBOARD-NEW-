@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  BIG_TABLE_COLUMNS, cellPlan, columnsKey, headerLabels, hiddenIndexes, isBigTable, parseHiddenLabels, place, toggleColumn,
+  BIG_TABLE_COLUMNS, cellPlan, columnsKey, headerLabels, hiddenIndexes, isBigTable, lockedColumns, parseHiddenLabels, place, toggleColumn,
 } from "./table-columns";
 
-// Owner, 13 Dec: every big table (10+ columns) gets a Columns menu; the reader picks the columns they see.
+// Owner, 13 Dec: every big table (9+ named columns) gets a Columns menu; the reader picks the columns they see.
 
 const c = (colSpan = 1, rowSpan = 1) => ({ colSpan, rowSpan });
 const h = (text: string, colSpan = 1, rowSpan = 1) => ({ text, colSpan, rowSpan });
@@ -68,6 +68,13 @@ describe("hidden columns", () => {
   it("never hide the first column (the row name)", () => {
     expect(hiddenIndexes(labels, ["Brand", "Total"])).toEqual(new Set([3]));
     expect(toggleColumn(labels, [], "Brand", false)).toEqual([]);
+  });
+  it("never hide the row name when it is not the first column (Channel's SL, the calendar's Business before Brand)", () => {
+    const channel = ["SL", "Channel", "Jul'26", "Total"];
+    const locked = lockedColumns(1);
+    expect(hiddenIndexes(channel, ["Channel", "Total"], locked)).toEqual(new Set([3]));
+    expect(toggleColumn(channel, [], "Channel", false, locked)).toEqual([]);
+    expect(toggleColumn(channel, [], "SL", false, locked)).toEqual([]);
   });
   it("tick and untick", () => {
     expect(toggleColumn(labels, [], "Total", false)).toEqual(["Total"]);
