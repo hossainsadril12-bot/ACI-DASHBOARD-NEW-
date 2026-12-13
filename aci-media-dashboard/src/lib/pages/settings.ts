@@ -2,9 +2,9 @@ import { z } from "zod";
 import { digitalCardSlugs, type CardKey } from "@/lib/ingest/cards";
 import { dayLabel } from "@/lib/month";
 import { businessScopeFor, canEnterData, type Person } from "@/auth/access";
-import { inScope, type BusinessScope } from "@/lib/business-scope";
+import { datasetBusiness, inScope, type BusinessScope } from "@/lib/business-scope";
 import type { PrdPage } from "@/components/shell/nav-items";
-import type { CatalogBusiness } from "@/store/catalog";
+import type { CatalogAtl, CatalogBusiness } from "@/store/catalog";
 import type { ActiveVersion } from "@/store/datasets";
 
 // Pure: 7.2 Data Sources rows, the 7.3 role text and the USD rate check.
@@ -40,10 +40,11 @@ export const NOTHING_UPLOADED = "Nothing uploaded yet";
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many} loaded`;
 const latest = (list: ActiveVersion[]) => list.reduce((a, x) => (x.createdAt > a.createdAt ? x : a));
 
-/** The active versions behind one row: every ATL category, the Digital files of the visible businesses in the scope,
- *  else the type's one dataset. */
-function versionsFor(key: CardKey, active: ActiveVersion[], businesses: CatalogBusiness[], scope: BusinessScope): ActiveVersion[] {
-  if (key === "atl") return active.filter((x) => x.datasetKey.startsWith("atl:"));
+/** The active versions behind one row: the ATL categories in the scope (all of them for all businesses; a category
+ *  not on the list only then), the Digital files of the visible businesses in the scope, else the type's one dataset. */
+function versionsFor(key: CardKey, active: ActiveVersion[], catalog: DataSourcesCatalog, scope: BusinessScope): ActiveVersion[] {
+  const { businesses, atl = [] } = catalog;
+  if (key === "atl") return active.filter((x) => x.datasetKey.startsWith("atl:") && inScope(scope, datasetBusiness(x.datasetKey, atl)));
   if (key === "digital") {
     const shown = digitalCardSlugs(active.map((x) => x.datasetKey), businesses);
     return active.filter((x) => {
@@ -55,14 +56,17 @@ function versionsFor(key: CardKey, active: ActiveVersion[], businesses: CatalogB
   return active.filter((x) => x.datasetKey === key);
 }
 
-/** `scope`: the businesses this person sees. A Digital file of another business is never named or counted. */
+/** What 7.2 reads from the list: the businesses, and the ATL categories with their business (none known: no ATL row for a limited person). */
+type DataSourcesCatalog = { businesses: CatalogBusiness[]; atl?: readonly Pick<CatalogAtl, "slug" | "businessSlug">[] };
+
+/** `scope`: the businesses this person sees. An ATL or Digital file of another business is never named or counted. */
 export function dataSourceRows(
-  active: ActiveVersion[], registry: readonly PrdPage[], catalog: { businesses: CatalogBusiness[] }, scope: BusinessScope = null,
+  active: ActiveVersion[], registry: readonly PrdPage[], catalog: DataSourcesCatalog, scope: BusinessScope = null,
 ): DataSourceRow[] {
   return ROWS.map(({ key, name }) => {
     // The file's own pages, then the pages that also read it (Home), in the order the 6.1 card's "Updates" names them.
     const pages = [...registry.filter((p) => p.card === key), ...registry.filter((p) => p.reads?.includes(key))].map((p) => `${p.code} ${p.label}`);
-    const list = versionsFor(key, active, catalog.businesses, scope);
+    const list = versionsFor(key, active, catalog, scope);
     const base = { key, name, feeds: `Feeds: ${pages.join(", ")}`, href: `/data-entry#card-${key}` };
     if (list.length === 0) return { ...base, nowShowing: NOTHING_UPLOADED, file: null, tag: "Empty", loaded: null };
     const last = latest(list);

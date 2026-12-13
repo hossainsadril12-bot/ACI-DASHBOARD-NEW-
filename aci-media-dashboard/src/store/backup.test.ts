@@ -233,6 +233,23 @@ describe("restoreBackupFile", () => {
     await expectUntouched(dataDir);
   });
 
+  it("clears every session and sign-in lock, so everyone signs in again", async () => {
+    const dataDir = await liveDirWithFile();
+    const source = await createTestStore();
+    await publish(source, "backup-data");
+    await source.$client.execute("INSERT INTO admin_session (token_hash, staff_id, created_at, expires_at) VALUES ('h1', NULL, 1, 9999999999999)");
+    await source.$client.execute("INSERT INTO login_lock (key, failed_count, locked_until, updated_at) VALUES ('admin', 5, 9999999999999, 1)");
+    await restoreBackupFile(dataDir, await backupCopy(source));
+    const restored = await openStore(toFileUrl(path.join(dataDir, STORE_FILE)));
+    try {
+      expect((await getActiveData(restored, "billing"))?.data).toBe("backup-data");
+      expect((await restored.$client.execute("SELECT count(*) AS n FROM admin_session")).rows[0].n).toBe(0);
+      expect((await restored.$client.execute("SELECT count(*) AS n FROM login_lock")).rows[0].n).toBe(0);
+    } finally {
+      restored.$client.close();
+    }
+  });
+
   it("restores into an empty data folder", async () => {
     const dataDir = await tempDir();
     const source = await createTestStore();

@@ -1,3 +1,4 @@
+import { datasetBusiness, inScope, type BusinessScope } from "@/lib/business-scope";
 import { ANOTHER_BUSINESS, UPLOAD_CARDS, digitalCardSlugs, digitalCardTitle, type UploadCard } from "@/lib/ingest/cards";
 import type { ActiveVersion } from "@/store/datasets";
 import { emptyDraft, whenDhaka, type BusinessOption, type RowDraft } from "./logic";
@@ -25,9 +26,15 @@ function atlLine(list: ActiveVersion[]): string {
 /**
  * The cards in his app's order. Digital: one card per visible business that has an active digital:<slug> version
  * (sorted by name, business fixed), then one card for another business. Every other card reads the dataset keyed
- * by its type.
+ * by its type. `scope` and `atl` (the ATL categories with their business): a person limited to some businesses sees
+ * only their own ATL categories and Digital cards, never another business's file named or counted.
  */
-export function cardStates(active: ActiveVersion[], businesses: { slug: string; name: string; hidden?: boolean }[]): CardState[] {
+export function cardStates(
+  all: ActiveVersion[], businesses: { slug: string; name: string; hidden?: boolean }[],
+  scope: BusinessScope = null, atl: readonly { slug: string; businessSlug: string }[] = [],
+): CardState[] {
+  const perBusiness = (k: string) => k.startsWith("atl:") || k.startsWith("digital:");
+  const active = scope === null ? all : all.filter((v) => !perBusiness(v.datasetKey) || inScope(scope, datasetBusiness(v.datasetKey, atl)));
   const byKey = new Map(active.map((v) => [v.datasetKey, v] as const));
   const out: CardState[] = [];
   for (const card of UPLOAD_CARDS) {

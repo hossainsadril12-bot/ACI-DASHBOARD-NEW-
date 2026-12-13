@@ -14,6 +14,7 @@ const { SESSION_COOKIE, createSession } = await import("@/auth/session");
 const { createBusiness, getCatalog } = await import("@/store/catalog");
 const { STALE_MESSAGE, getActiveData, listHistory } = await import("@/store/datasets");
 const { INVALID_INPUT } = await import("@/lib/messages");
+const { NOT_YOUR_ROW } = await import("@/server/manual-entry");
 
 const opened: Store[] = [];
 afterAll(() => { for (const s of opened.splice(0)) s.$client.close(); });
@@ -69,6 +70,20 @@ describe("Manual Entry actions, called by a person", () => {
     expect(await call()).toEqual({ error: NOT_ALLOWED_MESSAGE });
     expect(await counts()).toEqual(before);
     expect(h.revalidated).toEqual([]);
+  });
+
+  it("an editor limited to some businesses changes only their own rows", async () => {
+    await createBusiness(h.store, "Toiletries");
+    await signInAsStaff(h.store, h.jar, { role: "editor", businesses: ["toiletries"] });
+    const before = await counts();
+    // Hygiene is not theirs: the FY row and the bill are refused, nothing is stored.
+    expect(await a.saveFyAction(fy)).toEqual({ error: NOT_YOUR_ROW });
+    expect(await a.changeBillboardAction({ ...addBill, bill: { ...addBill.bill, biz: "Hygiene" } })).toEqual({ error: NOT_YOUR_ROW });
+    expect(await a.changeBillboardAction(addBill)).toEqual({ error: NOT_YOUR_ROW }); // a bill with no business
+    expect(await counts()).toEqual(before);
+    // Their own business saves.
+    expect((await a.changeBillboardAction({ ...addBill, bill: { ...addBill.bill, biz: "Toiletries" } })).ok).toBe(true);
+    expect((await a.saveFyAction({ ...fy, rows: [{ ...fy.rows[0], biz: "Toiletries" }], newBrands: [{ name: "Neem", businessSlug: "toiletries" }] })).ok).toBe(true);
   });
 
   it("restoreVersionAction stays admin only: an editor is refused", async () => {

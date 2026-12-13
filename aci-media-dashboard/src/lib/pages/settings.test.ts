@@ -141,6 +141,25 @@ describe("dataSourceRows (7.2)", () => {
     expect(dataSourceRows(active, PRD_PAGES, catalog, null).find((r) => r.key === "digital")).toMatchObject({ loaded: "2 businesses loaded" });
   });
 
+  it("names and counts only the ATL categories of a person's own businesses", () => {
+    const atl = [
+      { slug: "savlon-soap", name: "Savlon Soap", businessSlug: "toiletries", ownBrands: [], hidden: false },
+      { slug: "septex", name: "Septex", businessSlug: "hygiene", ownBrands: [], hidden: false },
+    ];
+    const active = [
+      v("atl:savlon-soap", "2026-10-02T05:00:00Z", { fileName: "Savlon Soap ATL.xlsx" }),
+      v("atl:septex", "2026-10-09T05:00:00Z", { fileName: "Septex ATL.xlsx" }),
+      v("atl:gone", "2026-10-12T05:00:00Z", { fileName: "Gone ATL.xlsx" }), // a category not on the list: its business is unknown
+    ];
+    const mine = (scope: Parameters<typeof dataSourceRows>[3]) => dataSourceRows(active, PRD_PAGES, { ...catalog, atl }, scope).find((r) => r.key === "atl")!;
+    // Septex is Hygiene's and Gone's business is unknown: neither is named or counted.
+    expect(mine({ slugs: ["toiletries"], name: "Your businesses" })).toMatchObject({ nowShowing: "Now showing: Savlon Soap ATL.xlsx · 2 Oct 2026", loaded: "1 category loaded" });
+    expect(JSON.stringify(mine({ slugs: ["toiletries"], name: "Your businesses" }))).not.toMatch(/Septex|Gone/);
+    expect(mine({ slugs: ["salt"], name: "Your businesses" })).toMatchObject({ nowShowing: "Nothing uploaded yet", tag: "Empty", loaded: null, file: null });
+    // All businesses counts every category, as before (positive control).
+    expect(mine(null)).toMatchObject({ nowShowing: "Now showing: 3 files, latest Gone ATL.xlsx · 12 Oct 2026", loaded: "3 categories loaded" });
+  });
+
   it("treats Digital data of a hidden business only as nothing shown", () => {
     expect(row([v("digital:salt", "2026-10-30T05:00:00Z")], "digital")).toMatchObject({ nowShowing: "Nothing uploaded yet", tag: "Empty", loaded: null });
   });

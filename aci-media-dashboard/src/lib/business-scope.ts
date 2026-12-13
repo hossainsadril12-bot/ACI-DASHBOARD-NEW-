@@ -8,6 +8,15 @@ export function inScope(scope: BusinessScope, slug: string | null | undefined): 
   return !!slug && scope.slugs.includes(slug);
 }
 
+/** The one business a dataset belongs to: a Digital file's business, or an ATL category's business from the list.
+ *  Null for the files that cover many businesses or none (FY, channel, billing, calendar, OOH bills) and for a
+ *  category not on the list; such a dataset shows only under "all". */
+export function datasetBusiness(datasetKey: string, atl: readonly { slug: string; businessSlug: string }[]): string | null {
+  if (datasetKey.startsWith("digital:")) return datasetKey.slice("digital:".length) || null;
+  if (datasetKey.startsWith("atl:")) return atl.find((a) => a.slug === datasetKey.slice("atl:".length))?.businessSlug ?? null;
+  return null;
+}
+
 /** The name shown for a set scope: a label ("Business: Your businesses"), never mid-sentence (use scopeText). */
 export const YOUR_BUSINESSES = "Your businesses";
 
