@@ -506,7 +506,7 @@ test.describe("the table glide, on Savlon Soap's seeded ATL file", () => {
     test.skip(!hasClientFiles, "client files not present");
     const { rows, highlight } = await openSet(page);
     // The set starts with its important columns only (owner, 13 Dec); every column makes it wide enough to scroll.
-    await page.locator('[data-slot="table-columns"]').first().click();
+    await page.getByTestId("atl-detail").filter({ visible: true }).locator('[data-slot="table-columns"]').click();
     await page.getByRole("menuitem", { name: "Show all columns" }).click();
     await page.keyboard.press("Escape");
     const box = page.locator('[data-slot="table-container"]:has([data-testid="atl-set"])');
