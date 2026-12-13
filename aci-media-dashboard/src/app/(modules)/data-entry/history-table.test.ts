@@ -19,6 +19,20 @@ const withFile = (rights: { restore: boolean; download: boolean }) =>
   renderToStaticMarkup(createElement(HistoryTable, { rows: [{ ...row(1), fileId: 7, fileName: "cal.xlsx" }], ...rights }));
 
 describe("HistoryTable", () => {
+  it("an empty history says no uploads yet for someone who sees every business", () => {
+    const html = render(0);
+    expect(html).toContain("No uploads yet");
+    expect(html).not.toContain("more than your businesses");
+  });
+  it("a person limited to some businesses is told that whole-company files are not listed, not that nothing was uploaded", () => {
+    const empty = renderToStaticMarkup(createElement(HistoryTable, { rows: [], ...NONE, limited: true }));
+    expect(empty).not.toContain("No uploads yet");
+    expect(empty).toContain("Nothing for your businesses yet");
+    expect(empty).toContain("Files that cover more than your businesses are not listed here.");
+    const some = renderToStaticMarkup(createElement(HistoryTable, { rows: [row(1)], ...NONE, limited: true }));
+    expect(some).toContain("Files that cover more than your businesses are not listed here.");
+    expect(render(1)).not.toContain("more than your businesses");
+  });
   it("phone cards show type, what, rows, status and the actions under the time", () => {
     expect(phoneKeysAt(render(3), "history-table")).toBe("1,2,4,5,6");
   });
