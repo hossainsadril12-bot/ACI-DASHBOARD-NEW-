@@ -41,7 +41,7 @@ const pathOf = (href: string) => href.split("?")[0];
 const PRD_PATHS = [...new Set(PRD_PAGES.map((p) => pathOf(p.href)))];
 const OLD_PAGES = ["/old-home", "/performance", "/digital", "/competitors", "/spend", "/billing", "/uploads", "/old-settings"];
 /** Pages anyone may open, signed in or not. */
-const PUBLIC_PAGES = ["/sign-in", "/no-access"];
+const PUBLIC_PAGES = ["/sign-in", "/sign-in/reset", "/no-access"];
 
 /** Every page.tsx under src/app as its route path: route groups dropped, a dynamic segment filled with "x". */
 function appPagePaths(): string[] {
@@ -90,6 +90,8 @@ describe("ruleFor: the access map", () => {
   it("maps public, signed-in, admin and data-entry pages", () => {
     expect(ruleFor("/sign-in")).toEqual({ kind: "public" });
     expect(ruleFor("/no-access")).toEqual({ kind: "public" });
+    expect(ruleFor("/sign-in/reset")).toEqual({ kind: "public" });
+    for (const p of ["/sign-in/reset/x", "/sign-in/reset/", "/SIGN-IN/RESET"]) expect(ruleFor(p), p).toBeNull();
     for (const p of ["/change-password", "/settings", "/settings/access"]) expect(ruleFor(p), p).toEqual({ kind: "signed-in" });
     for (const p of ["/settings/users", "/settings/users/x"]) expect(ruleFor(p), p).toEqual({ kind: "admin" });
     for (const p of ["/businesses", "/businesses/abc"]) expect(ruleFor(p), p).toEqual({ kind: "admin-edit" });

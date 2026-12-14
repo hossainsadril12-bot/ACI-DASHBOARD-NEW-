@@ -30,7 +30,8 @@ const PAGE_READS = new Set(["billHistoryAction"]);
 
 /** Exported actions that sign in or out, and so need no guard. Keep this list short and justified. */
 // changePasswordAction: a person's own password; it checks their session and current password itself (its own tests).
-const NO_GUARD = new Set(["signInAction", "signOutAction", "changePasswordAction"]);
+// resetAction: the public admin reset; it proves itself with the recovery code, its own lock and address limit (its own tests).
+const NO_GUARD = new Set(["signInAction", "signOutAction", "changePasswordAction", "resetAction"]);
 
 function serverActionFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -79,7 +80,7 @@ async function callUnchanged(fn: Action): Promise<unknown> {
 }
 
 describe("every server action, called by a viewer", () => {
-  it("finds them all", () => expect(actions.length).toBeGreaterThanOrEqual(31));
+  it("finds them all", () => expect(actions.length).toBeGreaterThanOrEqual(57));
   it("covers the page-rule reads", () => expect(actions.filter(([, , n]) => PAGE_READS.has(n)).length).toBe(PAGE_READS.size));
 
   // A page-rule read is open to a visitor while sign-in is not required, so it is checked with Require sign-in on.

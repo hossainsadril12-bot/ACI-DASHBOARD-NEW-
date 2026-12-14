@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,17 +10,17 @@ import { FIELDS, isInvalid, type ChangePasswordState } from "./fields";
 
 const NOTE_ID = "change-password-note";
 
-export function ChangePasswordForm() {
+export function ChangePasswordForm({ admin = false }: { admin?: boolean }) {
   const [state, formAction, pending] = useActionState<ChangePasswordState, FormData>(changePasswordAction, { error: null });
   return (
     <form action={formAction} className="grid gap-4" aria-busy={pending}>
-      <ChangePasswordFields state={state} pending={pending} />
+      <ChangePasswordFields state={state} pending={pending} admin={admin} />
     </form>
   );
 }
 
 /** The fields, the note and the button. Only the fields an error is about are marked invalid. */
-export function ChangePasswordFields({ state, pending }: { state: ChangePasswordState; pending: boolean }) {
+export function ChangePasswordFields({ state, pending, admin = false }: { state: ChangePasswordState; pending: boolean; admin?: boolean }) {
   return (
     <>
       {FIELDS.map((f) => (
@@ -43,6 +44,12 @@ export function ChangePasswordFields({ state, pending }: { state: ChangePassword
       <Button type="submit" disabled={pending}>
         {pending ? "Saving…" : "Save password"}
       </Button>
+      {admin && (
+        <>
+          <p className="text-sm text-muted-foreground">Your recovery code stays the same.</p>
+          <Link href="/settings/access" className="text-sm font-medium text-primary underline-offset-4 hover:underline">Cancel</Link>
+        </>
+      )}
     </>
   );
 }

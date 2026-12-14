@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { roleView } from "@/lib/pages/settings";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
-import { MyAccessBody, myAccessPages } from "./my-access";
+import { MyAccessBody, adminRecovery, myAccessPages } from "./my-access";
 import { MyAccessSkeleton } from "../skeletons";
 
 // 7.3 My Access: the role (Admin, Editor or Viewer), a person's businesses, and the pages they can open.
@@ -26,6 +26,8 @@ export default function Page() {
 
 async function MyAccess() {
   await connection();
-  const [person, catalog] = await Promise.all([getPerson(), getStore().then(getCatalog)]);
-  return <MyAccessBody role={roleView(person, catalog.businesses, catalog.brands)} pages={myAccessPages(visibleHrefs(person))} />;
+  const store = await getStore();
+  const [person, catalog] = await Promise.all([getPerson(), getCatalog(store)]);
+  const recovery = await adminRecovery(person, store); // needs the person, so it cannot join the Promise.all above
+  return <MyAccessBody role={roleView(person, catalog.businesses, catalog.brands)} pages={myAccessPages(visibleHrefs(person))} recovery={recovery} />;
 }

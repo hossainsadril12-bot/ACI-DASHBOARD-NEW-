@@ -5,6 +5,7 @@ import {
   SESSION_COOKIE_OPTIONS,
   SESSION_MS,
   createSession,
+  deleteAdminSessions,
   deleteSession,
   deleteSessionsFor,
   getSession,
@@ -93,5 +94,24 @@ describe("sessions per person", () => {
 describe("session cookie options", () => {
   it("pins httpOnly, secure, sameSite lax and path /", () => {
     expect(SESSION_COOKIE_OPTIONS).toEqual({ httpOnly: true, secure: true, sameSite: "lax", path: "/" });
+  });
+});
+
+describe("deleteAdminSessions", () => {
+  it("ends admin sessions, keeps staff sessions and the excepted one", async () => {
+    const store = await createTestStore();
+    await store.insert(staff).values({ id: "ACI-1", name: "P", passwordHash: "h", role: "viewer", sections: [] });
+    const person = await createSession(store, t0, "ACI-1");
+    const a1 = await createSession(store, t0);
+    const a2 = await createSession(store, t0);
+    const keep = await createSession(store, t0);
+    await deleteAdminSessions(store, keep.token);
+    expect(await isValidSession(store, a1.token, t0)).toBe(false);
+    expect(await isValidSession(store, a2.token, t0)).toBe(false);
+    expect(await isValidSession(store, keep.token, t0)).toBe(true);
+    expect(await getSession(store, person.token, t0)).toEqual({ staffId: "ACI-1" });
+    await deleteAdminSessions(store);
+    expect(await isValidSession(store, keep.token, t0)).toBe(false);
+    expect(await getSession(store, person.token, t0)).toEqual({ staffId: "ACI-1" });
   });
 });

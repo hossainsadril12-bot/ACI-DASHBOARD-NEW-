@@ -58,6 +58,7 @@ const SECTION_PAGES: Readonly<Record<SectionKey, readonly string[]>> = {
 /** Exact paths only: a child path ("/plan/2026"), a different case, an encoded or trailing-slash form is off the map. */
 const EXACT: ReadonlyArray<[string, PageRule]> = [
   ["/sign-in", { kind: "public" }],
+  ["/sign-in/reset", { kind: "public" }],
   ["/no-access", { kind: "public" }],
   ["/change-password", { kind: "signed-in" }],
   ["/settings", { kind: "signed-in" }],

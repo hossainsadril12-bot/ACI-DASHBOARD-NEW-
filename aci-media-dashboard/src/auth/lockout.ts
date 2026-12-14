@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { loginLock } from "@/store/schema";
-import type { Store } from "@/store/client";
+import type { Store, StoreTx } from "@/store/client";
 
 export const MAX_TRIES = 5;
 export const LOCK_MS = 10 * 60 * 1000;
@@ -9,6 +9,8 @@ export const LOCK_MS = 10 * 60 * 1000;
  * never tells which IDs exist. Only badly formed input shares one count.
  */
 export const ADMIN_LOCK_KEY = "admin";
+/** The public admin-reset form has its own count, apart from sign-in. */
+export const RECOVERY_LOCK_KEY = "recovery";
 export const UNKNOWN_STAFF_KEY = "staff:?";
 export const staffLockKey = (id: string) => `staff:${id}`;
 
@@ -97,4 +99,9 @@ export async function clearFailures(store: Store, now: Date = new Date(), key: s
       set: { failedCount: 0, lockedUntil: null, updatedAt: now },
       setWhere: sql`${loginLock.lockedUntil} IS NULL OR ${loginLock.lockedUntil} <= ${now.getTime()}`,
     });
+}
+
+/** Delete the row for this key: lifts even an active lock and restores full tries. */
+export async function liftLock(store: Store | StoreTx, key: string): Promise<void> {
+  await store.delete(loginLock).where(eq(loginLock.key, key));
 }

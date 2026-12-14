@@ -19,7 +19,7 @@ export type AddressTry = { allowed: boolean; succeeded(): void };
  * The try counts the moment it starts (parallel guesses cannot overrun the limit) and is given back by
  * `succeeded()`. `name` keeps each form's count apart. For server actions: reads the request headers.
  */
-export async function beginAddressTry(name: "sign-in" | "change-password", now: number = Date.now()): Promise<AddressTry> {
+export async function beginAddressTry(name: "sign-in" | "change-password" | "reset", now: number = Date.now()): Promise<AddressTry> {
   const key = `${name}:${clientKey(new Request("http://local/", { headers: await headers() }))}`;
   windows ??= new Map();
   let w = windows.get(key);

@@ -6,6 +6,7 @@ import { changeOwnPassword, createStaff, setStaffActive, setStaffPassword } from
 import { LOCK_MS, UNKNOWN_STAFF_KEY, getLockState, recordFailure, staffLockKey } from "./lockout";
 import { getSession, isValidSession } from "./session";
 import { DUMMY_HASH, attemptSignIn } from "./sign-in";
+import { setAdminPassword } from "./admin-credentials";
 
 // Lets a test run code in the middle of a sign-in, between the try being counted and the password check ending,
 // and see which stored hash the password was checked against.
@@ -45,6 +46,16 @@ beforeAll(async () => {
 const good = { user: "admin", password: "correct horse battery" };
 const bad = { user: "admin", password: "wrong password here" };
 const WRONG = { ok: false, error: "Wrong staff ID or password." };
+
+describe("admin sign-in uses the stored hash", () => {
+  it("refuses the env password once a stored one is set, and accepts the stored one", async () => {
+    const store = await createTestStore();
+    expect((await attemptSignIn(store, admin, good, t0)).ok).toBe(true);
+    await setAdminPassword(store, await hashPassword("stored password 123"), t0);
+    expect(await attemptSignIn(store, admin, good, t0)).toEqual(WRONG);
+    expect((await attemptSignIn(store, admin, { user: "admin", password: "stored password 123" }, t0)).ok).toBe(true);
+  });
+});
 
 describe("attemptSignIn", () => {
   it("signs in with the right user and password", async () => {

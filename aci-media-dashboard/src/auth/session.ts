@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, isNull, lte } from "drizzle-orm";
+import { and, eq, gt, isNull, lte, ne } from "drizzle-orm";
 import { adminSession } from "@/store/schema";
-import type { Store } from "@/store/client";
+import type { Store, StoreTx } from "@/store/client";
 
 export const SESSION_COOKIE = "mm_admin";
 export const SESSION_COOKIE_OPTIONS = { httpOnly: true, secure: true, sameSite: "lax", path: "/" } as const;
@@ -54,4 +54,12 @@ export async function deleteSession(store: Store, token: string | undefined): Pr
 /** Ends every session of one person. The admin's sessions are never touched. */
 export async function deleteSessionsFor(store: Store, staffId: string): Promise<void> {
   await store.delete(adminSession).where(eq(adminSession.staffId, staffId));
+}
+
+/** Ends every ADMIN session (staffId null), except the one token given. Staff sessions are never touched. */
+export async function deleteAdminSessions(store: Store | StoreTx, exceptToken?: string): Promise<void> {
+  const admin = isNull(adminSession.staffId);
+  await store
+    .delete(adminSession)
+    .where(exceptToken && usable(exceptToken) ? and(admin, ne(adminSession.tokenHash, hashToken(exceptToken))) : admin);
 }

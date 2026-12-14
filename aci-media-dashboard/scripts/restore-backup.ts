@@ -9,6 +9,7 @@ async function main() {
   const { dataDir } = assertStoreEnv(process.env);
   const { previous } = await restoreBackupFile(dataDir, backupPath);
   console.log(previous ? `Restored. The old store was kept as ${previous}` : "Restored into an empty data folder.");
+  console.log("The admin password and recovery code are now the ones in that backup. If unsure, run npm run admin:reset.");
 }
 
 main().catch((e: unknown) => {
