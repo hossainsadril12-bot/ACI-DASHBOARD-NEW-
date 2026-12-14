@@ -16,6 +16,8 @@ describe("NewCompetitors", () => {
     const html = render(6, 0);
     expect(text(html)).toBe("New competitors, by TV category Add all 6 Savlon Soap Savlon Soap Lux Lifebuoy Dettol +2 more Septex Septex Hexisol");
     expect(html.match(/data-slot="button"/g)).toHaveLength(2); // Add all and one +N more
+    expect(html.match(/bg-success[^>]*>Savlon Soap</g)).toHaveLength(1); // our brand is the green pill, the category name is not
+    expect(html.match(/bg-success/g)).toHaveLength(2);
     expect(html).not.toMatch(/—/);
   });
   it("after Add all, says how many Publish will add, with Undo", () => {

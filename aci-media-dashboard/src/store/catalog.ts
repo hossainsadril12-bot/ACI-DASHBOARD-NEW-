@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { MAX_NAME_CHARS, normName } from "@/lib/names-normal";
+import { isNotName } from "@/lib/ingest/names";
 import { ValidationError } from "@/server/errors";
 import { atlCategory, atlCompetitor, atlCompetitorName, brand, business, nameMatch } from "./schema";
 import type { Store, StoreTx } from "./client";
@@ -38,13 +39,10 @@ type MatchKind = "business" | "brand";
 const MAX_NAME = MAX_NAME_CHARS;
 const MAX_SLUG = 60;
 const MAX_OWN_BRANDS = 50;
-/** Rows in a file that are never a brand: blank, "Others", "Total", "All" (by normName). */
-const NOT_NAMES = new Set(["", "others", "total", "all"]);
 
 export { normName };
-
-/** Blank, "Others", "Total" or "All" (by normName): never a brand or competitor name. */
-export const isNotName = (s: string) => NOT_NAMES.has(normName(s));
+/** Blank, "Others", "Total" or "All" (by normName): never a brand or competitor name. One source: the ingest names. */
+export { isNotName };
 
 /** Trims and collapses whitespace, keeping the case. Refuses empty or over-long names. */
 export function cleanName(s: string): string {
@@ -177,7 +175,7 @@ async function addCompetitors(db: StoreTx, atlName: string, names: string[]) {
   const own = new Set(atl.ownBrands.map(normName));
   for (const raw of names) {
     const norm = normName(raw);
-    if (NOT_NAMES.has(norm) || own.has(norm)) continue;
+    if (isNotName(raw) || own.has(norm)) continue;
     if (norm.length > MAX_NAME || raw.trim().replace(/\s+/g, " ").length > MAX_NAME) continue; // a name the lists can't take is skipped, never a reason to fail the publish
     const name = cleanName(raw);
     if (await findCompetitorName(db, atl.slug, norm)) continue;

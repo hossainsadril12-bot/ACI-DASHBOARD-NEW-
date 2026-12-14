@@ -247,7 +247,7 @@ function newCompetitors(brands: string[], ownBrands: string[], known: (name: str
   const own = new Set(ownBrands.map(normName));
   const out = new Map<string, string>();
   for (const raw of brands) {
-    const name = tidy(String(raw ?? ""));
+    const name = tidy(String(raw ?? "")); // null when blank or over 120 characters: the length guard
     if (!name || isNotName(name) || own.has(normName(name)) || known(name) || out.has(normName(name))) continue;
     out.set(normName(name), name);
   }
