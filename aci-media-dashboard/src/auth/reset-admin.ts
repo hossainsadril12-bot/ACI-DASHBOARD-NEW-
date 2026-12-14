@@ -3,7 +3,7 @@ import { WRONG_CURRENT_PASSWORD } from "@/store/staff";
 import { MISMATCH_MESSAGE, changeLockedMessage, dhakaClock } from "@/app/change-password/messages";
 import { RECOVERY_HASH_KEY, checkRecoveryCode, getAdminPasswordHash, makeRecoveryCode, setAdminPassword } from "./admin-credentials";
 import { ADMIN_LOCK_KEY, LOCK_MS, RECOVERY_LOCK_KEY, beginAttempt, clearFailures, failAttempt, getLockState, liftLock } from "./lockout";
-import { hashPassword, verifyPassword } from "./password";
+import { checkPasswordRules, hashPassword, verifyPassword } from "./password";
 import { createSession, deleteAdminSessions } from "./session";
 import { sameText } from "./sign-in";
 import { setting } from "@/store/schema";
@@ -18,14 +18,10 @@ export type ResetResult =
   | { ok: true; token: string; expiresAt: Date; code: string }
   | { ok: false; error: string; invalid?: "code" | "new" };
 
-/** Returns the new hash, or the error to show. Never counts a try. */
-async function checkNew(next: string, repeat: string): Promise<{ hash: string } | { error: string }> {
-  if (next !== repeat) return { error: MISMATCH_MESSAGE };
-  try {
-    return { hash: await hashPassword(next) };
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : "That password is not allowed." };
-  }
+/** The cheap checks on the new password: no hashing, never counts a try. Returns the error to show, or null. */
+function checkNew(next: string, repeat: string): string | null {
+  if (next !== repeat) return MISMATCH_MESSAGE;
+  return checkPasswordRules(next);
 }
 
 /** The public reset: the user name and a recovery code set a new admin password. One use per code. */
@@ -35,8 +31,8 @@ export async function attemptAdminReset(
   input: ResetInput,
   now: Date = new Date(),
 ): Promise<ResetResult> {
-  const fresh = await checkNew(input.next, input.repeat);
-  if ("error" in fresh) return { ok: false, error: fresh.error, invalid: "new" };
+  const problem = checkNew(input.next, input.repeat);
+  if (problem) return { ok: false, error: problem, invalid: "new" };
 
   const key = RECOVERY_LOCK_KEY;
   const ticket = await beginAttempt(store, now, key);
@@ -56,12 +52,14 @@ export async function attemptAdminReset(
   const lock = await getLockState(store, now, key);
   if (lock.locked && lock.retryAt) return { ok: false, error: resetLockedMessage(lock.retryAt) };
 
+  // Hash only now: a wrong code never costs a bcrypt round.
+  const hash = await hashPassword(input.next);
   const matched = check.hash;
   const code = await store.transaction(async (tx) => {
     // One use: the code that matched must still be the stored one.
     const row = await tx.query.setting.findFirst({ where: eq(setting.key, RECOVERY_HASH_KEY) });
     if (row?.value !== matched) return null;
-    await setAdminPassword(tx, fresh.hash, now);
+    await setAdminPassword(tx, hash, now);
     const made = await makeRecoveryCode(tx, now);
     await deleteAdminSessions(tx);
     await liftLock(tx, ADMIN_LOCK_KEY);
@@ -85,8 +83,8 @@ export async function changeAdminPassword(
   keepToken: string,
   now: Date = new Date(),
 ): Promise<AdminChangeResult> {
-  const fresh = await checkNew(input.next, input.repeat);
-  if ("error" in fresh) return { ok: false, error: fresh.error, invalid: "new" };
+  const problem = checkNew(input.next, input.repeat);
+  if (problem) return { ok: false, error: problem, invalid: "new" };
 
   const key = ADMIN_LOCK_KEY;
   const ticket = await beginAttempt(store, now, key);
@@ -99,8 +97,13 @@ export async function changeAdminPassword(
     if (after.locked && after.retryAt) return { ok: false, error: changeLockedMessage(after.retryAt) };
     return { ok: false, error: WRONG_CURRENT_PASSWORD, invalid: "current" };
   }
-  await setAdminPassword(store, fresh.hash, now);
-  await deleteAdminSessions(store, keepToken);
+  const lock = await getLockState(store, now, key);
+  if (lock.locked && lock.retryAt) return { ok: false, error: changeLockedMessage(lock.retryAt) };
+  const hash = await hashPassword(input.next);
+  await store.transaction(async (tx) => {
+    await setAdminPassword(tx, hash, now);
+    await deleteAdminSessions(tx, keepToken);
+  });
   await clearFailures(store, now, key);
   return { ok: true };
 }

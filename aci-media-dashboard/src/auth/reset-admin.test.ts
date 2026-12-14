@@ -3,12 +3,14 @@ import { createTestStore } from "@/store/test-store";
 import { WRONG_CURRENT_PASSWORD, createStaff } from "@/store/staff";
 import type { Store } from "@/store/client";
 import { MISMATCH_MESSAGE } from "@/app/change-password/messages";
-import { ADMIN_LOCK_KEY, MAX_TRIES, RECOVERY_LOCK_KEY, getLockState, recordFailure } from "./lockout";
+import { ADMIN_LOCK_KEY, MAX_TRIES, RECOVERY_LOCK_KEY, beginAttempt, failAttempt, getLockState, recordFailure } from "./lockout";
 import { createSession, getSession, isValidSession } from "./session";
 import { attemptSignIn } from "./sign-in";
 
 const h = vi.hoisted(() => ({
   verifyCalls: 0,
+  hashCalls: 0,
+  afterVerify: undefined as undefined | (() => Promise<void>),
   afterCheck: undefined as undefined | (() => Promise<void>),
 }));
 vi.mock("./password", async (orig) => {
@@ -17,7 +19,13 @@ vi.mock("./password", async (orig) => {
     ...real,
     verifyPassword: async (...args: Parameters<typeof real.verifyPassword>) => {
       h.verifyCalls++;
-      return real.verifyPassword(...args);
+      const ok = await real.verifyPassword(...args);
+      await h.afterVerify?.();
+      return ok;
+    },
+    hashPassword: async (...args: Parameters<typeof real.hashPassword>) => {
+      h.hashCalls++;
+      return real.hashPassword(...args);
     },
   };
 });
@@ -151,7 +159,7 @@ describe("attemptAdminReset", () => {
   });
 
   it("the reset lock does not lock sign-in, and sign-in lock does not lock reset", async () => {
-    const { store, code } = await setup();
+    const { store } = await setup();
     for (let i = 0; i < MAX_TRIES; i++) await recordFailure(store, t0, RECOVERY_LOCK_KEY);
     expect((await getLockState(store, t0, RECOVERY_LOCK_KEY)).locked).toBe(true);
     expect((await getLockState(store, t0, ADMIN_LOCK_KEY)).locked).toBe(false);
@@ -163,11 +171,11 @@ describe("attemptAdminReset", () => {
     for (let i = 0; i < MAX_TRIES; i++) await recordFailure(s2, t0, ADMIN_LOCK_KEY);
     expect((await getLockState(s2, t0, RECOVERY_LOCK_KEY)).locked).toBe(false);
     expect((await attemptAdminReset(s2, admin, input(c2), t0)).ok).toBe(true);
-    void code;
   });
 
   it("mismatch and short passwords do not count a try", async () => {
     const { store, code } = await setup();
+    h.hashCalls = 0;
     const m = await attemptAdminReset(store, admin, input(code, { repeat: "something else here" }), t0);
     expect(m).toEqual({ ok: false, error: MISMATCH_MESSAGE, invalid: "new" });
     const s = await attemptAdminReset(store, admin, input(code, { next: "short", repeat: "short" }), t0);
@@ -176,8 +184,25 @@ describe("attemptAdminReset", () => {
     expect(!s.ok && s.error).toBe("Use a password of at least 12 characters.");
     expect((await getLockState(store, t0, RECOVERY_LOCK_KEY)).triesLeft).toBe(MAX_TRIES);
     expect(await getAdminPasswordHash(store, admin.passwordHash)).toBe(admin.passwordHash);
+    expect(h.hashCalls).toBe(0);
   });
 
+  it("a wrong code never reaches the password hash", async () => {
+    const { store } = await setup();
+    h.hashCalls = 0;
+    await attemptAdminReset(store, admin, input("AAAA-AAAA-AAAA-AAAA"), t0);
+    expect(h.hashCalls).toBe(0);
+  });
+
+  it("a 73-byte password is refused with the byte message", async () => {
+    const { store, code } = await setup();
+    const long = "x".repeat(73);
+    const r = await attemptAdminReset(store, admin, input(code, { next: long, repeat: long }), t0);
+    expect(r).toEqual({ ok: false, error: "Use a password of at most 72 bytes.", invalid: "new" });
+  });
+
+  // The single-connection test store serialises these calls, so this only checks the outcome. The
+  // "code replaced between the check and the write" test below is the one that proves the one-use guard.
   it("two parallel resets with the same right code: exactly one succeeds", async () => {
     const { store, code } = await setup();
     // allSettled: the in-memory test store has one connection, so the loser may be refused by the driver instead.
@@ -256,6 +281,20 @@ describe("changeAdminPassword", () => {
     expect(await getAdminPasswordHash(store, admin.passwordHash)).toBe(admin.passwordHash);
   });
 
+  it("a lock set after the check but before the write refuses the change", async () => {
+    const { store } = await setup();
+    const keep = await createSession(store, t0);
+    h.afterVerify = async () => {
+      h.afterVerify = undefined;
+      for (let i = 0; i < MAX_TRIES; i++) await recordFailure(store, t0, ADMIN_LOCK_KEY);
+    };
+    const r = await changeAdminPassword(store, admin.passwordHash, change(), keep.token, t0);
+    h.afterVerify = undefined;
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toMatch(/^Too many wrong tries\. Try again after/);
+    expect(await getAdminPasswordHash(store, admin.passwordHash)).toBe(admin.passwordHash);
+  });
+
   it("mismatch and short do not count a try", async () => {
     const { store } = await setup();
     const keep = await createSession(store, t0);
@@ -281,6 +320,22 @@ describe("serverResetAdmin", () => {
     expect((await getLockState(store, t0, ADMIN_LOCK_KEY)).locked).toBe(false);
     const live = { user: "admin", passwordHash: await getAdminPasswordHash(store, admin.passwordHash) };
     expect((await attemptSignIn(store, live, { user: "admin", password: "server chosen password" }, t0)).ok).toBe(true);
+  });
+
+  it("lifts the recovery lock and its failure count", async () => {
+    const store = await createTestStore();
+    for (let i = 0; i < 2; i++) {
+      const tk = await beginAttempt(store, t0, RECOVERY_LOCK_KEY);
+      if (!tk.allowed) throw new Error("unexpected lock");
+      await failAttempt(store, tk, t0, RECOVERY_LOCK_KEY);
+    }
+    expect((await getLockState(store, t0, RECOVERY_LOCK_KEY)).triesLeft).toBe(MAX_TRIES - 2);
+    for (let i = 0; i < MAX_TRIES; i++) await recordFailure(store, t0, RECOVERY_LOCK_KEY);
+    expect((await getLockState(store, t0, RECOVERY_LOCK_KEY)).locked).toBe(true);
+    await serverResetAdmin(store, "server chosen password", t0);
+    const after = await getLockState(store, t0, RECOVERY_LOCK_KEY);
+    expect(after.locked).toBe(false);
+    expect(after.triesLeft).toBe(MAX_TRIES);
   });
 
   it("throws for 11 characters", async () => {

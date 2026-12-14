@@ -11,9 +11,15 @@ export function isBcryptHash(stored: string): boolean {
 }
 
 /** Hash for ADMIN_PASSWORD_HASH. Base64url keeps "$" out of .env files, which would expand it. */
+export function checkPasswordRules(plain: string): string | null {
+  if (plain.length < 12) return "Use a password of at least 12 characters.";
+  if (Buffer.byteLength(plain, "utf8") > 72) return "Use a password of at most 72 bytes.";
+  return null;
+}
+
 export async function hashPassword(plain: string): Promise<string> {
-  if (plain.length < 12) throw new Error("Use a password of at least 12 characters.");
-  if (Buffer.byteLength(plain, "utf8") > 72) throw new Error("Use a password of at most 72 bytes.");
+  const broken = checkPasswordRules(plain);
+  if (broken) throw new Error(broken);
   const hash = await bcrypt.hash(plain, BCRYPT_COST);
   return PREFIX + Buffer.from(hash, "utf8").toString("base64url");
 }
