@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { inScope, type BusinessScope } from "@/lib/business-scope";
+import { hasBrandLimit, inScope, rowInScope, type BusinessScope } from "@/lib/business-scope";
 import { INVALID_INPUT, STALE_MESSAGE } from "@/lib/messages";
 import { normName } from "@/lib/names-normal";
 import type { BillboardData, BillboardRow } from "@/lib/ingest/readers/billboard";
@@ -22,6 +22,8 @@ const NO_BUSINESS = "That business doesn't exist.";
 const NO_BRAND = "That brand isn't on the list. Add it with + Add brand first.";
 /** A person limited to some businesses sent a row (or a new brand) of another business, or with no known business. */
 export const NOT_YOUR_ROW = "You can only change rows for your own businesses.";
+/** A person limited to some brands sent a row, bill or new brand of a brand they do not have (or with no known brand). */
+export const NOT_YOUR_BRAND = "You can only change rows for your own brands.";
 /** A row's (business, brand) pair, as the same names however they are spelled. */
 const pairKey = (biz: string, b: string): string => JSON.stringify([normName(biz), normName(b)]);
 /** Our messages; any other zod issue becomes INVALID_INPUT, so no schema detail reaches the screen. */
@@ -30,6 +32,13 @@ const KNOWN = new Set([VENDOR_REQUIRED, BAD_AMOUNT, BAD_DATE, BAD_STATUS]);
 /** True when a stored business text is one of the scope's businesses (all for no scope; never an unknown one otherwise). */
 const ownBusiness = (catalog: Catalog, scope: BusinessScope, biz: unknown): boolean =>
   inScope(scope, typeof biz === "string" ? catalog.businessOf(biz)?.slug : null);
+
+/** True when a stored row (its business and brand text) is the scope's: its business, and its brand where that business
+ *  has a brand list. Manual Entry opens exactly these rows, and a save checks every row again with it. */
+export function ownRow(catalog: Pick<Catalog, "businessOf" | "brandOf">, scope: BusinessScope, biz: unknown, b: unknown): boolean {
+  const slug = typeof biz === "string" ? catalog.businessOf(biz)?.slug : null;
+  return rowInScope(scope, slug, typeof b === "string" && b.trim() ? catalog.brandOf(b)?.id : null);
+}
 
 /** A limited person's FY save: their rows take the place of the stored rows the form opened (where the first of those
  *  was, else at the end); every row it did not open stays as stored, in its place. */
@@ -107,6 +116,8 @@ function addedBrands(catalog: Catalog, list: { name: string; businessSlug: strin
     const biz = catalog.businesses.find((b) => b.slug === nb.businessSlug && !b.hidden);
     if (!biz) throw new ValidationError(NO_BUSINESS);
     if (!inScope(scope, biz.slug)) throw new ValidationError(NOT_YOUR_ROW);
+    // A business they have only some brands of never gets a new brand from them.
+    if (hasBrandLimit(scope, biz.slug)) throw new ValidationError(NOT_YOUR_BRAND);
     const clean = cleanName(nb.name);
     if (!out.has(normName(clean))) out.set(normName(clean), { name: clean, businessSlug: biz.slug, businessName: biz.name });
   }
@@ -114,7 +125,7 @@ function addedBrands(catalog: Catalog, list: { name: string; businessSlug: strin
 }
 
 /** The FY rows as one new `fy` version, with any new brand added to the list in the same transaction. `scope`: a
- *  person limited to some businesses sends only their own rows and the keys of the rows they opened; any row or new
+ *  person limited to some businesses or brands sends only their own rows and the keys of the rows they opened; any row or new
  *  brand of another business is refused, and every row they did not open is kept as stored. If the rows they opened
  *  are no longer exactly their own (a business granted or taken away, or a business name matched, since they opened
  *  the page), the save is refused as stale so they reload. */
@@ -123,7 +134,7 @@ export async function saveFy(store: Store, input: unknown, now: Date = new Date(
   return saveTx(store, async (tx) => {
     const active = await activeIfCurrentTx<FyRow[]>(tx, "fy", base);
     const catalog = await getCatalog(tx);
-    const isOwn = (r: FyRow) => ownBusiness(catalog, scope, r.biz);
+    const isOwn = (r: FyRow) => ownRow(catalog, scope, r.biz, r.b);
     const openedSet = new Set(openedKeys);
     const wasOpened = (r: FyRow) => openedSet.has(fyRowKey(r));
     if (scope !== null) {
@@ -150,7 +161,12 @@ export async function saveFy(store: Store, input: unknown, now: Date = new Date(
       return { ...r, biz: a.businessName };
     });
     // Every row sent must sit in their businesses once placed; a new brand is only added through such a row.
-    if (scope !== null && !placed.every(isOwn)) throw new ValidationError(NOT_YOUR_ROW);
+    if (scope !== null) {
+      for (const r of placed) {
+        if (!ownBusiness(catalog, scope, r.biz)) throw new ValidationError(NOT_YOUR_ROW);
+        if (!isOwn(r)) throw new ValidationError(NOT_YOUR_BRAND);
+      }
+    }
     const fyStart = fyStartOf(active, now);
     const version = fyVersion(scope === null ? placed : mergeOpenedRows(active?.data ?? [], placed, wasOpened), fyStart);
     // Their own rows after the save rules: a row of another business never adds a brand for a limited person.
@@ -187,10 +203,14 @@ export async function changeBillboard(store: Store, input: unknown, scope: Busin
     if (change.op !== "add") {
       const prev = active?.data.rows.find((r) => r.sl === change.sl);
       if (prev && !ownBusiness(catalog, scope, prev.biz)) throw new ValidationError(NOT_YOUR_ROW);
+      if (prev && !ownRow(catalog, scope, prev.biz, prev.b)) throw new ValidationError(NOT_YOUR_BRAND);
     }
+    // The brand the added or edited bill will carry.
+    const brandSent = change.op === "delete" ? "" : change.bill.b.trim();
     const { data, summary } = applyBillChange(active?.data ?? null, change, (raw, prev) => {
       const biz = billBusiness(catalog, raw, prev);
       if (!ownBusiness(catalog, scope, biz)) throw new ValidationError(NOT_YOUR_ROW);
+      if (!ownRow(catalog, scope, biz, brandSent)) throw new ValidationError(NOT_YOUR_BRAND);
       return biz;
     });
     return publishManual(tx, billboardVersion(data, summary));

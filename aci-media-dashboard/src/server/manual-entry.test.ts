@@ -10,7 +10,8 @@ import { STALE_MESSAGE, getActiveData, listHistory, publishVersion, restoreVersi
 import { createTestStore as openTestStore } from "@/store/test-store";
 import { ValidationError } from "./errors";
 import { INVALID_INPUT } from "@/lib/messages";
-import { NOT_YOUR_ROW, changeBillboard, saveChannel, saveFy } from "./manual-entry";
+import { NOT_YOUR_BRAND, NOT_YOUR_ROW, changeBillboard, saveChannel, saveFy } from "./manual-entry";
+import type { BusinessScope } from "@/lib/business-scope";
 
 const opened: Store[] = [];
 afterAll(() => { for (const s of opened.splice(0)) s.$client.close(); });
@@ -392,5 +393,59 @@ describe("a person limited to some businesses", () => {
     const up = await uploadBills([uploaded(1, { biz: "Toiletries" }), uploaded(2, { biz: "Hygiene" }), uploaded(3, { biz: "" })]);
     await expect(changeBillboard(store, payload(up.versionId), HYGIENE)).rejects.toThrow(NOT_YOUR_ROW);
     expect(await versions()).toBe(1);
+  });
+});
+
+describe("a person limited to some brands", () => {
+  let savlon = 0;
+  const scope = (): BusinessScope => ({ slugs: ["toiletries"], name: "Your businesses", brands: { toiletries: [savlon] } });
+  const uploadFy = (rows: FyRow[]) => publishVersion(store, {
+    datasetKey: "fy", kind: "fy", label: "FY spend, FY 2026-27", source: "upload", summary: { months: ["2026-07"] }, data: rows,
+  });
+  const uploadBills = (rows: BillboardRow[]) => publishVersion(store, {
+    datasetKey: "billboard", kind: "billboard", label: "Billboard billing", source: "upload", summary: {}, data: { legend: ["Payment Done", "Finance/Audit"], rows },
+  });
+  const stored = async () => (await getActiveData<FyRow[]>(store, "fy"))?.data.map((r) => `${r.b}/${r.med}/${r.m[0]}`);
+
+  beforeEach(async () => {
+    await createBrand(store, "toiletries", "Lux");
+    savlon = (await getCatalog(store)).brandOf("Savlon")!.id;
+  });
+
+  it("saves their brand's FY rows and keeps every other brand's row as stored", async () => {
+    const up = await uploadFy([fyRow("Savlon", "TV", 1), fyRow("Lux", "TV", 2)]);
+    await saveFy(store, { baseVersionId: up.versionId, newBrands: [], opened: [fyRowKey(fyRow("Savlon", "TV", 1))], rows: [fyRow("Savlon", "TV", 5)] }, NOW, scope());
+    expect(await stored()).toEqual(["Savlon/TV/5", "Lux/TV/2"]);
+  });
+
+  it("refuses another brand's row, a new row for it, a new brand, and a crafted opened list; stores nothing", async () => {
+    const up = await uploadFy([fyRow("Savlon", "TV", 1), fyRow("Lux", "TV", 2)]);
+    const opened = [fyRowKey(fyRow("Savlon", "TV", 1))];
+    const base = { baseVersionId: up.versionId, newBrands: [], opened };
+    await expect(saveFy(store, { ...base, rows: [fyRow("Savlon", "TV", 1), fyRow("Lux", "TV", 9)] }, NOW, scope())).rejects.toThrow(NOT_YOUR_BRAND);
+    await expect(saveFy(store, { ...base, rows: [fyRow("Savlon", "TV", 1), fyRow("Lux", "Print", 9)] }, NOW, scope())).rejects.toThrow(NOT_YOUR_BRAND);
+    await expect(saveFy(store, { ...base, newBrands: [{ name: "Neem", businessSlug: "toiletries" }], rows: [fyRow("Savlon", "TV", 1), fyRow("Neem", "TV", 1)] }, NOW, scope()))
+      .rejects.toThrow(NOT_YOUR_BRAND);
+    await expect(saveFy(store, { ...base, opened: [...opened, fyRowKey(fyRow("Lux", "TV", 2))], rows: [] }, NOW, scope())).rejects.toThrow(STALE_MESSAGE);
+    expect(await versions()).toBe(1);
+    expect((await getCatalog(store)).brandOf("Neem")).toBeNull();
+    // Positive control: the admin's save may change Lux.
+    await saveFy(store, { ...base, rows: [fyRow("Savlon", "TV", 1), fyRow("Lux", "TV", 9)] }, NOW);
+    expect(await stored()).toEqual(["Savlon/TV/1", "Lux/TV/9"]);
+  });
+
+  it("changes only bills of their brands; a bill with no brand is not theirs", async () => {
+    const up = await uploadBills([uploaded(1, { biz: "Toiletries", b: "Savlon" }), uploaded(2, { biz: "Toiletries", b: "Lux" }), uploaded(3, { biz: "Toiletries", b: "" })]);
+    const a = await changeBillboard(store, { baseVersionId: up.versionId, op: "edit", sl: 1, bill: bill({ v: "Mine" }) }, scope());
+    for (const payload of [
+      { baseVersionId: a.versionId, op: "edit", sl: 2, bill: bill() }, // another brand's bill
+      { baseVersionId: a.versionId, op: "delete", sl: 2 },
+      { baseVersionId: a.versionId, op: "delete", sl: 3 }, // no brand
+      { baseVersionId: a.versionId, op: "add", bill: bill({ b: "Lux" }) },
+      { baseVersionId: a.versionId, op: "edit", sl: 1, bill: bill({ b: "Lux" }) }, // moving their bill to another brand
+    ]) {
+      await expect(changeBillboard(store, payload, scope())).rejects.toThrow(NOT_YOUR_BRAND);
+    }
+    expect((await getActiveData<BillboardData>(store, "billboard"))?.data.rows.map((r) => `${r.v}/${r.b}`)).toEqual(["Mine/Savlon", "Vendor 2/Lux", "Vendor 3/"]);
   });
 });
