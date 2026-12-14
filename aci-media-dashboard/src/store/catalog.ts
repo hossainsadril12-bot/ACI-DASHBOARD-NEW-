@@ -40,7 +40,7 @@ const MAX_SLUG = 60;
 const MAX_OWN_BRANDS = 50;
 
 export { normName };
-/** Blank, "Others", "Total" or "All" (by normName): never a brand or competitor name. One source: the ingest names. */
+/** Blank, "Others", "Total" or "All" (by normName): never a brand or competitor name. One source: lib/names-normal. */
 export { isNotName };
 
 /** Trims and collapses whitespace, keeping the case. Refuses empty or over-long names. */
