@@ -6,6 +6,7 @@ import { expect, it } from "vitest";
 // lists. Every file that imports inScope is listed here, so a new builder cannot skip the brand limit unseen. Adding a
 // file to this list needs a reason: it must never filter brand rows with inScope.
 const BUSINESS_ONLY = [
+  "src/app/(modules)/data-entry/atl-batch.ts", // ATL upload batches per dataset (category), never brand rows
   "src/app/(modules)/data-entry/cards-state.ts", // upload cards per dataset
   "src/app/(modules)/data-entry/history-scope.ts", // upload history per dataset
   "src/app/(modules)/data-entry/manual-data.ts", // the business list; rows use ownRow
