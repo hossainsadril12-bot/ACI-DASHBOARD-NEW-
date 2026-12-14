@@ -24,3 +24,10 @@ export async function verifyPassword(plain: string, stored: string): Promise<boo
   if (Buffer.byteLength(plain, "utf8") > 72) return false;
   return bcrypt.compare(plain, hash);
 }
+
+/**
+ * A cost-12 bcrypt hash of a random string nobody kept. An unknown staff ID is checked against it,
+ * so it takes as long as a real one and the reply cannot tell an attacker which IDs exist.
+ */
+export const DUMMY_HASH =
+  "bcrypt:JDJiJDEyJC5RY2RJNi81RWloTHRpZ1FvMW8yeC5jeEhMV1hxTWxnTEMyeDBvV3pQYk9qRC84NzZQQzMu";

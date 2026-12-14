@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Store } from "@/store/client";
 import { getStaff, getStaffHash, normStaffId } from "@/store/staff";
-import { verifyPassword } from "./password";
+import { DUMMY_HASH, verifyPassword } from "./password";
 import {
   ADMIN_LOCK_KEY,
   LOCK_MS,
@@ -18,12 +18,7 @@ export type SignInResult =
   | { ok: true; token: string; expiresAt: Date; staffId: string | null; mustChange: boolean }
   | { ok: false; error: string };
 
-/**
- * A cost-12 bcrypt hash of a random string nobody kept. An unknown staff ID is checked against it,
- * so it takes as long as a real one and the reply cannot tell an attacker which IDs exist.
- */
-export const DUMMY_HASH =
-  "bcrypt:JDJiJDEyJC5RY2RJNi81RWloTHRpZ1FvMW8yeC5jeEhMV1hxTWxnTEMyeDBvV3pQYk9qRC84NzZQQzMu";
+export { DUMMY_HASH };
 
 const sameText = (a: string, b: string) =>
   timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());

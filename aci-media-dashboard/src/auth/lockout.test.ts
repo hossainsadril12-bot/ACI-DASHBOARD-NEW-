@@ -9,6 +9,8 @@ import {
   clearFailures,
   failAttempt,
   getLockState,
+  liftLock,
+  RECOVERY_LOCK_KEY,
   recordFailure,
   staffLockKey,
 } from "./lockout";
@@ -171,5 +173,22 @@ describe("sign-in lock", () => {
     expect(keys).toEqual(["admin", "staff:LOCKED", "staff:NEW", "staff:RECENT"]);
     expect((await getLockState(store, now, "staff:RECENT")).triesLeft).toBe(3);
     expect((await getLockState(store, now)).locked).toBe(true);
+  });
+});
+
+describe("liftLock", () => {
+  it("lifts an active lock and restores full tries", async () => {
+    const store = await createTestStore();
+    for (let i = 0; i < MAX_TRIES; i++) await recordFailure(store, t0, RECOVERY_LOCK_KEY);
+    expect((await getLockState(store, t0, RECOVERY_LOCK_KEY)).locked).toBe(true);
+    await liftLock(store, RECOVERY_LOCK_KEY);
+    expect(await getLockState(store, t0, RECOVERY_LOCK_KEY)).toEqual({ locked: false, retryAt: null, triesLeft: MAX_TRIES });
+  });
+
+  it("leaves other keys alone", async () => {
+    const store = await createTestStore();
+    for (let i = 0; i < MAX_TRIES; i++) await recordFailure(store, t0);
+    await liftLock(store, RECOVERY_LOCK_KEY);
+    expect((await getLockState(store, t0)).locked).toBe(true);
   });
 });
