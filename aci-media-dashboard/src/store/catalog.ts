@@ -31,7 +31,11 @@ export type CatalogChange =
   | { op: "addBrand"; name: string; businessSlug: string; alsoMatches?: string[] }
   | { op: "addAtl"; name: string; businessSlug: string; ownBrands: string[] }
   /** atlName: the category's name (found by normName). Names already known to that category are left alone. */
-  | { op: "addCompetitors"; atlName: string; names: string[] };
+  | { op: "addCompetitors"; atlName: string; names: string[] }
+  /** Names that are "our brand" for that category (found by normName). Names already own are left alone. */
+  | { op: "addOwnBrands"; atlName: string; names: string[] }
+  /** Another spelling of an existing competitor of that category (found by any of its spellings). */
+  | { op: "competitorSameAs"; atlName: string; name: string; competitor: string };
 
 type MatchKind = "business" | "brand";
 
@@ -183,6 +187,27 @@ async function addCompetitors(db: StoreTx, atlName: string, names: string[]) {
   }
 }
 
+async function openAtl(db: StoreTx, atlName: string) {
+  const [atl] = await db.select().from(atlCategory).where(eq(atlCategory.normName, normName(atlName))).limit(1);
+  if (!atl || atl.hidden) throw new ValidationError(`The TV category "${atlName}" is not on the list.`);
+  return atl;
+}
+
+async function addOwnBrands(db: StoreTx, atlName: string, names: string[]) {
+  const atl = await openAtl(db, atlName);
+  const own = cleanOwnBrands([...atl.ownBrands, ...names.map(cleanName)]);
+  await db.update(atlCategory).set({ ownBrands: own }).where(eq(atlCategory.slug, atl.slug));
+}
+
+async function competitorSameAs(db: StoreTx, atlName: string, name: string, competitor: string) {
+  const atl = await openAtl(db, atlName);
+  const target = await findCompetitorName(db, atl.slug, normName(competitor));
+  if (!target) throw new ValidationError(`"${competitor}" is not a competitor of ${atl.name}.`);
+  const spelling = cleanName(name);
+  if (await findCompetitorName(db, atl.slug, normName(spelling))) return;
+  await db.insert(atlCompetitorName).values({ atlSlug: atl.slug, normName: normName(spelling), name: spelling, competitorId: target.competitorId });
+}
+
 /** The slugs this call created, keyed by the normalised name that was added. */
 export type CatalogChangeResult = { businessSlugs: Record<string, string>; atlSlugs: Record<string, string> };
 
@@ -196,6 +221,14 @@ export async function applyCatalogChanges(tx: StoreTx, changes: CatalogChange[])
   for (const change of changes) {
     if (change.op === "addCompetitors") {
       await addCompetitors(tx, change.atlName, change.names);
+      continue;
+    }
+    if (change.op === "addOwnBrands") {
+      await addOwnBrands(tx, change.atlName, change.names);
+      continue;
+    }
+    if (change.op === "competitorSameAs") {
+      await competitorSameAs(tx, change.atlName, change.name, change.competitor);
       continue;
     }
     const name = cleanName(change.name);

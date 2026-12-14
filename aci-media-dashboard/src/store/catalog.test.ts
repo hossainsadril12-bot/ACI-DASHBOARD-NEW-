@@ -413,3 +413,60 @@ describe("hidden businesses refuse new names", () => {
     expect((await getCatalog(store)).atlOf("savlon soap")?.businessSlug).toBe("toiletries");
   });
 });
+
+describe("ATL name decisions", () => {
+  type TestStore = Awaited<ReturnType<typeof createTestStore>>;
+  async function withCategory(store: TestStore, name: string, own: string[]) {
+    await store.transaction((tx) => applyCatalogChanges(tx, [
+      { op: "addBusiness", name: "Toiletries" },
+      { op: "addAtl", name, businessSlug: "toiletries", ownBrands: own },
+    ]));
+  }
+
+  it("addOwnBrands adds a name to the category's own brands once", async () => {
+    const store = await createTestStore();
+    await withCategory(store, "Savlon Soap", ["ACI Savlon Soap"]);
+    await store.transaction((tx) => applyCatalogChanges(tx, [
+      { op: "addOwnBrands", atlName: "savlon soap", names: ["Savlon Active", "savlon  active", "ACI Savlon Soap"] },
+    ]));
+    expect((await getCatalog(store)).atlOf("Savlon Soap")!.ownBrands).toEqual(["ACI Savlon Soap", "Savlon Active"]);
+  });
+
+  it("addOwnBrands refuses an unknown category", async () => {
+    const store = await createTestStore();
+    await withCategory(store, "Savlon Soap", ["ACI Savlon Soap"]);
+    await expect(store.transaction((tx) => applyCatalogChanges(tx, [
+      { op: "addOwnBrands", atlName: "Nope", names: ["X"] },
+    ]))).rejects.toThrow(ValidationError);
+  });
+
+  it("addOwnBrands refuses to go past 50 own brands", async () => {
+    const store = await createTestStore();
+    await withCategory(store, "Savlon Soap", ["ACI Savlon Soap"]);
+    const many = Array.from({ length: 50 }, (_, i) => `Brand ${i}`);
+    await expect(store.transaction((tx) => applyCatalogChanges(tx, [
+      { op: "addOwnBrands", atlName: "Savlon Soap", names: many },
+    ]))).rejects.toThrow("Pick 1 to 50 of our brands.");
+  });
+
+  it("competitorSameAs adds a spelling to that category's competitor", async () => {
+    const store = await createTestStore();
+    await withCategory(store, "Diaper", ["Twinkle"]);
+    await store.transaction((tx) => applyCatalogChanges(tx, [{ op: "addCompetitors", atlName: "Diaper", names: ["Huggies"] }]));
+    await store.transaction((tx) => applyCatalogChanges(tx, [
+      { op: "competitorSameAs", atlName: "Diaper", name: "Huggies Dry", competitor: "huggies" },
+    ]));
+    const cat = await getCatalog(store);
+    expect(cat.competitorOf(cat.atlOf("Diaper")!.slug, "Huggies Dry")!.name).toBe("Huggies");
+  });
+
+  it("competitorSameAs refuses a competitor of another category", async () => {
+    const store = await createTestStore();
+    await withCategory(store, "Diaper", ["Twinkle"]);
+    await withCategory(store, "Salt", ["ACI Pure Salt"]);
+    await store.transaction((tx) => applyCatalogChanges(tx, [{ op: "addCompetitors", atlName: "Salt", names: ["Molla"] }]));
+    await expect(store.transaction((tx) => applyCatalogChanges(tx, [
+      { op: "competitorSameAs", atlName: "Diaper", name: "Molla Salt", competitor: "Molla" },
+    ]))).rejects.toThrow();
+  });
+});
