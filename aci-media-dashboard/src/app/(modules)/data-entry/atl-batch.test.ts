@@ -133,8 +133,28 @@ describe("atl chips", () => {
       { slug: "salt", name: "Salt", month: "Aug'26", fresh: false },
     ]);
     expect(atlChips(live, catalog, null).map((c) => c.slug)).toEqual(["soap", "rice", "salt", "diaper"]);
-    expect(lastUploadLine(chips, live)).toBe("Last upload: 2 files, 14 Dec 2026, 18:00. See Upload History for the files.");
-    expect(lastUploadLine(chips.slice(0, 1), live)).toBe("Last upload: 1 file, 14 Dec 2026, 18:00. See Upload History for the files.");
-    expect(lastUploadLine([], live)).toBeNull();
+    const later = new Date("2026-12-15T05:00:00Z");
+    expect(lastUploadLine(chips, live, later)).toBe("Last upload: 2 files, 14 Dec 2026, 18:00. See Upload History for the files.");
+    expect(lastUploadLine(chips.slice(0, 1), live, later)).toBe("Last upload: 1 file, 14 Dec 2026, 18:00. See Upload History for the files.");
+    expect(lastUploadLine([], live, later)).toBeNull();
+  });
+
+  it("last upload says today on the same Dhaka day", () => {
+    const chips = atlChips(live, catalog, null);
+    expect(lastUploadLine(chips, live, new Date("2026-12-14T13:00:00Z"))).toBe("Last upload: 3 files, today 18:00. See Upload History for the files.");
+    expect(lastUploadLine(chips.slice(0, 1), live, new Date("2026-12-14T13:00:00Z"))).toBe("Last upload: 1 file, today 18:00. See Upload History for the files.");
+  });
+
+  it("last upload follows the Dhaka midnight (UTC 18:00 starts the next day)", () => {
+    const one: AtlLive[] = [{ datasetKey: "atl:soap", months: ["2026-10"], createdAt: new Date("2026-12-14T18:30:00Z") }];
+    const chips = atlChips(one, catalog, null);
+    expect(lastUploadLine(chips, one, new Date("2026-12-14T17:59:00Z"))).toBe("Last upload: 1 file, 15 Dec 2026, 00:30. See Upload History for the files.");
+    expect(lastUploadLine(chips, one, new Date("2026-12-14T18:45:00Z"))).toBe("Last upload: 1 file, today 00:30. See Upload History for the files.");
+  });
+
+  it("chips for a single-business scope and an empty scope", () => {
+    expect(atlChips(live, catalog, { slug: "food", name: "Food" }).map((c) => c.slug)).toEqual(["rice", "salt"]);
+    expect(atlChips(live, catalog, { slug: "nothing", name: "None" })).toEqual([]);
+    expect(atlChips([], catalog, null)).toEqual([]);
   });
 });

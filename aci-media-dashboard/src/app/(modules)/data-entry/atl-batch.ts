@@ -3,15 +3,13 @@ import { datasetBusiness, inScope, type BusinessScope } from "@/lib/business-sco
 import { normName } from "@/lib/names-normal";
 import type { FilePreview } from "@/server/ingest";
 import type { AtlLive } from "@/store/datasets";
-import { pickValue, whenDhaka, type NameChoice, type RowDraft } from "./logic";
+import { pickValue, same, whenDhaka, type NameChoice, type RowDraft } from "./logic";
 
 // Pure helpers for the ATL card: file lines, the decide-once name rows, first-setup counts and the live month chips.
 // Safe for the browser: types only from the server.
 
 export type AtlStatus = "ready" | "needs" | "blocked";
 export type AtlLine = { index: number; category: string; status: AtlStatus; rows: number; month: string | null; newNames: number; reason: string | null; note: string | null };
-
-const same = (a: string, b: string) => normName(a) === normName(b);
 
 export function atlLines(previews: FilePreview[], fileNames: string[]): AtlLine[] {
   return previews.map((p, i) => ({
@@ -111,23 +109,31 @@ const FRESH_MS = 10 * 60 * 1000;
 
 export function atlChips(live: AtlLive[], atl: readonly { slug: string; name: string; businessSlug: string }[], scope: BusinessScope): AtlChip[] {
   const shown = live.flatMap((v) => {
+    if (!v.datasetKey.startsWith("atl:")) return [];
     const slug = v.datasetKey.slice("atl:".length);
     const at = atl.findIndex((a) => a.slug === slug);
-    const last = v.months[v.months.length - 1];
-    if (!v.datasetKey.startsWith("atl:") || at < 0 || !last || !inScope(scope, datasetBusiness(v.datasetKey, atl))) return [];
-    return [{ at, chip: { slug, name: atl[at].name, month: monthLabel(last) }, createdAt: v.createdAt.getTime() }];
+    const newestMonth = v.months.length ? v.months.reduce((a, b) => (b > a ? b : a)) : null;
+    if (at < 0 || !newestMonth || !inScope(scope, datasetBusiness(v.datasetKey, atl))) return [];
+    return [{ at, chip: { slug, name: atl[at].name, month: monthLabel(newestMonth) }, createdAt: v.createdAt.getTime() }];
   });
+  if (shown.length === 0) return [];
   const newest = Math.max(...shown.map((s) => s.createdAt));
   return shown
     .sort((a, b) => a.at - b.at)
     .map((s) => ({ ...s.chip, fresh: newest - s.createdAt <= FRESH_MS }));
 }
 
-export function lastUploadLine(chips: AtlChip[], live: AtlLive[]): string | null {
+const dhakaDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
+
+export function lastUploadLine(chips: AtlChip[], live: AtlLive[], now: Date = new Date()): string | null {
   if (chips.length === 0) return null;
   const slugs = new Set(chips.map((c) => `atl:${c.slug}`));
   const times = live.filter((v) => slugs.has(v.datasetKey)).map((v) => v.createdAt.getTime());
   if (times.length === 0) return null;
   const n = chips.filter((c) => c.fresh).length;
-  return `Last upload: ${n} ${n === 1 ? "file" : "files"}, ${whenDhaka(new Date(Math.max(...times)))}. See Upload History for the files.`;
+  const last = new Date(Math.max(...times));
+  const when = dhakaDay(last) === dhakaDay(now)
+    ? `today ${last.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Dhaka" })}`
+    : whenDhaka(last);
+  return `Last upload: ${n} ${n === 1 ? "file" : "files"}, ${when}. See Upload History for the files.`;
 }

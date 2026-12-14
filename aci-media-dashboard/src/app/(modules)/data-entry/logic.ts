@@ -62,7 +62,7 @@ export const emptyDraft = (): RowDraft => ({
 });
 
 const tidy = (s: string) => s.trim().replace(/\s+/g, " ");
-const same = (a: string, b: string) => normName(a) === normName(b);
+export const same = (a: string, b: string) => normName(a) === normName(b);
 
 /** A Business select's value to send: a slug, "new:<typed name>", or null. */
 export function pickValue(p: BusinessPick): string | null {
