@@ -1,4 +1,4 @@
-import { inScope, isOneBusiness, scopeText, type BusinessScope } from "@/lib/business-scope";
+import { hasBrandLimit, inScope, isOneBusiness, rowInScope, scopeText, type BusinessScope } from "@/lib/business-scope";
 import { DCOLS, xnum, type DigitalAd, type DigitalData, type DigitalRawRow } from "@/lib/ingest/readers/digital";
 import { monthLabel } from "@/lib/ingest/cells";
 import { isMonth } from "@/lib/month";
@@ -13,7 +13,7 @@ export type Platform = (typeof PLATFORMS)[number];
 export type PlatformChoice = Platform | "all";
 /** One `digital:<slug>` dataset with its business's name. */
 export type DigitalSource = { slug: string; name: string; data: DigitalData };
-export type BrandOf = (name: string) => { name: string } | null;
+export type BrandOf = (name: string) => { id?: number; name: string } | null;
 export type Business = BusinessScope;
 export type DigitalParams = { platform: PlatformChoice; brand: string | null; month: string | null; tab: Platform | null; all: boolean };
 
@@ -95,11 +95,18 @@ export function monthText(m: Stack & { label: string }, text: (n: number) => str
 }
 export const digitalMonthText = (m: DigitalView["monthly"][number]) => monthText(m, (n) => usd(n, 0));
 
-/** The datasets the Business filter keeps, and why the page is empty when none. `files` counts the active Digital files
- *  before digitalSources left any out. */
-export function sourcesInView(sources: DigitalSource[], business: Business, files = sources.length): { empty: Empty; sources: DigitalSource[] } {
+/** One source with only the rows a person limited to some of its business's brands may see (dig and the raw tables). */
+function onlyTheirBrands(s: DigitalSource, business: Business, brandOf: BrandOf): DigitalSource {
+  const mine = (b: unknown) => rowInScope(business, s.slug, brandOf(String(b ?? ""))?.id);
+  const raw = Object.fromEntries(PLATFORMS.map((p) => [p, s.data.raw[p].filter((r) => mine(r.r[0]))])) as DigitalData["raw"];
+  return { ...s, data: { dig: s.data.dig.filter((o) => mine(o.b)), raw } };
+}
+
+/** The datasets the Business filter keeps, each with only the rows of the person's brands, and why the page is empty
+ *  when none. `files` counts the active Digital files before digitalSources left any out. */
+export function sourcesInView(sources: DigitalSource[], business: Business, brandOf: BrandOf, files = sources.length): { empty: Empty; sources: DigitalSource[] } {
   if (!sources.length) return { empty: files > 0 ? "none-shown" : "no-data", sources: [] };
-  const kept = sources.filter((s) => inScope(business, s.slug));
+  const kept = sources.filter((s) => inScope(business, s.slug)).map((s) => (hasBrandLimit(business, s.slug) ? onlyTheirBrands(s, business, brandOf) : s));
   return { empty: kept.length ? null : "no-business", sources: kept };
 }
 
@@ -247,7 +254,7 @@ export type DigitalInput = {
 const TITLES: Record<Platform, string> = { Meta: "Meta (Facebook & Instagram) · ads data", YouTube: "YouTube · ads data", TikTok: "TikTok · ads data" };
 
 export function digitalView(input: DigitalInput): DigitalView {
-  const { empty, sources } = sourcesInView(input.sources, input.business, input.files);
+  const { empty, sources } = sourcesInView(input.sources, input.business, input.brandOf, input.files);
   const name = fullName(input.brandOf);
   const ads = sources.flatMap((s) => s.data.dig.map((o) => ({ o, biz: s.name, brand: name(o.b) })));
 

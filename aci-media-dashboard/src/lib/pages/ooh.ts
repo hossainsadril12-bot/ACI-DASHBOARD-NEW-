@@ -1,9 +1,9 @@
-import { inScope, type BusinessScope } from "@/lib/business-scope";
+import { rowInScope, type BusinessScope } from "@/lib/business-scope";
 import type { FyRow } from "@/lib/ingest/readers/fy";
 import { fyMonthLabels, fyMonths, fyName, fyStartOfDate } from "@/lib/fy";
 import { formatTaka } from "@/lib/money";
 import { isIsoDate } from "@/lib/month";
-import { brandParts, siteBusiness } from "@/lib/ooh/business";
+import { brandParts, siteBrand } from "@/lib/ooh/business";
 import { canSpread, fyCost, fyStartsOf, isLive, monthCost, perMonth, siteStatus, type SiteStatus } from "@/lib/ooh/cost";
 import { DIVISIONS, divisionOf, type DivisionName } from "@/lib/ooh/divisions";
 import { normName } from "@/lib/names-normal";
@@ -134,7 +134,7 @@ export const OTHER = "Other brands";
 const TOP_SPEND = 3;
 const LISTED = 3;
 
-type Placed = { s: OohSite; biz: { slug: string; name: string } | null; division: DivisionName | null };
+type Placed = { s: OohSite; biz: { slug: string; name: string } | null; brandId: number | null; division: DivisionName | null };
 
 const mn = (taka: number) => r6(taka / 1e6);
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
@@ -150,8 +150,11 @@ function listed(names: string[]): string {
 export function oohView(input: OohInput): OohView {
   const { catalog, params, today } = input;
   const placed: Placed[] = input.sites
-    .map((s) => ({ s, biz: siteBusiness(s.brand, catalog), division: divisionOf(s.lat, s.lng) }))
-    .filter((p) => inScope(input.business, p.biz?.slug));
+    .map((s) => {
+      const own = siteBrand(s.brand, catalog);
+      return { s, biz: own?.business ?? null, brandId: own?.id ?? null, division: divisionOf(s.lat, s.lng) };
+    })
+    .filter((p) => rowInScope(input.business, p.biz?.slug, p.brandId));
   const shown = placed.map((p) => p.s);
 
   const current = fyStartOfDate(today);

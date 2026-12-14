@@ -86,7 +86,7 @@ async function Influencer({ searchParams }: { searchParams: Search }) {
       <Header
         subtitle={influencerSubline(view.businesses, view.rate)}
         platform={platform}
-        menu={influencerHasReport(view) ? <DownloadMenu page="influencer" sources={await getMenuSources("influencer", { digitalBusinesses: sourcesInView(sources, choice, files.length).sources.map((s) => s.slug) }, choice)} /> : undefined}
+        menu={influencerHasReport(view) ? <DownloadMenu page="influencer" sources={await getMenuSources("influencer", { digitalBusinesses: sourcesInView(sources, choice, catalog.brandOf, files.length).sources.map((s) => s.slug) }, choice)} /> : undefined}
       />
       <InfluencerPage view={view} />
     </>
