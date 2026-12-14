@@ -1,0 +1,290 @@
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { createTestStore } from "@/store/test-store";
+import { WRONG_CURRENT_PASSWORD, createStaff } from "@/store/staff";
+import type { Store } from "@/store/client";
+import { MISMATCH_MESSAGE } from "@/app/change-password/messages";
+import { ADMIN_LOCK_KEY, MAX_TRIES, RECOVERY_LOCK_KEY, getLockState, recordFailure } from "./lockout";
+import { createSession, getSession, isValidSession } from "./session";
+import { attemptSignIn } from "./sign-in";
+
+const h = vi.hoisted(() => ({
+  verifyCalls: 0,
+  afterCheck: undefined as undefined | (() => Promise<void>),
+}));
+vi.mock("./password", async (orig) => {
+  const real = await orig<typeof import("./password")>();
+  return {
+    ...real,
+    verifyPassword: async (...args: Parameters<typeof real.verifyPassword>) => {
+      h.verifyCalls++;
+      return real.verifyPassword(...args);
+    },
+  };
+});
+vi.mock("./admin-credentials", async (orig) => {
+  const real = await orig<typeof import("./admin-credentials")>();
+  return {
+    ...real,
+    checkRecoveryCode: async (...args: Parameters<typeof real.checkRecoveryCode>) => {
+      const r = await real.checkRecoveryCode(...args);
+      await h.afterCheck?.();
+      return r;
+    },
+  };
+});
+const { hashPassword } = await import("./password");
+const { makeRecoveryCode, getAdminPasswordHash, checkRecoveryCode } = await import("./admin-credentials");
+const { RESET_WRONG_MESSAGE, attemptAdminReset, changeAdminPassword, resetLockedMessage, serverResetAdmin } = await import(
+  "./reset-admin"
+);
+
+vi.setConfig({ testTimeout: 30000 });
+
+const t0 = new Date("2026-12-14T10:00:00Z");
+const OLD = "old password twelve";
+const NEW = "brand new password";
+let admin: { user: string; passwordHash: string };
+beforeAll(async () => {
+  admin = { user: "admin", passwordHash: await hashPassword(OLD) };
+});
+const input = (code: string, over: Partial<{ user: string; next: string; repeat: string }> = {}) => ({
+  user: "admin",
+  code,
+  next: NEW,
+  repeat: NEW,
+  ...over,
+});
+
+const addStaff = (store: Store) =>
+  createStaff(
+    store,
+    { name: "Staff One", role: "viewer", sections: ["home"], businesses: null, id: "S1", password: "staff password 123" },
+    "admin",
+  );
+
+async function setup() {
+  const store = await createTestStore();
+  const code = await makeRecoveryCode(store, t0);
+  return { store, code };
+}
+
+describe("sign-in reads the stored hash", () => {
+  it("refuses the old env password after the stored one is set", async () => {
+    const { store, code } = await setup();
+    const r = await attemptAdminReset(store, admin, input(code), t0);
+    expect(r.ok).toBe(true);
+    const stored = { user: "admin", passwordHash: await getAdminPasswordHash(store, admin.passwordHash) };
+    expect((await attemptSignIn(store, stored, { user: "admin", password: OLD }, t0)).ok).toBe(false);
+    expect((await attemptSignIn(store, stored, { user: "admin", password: NEW }, t0)).ok).toBe(true);
+  });
+});
+
+describe("attemptAdminReset", () => {
+  it("resets: new code, old password refused, new works, old code refused, sessions handled, admin lock lifted", async () => {
+    const { store, code } = await setup();
+    await addStaff(store);
+    const adminOld = await createSession(store, t0);
+    const staff = await createSession(store, t0, "S1");
+    for (let i = 0; i < 3; i++) await recordFailure(store, t0, ADMIN_LOCK_KEY);
+    for (let i = 0; i < 2; i++) await recordFailure(store, t0, RECOVERY_LOCK_KEY);
+
+    const r = await attemptAdminReset(store, admin, input(code), t0);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.code).toMatch(/^[23456789A-HJKMNP-Z]{16}$/);
+    expect(r.code).not.toBe(code);
+    expect(await isValidSession(store, r.token, t0)).toBe(true);
+    expect(await isValidSession(store, adminOld.token, t0)).toBe(false);
+    expect((await getSession(store, staff.token, t0))?.staffId).toBe("S1");
+    expect((await getLockState(store, t0, ADMIN_LOCK_KEY)).triesLeft).toBe(MAX_TRIES);
+    expect((await getLockState(store, t0, RECOVERY_LOCK_KEY)).triesLeft).toBe(MAX_TRIES);
+
+    const live = { user: "admin", passwordHash: await getAdminPasswordHash(store, admin.passwordHash) };
+    expect((await attemptSignIn(store, live, { user: "admin", password: OLD }, t0)).ok).toBe(false);
+    expect((await attemptSignIn(store, live, { user: "admin", password: NEW }, t0)).ok).toBe(true);
+    // old code refused
+    const again = await attemptAdminReset(store, admin, input(code), t0);
+    expect(again).toEqual({ ok: false, error: RESET_WRONG_MESSAGE, invalid: "code" });
+    // new code works
+    expect((await attemptAdminReset(store, admin, input(r.code), t0)).ok).toBe(true);
+  });
+
+  it("accepts the code typed with dashes and lower case", async () => {
+    const { store, code } = await setup();
+    const typed = code.toLowerCase().replace(/(.{4})/g, "$1-").slice(0, -1);
+    expect((await attemptAdminReset(store, admin, input(typed), t0)).ok).toBe(true);
+  });
+
+  it("wrong user gives the vague error and the password stays", async () => {
+    const { store, code } = await setup();
+    const r = await attemptAdminReset(store, admin, input(code, { user: "someone" }), t0);
+    expect(r).toEqual({ ok: false, error: RESET_WRONG_MESSAGE, invalid: "code" });
+    expect(await getAdminPasswordHash(store, admin.passwordHash)).toBe(admin.passwordHash);
+    // positive control: right user works with the same code
+    expect((await attemptAdminReset(store, admin, input(code), t0)).ok).toBe(true);
+  });
+
+  it("no code saved gives the vague error and still runs a compare", async () => {
+    const store = await createTestStore();
+    h.verifyCalls = 0;
+    const r = await attemptAdminReset(store, admin, input("ABCD-EFGH-JKMN-PQRS"), t0);
+    expect(r).toEqual({ ok: false, error: RESET_WRONG_MESSAGE, invalid: "code" });
+    expect(h.verifyCalls).toBe(1);
+  });
+
+  it("5 wrong tries lock; the 6th says locked even with the right code", async () => {
+    const { store, code } = await setup();
+    for (let i = 0; i < MAX_TRIES - 1; i++) {
+      const r = await attemptAdminReset(store, admin, input("AAAA-AAAA-AAAA-AAAA"), t0);
+      expect(r).toEqual({ ok: false, error: RESET_WRONG_MESSAGE, invalid: "code" });
+    }
+    const fifth = await attemptAdminReset(store, admin, input("AAAA-AAAA-AAAA-AAAA"), t0);
+    expect(fifth.ok).toBe(false);
+    const locked = resetLockedMessage(new Date(t0.getTime() + 10 * 60 * 1000));
+    expect(!fifth.ok && fifth.error).toBe(locked);
+    expect(locked).toMatch(/^Too many wrong tries\. Password reset is locked until \d\d:\d\d \(Dhaka time\)\.$/);
+    const sixth = await attemptAdminReset(store, admin, input(code), t0);
+    expect(sixth).toEqual({ ok: false, error: locked });
+    // control: after the lock ends the right code works
+    const later = new Date(t0.getTime() + 11 * 60 * 1000);
+    expect((await attemptAdminReset(store, admin, input(code), later)).ok).toBe(true);
+  });
+
+  it("the reset lock does not lock sign-in, and sign-in lock does not lock reset", async () => {
+    const { store, code } = await setup();
+    for (let i = 0; i < MAX_TRIES; i++) await recordFailure(store, t0, RECOVERY_LOCK_KEY);
+    expect((await getLockState(store, t0, RECOVERY_LOCK_KEY)).locked).toBe(true);
+    expect((await getLockState(store, t0, ADMIN_LOCK_KEY)).locked).toBe(false);
+    expect((await getLockState(store, t0, ADMIN_LOCK_KEY)).triesLeft).toBe(MAX_TRIES);
+    expect((await attemptSignIn(store, admin, { user: "admin", password: OLD }, t0)).ok).toBe(true);
+
+    const s2 = await createTestStore();
+    const c2 = await makeRecoveryCode(s2, t0);
+    for (let i = 0; i < MAX_TRIES; i++) await recordFailure(s2, t0, ADMIN_LOCK_KEY);
+    expect((await getLockState(s2, t0, RECOVERY_LOCK_KEY)).locked).toBe(false);
+    expect((await attemptAdminReset(s2, admin, input(c2), t0)).ok).toBe(true);
+    void code;
+  });
+
+  it("mismatch and short passwords do not count a try", async () => {
+    const { store, code } = await setup();
+    const m = await attemptAdminReset(store, admin, input(code, { repeat: "something else here" }), t0);
+    expect(m).toEqual({ ok: false, error: MISMATCH_MESSAGE, invalid: "new" });
+    const s = await attemptAdminReset(store, admin, input(code, { next: "short", repeat: "short" }), t0);
+    expect(s.ok).toBe(false);
+    expect(!s.ok && s.invalid).toBe("new");
+    expect(!s.ok && s.error).toBe("Use a password of at least 12 characters.");
+    expect((await getLockState(store, t0, RECOVERY_LOCK_KEY)).triesLeft).toBe(MAX_TRIES);
+    expect(await getAdminPasswordHash(store, admin.passwordHash)).toBe(admin.passwordHash);
+  });
+
+  it("two parallel resets with the same right code: exactly one succeeds", async () => {
+    const { store, code } = await setup();
+    // allSettled: the in-memory test store has one connection, so the loser may be refused by the driver instead.
+    const both = await Promise.allSettled([
+      attemptAdminReset(store, admin, input(code), t0),
+      attemptAdminReset(store, admin, input(code, { next: "another password!", repeat: "another password!" }), t0),
+    ]);
+    const wins = both.filter((r) => r.status === "fulfilled" && r.value.ok);
+    expect(wins).toHaveLength(1);
+  });
+
+  it("one-use guard: a code replaced between the check and the write is refused", async () => {
+    const { store, code } = await setup();
+    h.afterCheck = async () => {
+      h.afterCheck = undefined;
+      await makeRecoveryCode(store, t0);
+    };
+    const r = await attemptAdminReset(store, admin, input(code), t0);
+    h.afterCheck = undefined;
+    expect(r).toEqual({ ok: false, error: RESET_WRONG_MESSAGE, invalid: "code" });
+    expect(await getAdminPasswordHash(store, admin.passwordHash)).toBe(admin.passwordHash);
+    expect((await checkRecoveryCode(store, code)).ok).toBe(false);
+  });
+});
+
+describe("lock set during the check", () => {
+  it("a right code is refused when a parallel request locked the reset meanwhile", async () => {
+    const { store, code } = await setup();
+    h.afterCheck = async () => {
+      h.afterCheck = undefined;
+      for (let i = 0; i < MAX_TRIES; i++) await recordFailure(store, t0, RECOVERY_LOCK_KEY);
+    };
+    const r = await attemptAdminReset(store, admin, input(code), t0);
+    h.afterCheck = undefined;
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toMatch(/^Too many wrong tries\. Password reset is locked until/);
+    expect(await getAdminPasswordHash(store, admin.passwordHash)).toBe(admin.passwordHash);
+  });
+});
+
+describe("changeAdminPassword", () => {
+  const change = (over: Partial<{ current: string; next: string; repeat: string }> = {}) => ({
+    current: OLD,
+    next: NEW,
+    repeat: NEW,
+    ...over,
+  });
+
+  it("keeps the caller's session, ends other admin sessions, keeps staff sessions and the recovery code", async () => {
+    const { store, code } = await setup();
+    await addStaff(store);
+    const keep = await createSession(store, t0);
+    const other = await createSession(store, t0);
+    const staff = await createSession(store, t0, "S1");
+    const r = await changeAdminPassword(store, admin.passwordHash, change(), keep.token, t0);
+    expect(r).toEqual({ ok: true });
+    expect(await isValidSession(store, keep.token, t0)).toBe(true);
+    expect(await isValidSession(store, other.token, t0)).toBe(false);
+    expect((await getSession(store, staff.token, t0))?.staffId).toBe("S1");
+    expect((await checkRecoveryCode(store, code)).ok).toBe(true);
+    const live = { user: "admin", passwordHash: await getAdminPasswordHash(store, admin.passwordHash) };
+    expect((await attemptSignIn(store, live, { user: "admin", password: NEW }, t0)).ok).toBe(true);
+  });
+
+  it("wrong current counts; 5 wrong lock, then the right one is refused", async () => {
+    const { store } = await setup();
+    const keep = await createSession(store, t0);
+    const w = await changeAdminPassword(store, admin.passwordHash, change({ current: "not the password" }), keep.token, t0);
+    expect(w).toEqual({ ok: false, error: WRONG_CURRENT_PASSWORD, invalid: "current" });
+    for (let i = 0; i < MAX_TRIES - 1; i++) {
+      await changeAdminPassword(store, admin.passwordHash, change({ current: "not the password" }), keep.token, t0);
+    }
+    const locked = await changeAdminPassword(store, admin.passwordHash, change(), keep.token, t0);
+    expect(locked.ok).toBe(false);
+    expect(!locked.ok && locked.error).toMatch(/^Too many wrong tries\. Try again after \d\d:\d\d \(Dhaka time\)\.$/);
+    expect(await getAdminPasswordHash(store, admin.passwordHash)).toBe(admin.passwordHash);
+  });
+
+  it("mismatch and short do not count a try", async () => {
+    const { store } = await setup();
+    const keep = await createSession(store, t0);
+    const m = await changeAdminPassword(store, admin.passwordHash, change({ repeat: "different one here" }), keep.token, t0);
+    expect(m).toEqual({ ok: false, error: MISMATCH_MESSAGE, invalid: "new" });
+    const s = await changeAdminPassword(store, admin.passwordHash, change({ next: "short", repeat: "short" }), keep.token, t0);
+    expect(!s.ok && s.invalid).toBe("new");
+    expect((await getLockState(store, t0, ADMIN_LOCK_KEY)).triesLeft).toBe(MAX_TRIES);
+  });
+});
+
+describe("serverResetAdmin", () => {
+  it("returns a working code, the new password works, sessions and locks are cleared", async () => {
+    const store = await createTestStore();
+    const adminSess = await createSession(store, t0);
+    await addStaff(store);
+    const staffSess = await createSession(store, t0, "S1");
+    for (let i = 0; i < MAX_TRIES; i++) await recordFailure(store, t0, ADMIN_LOCK_KEY);
+    const code = await serverResetAdmin(store, "server chosen password", t0);
+    expect((await checkRecoveryCode(store, code)).ok).toBe(true);
+    expect(await isValidSession(store, adminSess.token, t0)).toBe(false);
+    expect((await getSession(store, staffSess.token, t0))?.staffId).toBe("S1");
+    expect((await getLockState(store, t0, ADMIN_LOCK_KEY)).locked).toBe(false);
+    const live = { user: "admin", passwordHash: await getAdminPasswordHash(store, admin.passwordHash) };
+    expect((await attemptSignIn(store, live, { user: "admin", password: "server chosen password" }, t0)).ok).toBe(true);
+  });
+
+  it("throws for 11 characters", async () => {
+    const store = await createTestStore();
+    await expect(serverResetAdmin(store, "12345678901", t0)).rejects.toThrow("Use a password of at least 12 characters.");
+  });
+});

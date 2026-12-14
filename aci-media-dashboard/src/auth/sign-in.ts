@@ -13,6 +13,7 @@ import {
   staffLockKey,
 } from "./lockout";
 import { createSession, deleteSession } from "./session";
+import { getAdminPasswordHash } from "./admin-credentials";
 
 export type SignInResult =
   | { ok: true; token: string; expiresAt: Date; staffId: string | null; mustChange: boolean }
@@ -20,7 +21,7 @@ export type SignInResult =
 
 export { DUMMY_HASH };
 
-const sameText = (a: string, b: string) =>
+export const sameText = (a: string, b: string) =>
   timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
 
 export function lockedMessage(retryAt: Date): string {
@@ -56,7 +57,8 @@ async function adminSignIn(
   const ticket = await beginAttempt(store, now, key);
   if (!ticket.allowed) return { ok: false, error: lockedMessage(ticket.state.retryAt ?? new Date(now.getTime() + LOCK_MS)) };
 
-  if (!(await verifyPassword(password, admin.passwordHash))) {
+  const liveHash = await getAdminPasswordHash(store, admin.passwordHash);
+  if (!(await verifyPassword(password, liveHash))) {
     const after = await failAttempt(store, ticket, now, key);
     if (after.locked && after.retryAt) return { ok: false, error: lockedMessage(after.retryAt) };
     return { ok: false, error: WRONG_MESSAGE };
