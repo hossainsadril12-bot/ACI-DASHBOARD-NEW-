@@ -4,7 +4,7 @@ import type { AtlLive } from "@/store/datasets";
 import { NEW_BUSINESS, emptyDraft, type RowDraft } from "./logic";
 import {
   addAllSetup, applyNames, namesFileCount, atlCardData, atlChips, atlLines, footNote, isSetup, lastUploadLine, nameRows, readyAfterNames, readyIndexes, setupCounts, statusCounts,
-  brandsDone, categoriesDone, confirmCategories, guessedDrafts, setupBrandRows, setupTableRows, undoSetup,
+  brandsDone, brandsTotal, categoriesDone, confirmCategories, guessedDrafts, otherFiles, plural, refusedCategories, setupBrandRows, setupTableRows, undoSetup,
 } from "./atl-batch";
 
 const preview = (over: Partial<FilePreview> = {}): FilePreview => ({
@@ -120,8 +120,8 @@ describe("atl setup", () => {
     expect(isSetup([lux, savlon], [luxDraft, draft()])).toBe(true);
     expect(isSetup([savlon], [draft()])).toBe(false);
     expect(isSetup([savlon], [luxDraft])).toBe(true); // a category set up stays in setup after Confirm
-    expect(setupCounts([lux, savlon], [luxDraft, draft()])).toEqual({ categories: 1, newBusinesses: 1, needBusiness: 0, brands: 1, ours: 1, competitors: 2 });
-    expect(setupCounts([lux], [draft()])).toEqual({ categories: 1, newBusinesses: 0, needBusiness: 1, brands: 1, ours: 0, competitors: 2 });
+    expect(setupCounts([lux, savlon], [luxDraft, draft()])).toEqual({ categories: 1, newBusinesses: 1, needBusiness: 0, brands: 2, ours: 1, competitors: 2 });
+    expect(setupCounts([lux], [draft()])).toEqual({ categories: 1, newBusinesses: 0, needBusiness: 1, brands: 2, ours: 0, competitors: 2 });
     const out = addAllSetup([luxDraft, draft()], [lux, savlon]);
     expect(out[0].competitors).toEqual(["Lifebuoy", "Dettol"]);
     expect(out[0].brands.map((b) => b.ticked)).toEqual([true]);
@@ -310,5 +310,97 @@ describe("atl first setup", () => {
     const out = undoSetup(added, [luxRead]);
     expect(out[0].competitors).toEqual([]);
     expect(out[0].brands[0].ticked).toBe(false);
+  });
+});
+
+describe("atl first setup review fixes", () => {
+  const BIZ = [{ slug: "toiletries", name: "Toiletries" }];
+  const luxAtl = { title: "Lux Soap", business: { value: "toiletries", newName: "" }, ownBrands: ["Lux", "Lifebuoy"] };
+  const luxNew = preview({
+    status: "needs", canPublish: false, datasetKey: null, fileName: "lux.xlsx",
+    newCategory: { title: "Lux Soap", suggestion: { business: "Toiletries", ownBrands: ["Lux"] }, brands: ["Lux", "Lifebuoy", "Others", "Dettol"] },
+  });
+  // The server's rule for a new category (ingest.ts): it offers the file's brands that are not ours, minus the names Add all took.
+  const serve = (own: string[], comps: string[]) => preview({
+    status: "ready", fileName: "lux.xlsx", atlCategory: { name: "Lux Soap", ownBrands: own },
+    newCompetitors: ["Lux", "Lifebuoy", "Dettol"].filter((n) => !own.includes(n) && !comps.includes(n)),
+  });
+  const line = (index: number, status: "ready" | "needs" | "blocked") => ({ index, category: `C${index}`, status, rows: 1, month: null, newNames: 0, reason: null, note: null });
+
+  it("other files: the files with no new category that are not ready", () => {
+    const diaper = preview({ status: "needs", atlCategory: { name: "Diaper", ownBrands: [] }, newCompetitors: ["Molfix"] });
+    const rice = preview({ status: "blocked", errors: ["Bad sheet."] });
+    const savlon = preview({ status: "ready", atlCategory: { name: "Savlon Soap", ownBrands: [] } });
+    const lines = [line(0, "needs"), line(1, "needs"), line(2, "blocked"), line(3, "ready"), line(4, "ready")];
+    const out = otherFiles(lines, [luxNew, diaper, rice, savlon, serve(["Lux"], [])], [draft(), draft(), draft(), draft(), draft({ atl: luxAtl })]);
+    expect(out.map((l) => l.index)).toEqual([1, 2]);
+  });
+
+  it("the new brands pill counts ours and competitors found in the setup files, before Confirm and after Add all", () => {
+    const before = setupCounts([luxNew], guessedDrafts([luxNew], [draft()], BIZ));
+    expect(before.brands).toBe(3); // Lux, Lifebuoy, Dettol: the preview lists no newBrands yet
+    const confirmed = [draft({ atl: luxAtl })];
+    expect(setupCounts([serve(luxAtl.ownBrands, [])], confirmed).brands).toBe(3);
+    const added = addAllSetup(confirmed, [serve(luxAtl.ownBrands, [])]);
+    const after = serve(luxAtl.ownBrands, added[0].competitors);
+    expect(setupCounts([after], added).brands).toBe(3);
+    expect(brandsTotal(setupBrandRows([after], added))).toBe(3); // the brands view title agrees
+  });
+
+  it("Add all after a re-Confirm with one fewer own brand ends done, not flipping between subsets", () => {
+    let d = [draft({ atl: luxAtl })];
+    let p = [serve(luxAtl.ownBrands, [])];
+    d = addAllSetup(d, p);
+    p = [serve(d[0].atl!.ownBrands, d[0].competitors)];
+    expect(brandsDone(d, p)).toBe(true);
+    d = confirmCategories(d, p, [{ index: 0, business: luxAtl.business, ownBrands: ["Lux"] }]);
+    p = [serve(["Lux"], d[0].competitors)];
+    expect(p[0].newCompetitors).toEqual(["Lifebuoy"]);
+    expect(brandsDone(d, p)).toBe(false);
+    d = addAllSetup(d, p);
+    p = [serve(["Lux"], d[0].competitors)];
+    expect(d[0].competitors).toEqual(["Dettol", "Lifebuoy"]);
+    expect(brandsDone(d, p)).toBe(true);
+  });
+
+  it("Confirm drops from the competitors a name that became one of our brands", () => {
+    const d = [draft({ atl: { ...luxAtl, ownBrands: ["Lux"] }, competitors: ["Lifebuoy", "Dettol"] })];
+    const out = confirmCategories(d, [serve(["Lux"], ["Lifebuoy", "Dettol"])], [{ index: 0, business: luxAtl.business, ownBrands: ["Lux", "lifebuoy"] }]);
+    expect(out[0].competitors).toEqual(["Dettol"]);
+  });
+
+  it("refused categories: a confirmed category the server did not take, with its reason", () => {
+    const d = [draft({ atl: luxAtl }), draft({ atl: luxAtl }), draft(), draft({ atl: luxAtl })];
+    const blocked = { ...luxNew, status: "blocked" as const, errors: [], blockReason: "Two files are for Lux Soap. Remove one." };
+    expect(refusedCategories(d, [luxNew, serve(["Lux"], []), luxNew, blocked])).toEqual([
+      { index: 0, name: "Lux Soap", reason: "This category was not taken. Check its business." },
+      { index: 3, name: "Lux Soap", reason: "Two files are for Lux Soap. Remove one." },
+    ]);
+    expect(refusedCategories([draft()], [luxNew])).toEqual([]); // nothing confirmed yet
+  });
+
+  it("brands are done only once Add all was pressed, even when every brand is ours", () => {
+    const allOurs = preview({ status: "ready", atlCategory: { name: "Lux Soap", ownBrands: ["Lux"] }, newCompetitors: [] });
+    const brand = { name: "Lux", business: null, suggestion: null, ticked: false, fullName: "Lux", pick: "" };
+    const d = [draft({ atl: { ...luxAtl, ownBrands: ["Lux"] }, brands: [brand] })];
+    expect(brandsDone(d, [allOurs])).toBe(false);
+    const added = addAllSetup(d, [allOurs]);
+    expect(added[0].brands[0].ticked).toBe(true);
+    expect(brandsDone(added, [allOurs])).toBe(true);
+    expect(brandsDone(undoSetup(added, [allOurs]), [allOurs])).toBe(false);
+    // No new brand and nothing offered: Add all is still the step that finishes it.
+    const bare = [draft({ atl: { ...luxAtl, ownBrands: ["Lux"] } })];
+    expect(brandsDone(bare, [allOurs])).toBe(false);
+    expect(brandsDone(addAllSetup(bare, [allOurs]), [allOurs])).toBe(true);
+  });
+
+  it("the names box counts only files that wait on names, not a setup file's offer", () => {
+    const diaper = preview({ status: "needs", atlCategory: { name: "Diaper", ownBrands: [] }, newCompetitors: ["Molfix"] });
+    expect(namesFileCount([serve(["Lux"], []), diaper])).toBe(1);
+  });
+
+  it("plural gives the singular for one", () => {
+    expect(plural(1, "file", "files")).toBe("1 file");
+    expect(plural(3, "file", "files")).toBe("3 files");
   });
 });

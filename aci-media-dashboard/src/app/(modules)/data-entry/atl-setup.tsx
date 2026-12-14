@@ -4,9 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import type { SetupCounts } from "./atl-batch";
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+import { plural, type AtlLine, type SetupCounts } from "./atl-batch";
+import { AtlLineRow } from "./atl-check-list";
 
 export function setupLine(firstUpload: boolean, categories: number): string {
   if (firstUpload) return "This is your first ATL upload, so nothing is on your list yet. Set it up once. Next month this is skipped.";
@@ -51,11 +50,20 @@ function Step({ n, done, title, children }: { n: number; done: boolean; title: s
  * First setup (frame 15): shown instead of the list while a file brings a TV category that is not on the list. No
  * hooks: the card holds the drafts and decides what each button does.
  */
-export function AtlSetup({ counts, firstUpload, categories, categoriesDone, brandsDone, readyCount, busy, publishing = false, onCategories, onBrands, onPublish, onCancel }: {
+export function AtlSetup({
+  counts, firstUpload, categories, categoriesDone, brandsDone, readyCount, busy, publishing = false, others, refused = [],
+  onCategories, onBrands, onPublish, onCancel, onSort, onRemove,
+}: {
   counts: SetupCounts; firstUpload: boolean; categories: { name: string; guessed: boolean }[]; categoriesDone: boolean; brandsDone: boolean;
-  readyCount: number; busy: boolean; publishing?: boolean; onCategories: () => void; onBrands: () => void; onPublish: () => void; onCancel: () => void;
+  readyCount: number; busy: boolean; publishing?: boolean;
+  /** The files with no new category that are not ready yet: sorted in the names box or removed, as in the list. */
+  others: AtlLine[];
+  /** Confirmed categories the server did not take, and why. */
+  refused?: { index: number; name: string; reason: string }[];
+  onCategories: () => void; onBrands: () => void; onPublish: () => void; onCancel: () => void; onSort: () => void; onRemove: (index: number) => void;
 }) {
   const open = publishOpen(categoriesDone, brandsDone, readyCount);
+  const isRefused = (name: string) => refused.some((r) => r.name === name);
   return (
     <>
       <p className="text-sm text-muted-foreground">{setupLine(firstUpload, counts.categories)}</p>
@@ -65,16 +73,24 @@ export function AtlSetup({ counts, firstUpload, categories, categoriesDone, bran
       <ol aria-busy={busy} className="min-w-0 divide-y divide-border rounded-xl border border-border">
         <Step n={1} done={categoriesDone} title="TV categories and their business">
           <ul className="flex min-w-0 flex-wrap gap-1.5">
-            {categories.map((c, i) => (
-              <li key={`${i}-${c.name}`} data-testid="setup-category"
-                className={cn("inline-flex h-6 max-w-full min-w-0 items-center gap-1 rounded-md px-2 text-xs font-semibold",
-                  c.guessed ? "bg-success text-success-foreground" : "bg-danger text-danger-foreground")}>
-                {c.guessed ? <Check aria-hidden className="size-3 shrink-0" /> : <CircleAlert aria-hidden className="size-3 shrink-0" />}
-                <span className="min-w-0 truncate" title={c.name}>{c.name}</span>
-                <span className="sr-only">{c.guessed ? ", business guessed" : ", needs a business"}</span>
-              </li>
-            ))}
+            {categories.map((c, i) => {
+              const good = c.guessed && !isRefused(c.name);
+              return (
+                <li key={`${i}-${c.name}`} data-testid="setup-category"
+                  className={cn("inline-flex h-6 max-w-full min-w-0 items-center gap-1 rounded-md px-2 text-xs font-semibold",
+                    good ? "bg-success text-success-foreground" : "bg-danger text-danger-foreground")}>
+                  {good ? <Check aria-hidden className="size-3 shrink-0" /> : <CircleAlert aria-hidden className="size-3 shrink-0" />}
+                  <span className="min-w-0 truncate" title={c.name}>{c.name}</span>
+                  <span className="sr-only">{good ? ", business guessed" : c.guessed ? ", not taken" : ", needs a business"}</span>
+                </li>
+              );
+            })}
           </ul>
+          {refused.length > 0 && (
+            <ul className="space-y-0.5">
+              {refused.map((r) => <li key={r.index} className="text-sm break-words text-danger-foreground">{`${r.name}: ${r.reason}`}</li>)}
+            </ul>
+          )}
           <Button variant="outline" size="sm" disabled={busy} onClick={onCategories}>Check categories</Button>
         </Step>
         <Step n={2} done={brandsDone} title="Brands">
@@ -86,6 +102,14 @@ export function AtlSetup({ counts, firstUpload, categories, categoriesDone, bran
           <Button size="sm" disabled={busy || !open} onClick={onPublish}>{publishing ? "Publishing…" : `Publish ${readyCount}`}</Button>
         </Step>
       </ol>
+      {others.length > 0 && (
+        <section aria-labelledby="atl-other-files" className="min-w-0 space-y-2">
+          <h3 id="atl-other-files" className="text-sm font-semibold text-foreground">Other files</h3>
+          <ul className="min-w-0 divide-y divide-border rounded-xl border border-border">
+            {others.map((l) => <AtlLineRow key={l.index} line={l} busy={busy} onSort={onSort} onRemove={onRemove} />)}
+          </ul>
+        </section>
+      )}
       <DialogFooter className="flex-wrap items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">Nothing goes live until you press Publish.</p>
         <Button variant="outline" disabled={publishing} onClick={onCancel}>Cancel</Button>

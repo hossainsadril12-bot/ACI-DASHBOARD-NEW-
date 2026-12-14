@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { UPLOAD_CARDS } from "@/lib/ingest/cards";
 import type { FilePreview } from "@/server/ingest";
 import type { AtlChip, AtlLine } from "./atl-batch";
-import { AtlCard, dialogView, leftOutLine, publishForm, readyBatch } from "./atl-card";
+import { AtlCard, dialogView, leftOutLine, namesBack, publishForm, readyBatch } from "./atl-card";
 import type { CardState } from "./cards-state";
 import { emptyDraft } from "./logic";
 
@@ -77,7 +77,7 @@ const line = (category: string, status: AtlLine["status"]): AtlLine => ({ index:
 describe("first setup views", () => {
   it("a batch with a new TV category shows the setup steps, the table or the brands view; otherwise the list or the names box", () => {
     expect(dialogView("list", true)).toBe("setup");
-    expect(dialogView("names", true)).toBe("setup");
+    expect(dialogView("names", true)).toBe("names"); // Sort it on an other file opens the names box during setup
     expect(dialogView("setup", true)).toBe("setup");
     expect(dialogView("categories", true)).toBe("categories");
     expect(dialogView("brands", true)).toBe("brands");
@@ -85,6 +85,12 @@ describe("first setup views", () => {
     expect(dialogView("names", false)).toBe("names");
     expect(dialogView("categories", false)).toBe("list");
     expect(dialogView("setup", false)).toBe("list");
+  });
+
+  it("the names box goes back to the setup steps during setup, and to the list otherwise", () => {
+    expect(namesBack(true)).toBe("setup");
+    expect(namesBack(false)).toBe("list");
+    expect(dialogView(namesBack(true), true)).toBe("setup");
   });
 });
 

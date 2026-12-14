@@ -74,6 +74,6 @@ describe("AtlBrandsView", () => {
     expect(t).toContain("Cat 6");
     expect(t).not.toContain("Own 7");
     expect(t).toContain("2 more TV categories Cat 7, Cat 8");
-    expect(button(html, "Show")).not.toBe("");
+    expect(button(html, "Show")).toContain('aria-label="Show 2 more TV categories"');
   });
 });

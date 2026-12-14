@@ -53,12 +53,14 @@ export type RowDraft = {
   competitors: string[];
   /** ATL: the decide-once name choices for this file's new names. */
   names: NameChoice[];
+  /** ATL first setup: Add all was pressed for this file's new category (Undo clears it). */
+  addedAll: boolean;
 };
 
 export type NameChoice = { name: string; action: "competitor" | "own" | "same"; target: string | null };
 
 export const emptyDraft = (): RowDraft => ({
-  business: { value: "", newName: "" }, bizNames: [], businesses: [], atl: null, brands: [], type: null, foundBusiness: null, competitors: [], names: [],
+  business: { value: "", newName: "" }, bizNames: [], businesses: [], atl: null, brands: [], type: null, foundBusiness: null, competitors: [], names: [], addedAll: false,
 });
 
 const tidy = (s: string) => s.trim().replace(/\s+/g, " ");

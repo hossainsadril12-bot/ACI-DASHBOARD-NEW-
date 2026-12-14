@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { FormSelect } from "@/components/ui/form-select";
 import { normName } from "@/lib/names-normal";
-import type { NameRow } from "./atl-batch";
+import { plural, type NameRow } from "./atl-batch";
 import type { NameChoice } from "./logic";
 
 type Action = NameChoice["action"];
@@ -16,8 +16,6 @@ const CHOICES: { action: Action; label: string }[] = [
   { action: "own", label: "Our brand" },
   { action: "same", label: "Same as" },
 ];
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export const defaultPicks = (rows: NameRow[]): Picks => Object.fromEntries(rows.map((r) => [r.key, { action: "competitor" as Action, target: null }]));
 

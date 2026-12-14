@@ -8,6 +8,9 @@ import { categoryDefaults, pickValue, same, undoCompetitors, whenDhaka, type Bus
 // Pure helpers for the ATL card: file lines, the decide-once name rows, first-setup counts and the live month chips.
 // Safe for the browser: types only from the server.
 
+/** "1 file", "3 files". */
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 export type AtlStatus = "ready" | "needs" | "blocked";
 export type AtlLine = { index: number; category: string; status: AtlStatus; rows: number; month: string | null; newNames: number; reason: string | null; note: string | null };
 
@@ -73,7 +76,7 @@ export function applyNames(drafts: RowDraft[], previews: FilePreview[], choices:
 }
 
 /** How many files have new brand names to decide (the count in the names box title). */
-export const namesFileCount = (previews: FilePreview[]): number => previews.filter((p) => !!p.atlCategory && p.newCompetitors.length > 0).length;
+export const namesFileCount = (previews: FilePreview[]): number => askingNames(previews).filter((p) => p.newCompetitors.length > 0).length;
 
 const setupFile = (p: FilePreview | undefined, d: RowDraft | undefined) => !!p?.newCategory || !!d?.atl;
 
@@ -93,7 +96,7 @@ export function setupCounts(previews: FilePreview[], drafts: RowDraft[]): SetupC
     const biz = d?.atl ? pickValue(d.atl.business) : null;
     if (!biz) out.needBusiness++;
     else if (biz.startsWith("new:")) newBiz.add(normName(biz.slice(4)));
-    out.brands += p.newBrands.length;
+    out.brands += fileBrandNames(p, d, d?.atl?.ownBrands ?? []).length;
     out.ours += d?.atl?.ownBrands.length ?? 0;
     out.competitors += p.newCompetitors.length;
   });
@@ -101,11 +104,14 @@ export function setupCounts(previews: FilePreview[], drafts: RowDraft[]): SetupC
   return out;
 }
 
+/** Add all on the brands view: each setup file's offered names join the ones taken before (once each), and its new brands are ticked. */
 export function addAllSetup(drafts: RowDraft[], previews: FilePreview[]): RowDraft[] {
   return drafts.map((d, i) => {
     const p = previews[i];
     if (!p || !setupFile(p, d)) return d;
-    return { ...d, competitors: [...p.newCompetitors], brands: d.brands.map((b) => ({ ...b, ticked: true })) };
+    const competitors = [...d.competitors];
+    for (const n of p.newCompetitors) if (!competitors.some((c) => same(c, n))) competitors.push(n);
+    return { ...d, competitors, brands: d.brands.map((b) => ({ ...b, ticked: true })), addedAll: true };
   });
 }
 
@@ -117,6 +123,11 @@ export type SetupRow = { index: number; name: string; business: BusinessPick; ow
 /** Names once each (first spelling), never blank, Others, Total or All. */
 const brandNames = (names: string[]) =>
   names.filter((n, i) => n.trim() !== "" && !isNotName(n) && names.findIndex((x) => same(x, n)) === i);
+
+/** A setup file's brands, ours and competitors: the file's own list before the server took the category, then ours plus every name offered or added. */
+function fileBrandNames(p: FilePreview, d: RowDraft | undefined, ownBrands: string[]): string[] {
+  return brandNames(p.newCategory ? p.newCategory.brands : [...ownBrands, ...p.newCompetitors, ...(d?.competitors ?? [])]);
+}
 
 export const competitorCount = (fileBrands: string[], ownBrands: string[]) => fileBrands.filter((b) => !ownBrands.some((o) => same(o, b))).length;
 
@@ -131,7 +142,7 @@ export function setupTableRows(previews: FilePreview[], drafts: RowDraft[], busi
     const guess = p.newCategory ? categoryDefaults(p.newCategory, businesses) : null;
     const business = d?.atl?.business ?? guess?.business ?? { value: "", newName: "" };
     const ownBrands = d?.atl?.ownBrands ?? guess?.ownBrands ?? [];
-    const fileBrands = brandNames(p.newCategory ? p.newCategory.brands : [...ownBrands, ...p.newCompetitors, ...(d?.competitors ?? [])]);
+    const fileBrands = fileBrandNames(p, d, ownBrands);
     const name = p.newCategory?.title ?? d?.atl?.title ?? p.fileName;
     return [{ index, name, business, ownBrands, fileBrands, competitors: competitorCount(fileBrands, ownBrands) }];
   });
@@ -156,10 +167,36 @@ export function categoriesDone(drafts: RowDraft[], previews: FilePreview[]): boo
   });
 }
 
-/** Step 2 is done: Add all took every name each new category offers (the server stops offering them once read again). */
+/**
+ * Step 2 is done: Add all was pressed for every new category, it took every name the category offers (the server stops
+ * offering them once read again) and our new brands are ticked.
+ */
 export function brandsDone(drafts: RowDraft[], previews: FilePreview[]): boolean {
   if (!categoriesDone(drafts, previews)) return false;
-  return setupIndexes(previews, drafts).every((i) => previews[i].newCompetitors.every((n) => drafts[i].competitors.some((c) => same(c, n))));
+  return setupIndexes(previews, drafts).every((i) => {
+    const d = drafts[i];
+    return d.addedAll && d.brands.every((b) => b.ticked) && previews[i].newCompetitors.every((n) => d.competitors.some((c) => same(c, n)));
+  });
+}
+
+export const NOT_TAKEN = "This category was not taken. Check its business.";
+
+/**
+ * Confirmed categories the server did not take (it still asks for the category), with why: the server's error when the
+ * file is blocked, else NOT_TAKEN. Its ask for the category itself ("Add the new ATL category.") says nothing here.
+ */
+export function refusedCategories(drafts: RowDraft[], previews: FilePreview[]): { index: number; name: string; reason: string }[] {
+  return previews.flatMap((p, index) => {
+    const atl = drafts[index]?.atl;
+    if (!atl || (p.atlCategory && !p.newCategory)) return [];
+    const reason = p.status === "blocked" ? (p.errors[0] ?? p.blockReason ?? NOT_TAKEN) : NOT_TAKEN;
+    return [{ index, name: p.newCategory?.title ?? atl.title, reason }];
+  });
+}
+
+/** The files of a setup batch with no new category that are not ready: shown under Other files to sort or remove. */
+export function otherFiles(lines: AtlLine[], previews: FilePreview[], drafts: RowDraft[]): AtlLine[] {
+  return lines.filter((l) => l.status !== "ready" && !setupFile(previews[l.index], drafts[l.index]));
 }
 
 /** The brands view's rows: each new category, our brands, and every competitor name it offers or Add all took. */
@@ -173,20 +210,24 @@ export function setupBrandRows(previews: FilePreview[], drafts: RowDraft[]): { c
   });
 }
 
-/** Confirm in the table: each row's draft gets its category with the file's own title. */
+/** Confirm in the table: each row's draft gets its category with the file's own title; a name now ours is no longer a competitor. */
 export function confirmCategories(drafts: RowDraft[], previews: FilePreview[], next: { index: number; business: BusinessPick; ownBrands: string[] }[]): RowDraft[] {
   return drafts.map((d, i) => {
     const row = next.find((n) => n.index === i);
     if (!row) return d;
     const title = previews[i]?.newCategory?.title ?? d.atl?.title ?? previews[i]?.fileName ?? "";
-    return { ...d, atl: { title, business: row.business, ownBrands: row.ownBrands } };
+    const competitors = d.competitors.filter((c) => !row.ownBrands.some((o) => same(o, c)));
+    return { ...d, atl: { title, business: row.business, ownBrands: row.ownBrands }, competitors };
   });
 }
 
-/** Undo in the brands view: no competitors, and the brands Add all ticked are unticked again. */
+/** The brands view's "N new brands": our brands and the competitor names of every row. */
+export const brandsTotal = (rows: { ours: string[]; names: string[] }[]) => rows.reduce((n, r) => n + r.ours.length + r.names.length, 0);
+
+/** Undo in the brands view: no competitors, the brands Add all ticked are unticked again, and Add all is not pressed. */
 export function undoSetup(drafts: RowDraft[], previews: FilePreview[]): RowDraft[] {
   return undoCompetitors(drafts).map((d, i) =>
-    setupFile(previews[i], d) && d.brands.some((b) => b.ticked) ? { ...d, brands: d.brands.map((b) => ({ ...b, ticked: false })) } : d);
+    setupFile(previews[i], d) ? { ...d, brands: d.brands.map((b) => ({ ...b, ticked: false })), addedAll: false } : d);
 }
 
 export type AtlChip = { slug: string; name: string; month: string; fresh: boolean };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { SetupRow } from "./atl-batch";
-import { AtlCategoriesTable, TickedBar, addOwn, canConfirm, putUnder, removeOwn, toConfirm } from "./atl-categories-table";
+import { AtlCategoriesTable, TickedBar, addOwn, canConfirm, putUnder, removeOwn, toConfirm, tooManyOwn } from "./atl-categories-table";
 import { NEW_BUSINESS } from "./logic";
 
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
@@ -9,7 +9,8 @@ const BIZ = [{ slug: "toiletries", name: "Toiletries" }, { slug: "food", name: "
 const none = { value: "", newName: "" };
 const LUX: SetupRow = { index: 0, name: "Lux Soap", business: { value: "toiletries", newName: "" }, ownBrands: ["Lux"], fileBrands: ["Lux", "Lifebuoy", "Dettol"], competitors: 2 };
 const TEA: SetupRow = { index: 3, name: "Tea", business: none, ownBrands: [], fileBrands: ["Ispahani", "Seylon"], competitors: 2 };
-const render = (rows: SetupRow[]) => renderToStaticMarkup(<AtlCategoriesTable rows={rows} businesses={BIZ} onBack={() => {}} onConfirm={() => {}} />);
+const render = (rows: SetupRow[], over: { busy?: boolean; refused?: { index: number; name: string; reason: string }[] } = {}) =>
+  renderToStaticMarkup(<AtlCategoriesTable rows={rows} businesses={BIZ} busy={over.busy ?? false} refused={over.refused} onBack={() => {}} onConfirm={() => {}} />);
 const button = (html: string, label: string) => (html.match(/<button[^>]*>[\s\S]*?<\/button>/g) ?? []).find((b) => text(b) === label) ?? "";
 const row = (html: string, name: string) => (html.match(/<li[^>]*data-testid="category-row"[^>]*>[\s\S]*?<\/li>/g) ?? []).find((r) => r.includes(`>${name}<`)) ?? "";
 
@@ -94,5 +95,31 @@ describe("ticked bar", () => {
     expect(t).toContain("Put them under");
     expect(html).toContain('aria-label="Put the ticked categories under"');
     expect(button(html, "New business")).not.toBe("");
+  });
+});
+
+describe("categories table review fixes", () => {
+  const many = Array.from({ length: 51 }, (_, i) => `B${i}`);
+  it("our brands past 50 say so under Confirm, which stays disabled", () => {
+    expect(tooManyOwn([LUX])).toBe(false);
+    expect(tooManyOwn([LUX, { ...LUX, index: 1, ownBrands: many, fileBrands: many }])).toBe(true);
+    const html = render([{ ...LUX, ownBrands: many, fileBrands: many }]);
+    expect(text(html)).toContain("Our brands can be at most 50.");
+    expect(button(html, "Confirm 1 category")).toMatch(/disabled=""/);
+    expect(text(render([LUX]))).not.toContain("at most 50");
+  });
+
+  it("Confirm is disabled while the files are read", () => {
+    expect(button(render([LUX], { busy: true }), "Confirm 1 category")).toMatch(/disabled=""/);
+  });
+
+  it("an own brand's remove button is 44px on a phone", () => {
+    expect(row(render([LUX]), "Lux Soap")).toMatch(/aria-label="Remove Lux from Lux Soap"[^>]*class="[^"]*max-md:size-11/);
+  });
+
+  it("a row the server did not take shows the reason", () => {
+    const html = render([LUX, TEA], { refused: [{ index: 0, name: "Lux Soap", reason: "This category was not taken. Check its business." }] });
+    expect(text(row(html, "Lux Soap"))).toContain("This category was not taken. Check its business.");
+    expect(text(row(html, "Tea"))).not.toContain("not taken");
   });
 });

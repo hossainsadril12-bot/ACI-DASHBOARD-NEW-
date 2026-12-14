@@ -8,14 +8,15 @@ import { DialogFooter } from "@/components/ui/dialog";
 import { FormSelect } from "@/components/ui/form-select";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { competitorCount, type SetupRow } from "./atl-batch";
+import { competitorCount, plural, type SetupRow } from "./atl-batch";
 import { MAX_NEW_BUSINESS_NAME, MAX_OWN_BRANDS, NEW_BUSINESS, pickValue, same, type BusinessOption, type BusinessPick } from "./logic";
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Confirm opens when every row has a business and between 1 and 50 own brands. */
 export const canConfirm = (rows: SetupRow[]) =>
   rows.length > 0 && rows.every((r) => !!pickValue(r.business) && r.ownBrands.length > 0 && r.ownBrands.length <= MAX_OWN_BRANDS);
+
+/** A row's own brands pass the limit: Confirm says so under the button. */
+export const tooManyOwn = (rows: SetupRow[]) => rows.some((r) => r.ownBrands.length > MAX_OWN_BRANDS);
 
 /** "Put them under": the ticked rows (by file index) take the business. */
 export const putUnder = (rows: SetupRow[], ticked: number[], business: BusinessPick): SetupRow[] =>
@@ -93,7 +94,7 @@ function OwnBrands({ row, onRow }: { row: SetupRow; onRow: (r: SetupRow) => void
         <Badge key={b} variant="success" className="max-w-full pr-0.5 max-md:h-11">
           <span className="min-w-0 truncate" title={b}>{b}</span>
           <button type="button" aria-label={`Remove ${b} from ${row.name}`} onClick={() => onRow(removeOwn(row, b))}
-            className="flex size-5 shrink-0 items-center justify-center rounded-sm hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none max-md:size-10">
+            className="flex size-5 shrink-0 items-center justify-center rounded-sm hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none max-md:size-11">
             <X aria-hidden className="size-3" />
           </button>
         </Badge>
@@ -113,13 +114,17 @@ const COLS = "md:grid md:grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1.2fr)_minmax
  * The categories table (frame 16): one row per new TV category with its business and our brands. Holds a copy of the
  * rows; Confirm hands the answers back to the card, which previews the files again. On a phone each row is a card.
  */
-export function AtlCategoriesTable({ rows: start, businesses, onBack, onConfirm }: {
-  rows: SetupRow[]; businesses: BusinessOption[]; onBack: () => void;
+export function AtlCategoriesTable({ rows: start, businesses, busy, refused = [], onBack, onConfirm }: {
+  rows: SetupRow[]; businesses: BusinessOption[]; busy: boolean;
+  /** Confirmed categories the server did not take, and why (by file index). */
+  refused?: { index: number; reason: string }[];
+  onBack: () => void;
   onConfirm: (next: { index: number; business: BusinessPick; ownBrands: string[] }[]) => void;
 }) {
   const [rows, setRows] = useState(start);
   const [ticked, setTicked] = useState<number[]>([]);
   const setRow = (r: SetupRow) => setRows((prev) => prev.map((x) => (x.index === r.index ? r : x)));
+  const refusedOf = (index: number) => refused.find((x) => x.index === index)?.reason ?? null;
   const tick = (index: number, on: boolean) => setTicked((prev) => (on ? [...prev, index] : prev.filter((i) => i !== index)));
   return (
     <>
@@ -147,15 +152,19 @@ export function AtlCategoriesTable({ rows: start, businesses, onBack, onConfirm 
               <BusinessCell row={r} businesses={businesses} onPick={(business) => setRow({ ...r, business })} />
               <OwnBrands row={r} onRow={setRow} />
               <span className="text-sm text-muted-foreground tabular-nums md:pt-1.5">{`+ ${plural(r.competitors, "competitor", "competitors")}`}</span>
+              {refusedOf(r.index) && <p className="text-sm break-words text-danger-foreground md:col-span-4 md:col-start-2">{refusedOf(r.index)}</p>}
             </li>
           ))}
         </ul>
       </div>
       <DialogFooter className="flex-wrap items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">Businesses you type here are added to Businesses &amp; Brands.</p>
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
-          <Button variant="outline" onClick={onBack}>Back</Button>
-          <Button disabled={!canConfirm(rows)} onClick={() => onConfirm(toConfirm(rows))}>{`Confirm ${plural(rows.length, "category", "categories")}`}</Button>
+        <div className="flex flex-col gap-1 sm:items-end">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row">
+            <Button variant="outline" onClick={onBack}>Back</Button>
+            <Button disabled={busy || !canConfirm(rows)} onClick={() => onConfirm(toConfirm(rows))}>{`Confirm ${plural(rows.length, "category", "categories")}`}</Button>
+          </div>
+          {tooManyOwn(rows) && <p className="text-sm text-danger-foreground">{`Our brands can be at most ${MAX_OWN_BRANDS}.`}</p>}
         </div>
       </DialogFooter>
     </>

@@ -4,12 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
+import { plural } from "./atl-batch";
 import { firstNames, focusTarget } from "./logic";
 
 export type BrandsRow = { category: string; ours: string[]; names: string[] };
 
 const FIRST_ROWS = 6;
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 const brandsLine = (total: number, ours: number) => {
   const rivals = total - ours;
@@ -93,7 +93,8 @@ export function AtlBrandsView({ rows, total, ours, added, busy, readyCount, onAd
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-t border-border pt-3 text-sm">
             <span className="font-medium text-foreground">{plural(hidden.length, "more TV category", "more TV categories")}</span>
             <span className="min-w-0 break-words text-muted-foreground">{hidden.map((r) => r.category).join(", ")}</span>
-            <Button variant="link" size="xs" className="px-1" onClick={() => setShowAll(true)}>Show</Button>
+            <Button variant="link" size="xs" className="px-1" aria-label={`Show ${plural(hidden.length, "more TV category", "more TV categories")}`}
+              onClick={() => setShowAll(true)}>Show</Button>
           </div>
         )}
       </div>
