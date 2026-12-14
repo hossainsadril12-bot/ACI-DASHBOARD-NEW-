@@ -9,12 +9,13 @@ import { READERS, READER_NEEDS_STYLES } from "@/lib/ingest/readers";
 import { NeedsBusinessError, NeedsCategoryError, ReadError, type ReaderContext, type ReadResult } from "@/lib/ingest/read-result";
 import type { BusinessSource } from "@/lib/ingest/brands";
 import { namesIn } from "@/lib/ingest/names";
+import { monthLabel } from "@/lib/ingest/cells";
 import { isNotName } from "@/lib/names-normal";
 import { atlBrands, readAtlTitle, type AtlCategory } from "@/lib/ingest/readers/atl";
 import { digitalBrands } from "@/lib/ingest/readers/digital";
 import { FY_STANDARD_ORDER } from "@/lib/ingest/readers/fy";
 import { suggestAtlCategory, suggestBusiness, suggestFullName, suggestOwnBrands } from "@/lib/ingest/suggestions";
-import { applyCatalogChanges, getCatalog, makeSlug, normName, type Catalog, type CatalogChange } from "@/store/catalog";
+import { MAX_OWN_BRANDS, applyCatalogChanges, getCatalog, makeSlug, normName, type Catalog, type CatalogChange } from "@/store/catalog";
 import { getActiveFileHashes, listActiveVersions, publishVersionsTx, type PublishInput } from "@/store/datasets";
 import type { Store, StoreTx } from "@/store/client";
 import { ValidationError } from "./errors";
@@ -33,17 +34,28 @@ export const DecisionsSchema = z.object({
   brands: z.array(z.object({ name: z.string().max(120), fullName: z.string().max(120), business: z.string().max(124) })).max(500).default([]),
   // ATL: competitor names to add to the file's TV category. Only names in the file's newCompetitors count.
   competitors: z.array(z.string().max(120)).max(MAX_NEW_COMPETITORS).default([]),
+  // ATL, known category: one answer per new name. target (for "same"): a competitor or our brand of the file's category.
+  names: z.array(z.object({ name: z.string().max(120), action: z.enum(["competitor", "own", "same"]), target: z.string().max(120).nullish() })).max(500).default([]),
 });
 export type Decisions = z.infer<typeof DecisionsSchema>;
 
 export type UploadInput = { name: string; bytes: Uint8Array; chosenType?: FileType | null; decisions?: Decisions | null };
 export type NewName = { name: string; suggestion: string | null };
+/** ready: Publish can take it. needs: waiting for the user's answers. blocked: the file itself must change. */
+export type FileStatus = "ready" | "needs" | "blocked";
+/** The wait reason for a known-category ATL file with undecided new names. */
+export const NEW_NAMES_REASON = (n: number) => `${n} new ${n === 1 ? "brand" : "brands"} to check`;
 export type FilePreview = {
   index: number; fileName: string; sizeBytes: number; sha256: string;
   detection: Detection | null; type: FileType | null;
   label: string | null; summary: string | null; datasetKey: string | null;
   rowCount: number; warnings: string[]; errors: string[];
   canPublish: boolean; blockReason: string | null;
+  status: FileStatus;
+  /** ATL: the newest month in the file, e.g. "Oct'26"; null otherwise. */
+  latestMonth: string | null;
+  /** ATL, known category: its competitors that are not skipped and its own brands, sorted (the "same as" choices); empty otherwise. */
+  atlListNames: string[];
   /** The file's business when it has one (Digital, ATL). slug is null for a business Publish will add. */
   business: { slug: string | null; name: string } | null;
   businessSource: BusinessSource | null;
@@ -259,6 +271,44 @@ function newCompetitors(brands: string[], ownBrands: string[], known: (name: str
   return [...out.values()];
 }
 
+/**
+ * A known category's offered names, decided through Add all (`wanted`) or one answer each (`names`, first one per
+ * name wins over Add all). A "same as" is resolved only against this category: a competitor that is not skipped, or
+ * one of our brands; any other target makes the name a new competitor. Adds the changes; returns the undecided names.
+ */
+function decideNames(
+  fc: FileChanges, catalog: Catalog, slug: string, cat: { name: string; ownBrands: string[] },
+  offered: string[], wanted: Set<string>, names: Decisions["names"], hidden: boolean,
+): { left: string[]; capped: boolean } {
+  const answers = new Map<string, Decisions["names"][number]>();
+  for (const d of names) if (!answers.has(normName(d.name))) answers.set(normName(d.name), d);
+  const own = new Map(cat.ownBrands.map((b) => [normName(b), b] as const));
+  const competitors: string[] = [], ours: string[] = [], same: { name: string; competitor: string }[] = [], left: string[] = [];
+  for (const name of offered) {
+    const d = answers.get(normName(name));
+    if (!d) {
+      if (wanted.has(normName(name))) competitors.push(name);
+      else left.push(name);
+      continue;
+    }
+    // A hidden category takes no own-brand or same-as change at Publish: those answers become competitors.
+    if (d.action === "own" && !hidden) { ours.push(name); continue; }
+    if (d.action === "same" && d.target && !hidden) {
+      const hit = catalog.competitorOf(slug, d.target);
+      if (hit && !hit.skippedAt) { same.push({ name, competitor: hit.name }); continue; }
+      if (own.has(normName(d.target))) { ours.push(name); continue; }
+    }
+    competitors.push(name);
+  }
+  // Publish refuses more than 50 of our brands for a category: past that, the own answers stay undecided.
+  const total = new Set([...cat.ownBrands, ...ours].map(normName)).size;
+  if (total > MAX_OWN_BRANDS) return { left: [...left, ...ours], capped: true };
+  if (competitors.length) fc.changes.push({ op: "addCompetitors", atlName: cat.name, names: competitors });
+  if (ours.length) fc.changes.push({ op: "addOwnBrands", atlName: cat.name, names: ours });
+  for (const s of same) fc.changes.push({ op: "competitorSameAs", atlName: cat.name, ...s });
+  return { left, capped: false };
+}
+
 /** Reads one file and checks its names against the catalog snapshot. No store, no network; only the batch's slug plan is shared. */
 function prepareFile(input: UploadInput, index: number, catalog: Catalog, plan: SlugPlan, digitalCards: ReadonlySet<string>, now: Date): Prepared {
   const fc = new FileChanges(catalog, plan);
@@ -268,15 +318,17 @@ function prepareFile(input: UploadInput, index: number, catalog: Catalog, plan: 
     sizeBytes: input.bytes.byteLength,
     sha256: createHash("sha256").update(input.bytes).digest("hex"),
     detection: null, type: null, label: null, summary: null, datasetKey: null,
-    rowCount: 0, warnings: [], errors: [], canPublish: false, blockReason: null,
+    rowCount: 0, warnings: [], errors: [], canPublish: false, blockReason: null, status: "blocked",
+    latestMonth: null, atlListNames: [],
     business: null, businessSource: null, needsBusiness: false,
     newBusinesses: [], newCategory: null, newBrands: [], knownBusinesses: [], knownBrands: [],
     newCompetitors: [], atlCategory: null, pendingChanges: fc.changes,
   };
-  const block = (reason: string, error: string | null = reason): Prepared => {
+  const block = (reason: string, error: string | null = reason, status: FileStatus = "blocked"): Prepared => {
     if (error !== null) preview.errors = [error];
     preview.blockReason = reason;
     preview.canPublish = false;
+    preview.status = status;
     return { preview, result: null, rekey: null, ctx: null, reread: null };
   };
   // Re-checked here too: the service never trusts its caller's decisions.
@@ -375,11 +427,11 @@ function prepareFile(input: UploadInput, index: number, catalog: Catalog, plan: 
   } catch (e) {
     if (e instanceof NeedsBusinessError) {
       preview.needsBusiness = true;
-      return block(PICK_BUSINESS, null);
+      return block(PICK_BUSINESS, null, "needs");
     }
     if (e instanceof NeedsCategoryError) {
       preview.newCategory = { title: e.title, suggestion: categorySuggestion(e.title, atlRows), brands: atlRows };
-      return block(ADD_CATEGORY, null);
+      return block(ADD_CATEGORY, null, "needs");
     }
     if (e instanceof ReadError) return block("Fix the read error first.", e.message);
     console.error("reader failed", e);
@@ -392,6 +444,7 @@ function prepareFile(input: UploadInput, index: number, catalog: Catalog, plan: 
   preview.datasetKey = result.datasetKey;
   preview.rowCount = result.rowCount;
   preview.warnings.push(...result.warnings);
+  if (result.type === "atl" && result.months.length) preview.latestMonth = monthLabel(result.months[result.months.length - 1]);
 
   const names = namesIn(result);
   // FY without its business table: the reader filled his standard order, which is not the file's own names.
@@ -458,17 +511,27 @@ function prepareFile(input: UploadInput, index: number, catalog: Catalog, plan: 
     const knownSlug = catalog.atlOf(cat.name)?.slug ?? null; // a category Publish adds has no competitors yet
     const offered = newCompetitors((result.data as AtlCategory).brands, cat.ownBrands, (n) => !!knownSlug && !!catalog.competitorOf(knownSlug, n));
     const wanted = new Set((decisions?.competitors ?? []).map(normName));
-    const decided = offered.filter((n) => wanted.has(normName(n)));
     preview.atlCategory = { name: cat.name, ownBrands: cat.ownBrands };
-    preview.newCompetitors = offered.filter((n) => !wanted.has(normName(n)));
-    const c = preview.newCompetitors.length;
-    if (c) preview.warnings.push(`${c} new ${c === 1 ? "competitor" : "competitors"} found.`);
-    // Last, so the category it names exists first.
-    if (decided.length) fc.changes.push({ op: "addCompetitors", atlName: cat.name, names: decided });
+    if (knownSlug === null) {
+      const decided = offered.filter((n) => wanted.has(normName(n)));
+      preview.newCompetitors = offered.filter((n) => !wanted.has(normName(n)));
+      const c = preview.newCompetitors.length;
+      if (c) preview.warnings.push(`${c} new ${c === 1 ? "competitor" : "competitors"} found.`);
+      // Last, so the category it names exists first.
+      if (decided.length) fc.changes.push({ op: "addCompetitors", atlName: cat.name, names: decided });
+    } else {
+      const listed = catalog.competitors.filter((c) => c.atlSlug === knownSlug && !c.skippedAt).map((c) => c.name);
+      preview.atlListNames = [...listed, ...cat.ownBrands].sort((a, b) => a.localeCompare(b));
+      const { left, capped } = decideNames(fc, catalog, knownSlug, cat, offered, wanted, decisions?.names ?? [], !!catalog.atlOf(cat.name)?.hidden);
+      preview.newCompetitors = left;
+      if (capped) return block(`Our brands for ${cat.name} would pass ${MAX_OWN_BRANDS}. Choose New competitor for some.`, null, "needs");
+      if (left.length) return block(NEW_NAMES_REASON(left.length), null, "needs");
+    }
   }
 
-  if (preview.newBusinesses.length) return block(DECIDE_BUSINESSES, null);
+  if (preview.newBusinesses.length) return block(DECIDE_BUSINESSES, null, "needs");
   preview.canPublish = true;
+  preview.status = "ready";
   const book = wb;
   return { preview, result, rekey, ctx, reread: (c) => reader(book, c) };
 }
@@ -497,6 +560,7 @@ async function prepareAll(store: Store, inputs: UploadInput[]): Promise<{ prepar
     const key = p.preview.datasetKey;
     if (p.preview.canPublish && key && (counts.get(key) ?? 0) > 1) {
       p.preview.canPublish = false;
+      p.preview.status = "blocked";
       p.preview.blockReason = `Two files are for ${p.preview.label}. Remove one.`;
     }
   }
@@ -558,6 +622,8 @@ async function applyChanges(tx: StoreTx, prepared: Prepared[], plan: SlugPlan) {
           await applyCatalogChanges(tx, [{ ...change, businessSlug: biz(change.businessSlug) }]);
           break;
         case "addCompetitors":
+        case "addOwnBrands":
+        case "competitorSameAs":
           await applyCatalogChanges(tx, [change]); // finds the category by its name, which a real slug never changes
           break;
         case "addAtl": {

@@ -7,7 +7,9 @@ import { atlBrands, readAtl, readAtlTitle } from "../src/lib/ingest/readers/atl"
 import { suggestAtlCategory, suggestOwnBrands } from "../src/lib/ingest/suggestions";
 import { normName } from "../src/lib/names-normal";
 import { formatMn } from "../src/lib/pages/fy-spend";
-import { addAtlCategory, chooseBusiness, publishBtn, uploadToCard, XLSX_TYPE, listOptions, pickOption, escapeRegExp, pickValue } from "./helpers";
+import { getCatalog } from "../src/store/catalog";
+import { chooseBusiness, publishToAtl, XLSX_TYPE, listOptions, pickOption, escapeRegExp, pickValue } from "./helpers";
+import { withE2eStore } from "./ooh-helpers";
 
 // 2.1 ATL Media Performance, end to end with his 13 TV category files. Expected numbers are plain sums over the
 // reader's rows (his workbook cells), never the page's builder.
@@ -49,15 +51,18 @@ test("his 13 TV files on 2.1: overview order, Savlon Soap's cells, row to detail
   test.setTimeout(240_000);
   const his = hisFiles();
   expect(his).toHaveLength(13);
+
+  // 1. Upload all 13 on the ATL card; first setup for the new categories (suggested business and our brands, Others
+  //    where none), then Publish 13. Categories another spec set up already (atl-upload.spec's three) stay as they are.
+  await publishToAtl(page, his.map((f) => ({ name: f.name, mimeType: XLSX_TYPE, buffer: f.bytes })), OTHERS, /^Published 13 files/);
+  // Only the three categories atl-upload.spec sets up itself (files 10 Mustard Oil, 7 Freedom, 8 Diaper) may sit under a
+  // different business than suggested: read those from the list. The other 10 keep the suggested business.
+  const catalog = await withE2eStore(getCatalog);
+  for (const f of his.filter((x) => [7, 8, 10].includes(x.fileNo))) {
+    f.business = catalog.businesses.find((b) => b.slug === catalog.atlOf(f.title)?.businessSlug)?.name ?? f.business;
+  }
   // The decided order: by business (the business list's order, A to Z), then the file's leading number.
   const order = [...his].sort((a, b) => a.business.localeCompare(b.business) || a.fileNo - b.fileNo).map((f) => f.title);
-
-  // 1. Upload all 13 on the ATL card; decide each new category (suggested business and our brands, Others where none).
-  const dialog = await uploadToCard(page, "atl", his.map((f) => ({ name: f.name, mimeType: XLSX_TYPE, buffer: f.bytes })));
-  for (const f of his) await addAtlCategory(page, dialog.getByTestId("preview-row").filter({ hasText: f.name }), OTHERS);
-  await expect(publishBtn(page)).toBeEnabled();
-  await publishBtn(page).click();
-  await expect(page.getByText(/^Published 13 files/)).toBeVisible({ timeout: 120_000 });
 
   // 2. The overview, every business: his 13 categories in the decided order. Rows are matched to categories through
   //    the detail's Category select (slug to name). Other specs' categories (Lux Soap) may be listed too.

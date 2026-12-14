@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { clientFile, makeXlsx } from "../src/lib/ingest/test-workbooks";
 
 // Shared steps for the Data Entry upload specs (phase2a, phase2b, phase2c): one card per file, then the
-// Check before publishing dialog.
+// Check before publishing dialog; the ATL card has its own Check N files dialog (uploadToAtl and the steps after it).
 
 export const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 export type Upload = { name: string; mimeType: string; buffer: Buffer };
@@ -45,18 +45,107 @@ export const uploadToCard = async (page: Page, id: string, files: Upload[]) => {
   await openUpload(page);
   return untilChecked(page, files, () => card(page, id).locator("input[type=file]").setInputFiles(files));
 };
+/** The files as a DataTransfer in the page, for a drop. */
+const dataTransferOf = (page: Page, files: Upload[]) => page.evaluateHandle((list) => {
+  const dt = new DataTransfer();
+  for (const f of list) {
+    const bytes = Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0));
+    dt.items.add(new File([bytes], f.name, { type: f.mimeType }));
+  }
+  return dt;
+}, files.map((f) => ({ name: f.name, mimeType: f.mimeType, base64: f.buffer.toString("base64") })));
 /** Opens Upload Data, drops the files on one card, and returns the dialog once every file has been read. */
 export const dropOnCard = async (page: Page, id: string, files: Upload[]) => {
   await openUpload(page);
-  const dataTransfer = await page.evaluateHandle((list) => {
-    const dt = new DataTransfer();
-    for (const f of list) {
-      const bytes = Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0));
-      dt.items.add(new File([bytes], f.name, { type: f.mimeType }));
-    }
-    return dt;
-  }, files.map((f) => ({ name: f.name, mimeType: f.mimeType, base64: f.buffer.toString("base64") })));
+  const dataTransfer = await dataTransferOf(page, files);
   return untilChecked(page, files, () => card(page, id).dispatchEvent("drop", { dataTransfer }));
+};
+
+// ---- The ATL (TV) card: Check N files, the decide-once names box and first setup (spec 2026-12-14-atl-upload-design). ----
+
+/** Waits until the ATL dialog has read the files again: no "Reading the files…" and no busy list or steps. */
+export const atlSettled = async (dialog: Locator) => {
+  await expect(dialog.getByText("Reading the files…")).toHaveCount(0, { timeout: 60_000 });
+  await expect(dialog.locator("[aria-busy=true]")).toHaveCount(0, { timeout: 60_000 });
+};
+/** Gives the files to the ATL card (`give`) until its dialog opens, and returns it once every file has been read. */
+const untilAtlChecked = async (page: Page, give: () => Promise<void>) => {
+  const dialog = checkDialog(page);
+  await expect(async () => {
+    await give();
+    await expect(dialog).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await atlSettled(dialog);
+  return dialog;
+};
+/** Opens Upload Data, chooses the files on the ATL card, and returns its dialog once every file has been read. */
+export const uploadToAtl = async (page: Page, files: Upload[]) => {
+  await openUpload(page);
+  return untilAtlChecked(page, () => card(page, "atl").locator("input[type=file]").setInputFiles(files));
+};
+/** Opens Upload Data, drops the files on the ATL card, and returns its dialog once every file has been read. */
+export const dropOnAtl = async (page: Page, files: Upload[]) => {
+  await openUpload(page);
+  const dataTransfer = await dataTransferOf(page, files);
+  return untilAtlChecked(page, () => card(page, "atl").dispatchEvent("drop", { dataTransfer }));
+};
+/** One file's line in Check N files (or under Other files in first setup), by its TV category or file name. */
+export const atlLine = (dialog: Locator, category: string) =>
+  dialog.getByTestId("atl-line").filter({ has: dialog.page().getByText(category, { exact: true }) });
+/** Publish N ready (the list) or Publish N (first setup). */
+export const atlPublish = (dialog: Locator) => dialog.getByRole("button", { name: /^Publish \d+( ready)?$/ });
+
+/**
+ * Sorts an ATL batch until every file that can go live is ready: each new brand name of a known category as a new
+ * competitor (the names box's default), then first setup, where each new category keeps its guessed business and our
+ * brands, `business` goes where none is guessed (picked from the list, else typed as a new business), a category with
+ * no own brand guessed takes the first brand of its file, and Add all adds the rest. Can't-publish files stay as they are.
+ */
+export const sortAtl = async (page: Page, dialog: Locator, business: string) => {
+  const sort = dialog.getByRole("button", { name: /^Sort it, / }).first();
+  if (await sort.isVisible()) {
+    await sort.click();
+    await dialog.getByRole("button", { name: /^Done, / }).click();
+    await atlSettled(dialog);
+  }
+  const check = dialog.getByRole("button", { name: "Check categories" });
+  if (!(await check.isVisible())) return;
+  await check.click();
+  for (const row of await dialog.getByTestId("category-row").all()) {
+    const select = row.getByRole("combobox", { name: /^Business for / });
+    const name = (await select.getAttribute("aria-label"))!.replace(/^Business for /, "");
+    if ((await chosen(select).textContent())?.trim() === "Pick a business") {
+      const onList = (await listOptions(page, exactly(`Business for ${name}`))).some(([, label]) => label === business);
+      await pickOption(page, exactly(`Business for ${name}`), exactly(onList ? business : "New business…"));
+      if (!onList) await row.getByLabel(`New business name for ${name}`, { exact: true }).fill(business);
+    }
+    if (await row.getByText("Pick an own brand", { exact: true }).isVisible()) {
+      const [[value]] = await listOptions(page, exactly(`Add one of our brands to ${name}`));
+      await pickValue(page, exactly(`Add one of our brands to ${name}`), value);
+    }
+  }
+  await dialog.getByRole("button", { name: /^Confirm \d+ categor(y|ies)$/ }).click();
+  await atlSettled(dialog);
+  await dialog.getByRole("button", { name: "Check brands" }).click();
+  const addAll = dialog.getByRole("button", { name: /^Add all \d+$/ });
+  await expect(addAll.or(dialog.getByText("Added.", { exact: true }))).toBeVisible();
+  if ((await addAll.count()) && (await addAll.isEnabled())) {
+    await addAll.click();
+    await expect(dialog.getByText("Added.", { exact: true })).toBeVisible();
+    await atlSettled(dialog);
+  }
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Check categories" })).toBeVisible();
+};
+
+/** Chooses the files on the ATL card, sorts them (sortAtl) and publishes every ready one; `published` is the toast. */
+export const publishToAtl = async (page: Page, files: Upload[], business: string, published: RegExp = /^Published \d+ files?/) => {
+  const dialog = await uploadToAtl(page, files);
+  await sortAtl(page, dialog, business);
+  await expect(atlPublish(dialog)).toBeEnabled();
+  await atlPublish(dialog).click();
+  await expect(page.getByText(published)).toBeVisible({ timeout: 120_000 });
+  await expect(checkDialog(page)).toHaveCount(0);
 };
 export const publishBtn = (page: Page) => checkDialog(page).getByRole("button", { name: "Publish", exact: true });
 export const historyRows = async (page: Page) => {
@@ -90,25 +179,6 @@ export const pickBusiness = async (page: Page, selectLabel: string, boxLabel: st
   const box = page.getByLabel(boxLabel, { exact: true });
   await box.fill(name);
   await box.press("Enter");
-};
-
-/**
- * An ATL file's category decision, until the file is Ready. A new category keeps the suggested business and our
- * brands; where no business is suggested (his "Others" files), `business` is picked or added. A category already on
- * the list asks nothing.
- */
-export const addAtlCategory = async (page: Page, row: Locator, business: string) => {
-  const ask = row.getByText(/^New category found: /);
-  await expect(ready(row).or(ask).first()).toBeVisible({ timeout: 30_000 });
-  if (await ask.isVisible()) {
-    await settled(page);
-    const title = (await ask.textContent())!.replace(/^New category found: /, "");
-    const select = `Business for category ${title}`;
-    if ((await chosen(dropdown(page, select)).textContent())?.trim() === "Pick the business…") await pickBusiness(page, select, `New business name for ${title}`, business);
-    await row.getByRole("button", { name: "Add category" }).click();
-  }
-  await expect(ready(row)).toBeVisible({ timeout: 30_000 });
-  await settled(page);
 };
 
 /** Chooses a business in the shared Business filter (buttons when there are few, else the searchable dropdown). */

@@ -12,7 +12,7 @@ const preview = (over: Partial<FilePreview> = {}): FilePreview => ({
   index: 0, fileName: "atl.xlsx", sizeBytes: 10, sha256: "x",
   detection: { status: "sure", type: "atl" }, type: "atl",
   label: "ATL, Savlon Soap, Jul'26 to Oct'26", summary: "4 months", datasetKey: "atl:soap",
-  rowCount: 12, warnings: [], errors: [], canPublish: true, blockReason: null,
+  rowCount: 12, warnings: [], errors: [], canPublish: true, blockReason: null, status: "ready", latestMonth: null, atlListNames: [],
   business: null, businessSource: null, needsBusiness: false,
   newBusinesses: [], newCategory: null, newBrands: [], knownBusinesses: [], knownBrands: [], newCompetitors: [], atlCategory: null, pendingChanges: [], ...over,
 });
@@ -108,16 +108,28 @@ describe("business picks", () => {
 });
 
 describe("toDecisions", () => {
+  it("sends the name choices alone, and drops an entry with a 121-character target", () => {
+    const ok = { name: "Molfix", action: "same" as const, target: "Molfix Pants" };
+    const bad = { name: "Huggies", action: "same" as const, target: "x".repeat(121) };
+    const own = { name: "Radhuni", action: "own" as const, target: null };
+    expect(toDecisions(draft({ names: [ok, bad, own] }), [])).toEqual({ businesses: [], brands: [], competitors: [], names: [ok, own] });
+    expect(toDecisions(draft({ names: [bad] }), [])).toBeNull();
+  });
+  it("uploadForm sends a draft whose only decision is names", () => {
+    const names = [{ name: "Molfix", action: "competitor" as const, target: null }];
+    const fd = uploadForm([new File(["a"], "a.xlsx")], ["atl"], [toDecisions(draft({ names }), [])]);
+    expect(JSON.parse(fd.get("decisions-0") as string).names).toEqual(names);
+  });
   it("is null when nothing is decided", () => {
     expect(toDecisions(draft(), [SALT])).toBeNull();
     expect(toDecisions(draft({ business: { value: NEW_BUSINESS, newName: " " } }), [SALT])).toBeNull();
   });
   it("sends the Digital business pick", () => {
-    expect(toDecisions(draft({ business: { value: NEW_BUSINESS, newName: "Hygiene" } }), [])).toEqual({ business: "new:Hygiene", businesses: [], brands: [], competitors: [] });
+    expect(toDecisions(draft({ business: { value: NEW_BUSINESS, newName: "Hygiene" } }), [])).toEqual({ business: "new:Hygiene", businesses: [], brands: [], competitors: [], names: [] });
   });
   it("sends an added ATL category, never with empty or too many our brands", () => {
     const atl = { title: "Lux Soap", business: { value: NEW_BUSINESS, newName: "Toiletries" }, ownBrands: ["Lux"] };
-    expect(toDecisions(draft({ atl }), [])).toEqual({ businesses: [], brands: [], competitors: [], atl: { business: "new:Toiletries", ownBrands: ["Lux"] } });
+    expect(toDecisions(draft({ atl }), [])).toEqual({ businesses: [], brands: [], competitors: [], names: [], atl: { business: "new:Toiletries", ownBrands: ["Lux"] } });
     expect(toDecisions(draft({ atl: { ...atl, ownBrands: [] } }), [])).toBeNull();
     const many = Array.from({ length: 60 }, (_, i) => `Brand ${i}`);
     expect(toDecisions(draft({ atl: { ...atl, ownBrands: many } }), [])!.atl!.ownBrands).toHaveLength(50);
@@ -207,7 +219,7 @@ describe("brands under the file's business (Digital, ATL)", () => {
     expect(toDecisions(d, [TOILETRIES])!.brands).toEqual([{ name: "Freedom", fullName: "Freedom", business: "new:Hygiene" }]);
 
     const toToiletries = { ...d, business: { value: "toiletries", newName: "" } };
-    expect(toDecisions(toToiletries, [TOILETRIES])).toEqual({ business: "toiletries", businesses: [], brands: [{ name: "Freedom", fullName: "Freedom", business: "toiletries" }], competitors: [] });
+    expect(toDecisions(toToiletries, [TOILETRIES])).toEqual({ business: "toiletries", businesses: [], brands: [{ name: "Freedom", fullName: "Freedom", business: "toiletries" }], competitors: [], names: [] });
     const renamed = { ...d, business: { value: NEW_BUSINESS, newName: "Personal Care" } };
     expect(toDecisions(renamed, [TOILETRIES])!.brands[0].business).toBe("new:Personal Care");
     const cleared = { ...d, business: { value: "", newName: "" } };
@@ -394,8 +406,8 @@ describe("uploadForm", () => {
     const a = new File(["a"], "a.xlsx");
     const b = new File(["b"], "b.xlsx");
     const c = new File(["c"], "c.xlsx");
-    const one = { businesses: [{ name: "CB Core", action: "new" as const }], brands: [], competitors: [] };
-    const fd = uploadForm([a, b, c], ["", "", "digital"], [null, one, { businesses: [], brands: [], competitors: [] }]);
+    const one = { businesses: [{ name: "CB Core", action: "new" as const }], brands: [], competitors: [], names: [] };
+    const fd = uploadForm([a, b, c], ["", "", "digital"], [null, one, { businesses: [], brands: [], competitors: [], names: [] }]);
     expect(fd.get("decisions-0")).toBeNull();
     expect(JSON.parse(fd.get("decisions-1") as string)).toEqual(one);
     expect(fd.get("decisions-2")).toBeNull();
@@ -403,8 +415,8 @@ describe("uploadForm", () => {
     expect([...fd.keys()].some((k) => k.startsWith("business-"))).toBe(false);
   });
   it("sends a Digital business pick", () => {
-    const fd = uploadForm([new File(["a"], "a.xlsx")], ["digital"], [{ business: "new:Hygiene", businesses: [], brands: [], competitors: [] }]);
-    expect(JSON.parse(fd.get("decisions-0") as string)).toEqual({ business: "new:Hygiene", businesses: [], brands: [], competitors: [] });
+    const fd = uploadForm([new File(["a"], "a.xlsx")], ["digital"], [{ business: "new:Hygiene", businesses: [], brands: [], competitors: [], names: [] }]);
+    expect(JSON.parse(fd.get("decisions-0") as string)).toEqual({ business: "new:Hygiene", businesses: [], brands: [], competitors: [], names: [] });
   });
 });
 
@@ -525,7 +537,7 @@ describe("new competitors, by TV category", () => {
   });
   it("sends the decided competitors, never a name over 120 characters, and they alone are worth sending", () => {
     const out = toDecisions(draft({ competitors: ["Lux", "L".repeat(121)] }), []);
-    expect(out).toEqual({ businesses: [], brands: [], competitors: ["Lux"] });
+    expect(out).toEqual({ businesses: [], brands: [], competitors: ["Lux"], names: [] });
     expect(DecisionsSchema.safeParse(out).success).toBe(true);
     expect(toDecisions(draft({ competitors: Array.from({ length: 600 }, (_, i) => `C${i}`) }), [])!.competitors).toHaveLength(500);
     const fd = uploadForm([new File(["a"], "a.xlsx")], ["atl"], [out]);

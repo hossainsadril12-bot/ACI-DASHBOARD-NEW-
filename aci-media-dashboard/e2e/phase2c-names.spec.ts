@@ -1,6 +1,10 @@
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { hasClientFiles } from "../src/lib/ingest/test-workbooks";
-import { card, checkDialog, chosen, dropdown, exactly, fileOf, pickBusiness, pickOption, publishBtn, ready, settled, sheetFile, uploadToCard, type Upload } from "./helpers";
+import { NOTHING_YET } from "../src/app/(modules)/data-entry/cards-state";
+import {
+  atlPublish, atlSettled, card, checkDialog, chosen, dropdown, exactly, fileOf, listOptions, openUpload, pickOption, publishBtn, ready, settled, sheetFile,
+  uploadToAtl, uploadToCard, type Upload,
+} from "./helpers";
 
 // Phase 2 Part C user flow, through the Upload Data cards (Part D): the business, brand and ATL category lists start
 // empty and uploads ask about new names. Runs first, as the "fresh-store" project (playwright.config.ts), so the
@@ -95,27 +99,40 @@ test("2. real Billing file on its card: decide 13 new businesses with Add all as
 });
 
 test("3. a new ATL category: Lux Soap under Toiletries with our brand Lux, published, the ATL card's In use updates", async ({ page }) => {
-  const dialog = await uploadToCard(page, "atl", [luxSoap()]);
-  const row = dialog.getByTestId("preview-row");
-  await expect(row.getByText("New category", { exact: true })).toBeVisible();
-  await expect(row.getByText("New category found: Lux Soap")).toBeVisible();
-  await expect(publishBtn(page)).toBeDisabled();
-  const add = row.getByRole("button", { name: "Add category" });
-  await expect(add).toBeDisabled();
-  await expect(row.getByLabel("Our brand Lux")).not.toBeChecked(); // never pre-ticked without a suggestion
-  await expect(row.getByLabel("Our brand Dove")).not.toBeChecked();
+  await openUpload(page);
+  await expect(card(page, "atl")).toContainText(`In use: ${NOTHING_YET}`); // the fresh store: no TV category
+  const dialog = await uploadToAtl(page, [luxSoap()]);
+  // The first ATL upload: first setup, with its one-time line.
+  await expect(dialog.getByText("This is your first ATL upload, so nothing is on your list yet. Set it up once. Next month this is skipped.")).toBeVisible();
+  await expect(dialog.getByTestId("setup-category").filter({ hasText: "Lux Soap" })).toContainText("needs a business");
+  await expect(atlPublish(dialog)).toBeDisabled();
+  await dialog.getByRole("button", { name: "Check categories" }).click();
+  const row = dialog.getByTestId("category-row").filter({ hasText: "Lux Soap" });
+  const confirm = dialog.getByRole("button", { name: "Confirm 1 category" });
+  await expect(confirm).toBeDisabled();
+  await expect(row.getByText("Pick an own brand", { exact: true })).toBeVisible(); // never pre-picked without a suggestion
 
-  await pickBusiness(page, "Business for category Lux Soap", "New business name for Lux Soap", "Toiletries");
-  await row.getByLabel("Our brand Lux").check();
-  await expect(add).toBeEnabled();
-  await add.click();
-  await expect(ready(row)).toBeVisible();
-  await expect(row.getByText("New category Lux Soap, under Toiletries. Our brands: Lux.")).toBeVisible();
-  await settled(page);
-  await publishBtn(page).click();
+  const select = "Business for Lux Soap";
+  const onList = (await listOptions(page, exactly(select))).some(([, label]) => label === "Toiletries");
+  await pickOption(page, exactly(select), exactly(onList ? "Toiletries" : "New business…"));
+  if (!onList) await dialog.getByLabel("New business name for Lux Soap", { exact: true }).fill("Toiletries");
+  await pickOption(page, exactly("Add one of our brands to Lux Soap"), exactly("Lux"));
+  await expect(row).toContainText("+ 1 competitor"); // Dove
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await atlSettled(dialog);
+  await dialog.getByRole("button", { name: "Check brands" }).click();
+  await dialog.getByRole("button", { name: "Add all 2" }).click();
+  await expect(dialog.getByText("Added.", { exact: true })).toBeVisible();
+  await atlSettled(dialog);
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
+  await dialog.getByRole("button", { name: "Publish 1", exact: true }).click();
   await expect(page.getByText(/^Published 1 file: ATL, Lux Soap/)).toBeVisible();
-  // The first ATL category in the fresh store.
-  await expect(card(page, "atl")).toContainText(/In use: 1 category · lux-soap\.xlsx · \d{1,2} \w+ \d{4}, \d{2}:\d{2}/);
+  // The first ATL category in the fresh store: one chip, its month in green, and the Last upload line.
+  await expect(card(page, "atl")).toContainText("In use: 1 TV category");
+  await expect(card(page, "atl").getByTestId("atl-chip")).toHaveCount(1);
+  await expect(card(page, "atl").getByTestId("atl-chip").locator('[data-slot="badge"]')).toHaveText("Jul'26");
+  await expect(card(page, "atl").getByText(/^Last upload: 1 file, today \d{2}:\d{2}\. See Upload History for the files\.$/)).toBeVisible();
 
   await listedBusinesses(page);
   await page.getByRole("link", { name: "Toiletries", exact: true }).click();

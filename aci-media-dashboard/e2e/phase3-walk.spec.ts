@@ -16,7 +16,7 @@ import { normName } from "../src/lib/names-normal";
 import { NOTHING_YET } from "../src/app/(modules)/data-entry/cards-state";
 import { PRD_SECTIONS } from "../src/components/shell/nav-items";
 import {
-  addAtlCategory, addBusinessesAsNew, card, chooseBusiness, escapeRegExp, fileOf, historyRows, openUpload, pickBusiness, publishBtn, ready, settled, uploadToCard, listOptions, pickOption, pickValue, exactly,
+  addBusinessesAsNew, card, chooseBusiness, escapeRegExp, fileOf, historyRows, openUpload, pickBusiness, publishBtn, publishToAtl, ready, settled, uploadToCard, listOptions, pickOption, pickValue, exactly,
 } from "./helpers";
 
 // Phase 3 walk (tracker p3-90): the Phase 3 user flow as the admin and a viewer use it, with his files in the store.
@@ -282,9 +282,7 @@ const hisFilesInStore = async (page: Page, atlTitle: string) => {
   await chooseBusiness(page, ALL);
   await contentIn(page, tid(page, "atl-overview").or(page.getByText("No data yet", { exact: true })), "2.1");
   if (!(await page.getByRole("combobox", { name: /^Category$/ }).count() && (await listOptions(page, /^Category$/)).some(([, label]) => label === atlTitle))) {
-    const dialog = await uploadToCard(page, "atl", [fileOf(ATL)]);
-    await addAtlCategory(page, dialog.getByTestId("preview-row"), OTHERS);
-    await publish(page, /^Published 1 file/);
+    await publishToAtl(page, [fileOf(ATL)], OTHERS, /^Published 1 file/);
   }
   await openUpload(page);
   for (const id of ["atl", "fy", "calendar", "channel", "billing", "billboard"]) await expect(card(page, id), `${id} is in use`).not.toContainText(`In use: ${NOTHING_YET}`);

@@ -1,6 +1,8 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "@/server/errors";
+import { skipCompetitor } from "./competitors";
+import { atlCompetitor, atlCompetitorName } from "./schema";
 import { createTestStore } from "./test-store";
 import {
   applyCatalogChanges,
@@ -411,5 +413,101 @@ describe("hidden businesses refuse new names", () => {
     await expect(setAtlCategory(store, "savlon-soap", { businessSlug: "hygiene", ownBrands: ["Savlon"] })).rejects.toThrow(hiddenMsg);
     await expect(setAtlCategory(store, "savlon-soap", { businessSlug: "nope", ownBrands: ["Savlon"] })).rejects.toThrow("That business doesn't exist.");
     expect((await getCatalog(store)).atlOf("savlon soap")?.businessSlug).toBe("toiletries");
+  });
+});
+
+describe("ATL name decisions", () => {
+  type TestStore = Awaited<ReturnType<typeof createTestStore>>;
+  async function spellings(store: TestStore, name: string) {
+    return store.select().from(atlCompetitorName).where(eq(atlCompetitorName.normName, normName(name)));
+  }
+  // addBusiness dedupes, so calling this twice (for two categories) is safe.
+  async function withCategory(store: TestStore, name: string, own: string[]) {
+    await store.transaction((tx) => applyCatalogChanges(tx, [
+      { op: "addBusiness", name: "Toiletries" },
+      { op: "addAtl", name, businessSlug: "toiletries", ownBrands: own },
+    ]));
+  }
+
+  it("addOwnBrands adds a name to the category's own brands once", async () => {
+    const store = await createTestStore();
+    await withCategory(store, "Savlon Soap", ["ACI Savlon Soap"]);
+    await store.transaction((tx) => applyCatalogChanges(tx, [
+      { op: "addOwnBrands", atlName: "savlon soap", names: ["Savlon Active", "savlon  active", "ACI Savlon Soap"] },
+    ]));
+    expect((await getCatalog(store)).atlOf("Savlon Soap")!.ownBrands).toEqual(["ACI Savlon Soap", "Savlon Active"]);
+  });
+
+  it("addOwnBrands refuses an unknown category", async () => {
+    const store = await createTestStore();
+    await withCategory(store, "Savlon Soap", ["ACI Savlon Soap"]);
+    await expect(store.transaction((tx) => applyCatalogChanges(tx, [
+      { op: "addOwnBrands", atlName: "Nope", names: ["X"] },
+    ]))).rejects.toThrow(ValidationError);
+  });
+
+  it("addOwnBrands refuses to go past 50 own brands", async () => {
+    const store = await createTestStore();
+    await withCategory(store, "Savlon Soap", ["ACI Savlon Soap"]);
+    const many = Array.from({ length: 50 }, (_, i) => `Brand ${i}`);
+    await expect(store.transaction((tx) => applyCatalogChanges(tx, [
+      { op: "addOwnBrands", atlName: "Savlon Soap", names: many },
+    ]))).rejects.toThrow("Pick 1 to 50 of our brands.");
+  });
+
+  it("competitorSameAs adds a spelling to that category's competitor", async () => {
+    const store = await createTestStore();
+    await withCategory(store, "Diaper", ["Twinkle"]);
+    await store.transaction((tx) => applyCatalogChanges(tx, [{ op: "addCompetitors", atlName: "Diaper", names: ["Huggies"] }]));
+    await store.transaction((tx) => applyCatalogChanges(tx, [
+      { op: "competitorSameAs", atlName: "Diaper", name: "Huggies Dry", competitor: "huggies" },
+    ]));
+    const cat = await getCatalog(store);
+    expect(cat.competitorOf(cat.atlOf("Diaper")!.slug, "Huggies Dry")!.name).toBe("Huggies");
+  });
+
+  it("competitorSameAs refuses a competitor of another category", async () => {
+    const store = await createTestStore();
+    await withCategory(store, "Diaper", ["Twinkle"]);
+    await withCategory(store, "Salt", ["ACI Pure Salt"]);
+    await store.transaction((tx) => applyCatalogChanges(tx, [{ op: "addCompetitors", atlName: "Salt", names: ["Molla"] }]));
+    await expect(store.transaction((tx) => applyCatalogChanges(tx, [
+      { op: "competitorSameAs", atlName: "Diaper", name: "Molla Salt", competitor: "Molla" },
+    ]))).rejects.toThrow(ValidationError);
+    expect(await spellings(store, "Molla Salt")).toHaveLength(0);
+    // Positive control: the same call against the category that owns the competitor works.
+    await store.transaction((tx) => applyCatalogChanges(tx, [
+      { op: "competitorSameAs", atlName: "Salt", name: "Molla Salt", competitor: "Molla" },
+    ]));
+    expect(await spellings(store, "Molla Salt")).toHaveLength(1);
+  });
+
+  it("competitorSameAs does nothing for a spelling the category already knows, skipped competitors included", async () => {
+    const store = await createTestStore();
+    await withCategory(store, "Diaper", ["Twinkle"]);
+    await store.transaction((tx) => applyCatalogChanges(tx, [{ op: "addCompetitors", atlName: "Diaper", names: ["Huggies", "Pampers"] }]));
+    const [pampers] = await store.select().from(atlCompetitor).where(eq(atlCompetitor.normName, "pampers"));
+    await skipCompetitor(store, pampers.id);
+    const before = await store.select().from(atlCompetitorName);
+    await store.transaction((tx) => applyCatalogChanges(tx, [
+      { op: "competitorSameAs", atlName: "Diaper", name: "HUGGIES", competitor: "Huggies" },
+      { op: "competitorSameAs", atlName: "Diaper", name: "pampers", competitor: "Huggies" },
+    ]));
+    expect(await store.select().from(atlCompetitorName)).toEqual(before);
+  });
+
+  it("competitorSameAs does nothing for one of the category's own brands or a not-name", async () => {
+    const store = await createTestStore();
+    await withCategory(store, "Diaper", ["Twinkle"]);
+    await store.transaction((tx) => applyCatalogChanges(tx, [{ op: "addCompetitors", atlName: "Diaper", names: ["Huggies"] }]));
+    const before = await store.select().from(atlCompetitorName);
+    await store.transaction((tx) => applyCatalogChanges(tx, [
+      { op: "competitorSameAs", atlName: "Diaper", name: " twinkle ", competitor: "Huggies" },
+      { op: "competitorSameAs", atlName: "Diaper", name: "Others", competitor: "Huggies" },
+      { op: "competitorSameAs", atlName: "Diaper", name: "Total", competitor: "Huggies" },
+      { op: "competitorSameAs", atlName: "Diaper", name: "All", competitor: "Huggies" },
+      { op: "competitorSameAs", atlName: "Diaper", name: "   ", competitor: "Huggies" },
+    ]));
+    expect(await store.select().from(atlCompetitorName)).toEqual(before);
   });
 });

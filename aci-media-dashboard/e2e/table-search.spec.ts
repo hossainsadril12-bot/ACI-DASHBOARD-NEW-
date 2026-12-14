@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { hasClientFiles } from "../src/lib/ingest/test-workbooks";
-import { addAtlCategory, fileOf, listOptions, pickOption, pickValue, publishBtn, uploadToCard } from "./helpers";
+import { fileOf, listOptions, pickValue, publishToAtl } from "./helpers";
 
 // Design-system dropdowns (FormSelect) and the search built into Table, against real behaviour. Seeds one of his ATL
 // files (Savlon Soap), whose competitive set is a long table with a total row. A dropdown inside a dialog (the bill
@@ -13,21 +13,20 @@ const SAVLON = "atl/1._2026_Dash_Board_-_Savlon_Soap_-_Oct26.xlsx";
 test("seed: Savlon Soap's ATL file", async ({ page }) => {
   test.skip(!hasClientFiles, "client files not present");
   test.setTimeout(120_000);
-  const dialog = await uploadToCard(page, "atl", [fileOf(SAVLON)]);
-  await addAtlCategory(page, dialog.getByTestId("preview-row").first(), "Others");
-  await expect(publishBtn(page)).toBeEnabled();
-  await publishBtn(page).click();
-  await expect(page.getByText(/^Published 1 file/)).toBeVisible({ timeout: 60_000 });
+  await publishToAtl(page, [fileOf(SAVLON)], "Others", /^Published 1 file/);
 });
 
-/** The ATL detail for the first overview row. */
+/**
+ * The ATL detail for Savlon Soap's overview row. Other specs' categories (atl-competitors, atl-upload) sort before it
+ * by business and have no data in the overview's month, so the first row is not his.
+ */
 const openDetail = async (page: import("@playwright/test").Page) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/atl");
-  const row = page.getByTestId("atl-overview-row").first();
+  const row = page.getByTestId("atl-overview-row").filter({ has: page.getByRole("link", { name: "ACI Savlon Soap", exact: true }) });
   await expect(row).toBeVisible();
-  await row.locator("td").nth(4).click();
-  await expect(page).toHaveURL(/[?&]cat=/);
+  await row.getByRole("link", { name: "ACI Savlon Soap", exact: true }).click(); // a link works before the page hydrates
+  await expect(page).toHaveURL(/[?&]cat=/, { timeout: 30_000 }); // his long detail: the first one is rendered cold
   return page.getByTestId("atl-detail");
 };
 
@@ -111,9 +110,11 @@ test("a long table is searchable: match, no match, clear; a short table has no s
   await expect(total).toBeVisible();
   await expect(detail.getByText("No rows match")).toHaveCount(0);
 
-  // A short table: the overview holds few categories here, so it has no search field (the set table above is the positive control).
+  // The overview: a search field only when it is long. How many categories it holds depends on which specs ran first
+  // (atl-competitors and atl-upload add theirs), so the rule is checked either way (the set table above is the positive
+  // control).
   await page.goto("/atl");
+  await expect(page.getByTestId("atl-overview-row").first()).toBeVisible();
   const overviewRows = await page.getByTestId("atl-overview-row").count();
-  expect(overviewRows, "a short overview").toBeLessThanOrEqual(8);
-  await expect(page.getByTestId("atl-overview").getByRole("searchbox")).toHaveCount(0);
+  await expect(page.getByTestId("atl-overview").getByRole("searchbox")).toHaveCount(overviewRows > 8 ? 1 : 0);
 });

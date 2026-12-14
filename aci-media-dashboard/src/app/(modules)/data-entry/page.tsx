@@ -6,8 +6,10 @@ import { PageHeader } from "@/components/shell/page-header";
 import { PageSkeleton } from "@/components/data/page-skeleton";
 import { SegmentedLinks } from "@/components/data/segmented";
 import { getCatalog } from "@/store/catalog";
-import { listActiveVersions, listHistory } from "@/store/datasets";
+import { listActiveVersions, listAtlLive, listHistory } from "@/store/datasets";
 import { getStore } from "@/store/client";
+import { atlCardData } from "./atl-batch";
+import { AtlCard } from "./atl-card";
 import { CardFace } from "./card-face";
 import { anotherBusinessOptions, cardStates } from "./cards-state";
 import { DataCard } from "./data-card";
@@ -79,11 +81,17 @@ async function DataEntryContent({ searchParams }: { searchParams: Search }) {
   // The Digital card for another business never offers a business with its own card, though a limited person does
   // not see that card.
   const pickBusinesses = anotherBusinessOptions(scope === null ? cards : cardStates(active, catalog.businesses), businesses);
+  // The live ATL months, never the raw list: chips keep only the person's own TV categories, and the last upload line
+  // reads the times of those chips only.
+  const live = await listAtlLive(store);
+  const atlData = atlCardData(live, catalog.atl, scope, enter, businesses);
   return (
     <div className="space-y-4">
       <ReadOnlyNote lock={lock} what="upload" />
       <div data-card-grid="" className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        {cards.map((c) => (enter ? <DataCard key={c.id} state={c} businesses={businesses} pickBusinesses={pickBusinesses} /> : <CardFace key={c.id} state={c} />))}
+        {cards.map((c) => (c.card.type === "atl"
+          ? <AtlCard key={c.id} state={c} {...atlData} canEnter={enter} />
+          : enter ? <DataCard key={c.id} state={c} businesses={businesses} pickBusinesses={pickBusinesses} /> : <CardFace key={c.id} state={c} />))}
       </div>
     </div>
   );

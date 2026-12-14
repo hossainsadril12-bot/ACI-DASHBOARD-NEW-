@@ -3,9 +3,9 @@ import { parseDecisions, readUploadForm } from "./upload-form";
 
 describe("parseDecisions", () => {
   it("reads valid decisions, with defaults", () => {
-    expect(parseDecisions(JSON.stringify({ business: "new:Salt" }))).toEqual({ business: "new:Salt", businesses: [], brands: [], competitors: [] });
+    expect(parseDecisions(JSON.stringify({ business: "new:Salt" }))).toEqual({ business: "new:Salt", businesses: [], brands: [], competitors: [], names: [] });
     expect(parseDecisions(JSON.stringify({ businesses: [{ name: "ACI Salt", action: "same", slug: "salt" }], extra: 1 }))).toEqual({
-      businesses: [{ name: "ACI Salt", action: "same", slug: "salt" }], brands: [], competitors: [],
+      businesses: [{ name: "ACI Salt", action: "same", slug: "salt" }], brands: [], competitors: [], names: [],
     });
   });
   it("ignores anything else: not a string, bad JSON, wrong shape, too long", () => {
@@ -26,6 +26,6 @@ describe("readUploadForm", () => {
     fd.set("decisions-1", JSON.stringify({ business: "salt" }));
     fd.set("business-0", "Salt"); // the old field is gone
     const inputs = await readUploadForm(fd);
-    expect(inputs.map((i) => i.decisions)).toEqual([null, { business: "salt", businesses: [], brands: [], competitors: [] }]);
+    expect(inputs.map((i) => i.decisions)).toEqual([null, { business: "salt", businesses: [], brands: [], competitors: [], names: [] }]);
   });
 });

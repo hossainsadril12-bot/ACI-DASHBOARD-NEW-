@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, lt } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, like, lt } from "drizzle-orm";
 import { STALE_MESSAGE } from "@/lib/messages";
 import { ValidationError } from "@/server/errors";
 import { dataset, datasetVersion, uploadFile } from "./schema";
@@ -133,6 +133,23 @@ export async function listActiveVersions(store: Store): Promise<ActiveVersion[]>
     .innerJoin(datasetVersion, eq(dataset.activeVersionId, datasetVersion.id))
     .leftJoin(uploadFile, eq(datasetVersion.fileId, uploadFile.id))
     .orderBy(dataset.key);
+}
+
+/** A live ATL category: its dataset key, the months its active version holds (sorted keys like "2026-10"), and when it went live. */
+export type AtlLive = { datasetKey: string; months: string[]; createdAt: Date };
+
+/** The active version of every atl:* dataset, with its months from the version summary. */
+export async function listAtlLive(store: Store): Promise<AtlLive[]> {
+  const rows = await store
+    .select({ datasetKey: dataset.key, summary: datasetVersion.summary, createdAt: datasetVersion.createdAt })
+    .from(dataset)
+    .innerJoin(datasetVersion, eq(dataset.activeVersionId, datasetVersion.id))
+    .where(like(dataset.key, "atl:%"))
+    .orderBy(dataset.key);
+  return rows.map((r) => {
+    const months = (r.summary as { months?: unknown } | null)?.months;
+    return { datasetKey: r.datasetKey, months: Array.isArray(months) ? months.filter((m): m is string => typeof m === "string") : [], createdAt: r.createdAt };
+  });
 }
 
 /** Upload History, newest first. Leaves out the data itself. */

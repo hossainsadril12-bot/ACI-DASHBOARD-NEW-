@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { dataset, uploadFile, datasetVersion } from "./schema";
 import { createTestStore } from "./test-store";
 import { getFile } from "./files";
-import { STALE_MESSAGE, activeIfCurrentTx, getActiveData, getActiveFileHashes, sourceFileFor, listActiveVersions, listHistory, publishVersion, publishVersions, restoreVersion, type DatasetSource, type PublishInput } from "./datasets";
+import { STALE_MESSAGE, activeIfCurrentTx, getActiveData, getActiveFileHashes, sourceFileFor, listActiveVersions, listAtlLive, listHistory, publishVersion, publishVersions, restoreVersion, type DatasetSource, type PublishInput } from "./datasets";
 
 const input = (over: Partial<PublishInput> = {}): PublishInput => ({
   datasetKey: "billing",
@@ -76,6 +76,20 @@ describe("datasets", () => {
     expect((await listActiveVersions(store)).map((v) => [v.datasetKey, v.label, v.fileName])).toEqual([
       ["billing", "Billing A", "billing-a.xlsx"],
       ["calendar", "Calendar, typed", null],
+    ]);
+  });
+
+  it("lists only the live atl datasets, with their months from the summary", async () => {
+    const store = await createTestStore();
+    await publishVersion(store, input({ datasetKey: "atl:soap", kind: "atl", summary: { months: ["2026-09", "2026-10"] } }));
+    await publishVersion(store, input({ datasetKey: "atl:soap", kind: "atl", summary: { months: ["2026-09", "2026-10", "2026-11"] } }));
+    await publishVersion(store, input({ datasetKey: "atl:rice", kind: "atl", summary: { months: ["2026-08"] } }));
+    await publishVersion(store, input({ datasetKey: "atl:nomonths", kind: "atl", summary: { rows: 3 } }));
+    await publishVersion(store, input({ datasetKey: "billing", summary: { months: ["2026-10"] } }));
+    expect(await listAtlLive(store)).toEqual([
+      { datasetKey: "atl:nomonths", months: [], createdAt: expect.any(Date) },
+      { datasetKey: "atl:rice", months: ["2026-08"], createdAt: expect.any(Date) },
+      { datasetKey: "atl:soap", months: ["2026-09", "2026-10", "2026-11"], createdAt: expect.any(Date) },
     ]);
   });
 
