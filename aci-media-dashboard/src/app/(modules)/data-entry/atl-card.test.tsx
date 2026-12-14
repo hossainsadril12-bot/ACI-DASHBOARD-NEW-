@@ -62,6 +62,15 @@ describe("AtlCard", () => {
     expect(t).not.toContain("Last upload");
   });
 
+  it("one category in use: no drop line at all, no empty element", () => {
+    const html = render({ chips: CHIPS.slice(0, 1) });
+    const t = text(html);
+    expect(t).toContain("In use: 1 TV category");
+    expect(t).not.toContain("at once");
+    expect(t).toContain("Drop the Dash Board files here Choose files");
+    expect(html).not.toContain("<p class=\"text-sm text-muted-foreground\"></p>");
+  });
+
   it("a person who cannot enter data sees the chips only: no drop area, no Choose files", () => {
     const html = render({ canEnter: false });
     expect(html.match(/data-testid="atl-chip"/g)).toHaveLength(2);

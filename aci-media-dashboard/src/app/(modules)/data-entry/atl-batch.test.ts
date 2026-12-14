@@ -140,11 +140,38 @@ describe("atl chips", () => {
   const live: AtlLive[] = [
     { datasetKey: "atl:salt", months: ["2026-07", "2026-08"], createdAt: at("11:00") },
     { datasetKey: "atl:diaper", months: ["2026-10"], createdAt: at("12:00") },
-    { datasetKey: "atl:rice", months: ["2026-09"], createdAt: at("11:55") },
+    { datasetKey: "atl:rice", months: ["2026-09"], createdAt: at("11:59") },
     { datasetKey: "atl:soap", months: ["2026-09", "2026-10"], createdAt: at("12:00") },
   ];
 
-  it("chips: month, fresh within 10 minutes, scope", () => {
+  it("last batch is a chain: a 13 file publish then a 2 file publish two minutes later counts 2", () => {
+    const slugs = Array.from({ length: 15 }, (_, i) => `c${i}`);
+    const cat = slugs.map((slug) => ({ slug, name: slug, businessSlug: "food" }));
+    const base = new Date("2026-12-14T10:00:00Z").getTime();
+    const data: AtlLive[] = slugs.map((slug, i) => ({
+      datasetKey: `atl:${slug}`, months: ["2026-10"],
+      createdAt: new Date(base + (i < 13 ? i * 200 : 120_000 + (i - 13) * 300)),
+    }));
+    const chips = atlChips(data, cat, null);
+    expect(chips.filter((c) => c.fresh).map((c) => c.slug)).toEqual(["c13", "c14"]);
+    expect(lastUploadLine(chips, data, new Date("2026-12-14T13:00:00Z"))).toContain("Last upload: 2 files,");
+  });
+
+  it("a batch whose versions are a few seconds apart counts them all; a gap over 60 seconds ends it", () => {
+    const cat = ["a", "b", "c", "d"].map((slug) => ({ slug, name: slug, businessSlug: "food" }));
+    const t = (s: number) => new Date(Date.UTC(2026, 11, 14, 10, 0, s));
+    const data: AtlLive[] = [
+      { datasetKey: "atl:a", months: ["2026-10"], createdAt: t(100) },
+      { datasetKey: "atl:b", months: ["2026-10"], createdAt: t(95) },
+      { datasetKey: "atl:c", months: ["2026-10"], createdAt: t(40) },
+      { datasetKey: "atl:d", months: ["2026-10"], createdAt: t(-21) },
+    ];
+    expect(atlChips(data, cat, null).map((c) => c.fresh)).toEqual([true, true, true, false]);
+    data[2].createdAt = t(34);
+    expect(atlChips(data, cat, null).map((c) => c.fresh)).toEqual([true, true, false, false]);
+  });
+
+  it("chips: month, fresh within the last batch, scope", () => {
     const scope = { slugs: ["toiletries", "food"], name: "Your businesses" };
     const chips = atlChips(live, catalog, scope);
     expect(chips).toEqual([

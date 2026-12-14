@@ -231,7 +231,8 @@ export function AtlCard({ state, chips, lastUpload, businesses, canEnter }: {
     router.refresh(); // the chips and the last upload line
   }
 
-  const dropLine = chips.length > 0 ? `All ${chips.length} at once, or only the ones that changed.` : "All at once, or only the ones that changed.";
+  const dropLine = chips.length === 1 ? null
+    : chips.length > 1 ? `All ${chips.length} at once, or only the ones that changed.` : "All at once, or only the ones that changed.";
   const drop = canEnter ? {
     onDragOver: (e: DragEvent<HTMLDivElement>) => { e.preventDefault(); if (!busy) setDragging(true); },
     onDragLeave: () => setDragging(false),
@@ -262,7 +263,7 @@ export function AtlCard({ state, chips, lastUpload, businesses, canEnter }: {
                 dragging && "border-primary bg-accent",
               )}>
                 <p className="text-sm font-medium text-foreground">Drop the Dash Board files here</p>
-                <p className="text-sm text-muted-foreground">{dropLine}</p>
+                {dropLine && <p className="text-sm text-muted-foreground">{dropLine}</p>}
                 <Button variant="outline" className="mt-2" disabled={busy} onClick={() => inputRef.current?.click()}>
                   <Upload aria-hidden />
                   Choose files

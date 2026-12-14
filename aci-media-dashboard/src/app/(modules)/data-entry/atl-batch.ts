@@ -234,7 +234,8 @@ export function undoSetup(drafts: RowDraft[], previews: FilePreview[]): RowDraft
 
 export type AtlChip = { slug: string; name: string; month: string; fresh: boolean };
 
-const FRESH_MS = 10 * 60 * 1000;
+/** One publish inserts all its versions within moments; a gap over this between two versions ends the last batch. */
+const BATCH_GAP_MS = 60_000;
 
 export function atlChips(live: AtlLive[], atl: readonly { slug: string; name: string; businessSlug: string }[], scope: BusinessScope): AtlChip[] {
   const shown = live.flatMap((v) => {
@@ -246,10 +247,16 @@ export function atlChips(live: AtlLive[], atl: readonly { slug: string; name: st
     return [{ at, chip: { slug, name: atl[at].name, month: monthLabel(newestMonth) }, createdAt: v.createdAt.getTime() }];
   });
   if (shown.length === 0) return [];
-  const newest = Math.max(...shown.map((s) => s.createdAt));
+  // The last batch is a chain from the newest version: each one at most BATCH_GAP_MS before the one newer than it.
+  const times = shown.map((s) => s.createdAt).sort((a, b) => b - a);
+  let floor = times[0];
+  for (const t of times) {
+    if (floor - t > BATCH_GAP_MS) break;
+    floor = t;
+  }
   return shown
     .sort((a, b) => a.at - b.at)
-    .map((s) => ({ ...s.chip, fresh: newest - s.createdAt <= FRESH_MS }));
+    .map((s) => ({ ...s.chip, fresh: s.createdAt >= floor }));
 }
 
 const dhakaDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
