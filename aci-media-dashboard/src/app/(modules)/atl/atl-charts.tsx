@@ -127,7 +127,7 @@ export function SovRanking({ detail }: { detail: Detail }) {
     <Card data-testid="atl-ranking" className="min-w-0">
       <CardHeader>
         <CardTitle>{`SOV ranking · ${detail.monthLabel}`}</CardTitle>
-        <CardDescription>Share of voice, all brands on air</CardDescription>
+        <CardDescription>{detail.hiddenOnAir ? "Share of voice, brands on air (hidden ones not shown)" : "Share of voice, all brands on air"}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {/* A focusable region, so a keyboard can scroll a long list; the list inside keeps its list role. */}

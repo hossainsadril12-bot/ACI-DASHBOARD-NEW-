@@ -79,7 +79,8 @@ function detailTables(d: Detail): ReportTable[] {
     out.push({
       title: `${t} ranking`,
       columns: [col("Rank", "int"), col("Brand"), col("SOV", "pct"), col("GRP", "int"), col("Spend (BDT Mn)", "dec")],
-      rows: d.ranking.map((r, i) => ({ cells: [i + 1, r.name, r.sov, r.grp, mn(r.sp)] })),
+      // The real SOV rank (hidden competitors counted, our variants as one), as the Categories table's SOV rank.
+      rows: d.ranking.map((r) => ({ cells: [r.rank, r.name, r.sov, r.grp, mn(r.sp)] })),
     });
   }
   return out;

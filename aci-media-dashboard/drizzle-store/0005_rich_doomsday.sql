@@ -29,7 +29,8 @@ CREATE INDEX `atl_competitor_name_competitor_idx` ON `atl_competitor_name` (`com
 -- A competitor is a name in data.brands that is not one of the category's own_brands and not blank/Others/Total/All.
 -- Names are trimmed with tabs/newlines made spaces and runs of spaces collapsed (four passes: runs up to 16), like
 -- cleanName; norm_name is that lower-cased, like normName (SQLite lower() only folds ASCII; names are ASCII in practice).
--- First spelling in file order wins. Never changes dataset_version. Safe to run twice (INSERT OR IGNORE).
+-- First spelling in file order wins. Never changes dataset_version. INSERT OR IGNORE: safe to re-run right after it
+-- runs; not meant to be re-run after renames or merges.
 INSERT OR IGNORE INTO `atl_competitor` (`atl_slug`, `name`, `norm_name`, `hidden`, `skipped_at`, `created_at`)
 WITH `brand_row` AS (
 	SELECT c.`slug` AS `atl_slug`, c.`own_brands` AS `own_brands`, b.`key` AS `pos`,

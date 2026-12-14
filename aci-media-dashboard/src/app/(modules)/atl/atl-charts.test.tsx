@@ -164,6 +164,14 @@ describe("SovRanking", () => {
     expect([...legend.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(["Savlon Soap", "Other ACI brands", "Competitors"]);
   });
 
+  it("a hidden competitor on air that month: the subtitle says hidden ones are not shown", () => {
+    const hidden = { ...detail(), hiddenOnAir: true };
+    const html = renderToStaticMarkup(<SovRanking detail={hidden} />);
+    expect(html).toContain("Share of voice, brands on air (hidden ones not shown)");
+    expect(html).not.toContain("all brands on air");
+    expect(renderToStaticMarkup(<SovRanking detail={detail()} />)).not.toContain("hidden ones not shown");
+  });
+
   it("the bars scroll in a focusable, named region; the list keeps its list role", () => {
     const html = renderToStaticMarkup(<SovRanking detail={detail()} />);
     expect(html).toMatch(/<div tabindex="0" role="region" aria-label="SOV ranking" class="[^"]*\boverflow-y-auto\b[^"]*"><ul/i);

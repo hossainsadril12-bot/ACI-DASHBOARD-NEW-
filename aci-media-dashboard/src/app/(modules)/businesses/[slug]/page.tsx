@@ -11,6 +11,7 @@ import { PageSkeleton } from "@/components/data/page-skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { categoryCompetitors } from "@/lib/pages/atl-competitors";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
 import {
@@ -145,7 +146,8 @@ async function BusinessContent({ params }: { params: Params }) {
                   name: a.name,
                   hidden: a.hidden,
                   ownBrands: a.ownBrands,
-                  competitors: catalog.competitors.filter((c) => c.atlSlug === a.slug && !c.skippedAt),
+                  // A name since made one of our brands is ours, not a competitor, in the list and the count.
+                  competitors: categoryCompetitors(catalog.competitors, a.slug, a.ownBrands),
                   // Only the admin's rename dialog reads these: it warns before a rename onto a deleted name (the store refuses it).
                   skipped: admin ? skipped.filter((c) => c.atlSlug === a.slug) : [],
                   actions: admin ? (

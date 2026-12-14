@@ -448,7 +448,8 @@ describe("atlView: competitive set and ranking", () => {
   it("ranking by SOV with tones: focus, ours and other ACI brands, the rest", () => {
     expect(detail().ranking.map((r) => [r.name, r.tone])).toEqual([["Lux", "other"], ["Septex", "aci"], ["Savlon Soap", "focus"]]);
     expect(detail({ focus: "Lux" }).ranking.map((r) => [r.name, r.tone])).toEqual([["Lux", "focus"], ["Septex", "aci"], ["Savlon Soap", "aci"]]);
-    expect(detail().ranking[0]).toEqual({ name: "Lux", sov: 0.5, grp: 200, sp: 6_000_000, tone: "other" });
+    expect(detail().ranking[0]).toEqual({ name: "Lux", sov: 0.5, grp: 200, sp: 6_000_000, tone: "other", rank: 1 });
+    expect(detail({ cat: "spice" }).ranking.map((r) => r.rank)).toEqual([1, 2, 2]); // our two variants are one entry
     expect(detail({ cat: "spice" }).ranking.map((r) => [r.name, r.tone])).toEqual([["Radhuni", "other"], ["Pure Masala", "focus"], ["Pure Halim", "focus"]]);
   });
   it("a set row with his CPRP cell empty uses spend ÷ NGRP when both are on air, as the card does; else his cell or 0", () => {
@@ -546,12 +547,30 @@ describe("atlView: competitor rules (rename, hide, skip)", () => {
     const d = v.detail!;
     expect(d.set.map((s) => s.name)).toEqual(["Septex", "Savlon Soap"]);
     expect(d.ranking.map((r) => r.name)).toEqual(["Septex", "Savlon Soap"]);
+    expect(d.ranking.map((r) => r.rank)).toEqual([2, 3]); // the real SOV rank: Lux still counts
+    expect(d.hiddenOnAir).toBe(true);
+    expect(ruled([rule("soap", "Lux", [], { hidden: true })], { cmonth: "2026-09" }).detail!.hiddenOnAir).toBe(true);
+    expect(view().detail!.hiddenOnAir).toBe(false);
+    expect(ruled([rule("soap", "Septex", [], { hidden: true })], { cmonth: "2026-09" }).detail!.hiddenOnAir).toBe(false); // Septex off air
     expect(d.focusOptions.map((o) => o.key)).toEqual(["", "Septex", "Savlon Soap"]);
     expect(d.sovLines.map((l) => l.name)).toEqual(["Savlon Soap", "Septex"]);
     expect(d.setTotal).toEqual({ grp: 400, sp: 10_000_000, spots: 190 });
     expect(d.cards).toMatchObject({ sov: 0.25, rank: 3, onAir: 3, categorySp: 10_000_000 });
     // the overview leader is the top brand that is not hidden; rank and brands on air keep Lux
     expect(soapRow(v)).toMatchObject({ rank: 3, onAir: 3, categorySp: 10_000_000, leader: { name: "Septex", sov: 0.25, ours: false } });
+  });
+
+  it("ranking ranks count our variants as one entry (summed SOV, first one's place) and hidden brands, as the cards", () => {
+    const rows = [
+      row("Lux", { grp: 1, sov: 0.3 }), row("Us A", { grp: 1, sov: 0.2 }), row("Septex", { grp: 1, sov: 0.35 }), row("Us B", { grp: 1, sov: 0.15 }),
+    ];
+    const d = atlView({
+      sources: [{ slug: "soap", data: cat("Savlon Soap", ["Us A", "Us B"], rows.map((r) => r.b), { "2026-10": rows }), fileName: null }],
+      catalog: { ...CATALOG, atl: [entry("soap", "Savlon Soap", "toiletries", ["Us A", "Us B"])], competitors: [rule("soap", "Lux", [], { hidden: true })] },
+      business: null, params: P(),
+    }).detail!;
+    expect(d.cards!.rank).toBe(1);
+    expect(d.ranking.map((r) => [r.name, r.rank])).toEqual([["Septex", 2], ["Us A", 1], ["Us B", 1]]);
   });
 
   it("a focus naming a hidden competitor falls back to ours", () => {

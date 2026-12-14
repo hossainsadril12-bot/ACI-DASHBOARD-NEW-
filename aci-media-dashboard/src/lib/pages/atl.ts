@@ -57,7 +57,10 @@ export type AtlView = {
     sovLines: { name: string; tone: "focus" | "c1" | "c2" | "c3"; points: { label: string; sov: number }[] }[];
     set: { name: string; tag: "ours" | "aci" | null; grp: number; acd: number; sp: number; sov: number; soe: number; reach: number; spots: number; cprp: number }[];
     setTotal: { grp: number; sp: number; spots: number };
-    ranking: { name: string; sov: number; grp: number; sp: number; tone: "focus" | "aci" | "other" }[];
+    /** rank: the real SOV rank, hidden competitors counted and our variants as one entry (as the cards and overview). */
+    ranking: { name: string; sov: number; grp: number; sp: number; tone: "focus" | "aci" | "other"; rank: number }[];
+    /** A hidden competitor is on air this month (so the lists leave a brand out). */
+    hiddenOnAir: boolean;
   } | null;
 };
 export type AtlInput = {
@@ -236,6 +239,15 @@ export function atlView(input: AtlInput): AtlView {
   const listedRows = rs.filter((r) => isListed(c)(r.b));
   const set = [...listedRows].sort((a, b) => b.grp - a.grp).map((r) => ({ name: nameOf(r.b), tag: tag(r.b), grp: r.grp, acd: r.acd, sp: r.sp, sov: r.sov, soe: r.soe, reach: r.reach, spots: r.spots, cprp: cprpOf(r) }));
   const tone = (r: AtlRow) => (isFocus(r) ? ("focus" as const) : isOwn(c)(r) || isAci(c, r.b) ? ("aci" as const) : ("other" as const));
+  // Each ranking row's real SOV rank: the month's rows on air (hidden ones included) with our variants as one entry,
+  // their SOV summed, at the first one's place; then rankOf, so ours matches the cards and the overview.
+  const mineNow = rs.filter(isOwn(c));
+  const ownEntry = mineNow.length ? { ...mineNow[0], sov: combine(c.name, mineNow).sov } : null;
+  const entryRows = rs.flatMap((r) => (!isOwn(c)(r) ? [r] : r === mineNow[0] && ownEntry ? [ownEntry] : []));
+  const rankIn = (r: AtlRow) => {
+    const e = isOwn(c)(r) ? ownEntry! : r;
+    return rankOf(entryRows, (x) => x === e, e.sov);
+  };
 
   return {
     empty: null,
@@ -256,7 +268,8 @@ export function atlView(input: AtlInput): AtlView {
       ],
       set,
       setTotal: { grp: r6(sum(rs.map((r) => r.grp))), sp: categorySp, spots: r6(sum(rs.map((r) => r.spots))) },
-      ranking: [...listedRows].sort((a, b) => b.sov - a.sov).map((r) => ({ name: nameOf(r.b), sov: r.sov, grp: r.grp, sp: r.sp, tone: tone(r) })),
+      ranking: [...listedRows].sort((a, b) => b.sov - a.sov).map((r) => ({ name: nameOf(r.b), sov: r.sov, grp: r.grp, sp: r.sp, tone: tone(r), rank: rankIn(r) })),
+      hiddenOnAir: rs.some((r) => !isListed(c)(r.b)),
     },
   };
 }

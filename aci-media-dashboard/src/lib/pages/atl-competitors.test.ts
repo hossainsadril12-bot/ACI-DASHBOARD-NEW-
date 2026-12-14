@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AtlCategory, AtlRow } from "@/lib/ingest/readers/atl";
-import { applyCompetitors, type CompetitorRule } from "./atl-competitors";
+import { applyCompetitors, categoryCompetitors, type CompetitorRule } from "./atl-competitors";
 
 const row = (b: string, o: Partial<AtlRow> = {}): AtlRow => ({ b, grp: 0, acd: 0, ngrp: 0, sp: 0, sov: 0, soe: 0, reach: 0, spots: 0, cprp: 0, ...o });
 const data = (brands: string[], months: Record<string, AtlRow[]>): AtlCategory =>
@@ -79,5 +79,19 @@ describe("applyCompetitors", () => {
     const before = JSON.stringify(SOAP);
     applyCompetitors(SOAP, OWN, [rule("Lux", ["lux soap"]), rule("Junk", ["Junk Row"], { skippedAt: new Date() })]);
     expect(JSON.stringify(SOAP)).toBe(before);
+  });
+});
+
+describe("categoryCompetitors", () => {
+  const all = [
+    { ...rule("Lux", ["LUX Soap"]), id: 1 },
+    { ...rule("Savlon  soap", []), id: 2 }, // later renamed onto our brand (the Change dialog added it to ours)
+    { ...rule("Dettol", ["savlon fresh"]), id: 3 }, // one of its spellings is now ours
+    { ...rule("Junk", [], { skippedAt: new Date() }), id: 4 },
+    { ...rule("Lifebuoy", []), atlSlug: "spice", id: 5 },
+  ];
+  it("the category's live competitors: not skipped, not another category's, none whose name or any spelling is ours", () => {
+    expect(categoryCompetitors(all, "soap", ["Savlon Soap", " Savlon FRESH "]).map((c) => c.id)).toEqual([1]);
+    expect(categoryCompetitors(all, "soap", ["Other"]).map((c) => c.id)).toEqual([1, 2, 3]); // positive control
   });
 });

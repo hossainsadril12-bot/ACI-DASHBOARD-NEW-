@@ -22,6 +22,13 @@ export function mergeRows(b: string, rows: AtlRow[]): AtlRow {
   };
 }
 
+/** A TV category's live competitors for its list and count: not skipped, and none whose name or any spelling is now one
+ *  of its own brands (a name later made ours in the Change dialog is ours, as `applyCompetitors` treats it). */
+export function categoryCompetitors<T extends CompetitorRule>(all: readonly T[], atlSlug: string, ownBrands: readonly string[]): T[] {
+  const own = new Set(ownBrands.map(normName));
+  return all.filter((c) => c.atlSlug === atlSlug && !c.skippedAt && ![c.name, ...c.names].some((n) => own.has(normName(n))));
+}
+
 /** Drops skipped rows, renames to the shown name, merges same-name rows per month, dedupes data.brands.
  *  own (normName set) is never touched. Returns the new data and the normNames of hidden competitors (shown names). */
 export function applyCompetitors(data: AtlCategory, own: Set<string>, rules: CompetitorRule[]): { data: AtlCategory; hidden: Set<string> } {
