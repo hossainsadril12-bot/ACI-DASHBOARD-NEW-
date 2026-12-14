@@ -3,7 +3,7 @@ import type { FilePreview } from "@/server/ingest";
 import type { AtlLive } from "@/store/datasets";
 import { NEW_BUSINESS, emptyDraft, type RowDraft } from "./logic";
 import {
-  addAllSetup, applyNames, atlCardData, atlChips, atlLines, footNote, isSetup, lastUploadLine, nameRows, readyAfterNames, readyIndexes, setupCounts, statusCounts,
+  addAllSetup, applyNames, namesFileCount, atlCardData, atlChips, atlLines, footNote, isSetup, lastUploadLine, nameRows, readyAfterNames, readyIndexes, setupCounts, statusCounts,
 } from "./atl-batch";
 
 const preview = (over: Partial<FilePreview> = {}): FilePreview => ({
@@ -84,6 +84,25 @@ describe("atl names", () => {
     const out = applyNames([draft(), draft()], [d, spices], choices);
     expect(out[0].names).toEqual([choices[0], choices[1]]);
     expect(out[1].names).toEqual([choices[2]]);
+  });
+
+  it("applyNames keeps earlier decisions on a second pass and replaces by name", () => {
+    const p = preview({ status: "needs", atlCategory: { name: "Diaper", ownBrands: [] }, newCompetitors: ["Huggies Dry"] });
+    const earlier = { name: "Molfix", action: "own" as const, target: null };
+    const second = [
+      { name: "Huggies Dry", action: "same" as const, target: "Huggies" },
+      { name: "Radhuni", action: "own" as const, target: null },
+    ];
+    const out = applyNames([draft({ names: [earlier] })], [p], second);
+    expect(out[0].names).toEqual([earlier, second[0]]);
+    const again = applyNames(out, [p], [{ name: "molfix", action: "competitor", target: null }]);
+    expect(again[0].names).toEqual([{ name: "molfix", action: "competitor", target: null }, second[0]]);
+  });
+
+  it("namesFileCount counts only files with new names to decide", () => {
+    const none = preview({ status: "ready", atlCategory: { name: "Soap", ownBrands: [] } });
+    const one = preview({ status: "needs", atlCategory: { name: "Diaper", ownBrands: [] }, newCompetitors: ["Molfix"] });
+    expect(namesFileCount([none, none, one, none, preview({ status: "blocked" })])).toBe(1);
   });
 });
 

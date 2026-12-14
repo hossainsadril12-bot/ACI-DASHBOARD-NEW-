@@ -60,12 +60,20 @@ export function nameRows(previews: FilePreview[]): NameRow[] {
   return [...rows.values()];
 }
 
+/** Merges the box's answers into each file's earlier decisions: new answers replace by name, answers for names the file never had are dropped. */
 export function applyNames(drafts: RowDraft[], previews: FilePreview[], choices: NameChoice[]): RowDraft[] {
   return drafts.map((d, i) => {
     const offered = previews[i]?.newCompetitors ?? [];
-    return { ...d, names: choices.filter((c) => offered.some((n) => same(n, c.name))) };
+    const prior = d.names;
+    const mine = choices.filter((c) => offered.some((n) => same(n, c.name)) || prior.some((p) => same(p.name, c.name)));
+    const kept = prior.map((p) => mine.find((c) => same(c.name, p.name)) ?? p);
+    const added = mine.filter((c) => !prior.some((p) => same(p.name, c.name)));
+    return { ...d, names: [...kept, ...added] };
   });
 }
+
+/** How many files have new brand names to decide (the count in the names box title). */
+export const namesFileCount = (previews: FilePreview[]): number => previews.filter((p) => !!p.atlCategory && p.newCompetitors.length > 0).length;
 
 const setupFile = (p: FilePreview | undefined, d: RowDraft | undefined) => !!p?.newCategory || !!d?.atl;
 

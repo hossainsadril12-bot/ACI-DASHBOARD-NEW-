@@ -21,6 +21,13 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 export const defaultPicks = (rows: NameRow[]): Picks => Object.fromEntries(rows.map((r) => [r.key, { action: "competitor" as Action, target: null }]));
 
+/** Starts each row from an answer already given (going Back and sorting again), else New competitor. */
+export const seedPicks = (rows: NameRow[], decided: NameChoice[]): Picks =>
+  Object.fromEntries(rows.map((r) => {
+    const d = decided.find((c) => normName(c.name) === r.key);
+    return [r.key, d ? { action: d.action, target: d.action === "same" ? d.target : null } : { action: "competitor" as Action, target: null }];
+  }));
+
 /** The "Same as" list for one row: never the brand itself. */
 export const sameOptions = (row: NameRow) => row.options.filter((o) => normName(o.value) !== normName(row.name));
 
@@ -37,12 +44,12 @@ export const toChoices = (rows: NameRow[], picks: Picks): NameChoice[] =>
  * The decide-once box: each new TV brand name gets one answer that is used in every file it appears in.
  * Done sends the answers back to the card, which previews the files again.
  */
-export function AtlNamesBox({ rows, files, readyCount, onBack, onDone }: {
-  rows: NameRow[]; files: number; readyCount: number; onBack: () => void; onDone: (choices: NameChoice[]) => void;
+export function AtlNamesBox({ rows, files, readyCount, decided = [], onBack, onDone }: {
+  rows: NameRow[]; files: number; decided?: NameChoice[]; readyCount: number; onBack: () => void; onDone: (choices: NameChoice[]) => void;
 }) {
-  const [picks, setPicks] = useState<Picks>(() => defaultPicks(rows));
+  const [picks, setPicks] = useState<Picks>(() => seedPicks(rows, decided));
   const uid = useId();
-  const set = (key: string, p: Picks[string]) => setPicks({ ...picks, [key]: p });
+  const set = (key: string, p: Picks[string]) => setPicks((prev) => ({ ...prev, [key]: p }));
   return (
     <>
       <div className="space-y-1">
@@ -74,6 +81,7 @@ export function AtlNamesBox({ rows, files, readyCount, onBack, onDone }: {
                   <>
                     <FormSelect aria-label={`${r.name} is the same as`} className="w-full" value={pick.target ?? ""} placeholder="Pick a brand…"
                       options={sameOptions(r)} onValueChange={(v) => set(r.key, { action: "same", target: v })} />
+                    {sameOptions(r).length === 0 && <p className="text-sm text-muted-foreground">No other brands to pick.</p>}
                     {r.categories.length >= 2 && <p className="text-sm text-muted-foreground">In the other categories it is added as a new competitor.</p>}
                   </>
                 )}

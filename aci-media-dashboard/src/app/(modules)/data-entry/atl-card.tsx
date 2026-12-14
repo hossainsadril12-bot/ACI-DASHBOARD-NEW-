@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { cn } from "@/lib/utils";
 import type { FileType } from "@/lib/ingest/file-types";
 import type { FilePreview } from "@/server/ingest";
-import { applyNames, atlLines, nameRows, readyAfterNames, readyIndexes, type AtlChip, type AtlLine } from "./atl-batch";
+import { applyNames, atlLines, nameRows, namesFileCount, readyAfterNames, readyIndexes, type AtlChip, type AtlLine } from "./atl-batch";
 import { AtlCheckList } from "./atl-check-list";
 import { AtlNamesBox } from "./atl-names-box";
 import { NOTHING_YET, startDraft, type CardState } from "./cards-state";
@@ -228,7 +228,7 @@ export function AtlCard({ state, chips, lastUpload, businesses, canEnter }: {
             {checking && <span role="status" className="sr-only">Reading the files…</span>}
             {error && <p role="alert" className="text-sm break-words text-danger-foreground">{error}</p>}
             {listReady && view === "names" && previews ? (
-              <AtlNamesBox rows={nameRows(previews)} files={files.length} readyCount={readyAfterNames(previews)}
+              <AtlNamesBox rows={nameRows(previews)} files={namesFileCount(previews)} readyCount={readyAfterNames(previews)} decided={drafts.flatMap((d) => d.names)}
                 onBack={() => setView("list")} onDone={nameDone} />
             ) : listReady ? (
               <AtlCheckList lines={lines} liveMonth={liveMonth} busy={busy} checking={checking} publishing={publishing}
