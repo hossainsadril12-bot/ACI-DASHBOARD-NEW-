@@ -1,4 +1,4 @@
-import { inScope, type BusinessScope } from "@/lib/business-scope";
+import { brandInScope, hasBrandLimit, inScope, type BusinessScope } from "@/lib/business-scope";
 import type { AtlCategory, AtlRow } from "@/lib/ingest/readers/atl";
 import { monthLabel } from "@/lib/ingest/cells";
 import { isMonth } from "@/lib/month";
@@ -68,7 +68,7 @@ export type AtlInput = {
   sources: AtlSource[];
   catalog: { atl: { slug: string; name: string; businessSlug: string; ownBrands: string[]; hidden: boolean }[];
              businesses: { slug: string; name: string }[];
-             brandOf: (name: string) => { name: string } | null;
+             brandOf: (name: string) => { id?: number; name: string } | null;
              /** Each TV category's competitors: rename, hide and skip rules applied to its numbers. None = as filed. */
              competitors?: CompetitorRule[] };
   business: BusinessScope;
@@ -79,8 +79,10 @@ const SERIES_MONTHS = 16;
 const TONES = ["c1", "c2", "c3"] as const;
 
 /** A category as shown: catalog identity, our brands as a normName set, its competitor rules applied to the data,
- *  hidden competitors as a normName set (off every brand list, still in totals, SOV and rank), months ascending. */
-type Cat = { slug: string; name: string; businessSlug: string; business: string; own: Set<string>; hidden: Set<string>; data: AtlCategory; fileNo: number | null; months: string[] };
+ *  hidden competitors as a normName set (off every brand list, still in totals, SOV and rank), months ascending.
+ *  `hasMine`: false only when the person has a brand list for its business and none of its own brands is on it (the
+ *  category is then hidden). */
+type Cat = { slug: string; name: string; businessSlug: string; business: string; own: Set<string>; hasMine: boolean; hidden: Set<string>; data: AtlCategory; fileNo: number | null; months: string[] };
 
 const onAir = (r: AtlRow) => r.grp > 0 || r.sp > 0;
 const rowsOf = (c: Cat, m: string) => (c.data.months[m] ?? []).filter(onAir);
@@ -132,12 +134,16 @@ export function atlView(input: AtlInput): AtlView {
   const listed: Cat[] = sources.flatMap((s) => {
     const e = entries.get(s.slug);
     if (!e) return [];
-    const own = new Set((e.ownBrands.length ? e.ownBrands : s.data.own).map(normName));
-    const { data, hidden } = applyCompetitors(s.data, own, rulesFor(e.slug));
+    const ownNames = e.ownBrands.length ? e.ownBrands : s.data.own;
+    // Competitor rules never touch any ACI own brand of the category, whoever is looking.
+    const { data, hidden } = applyCompetitors(s.data, new Set(ownNames.map(normName)), rulesFor(e.slug));
+    // Decision 2: for a person limited to some brands of this business, only their brands are "ours".
+    const limited = hasBrandLimit(business, e.businessSlug);
+    const mine = limited ? ownNames.filter((b) => brandInScope(business, e.businessSlug, catalog.brandOf(b)?.id)) : ownNames;
     const n = s.fileName?.match(/^\s*(\d+)/);
     return [{
       slug: e.slug, name: e.name, businessSlug: e.businessSlug, business: bizName(e.businessSlug),
-      own, hidden, data, fileNo: n ? Number(n[1]) : null,
+      own: new Set(mine.map(normName)), hasMine: !limited || mine.length > 0, hidden, data, fileNo: n ? Number(n[1]) : null,
       months: Object.keys(data.months).filter((m) => data.months[m].some(onAir)).sort(),
     }];
   });
@@ -146,7 +152,7 @@ export function atlView(input: AtlInput): AtlView {
     || (a.fileNo === null ? 1 : 0) - (b.fileNo === null ? 1 : 0)
     || (a.fileNo ?? 0) - (b.fileNo ?? 0)
     || a.name.localeCompare(b.name, "en"));
-  const cats = listed.filter((c) => inScope(business, c.businessSlug));
+  const cats = listed.filter((c) => inScope(business, c.businessSlug) && c.hasMine);
 
   const emptyOverview = { month: "", monthLabel: "", months: [], rows: [] };
   if (!listed.length) return { empty: "no-data", categoryCount: 0, overview: emptyOverview, detail: null };
