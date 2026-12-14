@@ -14,7 +14,7 @@ import type { FileType } from "@/lib/ingest/file-types";
 import type { AtlCategory } from "@/lib/ingest/readers/atl";
 import type { Store } from "@/store/client";
 import { currentFyStart, fyName } from "@/lib/manual/rules";
-import { DecisionsSchema, previewUploads, publishUploads, type Decisions, type FilePreview, type UploadInput } from "./ingest";
+import { DecisionsSchema, NEW_NAMES_REASON, previewUploads, publishUploads, type Decisions, type FilePreview, type UploadInput } from "./ingest";
 
 /**
  * Every store this file opens, closed once its tests are done: libSQL clients left open for the worker's exit can
@@ -878,9 +878,10 @@ describe("ATL categories", () => {
   });
   it("reads a file for a category on the list with no decision", async () => {
     const store = await storeWith("Toiletries");
-    await addAll(store, [{ op: "addAtl", name: "lux soap", businessSlug: "toiletries", ownBrands: ["Dove"] }]);
+    // Its other names already known competitors, so nothing waits for the user.
+    await addAll(store, [{ op: "addAtl", name: "lux soap", businessSlug: "toiletries", ownBrands: ["Dove"] }, { op: "addCompetitors", atlName: "lux soap", names: ["Lux", "Sunsilk"] }]);
     const [p] = await previewUploads(store, [luxFile()]);
-    expect(p).toMatchObject({ canPublish: true, datasetKey: "atl:lux-soap", business: { slug: "toiletries", name: "Toiletries" }, businessSource: "category", pendingChanges: [] });
+    expect(p).toMatchObject({ canPublish: true, status: "ready", datasetKey: "atl:lux-soap", business: { slug: "toiletries", name: "Toiletries" }, businessSource: "category", pendingChanges: [] });
     expect(p.newBrands).toEqual([{ name: "Dove", business: "Toiletries", suggestion: null }]);
   });
   it.skipIf(!hasClientFiles)("his real Spices file, once its category exists with his 4 own brands, publishes exactly those 4", async () => {
@@ -890,7 +891,8 @@ describe("ATL categories", () => {
     const own = ["ACI Pure Masala", "ACI Pure Halim Mix", "ACI Pure - Roast Masala", "ACI Pure Mixed Spice - Biriyani Masala"];
     expect(p.newCategory?.suggestion.ownBrands).toEqual(own);
     await addAll(store, [{ op: "addBusiness", name: "Food & Beverage" }, { op: "addAtl", name: p.newCategory!.title, businessSlug: "food-beverage", ownBrands: own }]);
-    const res = await publishUploads(store, [spices()]);
+    const [known] = await previewUploads(store, [spices()]); // its other names wait for the user: Add all
+    const res = await publishUploads(store, [decide(spices(), { competitors: known.newCompetitors })]);
     expect((await getActiveData<AtlCategory>(store, res.published[0].datasetKey))?.data.own).toEqual(own);
   });
 });
@@ -905,14 +907,13 @@ describe("new competitors in an ATL file", () => {
   const rows = (...brands: string[]) => file("lux.xlsx", atlBook("Lux Soap", brands), "atl");
   const competitorsOf = async (store: Store, slug: string) => (await getCatalog(store)).competitors.filter((c) => c.atlSlug === slug).map((c) => c.name);
 
-  it("lists the file's names that are not our brands, not known and not blank/Others/Total/All, once each, and never blocks", async () => {
+  it("lists the file's names that are not our brands, not known and not blank/Others/Total/All, once each, and waits for the user", async () => {
     const store = await luxStore();
     await addAll(store, [{ op: "addCompetitors", atlName: "lux soap", names: ["Sunsilk"] }]);
     const [p] = await previewUploads(store, [rows("Lux", "Dove", "SUNSILK", "Others", "All", "DOVE", "Lifebuoy", "Total")]);
     expect(p.newCompetitors).toEqual(["Dove", "Lifebuoy"]);
     expect(p.atlCategory).toEqual({ name: "lux soap", ownBrands: ["Lux"] });
-    expect(p.warnings).toContain("2 new competitors found.");
-    expect(p).toMatchObject({ canPublish: true, pendingChanges: [] });
+    expect(p).toMatchObject({ canPublish: false, status: "needs", blockReason: "2 new brands to check", errors: [], pendingChanges: [] });
   });
   it("never offers our own brand, in any spelling", async () => {
     const store = await luxStore();
@@ -927,7 +928,7 @@ describe("new competitors in an ATL file", () => {
     await renameCompetitor(store, byName.Sunsilk, "Sunsilk Shampoo");
     const [p] = await previewUploads(store, [rows("Lux", "dove", "sunsilk", "Pears")]);
     expect(p.newCompetitors).toEqual(["Pears"]); // positive control: an unknown name is offered
-    expect(p.warnings).toContain("1 new competitor found.");
+    expect(p.blockReason).toBe("1 new brand to check");
   });
   it("never offers a hidden competitor, in any spelling", async () => {
     const store = await luxStore();
@@ -942,16 +943,18 @@ describe("new competitors in an ATL file", () => {
     const many = Array.from({ length: 600 }, (_, i) => `Brand ${i}`);
     const [p] = await previewUploads(store, [rows("Lux", ...many)]);
     expect(p.newCompetitors).toEqual(many.slice(0, 500));
-    expect(p.warnings).toContain("500 new competitors found.");
+    expect(p.blockReason).toBe("500 new brands to check");
     const [all] = await previewUploads(store, [decide(rows("Lux", ...many), { competitors: p.newCompetitors })]);
     expect(all.newCompetitors).toEqual([]);
+    expect(all.status).toBe("ready");
     expect(all.pendingChanges).toEqual([{ op: "addCompetitors", atlName: "lux soap", names: many.slice(0, 500) }]);
   });
   it("leaves out a name over 120 characters, so it can never block Publish", async () => {
     const store = await luxStore();
     const [p] = await previewUploads(store, [rows("Lux", "D".repeat(121), "Dove")]);
     expect(p.newCompetitors).toEqual(["Dove"]);
-    expect(p.canPublish).toBe(true);
+    const [all] = await previewUploads(store, [decide(rows("Lux", "D".repeat(121), "Dove"), { competitors: p.newCompetitors })]);
+    expect(all.canPublish).toBe(true); // Add all of what it offers decides the file: the long name never waits
   });
   it("lists every name but ours for a new category once it is decided, and nothing while it is undecided", async () => {
     const store = await createTestStore();
@@ -968,11 +971,18 @@ describe("new competitors in an ATL file", () => {
   it("adds the decided names on Publish, after the rest, ignoring names the file doesn't offer", async () => {
     const store = await luxStore();
     await addAll(store, [{ op: "addCompetitors", atlName: "lux soap", names: ["Pears"] }]);
-    const input = decide(rows("Lux", "Dove", "Sunsilk", "Pears"), { competitors: ["dove", "Lux", "Pears", "Nope"] });
-    const [p] = await previewUploads(store, [input]);
+    const competitors = ["dove", "Lux", "Pears", "Nope"];
+    const [p] = await previewUploads(store, [decide(rows("Lux", "Dove", "Sunsilk", "Pears"), { competitors })]);
     expect(p.newCompetitors).toEqual(["Sunsilk"]);
-    expect(p.warnings).toContain("1 new competitor found.");
+    expect(p.blockReason).toBe("1 new brand to check");
     expect(p.pendingChanges).toEqual([{ op: "addCompetitors", atlName: "lux soap", names: ["Dove"] }]);
+    // Sunsilk decided as another spelling of Pears, so the file is ready.
+    const input = decide(rows("Lux", "Dove", "Sunsilk", "Pears"), { competitors, names: [{ name: "Sunsilk", action: "same", target: "Pears" }] });
+    const [ready] = await previewUploads(store, [input]);
+    expect(ready.pendingChanges).toEqual([
+      { op: "addCompetitors", atlName: "lux soap", names: ["Dove"] },
+      { op: "competitorSameAs", atlName: "lux soap", name: "Sunsilk", competitor: "Pears" },
+    ]);
     expect(await competitorsOf(store, "lux-soap")).toEqual(["Pears"]); // the preview writes nothing
     await publishUploads(store, [input]);
     expect(await competitorsOf(store, "lux-soap")).toEqual(["Dove", "Pears"]);
@@ -992,6 +1002,135 @@ describe("new competitors in an ATL file", () => {
     expect(DecisionsSchema.safeParse({ competitors: ["C".repeat(120)] }).success).toBe(true);
     expect(DecisionsSchema.safeParse({ competitors: ["C".repeat(121)] }).success).toBe(false);
     expect(DecisionsSchema.safeParse({ competitors: Array(501).fill("C") }).success).toBe(false);
+  });
+});
+
+describe("ATL upload status and names", () => {
+  /** A store with the Toiletries business and the "Savlon Soap" category (our brand ACI Savlon Soap) with these competitors. */
+  async function storeWithSavlon(competitors: string[]): Promise<Store> {
+    const store = await storeWith("Toiletries");
+    await addAll(store, [
+      { op: "addAtl", name: "Savlon Soap", businessSlug: "toiletries", ownBrands: ["ACI Savlon Soap"] },
+      { op: "addCompetitors", atlName: "Savlon Soap", names: competitors },
+    ]);
+    return store;
+  }
+  const savlonFile = (brands: string[]) => file("savlon.xlsx", atlBook("Savlon Soap", brands), "atl");
+  const notAnAtlFile = () => file("bad.xlsx", makeXlsx([{ name: "GRP", rows: [["Brand Name: Savlon Soap"], ["Brand Name"]] }]), "atl");
+  const withNames = (f: UploadInput, names: Decisions["names"]): UploadInput => ({ ...f, decisions: { businesses: [], brands: [], competitors: [], names } });
+
+  it("a known category with a new name needs the user", async () => {
+    const store = await storeWithSavlon(["Lux", "Dettol"]);
+    const [p] = await previewUploads(store, [savlonFile(["ACI Savlon Soap", "Lux", "Dettol", "Meril"])]);
+    expect(p.status).toBe("needs");
+    expect(p.canPublish).toBe(false);
+    expect(p.blockReason).toBe("1 new brand to check");
+    expect(p.errors).toEqual([]);
+    expect(p.newCompetitors).toEqual(["Meril"]);
+    expect(p.latestMonth).toMatch(/^[A-Z][a-z]{2}'\d{2}$/);
+    expect(p.latestMonth).toBe("Jul'26");
+    expect(p.atlListNames).toEqual(["ACI Savlon Soap", "Dettol", "Lux"]);
+    expect(p.warnings.join(" ")).not.toMatch(/competitor/);
+    expect(NEW_NAMES_REASON(2)).toBe("2 new brands to check");
+  });
+
+  it("leaves a skipped competitor out of the same-as choices", async () => {
+    const store = await storeWithSavlon(["Lux", "Dettol"]);
+    const dettol = (await getCatalog(store)).competitors.find((c) => c.name === "Dettol")!;
+    await skipCompetitor(store, dettol.id);
+    const [p] = await previewUploads(store, [savlonFile(["ACI Savlon Soap", "Lux", "Meril"])]);
+    expect(p.atlListNames).toEqual(["ACI Savlon Soap", "Lux"]); // positive control: Lux stays
+    // A "same as" a skipped competitor is not taken as that competitor: Meril becomes a new competitor.
+    const [q] = await previewUploads(store, [withNames(savlonFile(["ACI Savlon Soap", "Lux", "Meril"]), [{ name: "Meril", action: "same", target: "Dettol" }])]);
+    expect(q.pendingChanges).toEqual([{ op: "addCompetitors", atlName: "Savlon Soap", names: ["Meril"] }]);
+  });
+
+  it("resolves a same-as target only in the file's own category", async () => {
+    const store = await storeWithSavlon(["Lux"]);
+    await addAll(store, [
+      { op: "addAtl", name: "Dettol Soap", businessSlug: "toiletries", ownBrands: ["ACI Neem"] },
+      { op: "addCompetitors", atlName: "Dettol Soap", names: ["Dettol"] },
+    ]);
+    const names: Decisions["names"] = [
+      { name: "Meril", action: "same", target: "Dettol" }, // another category's competitor
+      { name: "Lux Soap", action: "same", target: "Lux" }, // positive control: this category's competitor
+      { name: "Neem Bar", action: "same", target: "ACI Neem" }, // another category's own brand
+    ];
+    const [p] = await previewUploads(store, [withNames(savlonFile(["ACI Savlon Soap", "Lux", "Meril", "Lux Soap", "Neem Bar"]), names)]);
+    expect(p.pendingChanges).toEqual([
+      { op: "addCompetitors", atlName: "Savlon Soap", names: ["Meril", "Neem Bar"] },
+      { op: "competitorSameAs", atlName: "Savlon Soap", name: "Lux Soap", competitor: "Lux" },
+    ]);
+  });
+
+  it("is ready once every new name is decided, through Add all too", async () => {
+    const store = await storeWithSavlon(["Lux"]);
+    const [p] = await previewUploads(store, [decide(savlonFile(["ACI Savlon Soap", "Lux", "Meril"]), { competitors: ["Meril"] })]);
+    expect(p).toMatchObject({ status: "ready", canPublish: true, blockReason: null, newCompetitors: [] });
+  });
+
+  it("each names action makes the file ready and is saved on publish", async () => {
+    const store = await storeWithSavlon(["Lux", "Dettol"]);
+    const file = savlonFile(["ACI Savlon Soap", "Lux", "Dettol", "Meril", "Savlon Active", "Lux Soap", "Zoo", "Savlon Bar"]);
+    const names = [
+      { name: "Meril", action: "competitor" as const },
+      { name: "Savlon Active", action: "own" as const },
+      { name: "Lux Soap", action: "same" as const, target: "Lux" },
+      { name: "Zoo", action: "same" as const, target: "Not On List" },
+      { name: "Savlon Bar", action: "same" as const, target: "aci savlon soap" },
+      { name: "Not In File", action: "own" as const },
+    ];
+    const [p] = await previewUploads(store, [withNames(file, names)]);
+    expect(p.status).toBe("ready");
+    expect(p.pendingChanges).toEqual([
+      { op: "addCompetitors", atlName: "Savlon Soap", names: ["Meril", "Zoo"] },
+      { op: "addOwnBrands", atlName: "Savlon Soap", names: ["Savlon Active", "Savlon Bar"] },
+      { op: "competitorSameAs", atlName: "Savlon Soap", name: "Lux Soap", competitor: "Lux" },
+    ]);
+    await publishUploads(store, [withNames(file, names)]);
+    const cat = await getCatalog(store);
+    const slug = cat.atlOf("Savlon Soap")!.slug;
+    expect(cat.atlOf("Savlon Soap")!.ownBrands).toContain("Savlon Active");
+    expect(cat.atlOf("Savlon Soap")!.ownBrands).toContain("Savlon Bar");
+    expect(cat.atlOf("Savlon Soap")!.ownBrands).not.toContain("Not In File");
+    expect(cat.competitorOf(slug, "Lux Soap")!.name).toBe("Lux");
+    expect(cat.competitorOf(slug, "Meril")).not.toBeNull();
+    expect(cat.competitorOf(slug, "Zoo")).not.toBeNull(); // unknown target: added as a new competitor
+  });
+
+  it("a read error is blocked, a new category needs the user", async () => {
+    const store = await createTestStore();
+    const [bad, fresh] = await previewUploads(store, [notAnAtlFile(), savlonFile(["ACI Savlon Soap", "Lux"])]);
+    expect(bad.status).toBe("blocked");
+    expect(fresh.status).toBe("needs");
+    expect(fresh.newCategory).not.toBeNull();
+    expect(fresh.atlListNames).toEqual([]);
+  });
+
+  it("a ready file sharing its dataset with another is blocked", async () => {
+    const store = await storeWithSavlon(["Lux"]);
+    const [a, b] = await previewUploads(store, [savlonFile(["ACI Savlon Soap", "Lux"]), savlonFile(["ACI Savlon Soap", "Lux"])]);
+    expect([a.status, b.status]).toEqual(["blocked", "blocked"]);
+    const [one] = await previewUploads(store, [savlonFile(["ACI Savlon Soap", "Lux"])]);
+    expect(one.status).toBe("ready"); // positive control
+  });
+
+  it("refuses to publish a file that still needs the user, and saves nothing", async () => {
+    const store = await storeWithSavlon(["Lux"]);
+    await expect(publishUploads(store, [savlonFile(["ACI Savlon Soap", "Lux", "Meril"])])).rejects.toThrow(
+      new ValidationError("savlon.xlsx: 1 new brand to check"),
+    );
+    expect(await listHistory(store)).toEqual([]);
+  });
+
+  it("takes up to 500 name decisions of up to 120 characters, and defaults to none", () => {
+    expect(dec({}).names).toEqual([]);
+    const ok = { name: "N".repeat(120), action: "same", target: "T".repeat(120) };
+    expect(DecisionsSchema.safeParse({ names: [ok] }).success).toBe(true);
+    expect(DecisionsSchema.safeParse({ names: [{ ...ok, name: "N".repeat(121) }] }).success).toBe(false);
+    expect(DecisionsSchema.safeParse({ names: [{ ...ok, target: "T".repeat(121) }] }).success).toBe(false);
+    expect(DecisionsSchema.safeParse({ names: [{ ...ok, action: "delete" }] }).success).toBe(false);
+    expect(DecisionsSchema.safeParse({ names: Array(501).fill(ok) }).success).toBe(false);
   });
 });
 

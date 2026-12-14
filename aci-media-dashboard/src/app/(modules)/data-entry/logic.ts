@@ -198,7 +198,7 @@ const fits = (s: string | null | undefined, max = MAX_NAME): s is string => !!s 
 
 /** The row's decisions as the server's DecisionsSchema takes them, or null when there is nothing to send. */
 export function toDecisions(draft: RowDraft, businesses: BusinessOption[]): Decisions | null {
-  const out: Decisions = { businesses: [], brands: [], competitors: [] };
+  const out: Decisions = { businesses: [], brands: [], competitors: [], names: [] };
   const business = pickValue(draft.business);
   if (fits(business, MAX_BUSINESS_VALUE)) out.business = business;
 

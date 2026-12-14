@@ -12,7 +12,7 @@ const preview = (over: Partial<FilePreview> = {}): FilePreview => ({
   index: 0, fileName: "digital.xlsx", sizeBytes: 10, sha256: "x",
   detection: { status: "sure", type: "digital" }, type: "digital",
   label: "Digital, Salt", summary: "3 platforms", datasetKey: "digital:salt",
-  rowCount: 12, warnings: [], errors: [], canPublish: true, blockReason: null,
+  rowCount: 12, warnings: [], errors: [], canPublish: true, blockReason: null, status: "ready", latestMonth: null, atlListNames: [],
   business: { slug: "salt", name: "Salt" }, businessSource: "admin", needsBusiness: false,
   newBusinesses: [], newCategory: null, newBrands: [], knownBusinesses: [], knownBrands: [], newCompetitors: [], atlCategory: null, pendingChanges: [], ...over,
 });
