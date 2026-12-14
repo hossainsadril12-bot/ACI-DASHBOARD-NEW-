@@ -146,3 +146,7 @@ export function atlCardData(
   const chips = atlChips(live, atl, scope);
   return { chips, lastUpload: lastUploadLine(chips, live), businesses: canEnter ? businesses : [] };
 }
+
+/** Files that will be ready once the names are decided: ready now, plus those waiting only on new brand names. */
+export const readyAfterNames = (previews: FilePreview[]): number =>
+  previews.filter((p) => p.status === "ready" || (p.status === "needs" && !!p.atlCategory && p.newCompetitors.length > 0)).length;

@@ -3,7 +3,7 @@ import type { FilePreview } from "@/server/ingest";
 import type { AtlLive } from "@/store/datasets";
 import { NEW_BUSINESS, emptyDraft, type RowDraft } from "./logic";
 import {
-  addAllSetup, applyNames, atlCardData, atlChips, atlLines, footNote, isSetup, lastUploadLine, nameRows, readyIndexes, setupCounts, statusCounts,
+  addAllSetup, applyNames, atlCardData, atlChips, atlLines, footNote, isSetup, lastUploadLine, nameRows, readyAfterNames, readyIndexes, setupCounts, statusCounts,
 } from "./atl-batch";
 
 const preview = (over: Partial<FilePreview> = {}): FilePreview => ({
@@ -185,5 +185,19 @@ describe("atlCardData", () => {
     const out = atlCardData(live, catalog, null, true, biz);
     expect(out.chips.map((c) => c.slug)).toEqual(["soap", "rice"]);
     expect(out.lastUpload).toContain("Last upload");
+  });
+});
+
+describe("ready after names", () => {
+  const asking = (names: string[]) => preview({ status: "needs", atlCategory: { name: "Diaper", ownBrands: [] }, newCompetitors: names });
+  it("counts ready files and files waiting only on new names", () => {
+    const list = [
+      preview({ status: "ready" }),
+      asking(["Molfix"]),
+      preview({ status: "needs", newCategory: { title: "Lux", suggestion: { business: null, ownBrands: [] }, brands: [] }, newCompetitors: ["Dettol"] }),
+      preview({ status: "needs", atlCategory: { name: "Rice", ownBrands: [] }, newCompetitors: [] }),
+      preview({ status: "blocked", atlCategory: { name: "Tea", ownBrands: [] }, newCompetitors: ["X"] }),
+    ];
+    expect(readyAfterNames(list)).toBe(2);
   });
 });

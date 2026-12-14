@@ -11,11 +11,12 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { cn } from "@/lib/utils";
 import type { FileType } from "@/lib/ingest/file-types";
 import type { FilePreview } from "@/server/ingest";
-import { atlLines, readyIndexes, type AtlChip, type AtlLine } from "./atl-batch";
+import { applyNames, atlLines, nameRows, readyAfterNames, readyIndexes, type AtlChip, type AtlLine } from "./atl-batch";
 import { AtlCheckList } from "./atl-check-list";
+import { AtlNamesBox } from "./atl-names-box";
 import { NOTHING_YET, startDraft, type CardState } from "./cards-state";
 import { SkeletonBlock } from "./file-block";
-import { afterPreview, postUploads, publishedMessage, same, takeFiles, takeThenReset, toDecisions, uploadForm, type BusinessOption, type RowDraft } from "./logic";
+import { afterPreview, postUploads, publishedMessage, same, takeFiles, takeThenReset, toDecisions, uploadForm, type BusinessOption, type NameChoice, type RowDraft } from "./logic";
 
 /** The ready files and their drafts: Publish N ready sends these only, the rest keep the data that is live now. */
 export function readyBatch(files: File[], drafts: RowDraft[], previews: FilePreview[]): { files: File[]; drafts: RowDraft[] } {
@@ -106,6 +107,17 @@ export function AtlCard({ state, chips, lastUpload, businesses, canEnter }: {
     const list = res.previews ?? [];
     setPreviews(list);
     setDrafts(nextDrafts.map((d, i) => (list[i] ? afterPreview(d, list[i]) : d)));
+  }
+
+  /** Keeps the drafts; previews again when what would be sent changed (the newest request wins). */
+  function apply(next: RowDraft[]) {
+    if (JSON.stringify(decisionsOf(next)) !== sent.current) void check(files, next, true);
+    else setDrafts(next);
+  }
+
+  function nameDone(choices: NameChoice[]) {
+    if (previews) apply(applyNames(drafts, previews, choices));
+    setView("list");
   }
 
   function add(list: FileList | null) {
@@ -215,7 +227,10 @@ export function AtlCard({ state, chips, lastUpload, businesses, canEnter }: {
             {leftOut.length > 0 && <LeftOut notes={leftOut} />}
             {checking && <span role="status" className="sr-only">Reading the files…</span>}
             {error && <p role="alert" className="text-sm break-words text-danger-foreground">{error}</p>}
-            {listReady ? (
+            {listReady && view === "names" && previews ? (
+              <AtlNamesBox rows={nameRows(previews)} files={files.length} readyCount={readyAfterNames(previews)}
+                onBack={() => setView("list")} onDone={nameDone} />
+            ) : listReady ? (
               <AtlCheckList lines={lines} liveMonth={liveMonth} busy={busy} checking={checking} publishing={publishing}
                 onSort={() => setView("names")} onRemove={remove} onPublish={() => void publish()} />
             ) : checking ? (
