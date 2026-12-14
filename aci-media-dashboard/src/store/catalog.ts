@@ -41,7 +41,7 @@ type MatchKind = "business" | "brand";
 
 const MAX_NAME = MAX_NAME_CHARS;
 const MAX_SLUG = 60;
-const MAX_OWN_BRANDS = 50;
+export const MAX_OWN_BRANDS = 50;
 
 export { normName };
 /** Blank, "Others", "Total" or "All" (by normName): never a brand or competitor name. One source: lib/names-normal. */

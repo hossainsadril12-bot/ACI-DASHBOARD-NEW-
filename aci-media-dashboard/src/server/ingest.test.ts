@@ -1123,6 +1123,36 @@ describe("ATL upload status and names", () => {
     expect(await listHistory(store)).toEqual([]);
   });
 
+  it("a file whose own answers would pass 50 of our brands needs the user, not ready", async () => {
+    const store = await storeWith("Toiletries");
+    const own = Array.from({ length: 49 }, (_, i) => `Own ${i + 1}`);
+    await addAll(store, [{ op: "addAtl", name: "Savlon Soap", businessSlug: "toiletries", ownBrands: own }]);
+    const f = savlonFile(["Own 1", "Extra A", "Extra B"]);
+    const [two] = await previewUploads(store, [withNames(f, [{ name: "Extra A", action: "own" }, { name: "Extra B", action: "own" }])]);
+    expect(two.status).toBe("needs");
+    expect(two.canPublish).toBe(false);
+    expect(two.blockReason).toBe("Our brands for Savlon Soap would pass 50. Choose New competitor for some.");
+    expect(two.newCompetitors).toEqual(["Extra A", "Extra B"]);
+    const [one] = await previewUploads(store, [withNames(f, [{ name: "Extra A", action: "own" }, { name: "Extra B", action: "competitor" }])]);
+    expect(one).toMatchObject({ status: "ready", canPublish: true });
+  });
+
+  it("a hidden category takes own and same answers as competitors, and publishes", async () => {
+    const store = await storeWithSavlon(["Lux"]);
+    await setAtlHidden(store, (await getCatalog(store)).atlOf("Savlon Soap")!.slug, true);
+    const f = withNames(savlonFile(["ACI Savlon Soap", "Lux", "Savlon Active", "Lux Soap"]), [
+      { name: "Savlon Active", action: "own" },
+      { name: "Lux Soap", action: "same", target: "Lux" },
+    ]);
+    const [p] = await previewUploads(store, [f]);
+    expect(p.status).toBe("ready");
+    expect(p.pendingChanges).toEqual([{ op: "addCompetitors", atlName: "Savlon Soap", names: ["Savlon Active", "Lux Soap"] }]);
+    await publishUploads(store, [f]);
+    const cat = await getCatalog(store);
+    expect(cat.atlOf("Savlon Soap")!.ownBrands).toEqual(["ACI Savlon Soap"]);
+    expect(cat.competitorOf(cat.atlOf("Savlon Soap")!.slug, "Savlon Active")).not.toBeNull();
+  });
+
   it("takes up to 500 name decisions of up to 120 characters, and defaults to none", () => {
     expect(dec({}).names).toEqual([]);
     const ok = { name: "N".repeat(120), action: "same", target: "T".repeat(120) };

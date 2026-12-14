@@ -15,7 +15,7 @@ import { atlBrands, readAtlTitle, type AtlCategory } from "@/lib/ingest/readers/
 import { digitalBrands } from "@/lib/ingest/readers/digital";
 import { FY_STANDARD_ORDER } from "@/lib/ingest/readers/fy";
 import { suggestAtlCategory, suggestBusiness, suggestFullName, suggestOwnBrands } from "@/lib/ingest/suggestions";
-import { applyCatalogChanges, getCatalog, makeSlug, normName, type Catalog, type CatalogChange } from "@/store/catalog";
+import { MAX_OWN_BRANDS, applyCatalogChanges, getCatalog, makeSlug, normName, type Catalog, type CatalogChange } from "@/store/catalog";
 import { getActiveFileHashes, listActiveVersions, publishVersionsTx, type PublishInput } from "@/store/datasets";
 import type { Store, StoreTx } from "@/store/client";
 import { ValidationError } from "./errors";
@@ -278,8 +278,8 @@ function newCompetitors(brands: string[], ownBrands: string[], known: (name: str
  */
 function decideNames(
   fc: FileChanges, catalog: Catalog, slug: string, cat: { name: string; ownBrands: string[] },
-  offered: string[], wanted: Set<string>, names: Decisions["names"],
-): string[] {
+  offered: string[], wanted: Set<string>, names: Decisions["names"], hidden: boolean,
+): { left: string[]; capped: boolean } {
   const answers = new Map<string, Decisions["names"][number]>();
   for (const d of names) if (!answers.has(normName(d.name))) answers.set(normName(d.name), d);
   const own = new Map(cat.ownBrands.map((b) => [normName(b), b] as const));
@@ -291,18 +291,22 @@ function decideNames(
       else left.push(name);
       continue;
     }
-    if (d.action === "own") { ours.push(name); continue; }
-    if (d.action === "same" && d.target) {
+    // A hidden category takes no own-brand or same-as change at Publish: those answers become competitors.
+    if (d.action === "own" && !hidden) { ours.push(name); continue; }
+    if (d.action === "same" && d.target && !hidden) {
       const hit = catalog.competitorOf(slug, d.target);
       if (hit && !hit.skippedAt) { same.push({ name, competitor: hit.name }); continue; }
       if (own.has(normName(d.target))) { ours.push(name); continue; }
     }
     competitors.push(name);
   }
+  // Publish refuses more than 50 of our brands for a category: past that, the own answers stay undecided.
+  const total = new Set([...cat.ownBrands, ...ours].map(normName)).size;
+  if (total > MAX_OWN_BRANDS) return { left: [...left, ...ours], capped: true };
   if (competitors.length) fc.changes.push({ op: "addCompetitors", atlName: cat.name, names: competitors });
   if (ours.length) fc.changes.push({ op: "addOwnBrands", atlName: cat.name, names: ours });
   for (const s of same) fc.changes.push({ op: "competitorSameAs", atlName: cat.name, ...s });
-  return left;
+  return { left, capped: false };
 }
 
 /** Reads one file and checks its names against the catalog snapshot. No store, no network; only the batch's slug plan is shared. */
@@ -518,8 +522,9 @@ function prepareFile(input: UploadInput, index: number, catalog: Catalog, plan: 
     } else {
       const listed = catalog.competitors.filter((c) => c.atlSlug === knownSlug && !c.skippedAt).map((c) => c.name);
       preview.atlListNames = [...listed, ...cat.ownBrands].sort((a, b) => a.localeCompare(b));
-      const left = decideNames(fc, catalog, knownSlug, cat, offered, wanted, decisions?.names ?? []);
+      const { left, capped } = decideNames(fc, catalog, knownSlug, cat, offered, wanted, decisions?.names ?? [], !!catalog.atlOf(cat.name)?.hidden);
       preview.newCompetitors = left;
+      if (capped) return block(`Our brands for ${cat.name} would pass ${MAX_OWN_BRANDS}. Choose New competitor for some.`, null, "needs");
       if (left.length) return block(NEW_NAMES_REASON(left.length), null, "needs");
     }
   }
