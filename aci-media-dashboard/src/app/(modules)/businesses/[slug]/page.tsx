@@ -146,6 +146,8 @@ async function BusinessContent({ params }: { params: Params }) {
                   hidden: a.hidden,
                   ownBrands: a.ownBrands,
                   competitors: catalog.competitors.filter((c) => c.atlSlug === a.slug && !c.skippedAt),
+                  // Only the admin's rename dialog reads these: it warns before a rename onto a deleted name (the store refuses it).
+                  skipped: admin ? skipped.filter((c) => c.atlSlug === a.slug) : [],
                   actions: admin ? (
                     <div className="flex items-start justify-end gap-2 max-sm:flex-wrap max-sm:justify-start">
                       <FormDialog

@@ -137,7 +137,10 @@ const competitorDone = (message?: string): CompetitorState => {
  */
 async function competitorOf(store: Store, fd: FormData): Promise<CatalogCompetitor> {
   const missing = new ValidationError("That competitor doesn't exist.");
-  const id = Number(text(fd, "id"));
+  // Digits only first: Number() alone would read "0x7", "7e0", " 7 ", "7.0" and "+7" as 7.
+  const raw = text(fd, "id");
+  if (!/^\d+$/.test(raw)) throw missing;
+  const id = Number(raw);
   if (!Number.isSafeInteger(id) || id < 1) throw missing;
   const atlSlug = text(fd, "atlSlug");
   const catalog = await getCatalog(store);

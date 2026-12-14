@@ -14,6 +14,8 @@ vi.mock("@/store/client", async (o) => ({ ...(await o<typeof import("@/store/cli
 const a = await import("./actions");
 const { NOT_ADMIN_MESSAGE } = await import("@/auth/admin");
 const { SESSION_COOKIE, createSession } = await import("@/auth/session");
+const { signInAsStaff } = await import("@/auth/test-people");
+const { SECTION_KEYS } = await import("@/auth/sections");
 const { applyCatalogChanges, createBrand, createBusiness, getCatalog } = await import("@/store/catalog");
 
 const form = (fields: Record<string, string>) => {
@@ -179,8 +181,41 @@ describe("TV category competitor actions", () => {
     });
   });
 
+  describe("called by a staff member (per-person access, not the admin)", () => {
+    // An editor who sees every section and every business: still not the admin, so none of the four goes through.
+    beforeEach(() => signInAsStaff(h.store, h.jar, { role: "editor", sections: [...SECTION_KEYS], businesses: null }));
+
+    it.each(calls().map(([name]) => name))("%s is refused and changes nothing", async (name) => {
+      const [, call, extra] = callOf(name);
+      const before = await competitors();
+      expect((await call(await lux(extra))).error).toBe(NOT_ADMIN_MESSAGE);
+      expect(await competitors()).toEqual(before);
+      expect(h.revalidated).toEqual([]);
+    });
+  });
+
   describe("called by the admin", () => {
     beforeEach(signInAdmin);
+
+    // The right id written another way: Number() reads each as the id, so only a digits-only check refuses them.
+    const ODD_FORMS: [string, (id: number) => string][] = [
+      ["hex", (id) => `0x${id.toString(16)}`],
+      ["exponent", (id) => `${id}e0`],
+      ["padded", (id) => ` ${id} `],
+      ["decimal point", (id) => `${id}.0`],
+      ["plus sign", (id) => `+${id}`],
+    ];
+    it.each(calls().map(([name]) => name))("%s refuses the right id written as hex, exponent, padded, decimal or signed", async (name) => {
+      const [, call, extra] = callOf(name);
+      const id = await idOf("savlon-soap", "Lux");
+      const before = await competitors();
+      for (const [form_, write] of ODD_FORMS) {
+        const res = await call(form({ id: write(id), atlSlug: "savlon-soap", businessSlug: "toiletries", ...extra }));
+        expect(res.error, form_).toBe("That competitor doesn't exist.");
+      }
+      expect(await competitors()).toEqual(before);
+      expect(h.revalidated).toEqual([]);
+    });
 
     it.each(calls().map(([name]) => name))("%s goes through with the right category and business (positive control)", async (name) => {
       const [, call, extra] = callOf(name);
