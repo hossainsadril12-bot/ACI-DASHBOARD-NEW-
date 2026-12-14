@@ -570,7 +570,8 @@ describe("atlView: competitor rules (rename, hide, skip)", () => {
       business: null, params: P(),
     }).detail!;
     expect(d.cards!.rank).toBe(1);
-    expect(d.ranking.map((r) => [r.name, r.rank])).toEqual([["Septex", 2], ["Us A", 1], ["Us B", 1]]);
+    // sorted by rank, then each row's own SOV, so the ranks read in order
+    expect(d.ranking.map((r) => [r.name, r.rank])).toEqual([["Us A", 1], ["Us B", 1], ["Septex", 2]]);
   });
 
   it("a focus naming a hidden competitor falls back to ours", () => {

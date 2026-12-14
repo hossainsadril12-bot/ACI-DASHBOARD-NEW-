@@ -86,12 +86,13 @@ describe("categoryCompetitors", () => {
   const all = [
     { ...rule("Lux", ["LUX Soap"]), id: 1 },
     { ...rule("Savlon  soap", []), id: 2 }, // later renamed onto our brand (the Change dialog added it to ours)
-    { ...rule("Dettol", ["savlon fresh"]), id: 3 }, // one of its spellings is now ours
+    // Only that spelling's rows turn ours; its own rows stay on the ATL page, so the admin must still manage it here.
+    { ...rule("Dettol", ["savlon fresh"]), id: 3 },
     { ...rule("Junk", [], { skippedAt: new Date() }), id: 4 },
     { ...rule("Lifebuoy", []), atlSlug: "spice", id: 5 },
   ];
-  it("the category's live competitors: not skipped, not another category's, none whose name or any spelling is ours", () => {
-    expect(categoryCompetitors(all, "soap", ["Savlon Soap", " Savlon FRESH "]).map((c) => c.id)).toEqual([1]);
+  it("the category's live competitors: not skipped, not another category's, none whose shown name is ours", () => {
+    expect(categoryCompetitors(all, "soap", ["Savlon Soap", " Savlon FRESH "]).map((c) => c.id)).toEqual([1, 3]);
     expect(categoryCompetitors(all, "soap", ["Other"]).map((c) => c.id)).toEqual([1, 2, 3]); // positive control
   });
 });
