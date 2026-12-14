@@ -62,4 +62,25 @@ describe("makeRecoveryCodeAction", () => {
       for (const s of spies) s.mockRestore();
     }
   });
+
+  it("returns a plain error when the store fails, and logs the error but never the code", async () => {
+    await signInAsAdmin(h.store, h.jar);
+    const old = await makeRecoveryCode(h.store, new Date());
+    const real = h.store;
+    h.store = new Proxy(real, {
+      get: (t, k) => (k === "transaction" ? async () => { throw new Error("disk on fire"); } : Reflect.get(t, k)),
+    }) as Store;
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(await makeRecoveryCodeAction()).toEqual({ error: "Could not make a new code. Try again." });
+      expect(err).toHaveBeenCalledTimes(1);
+      const logged = JSON.stringify(err.mock.calls[0].map((a) => (a instanceof Error ? a.message : a)));
+      expect(logged).toContain("disk on fire");
+      expect(logged).not.toContain(old);
+    } finally {
+      err.mockRestore();
+      h.store = real;
+    }
+    expect((await checkRecoveryCode(h.store, old)).ok).toBe(true);
+  });
 });

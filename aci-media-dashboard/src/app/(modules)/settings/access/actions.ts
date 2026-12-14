@@ -12,8 +12,13 @@ export async function makeRecoveryCodeAction(): Promise<{ code: string } | { err
     if (e instanceof NotAdminError) return { error: NOT_ADMIN_MESSAGE };
     throw e;
   }
-  const store = await getStore();
-  const now = new Date();
-  const code = await store.transaction((tx) => makeRecoveryCode(tx, now));
-  return { code };
+  try {
+    const store = await getStore();
+    const now = new Date();
+    const code = await store.transaction((tx) => makeRecoveryCode(tx, now));
+    return { code };
+  } catch (e) {
+    console.error("makeRecoveryCodeAction failed", e instanceof Error ? e.message : "unknown error"); // never the code
+    return { error: "Could not make a new code. Try again." };
+  }
 }

@@ -28,6 +28,6 @@ async function MyAccess() {
   await connection();
   const store = await getStore();
   const [person, catalog] = await Promise.all([getPerson(), getCatalog(store)]);
-  const recovery = await adminRecovery(person, store);
+  const recovery = await adminRecovery(person, store); // needs the person, so it cannot join the Promise.all above
   return <MyAccessBody role={roleView(person, catalog.businesses, catalog.brands)} pages={myAccessPages(visibleHrefs(person))} recovery={recovery} />;
 }

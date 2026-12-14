@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactNode } from "react";
 import { Dialog } from "@/components/ui/dialog";
-import { CodeStep, ConfirmStep, NewCodeDialog } from "./new-code-dialog";
+import { CodeStep, ConfirmStep, NewCodeDialog, shouldClose } from "./new-code-dialog";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("./actions", () => ({ makeRecoveryCodeAction: async () => ({ error: "x" }) }));
@@ -47,5 +47,19 @@ describe("the code step", () => {
     expect(t).toContain("H9CX-4LRB-7WTE-Q2NZ");
     expect(t).toContain("Your old code stopped working just now. Save this one somewhere safe.");
     expect(t).toContain("Done");
+  });
+});
+
+describe("shouldClose", () => {
+  it("while the code is shown, Escape, outside click, focus loss and back are ignored", () => {
+    for (const reason of ["escape-key", "outside-press", "focus-out", "close-watcher", "none"]) expect(shouldClose(true, reason)).toBe(false);
+  });
+
+  it("while the code is shown, only an explicit close press closes", () => {
+    expect(shouldClose(true, "close-press")).toBe(true);
+  });
+
+  it("before a code is shown, every way of closing works", () => {
+    for (const reason of ["escape-key", "outside-press", "close-press"]) expect(shouldClose(false, reason)).toBe(true);
   });
 });

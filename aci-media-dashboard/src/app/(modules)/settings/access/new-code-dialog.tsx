@@ -10,6 +10,11 @@ import {
 import { RecoveryCodeBox } from "@/components/auth/recovery-code-box";
 import { makeRecoveryCodeAction } from "./actions";
 
+/** While the new code is on screen (the old one is already revoked) only Done may close: Escape, an outside click or focus loss must not lose it. */
+export function shouldClose(codeShown: boolean, reason: string): boolean {
+  return !codeShown || reason === "close-press";
+}
+
 /** "Make a new code": confirm first, then the new code once. Done refreshes the page so the card shows the new date. */
 export function NewCodeDialog({ hasCode }: { hasCode: boolean }) {
   const router = useRouter();
@@ -38,7 +43,7 @@ export function NewCodeDialog({ hasCode }: { hasCode: boolean }) {
   }
 
   return (
-    <Dialog open={open} onOpenChange={change}>
+    <Dialog open={open} onOpenChange={(next, details) => { if (!next && !shouldClose(code !== null, details.reason)) return; change(next); }}>
       <DialogTrigger render={<Button type="button" variant="outline" size="lg" className="whitespace-nowrap" />}>
         <KeyRound aria-hidden />
         {hasCode ? "Make a new code" : "Make a code"}
