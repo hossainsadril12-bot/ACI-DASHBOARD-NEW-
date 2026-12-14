@@ -3,7 +3,7 @@ import type { Person } from "@/auth/access";
 import { dataEntryRights } from "./rights";
 
 const staff = (role: "editor" | "viewer", mustChange = false, businesses: string[] | null = null): Person =>
-  ({ kind: "staff", id: "ACI-1", name: "Rahim", role, sections: [], businesses, mustChange });
+  ({ kind: "staff", id: "ACI-1", name: "Rahim", role, sections: [], businesses, brands: null, mustChange });
 
 // What 6 Data Entry draws for each person. The server checks again: requireDataEntry for uploads and entries,
 // requireAdmin for restore, canEnterData and canGetSourceFiles for a download.

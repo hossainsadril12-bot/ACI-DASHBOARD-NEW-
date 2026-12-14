@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { getStore, type Store } from "@/store/client";
 import { getStaff, type StaffRole } from "@/store/staff";
 import { NAV_SECTIONS } from "@/components/shell/nav-items";
-import { YOUR_BUSINESSES, type BusinessScope } from "@/lib/business-scope";
+import { YOUR_BUSINESSES, type BrandLimit, type BusinessScope } from "@/lib/business-scope";
 import type { SectionKey } from "./sections";
 import { SESSION_COOKIE, getSession } from "./session";
 
@@ -12,7 +12,7 @@ import { SESSION_COOKIE, getSession } from "./session";
 export type Person =
   | { kind: "admin" }
   | { kind: "visitor" }
-  | { kind: "staff"; id: string; name: string; role: StaffRole; sections: SectionKey[]; businesses: string[] | null; mustChange: boolean };
+  | { kind: "staff"; id: string; name: string; role: StaffRole; sections: SectionKey[]; businesses: string[] | null; brands: BrandLimit | null; mustChange: boolean };
 
 type StaffPerson = Extract<Person, { kind: "staff" }>;
 
@@ -25,7 +25,8 @@ export async function personFromToken(store: Store, token: string | undefined, n
   if (session.staffId === null) return { kind: "admin" };
   const s = await getStaff(store, session.staffId);
   if (!s || s.active !== true) return VISITOR;
-  return { kind: "staff", id: s.id, name: s.name, role: s.role, sections: s.sections, businesses: s.businesses, mustChange: s.mustChange };
+  // A brand limit needs a business limit; the store refuses anything else, and this never reads one without the other.
+  return { kind: "staff", id: s.id, name: s.name, role: s.role, sections: s.sections, businesses: s.businesses, brands: s.businesses === null ? null : s.brands, mustChange: s.mustChange };
 }
 
 /** Who is asking, once per request. Reads the session cookie. */
@@ -116,17 +117,20 @@ export function canEnterData(p: Person): boolean {
   return p.kind === "staff" && p.role === "editor" && !p.mustChange;
 }
 
-/** The original Excel files. Never for a person limited to some businesses. Visitors only reach this when sign-in is not required. */
+/** The original Excel files. Never for a person limited to some businesses (a brand limit always comes with one).
+ *  Visitors only reach this when sign-in is not required. */
 export function canGetSourceFiles(p: Person): boolean {
   if (p.kind !== "staff") return true;
-  return p.businesses === null && !p.mustChange;
+  return p.businesses === null && p.brands === null && !p.mustChange;
 }
 
-/** The businesses a page shows: the chosen one if it is allowed, else all of the person's own. */
+/** The businesses a page shows: the chosen one if it is allowed, else all of the person's own. A brand limit goes with
+ *  both, so a person who picks one of their businesses still sees only their brands in it. */
 export function businessScopeFor(p: Person, choice: { slug: string; name: string } | null): BusinessScope {
   if (p.kind !== "staff" || p.businesses === null) return choice;
-  if (choice && p.businesses.includes(choice.slug)) return choice;
-  return { slugs: p.businesses, name: YOUR_BUSINESSES };
+  const limit = p.brands && Object.keys(p.brands).length > 0 ? { brands: p.brands } : {};
+  if (choice && p.businesses.includes(choice.slug)) return { slug: choice.slug, name: choice.name, ...limit };
+  return { slugs: p.businesses, name: YOUR_BUSINESSES, ...limit };
 }
 
 /** Where a person lands after sign-in. */

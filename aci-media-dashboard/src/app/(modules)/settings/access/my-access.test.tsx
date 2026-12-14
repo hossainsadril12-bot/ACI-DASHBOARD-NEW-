@@ -27,7 +27,7 @@ const block = (html: string, id: string) => {
 const ADMIN: Person = { kind: "admin" };
 const VISITOR: Person = { kind: "visitor" };
 const staff = (role: "editor" | "viewer", businesses: string[] | null): Person =>
-  ({ kind: "staff", id: "ACI-1", name: "Rahim", role, sections: ["spend"], businesses, mustChange: false });
+  ({ kind: "staff", id: "ACI-1", name: "Rahim", role, sections: ["spend"], businesses, brands: null, mustChange: false });
 const CATALOG = [{ slug: "salt", name: "Salt" }, { slug: "foods", name: "Foods" }];
 const render = (person: Person, pages = PRD_PAGES) => renderToStaticMarkup(<MyAccessBody role={roleView(person, CATALOG)} pages={pages} />);
 

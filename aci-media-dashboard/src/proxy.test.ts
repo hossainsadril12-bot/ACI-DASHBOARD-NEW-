@@ -19,7 +19,7 @@ const { changeOwnPassword, createStaff, setRequireSignIn } = await import("@/sto
 const ADMIN: Person = { kind: "admin" };
 const VISITOR: Person = { kind: "visitor" };
 const staff = (over: Partial<Extract<Person, { kind: "staff" }>> = {}): Person => ({
-  kind: "staff", id: "RINA", name: "Rina", role: "viewer", sections: ["billing"], businesses: null, mustChange: false, ...over,
+  kind: "staff", id: "RINA", name: "Rina", role: "viewer", sections: ["billing"], businesses: null, brands: null, mustChange: false, ...over,
 });
 const q = (s = "") => new URLSearchParams(s);
 

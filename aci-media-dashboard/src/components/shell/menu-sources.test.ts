@@ -11,7 +11,7 @@ vi.mock("@/server/download/sources", () => ({
 
 const { getMenuSources } = await import("./menu-sources");
 const staff = (businesses: string[] | null): Person =>
-  ({ kind: "staff", id: "ACI-1", name: "Rahim", role: "viewer", sections: ["spend"], businesses, mustChange: false });
+  ({ kind: "staff", id: "ACI-1", name: "Rahim", role: "viewer", sections: ["spend"], businesses, brands: null, mustChange: false });
 const SCOPE = { slugs: ["salt"], name: "Your businesses" };
 
 beforeEach(() => { h.calls = []; });
