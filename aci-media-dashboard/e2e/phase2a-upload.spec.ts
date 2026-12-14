@@ -127,8 +127,8 @@ test("8. republish the same file with a warning, then restore the older one", as
   const line = atlLine(dialog, SAVLON_TITLE);
   await expect(line).toHaveAttribute("data-status", "ready");
   // A grey note, not a block. The line shows the file's first warning only: for his Savlon file that is the odd GRP
-  // warning (a competitor over 3,000 GRP), ahead of "This is the same file as the one in use.".
-  await expect(line.getByText(/^(This is the same file as the one in use\.|.+ GRP in .+ Please check the file\.)$/)).toBeVisible();
+  // warning (a competitor over 3,000 GRP), ahead of "This is the same file as the one in use." (see the control below).
+  await expect(line.getByText(/^.+ GRP in .+ Please check the file\.$/)).toBeVisible();
   await dialog.getByRole("button", { name: "Publish 1 ready" }).click();
   await expect(page.getByText(/^Published 1 file/)).toBeVisible();
 
@@ -147,6 +147,19 @@ test("8. republish the same file with a warning, then restore the older one", as
   // The badge moves on the same page, without a reload.
   await expect(savlon().first()).not.toContainText("In use");
   await expect(savlon().nth(1)).toContainText("In use");
+});
+
+test("8b. control: the same bytes uploaded again show exactly the same-file note", async ({ page }) => {
+  // A small built file with no odd GRP row, so the same-file note is the first warning.
+  const rows = [["Brand Name: E2E Same Soap"], ["Brand Name", new Date(Date.UTC(2026, 2, 1))], [null, "GRP", "Spend"], ["E2E Same", 20, 2000], ["Kilo Same Soap", 10, 1000]];
+  const file = sheetFile("e2e-same-soap.xlsx", rows, "GRP");
+  await publishToAtl(page, [file], OTHERS, /^Published 1 file/);
+  const dialog = await uploadToAtl(page, [file]);
+  const line = atlLine(dialog, "E2E Same Soap");
+  await expect(line).toHaveAttribute("data-status", "ready");
+  await expect(line.getByText("This is the same file as the one in use.", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(checkDialog(page)).toHaveCount(0);
 });
 
 test("9. admin can download the original file", async ({ page }) => {

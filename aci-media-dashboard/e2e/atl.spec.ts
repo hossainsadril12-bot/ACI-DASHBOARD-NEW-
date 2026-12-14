@@ -55,9 +55,12 @@ test("his 13 TV files on 2.1: overview order, Savlon Soap's cells, row to detail
   // 1. Upload all 13 on the ATL card; first setup for the new categories (suggested business and our brands, Others
   //    where none), then Publish 13. Categories another spec set up already (atl-upload.spec's three) stay as they are.
   await publishToAtl(page, his.map((f) => ({ name: f.name, mimeType: XLSX_TYPE, buffer: f.bytes })), OTHERS, /^Published 13 files/);
-  // Each category's business as the list has it now (atl-upload.spec put Mustard Oil under Foods).
+  // Only the three categories atl-upload.spec sets up itself (files 10 Mustard Oil, 7 Freedom, 8 Diaper) may sit under a
+  // different business than suggested: read those from the list. The other 10 keep the suggested business.
   const catalog = await withE2eStore(getCatalog);
-  for (const f of his) f.business = catalog.businesses.find((b) => b.slug === catalog.atlOf(f.title)?.businessSlug)?.name ?? f.business;
+  for (const f of his.filter((x) => [7, 8, 10].includes(x.fileNo))) {
+    f.business = catalog.businesses.find((b) => b.slug === catalog.atlOf(f.title)?.businessSlug)?.name ?? f.business;
+  }
   // The decided order: by business (the business list's order, A to Z), then the file's leading number.
   const order = [...his].sort((a, b) => a.business.localeCompare(b.business) || a.fileNo - b.fileNo).map((f) => f.title);
 
