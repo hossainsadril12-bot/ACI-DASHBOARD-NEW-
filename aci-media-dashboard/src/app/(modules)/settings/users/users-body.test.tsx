@@ -14,7 +14,7 @@ const CATALOG = [
 ];
 const RAHIM: PersonRow = { id: "ACI-101", name: "Rahim Uddin", role: "editor", active: true, mustChange: true, sections: ["spend", "billing"], businesses: null, brands: null };
 const KARIM: PersonRow = { id: "ACI-102", name: "Karim", role: "viewer", active: false, mustChange: false, sections: ["home"], businesses: ["foods", "salt"], brands: { salt: [1, 2] } };
-const LIMIT_NOTE = "While this is off, anyone who is not signed in can read every page, so business limits only hold when Require sign-in is on.";
+const LIMIT_NOTE = "While this is off, anyone who is not signed in can read every page, so business and brand limits only hold when Require sign-in is on.";
 
 const render = (people: PersonRow[], requireSignIn = false) =>
   renderToStaticMarkup(<UsersBody people={people} requireSignIn={requireSignIn} catalog={CATALOG} brandCatalog={[]} />);

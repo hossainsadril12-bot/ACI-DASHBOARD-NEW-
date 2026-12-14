@@ -67,3 +67,23 @@ describe("2.1 ATL with a brand limit", () => {
     expect(h.atl.figures!.find((f) => f.label === "SOV")!.sub).toBe("rank 2 of 3");
   });
 });
+
+describe("2.1 ATL competitor rules under a brand limit", () => {
+  const rule = (name: string, names: string[], hidden = false) => ({ atlSlug: "wash", name, hidden, skippedAt: null, names });
+  const withRules = (rules: ReturnType<typeof rule>[]) =>
+    atlView({ sources: SOURCES, catalog: { ...CATALOG, competitors: rules }, business: SAVLON_HW, params: P });
+  const cases: [string, ReturnType<typeof rule>[]][] = [
+    ["a rule hides Hexisol", [rule("Hexisol", [], true)]],
+    ["a rule gives Lifebuoy the extra spelling Hexisol", [rule("Lifebuoy", ["Hexisol"])]],
+    ["a rule named Dettol takes the spelling Hexisol", [rule("Dettol", ["Hexisol"])]],
+    ["a rule named Savlon Handwash takes the spelling Dettol", [rule("Savlon Handwash", ["Dettol"])]],
+  ];
+  it.each(cases)("%s: Hexisol stays ACI, the only ours is Savlon Handwash at 0.35", (_n, rules) => {
+    const v = withRules(rules);
+    const set = v.detail!.set;
+    expect(set.find((s) => s.name === "Hexisol")?.tag).toBe("aci");
+    expect(set.filter((s) => s.tag === "ours").map((s) => s.name)).toEqual(["Savlon Handwash"]);
+    expect(v.overview.rows[0].own!.sov).toBe(0.35);
+    expect(v.detail!.cards!.sov).toBe(0.35);
+  });
+});

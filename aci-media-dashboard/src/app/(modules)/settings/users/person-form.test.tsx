@@ -80,6 +80,16 @@ describe("the brand picker (7.1)", () => {
   ];
   const edit = (brands: Record<string, number[]> | null) =>
     renderToStaticMarkup(<PersonFields person={{ ...KARIM, brands }} catalog={CATALOG} brandCatalog={BRANDS} state={{ error: null }} />);
+  it("wires a brands refusal to the brand group: aria-invalid and aria-describedby point at the error", () => {
+    const html = renderToStaticMarkup(<PersonFields person={KARIM} catalog={CATALOG} brandCatalog={BRANDS} state={{ error: "Pick at least one brand.", field: "brands" }} />);
+    const group = html.match(/<div[^>]*role="group"[^>]*>/)![0];
+    expect(group).toContain('aria-invalid="true"');
+    const id = group.match(/aria-describedby="([^"]+)"/)![1];
+    expect(html).toMatch(new RegExp(`<p id="${id.replace(/[:]/g, "\\$&")}"[^>]*>Pick at least one brand\\.</p>`));
+    const ok = renderToStaticMarkup(<PersonFields person={KARIM} catalog={CATALOG} brandCatalog={BRANDS} state={{ error: null }} />);
+    expect(ok.match(/<div[^>]*role="group"[^>]*>/)![0]).not.toMatch(/aria-(invalid|describedby)/);
+  });
+
   // The brand radios only (name="brands-salt"): the business radios share the values "all" and "some".
   const input = (html: string, value: string) =>
     html.match(new RegExp(`<input[^>]*(?:name="brands-salt"[^>]*value="${value}"|value="${value}"[^>]*name="brands-salt"|value="${value}")[^>]*>`, "g"))?.find((x) => !x.includes('name="access"')) ?? null;

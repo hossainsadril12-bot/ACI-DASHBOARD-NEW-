@@ -20,7 +20,7 @@ import { saveTx } from "./save-tx";
 
 const NO_BUSINESS = "That business doesn't exist.";
 const NO_BRAND = "That brand isn't on the list. Add it with + Add brand first.";
-/** A person limited to some businesses sent a row (or a new brand) of another business, or with no known business. */
+/** A person limited to some businesses or some brands sent a row (or a new brand) of another business, or with no known business. */
 export const NOT_YOUR_ROW = "You can only change rows for your own businesses.";
 /** A person limited to some brands sent a row, bill or new brand of a brand they do not have (or with no known brand). */
 export const NOT_YOUR_BRAND = "You can only change rows for your own brands.";
@@ -194,7 +194,7 @@ function billBusiness(catalog: Catalog, raw: string, prev: BillboardRow | null):
 }
 
 /** One bill added, edited or deleted, published as the whole `billboard` dataset. `scope`: a person limited to some
- *  businesses edits or deletes only a bill of their own businesses, and every bill they add or edit stays in them. */
+ *  businesses or some brands edits or deletes only a bill of their own businesses, and every bill they add or edit stays in them. */
 export async function changeBillboard(store: Store, input: unknown, scope: BusinessScope = null): Promise<ManualSaved> {
   const change = parse(BillChangeSchema, input);
   return saveTx(store, async (tx) => {

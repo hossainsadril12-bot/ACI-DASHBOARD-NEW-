@@ -127,11 +127,11 @@ function businessOptions(catalog: readonly CatalogOption[], mine: readonly strin
 
 /** Under one ticked business: All brands, or tick boxes of its brands. Nothing when the business has no brands yet
  *  (then it has all its brands). */
-function BrandPicker({ business, options, saved }: { business: CatalogOption; options: readonly BrandOption[]; saved: readonly number[] | null }) {
+function BrandPicker({ business, options, saved, errorId }: { business: CatalogOption; options: readonly BrandOption[]; saved: readonly number[] | null; errorId?: string }) {
   const [some, setSome] = useState(saved !== null);
   if (options.length === 0) return null;
   return (
-    <div role="group" aria-label={`Brands for ${business.name}`} data-field="brands" className="mb-1 ml-8 grid gap-0.5 border-l border-border pl-3 dark:border-input">
+    <div role="group" aria-label={`Brands for ${business.name}`} aria-invalid={errorId ? true : undefined} aria-describedby={errorId} data-field="brands" className="mb-1 ml-8 grid gap-0.5 border-l border-border pl-3 dark:border-input">
       <div className="flex flex-wrap gap-x-2">
         {(["all", "some"] as const).map((v) => (
           <label key={v} className={cn(OPTION_ROW, "items-center")}>
@@ -184,6 +184,7 @@ export function PersonFields({ person, catalog, brandCatalog, state }: { person:
   const [ticked, setTicked] = useState<readonly string[]>(person?.businesses ?? []);
   const tick = (slug: string, on: boolean) => setTicked((t) => (on ? [...t, slug] : t.filter((x) => x !== slug)));
   const brandsErrorId = useId();
+  const brandsBad = state.error !== null && state.field === "brands";
   const options = businessOptions(catalog, person?.businesses ?? null);
 
   return (
@@ -211,7 +212,7 @@ export function PersonFields({ person, catalog, brandCatalog, state }: { person:
           </div>
         </Group>
 
-        <Group legend="Sections" hint="Channel Wise Spend and Plan are not split by business." state={state} field="sections">
+        <Group legend="Sections" hint="Channel Wise Spend and Plan are not split by business or brand." state={state} field="sections">
           <div className="grid gap-x-2 sm:grid-cols-2">
             {SECTION_KEYS.map((k) => (
               <label key={k} className={cn(OPTION_ROW, "items-center")}>
@@ -245,7 +246,7 @@ export function PersonFields({ person, catalog, brandCatalog, state }: { person:
                         <input type="checkbox" name="businesses" value={b.slug} checked={on} onChange={(e) => tick(b.slug, e.currentTarget.checked)} className={TICK} />
                         <span className="min-w-0 break-words">{b.name}{b.hidden && <span className="text-muted-foreground"> (hidden)</span>}</span>
                       </label>
-                      {on && <BrandPicker business={b} options={brandOptions(brandCatalog, b.slug, saved ?? [])} saved={saved} />}
+                      {on && <BrandPicker business={b} options={brandOptions(brandCatalog, b.slug, saved ?? [])} saved={saved} errorId={brandsBad ? brandsErrorId : undefined} />}
                     </div>
                   );
                 })}

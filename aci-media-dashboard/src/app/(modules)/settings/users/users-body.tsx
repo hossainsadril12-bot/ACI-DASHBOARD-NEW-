@@ -36,7 +36,7 @@ export type PersonRow = {
 type Mode = { kind: "add" } | { kind: "edit"; person: PersonRow } | { kind: "password"; person: PersonRow } | null;
 
 export const LIMIT_NOTE =
-  "While this is off, anyone who is not signed in can read every page, so business limits only hold when Require sign-in is on.";
+  "While this is off, anyone who is not signed in can read every page, so business and brand limits only hold when Require sign-in is on.";
 
 const ON_TAG = "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200";
 const OFF_TAG = "bg-muted text-gray-700 dark:text-foreground";
