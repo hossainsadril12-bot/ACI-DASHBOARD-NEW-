@@ -16,12 +16,13 @@ export async function UsersContent() {
   const store = await getStore();
   const [people, requireSignIn, catalog] = await Promise.all([listStaff(store), getRequireSignIn(store), getCatalog(store)]);
   // Only what the screen needs crosses to the client: never the hash (the store never returns it), no dates.
-  const rows: PersonRow[] = people.map(({ id, name, role, active, mustChange, sections, businesses }) => ({ id, name, role, active, mustChange, sections, businesses }));
+  const rows: PersonRow[] = people.map(({ id, name, role, active, mustChange, sections, businesses, brands }) => ({ id, name, role, active, mustChange, sections, businesses, brands }));
   return (
     <UsersBody
       people={rows}
       requireSignIn={requireSignIn}
       catalog={catalog.businesses.map(({ slug, name, hidden }) => ({ slug, name, hidden }))}
+      brandCatalog={catalog.brands.map(({ id, name, businessSlug, hidden }) => ({ id, name, businessSlug, hidden }))}
     />
   );
 }

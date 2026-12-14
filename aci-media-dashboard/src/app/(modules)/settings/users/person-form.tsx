@@ -18,6 +18,17 @@ import type { PersonRow } from "./users-body";
 
 export type CatalogOption = { slug: string; name: string; hidden: boolean };
 
+export type BrandOption = { id: number; name: string; businessSlug: string; hidden: boolean };
+
+/** The brands a person can be given in one business: its visible ones, plus any hidden one they already have (kept on save). */
+export function brandOptions(catalog: readonly BrandOption[], slug: string, mine: readonly number[]): BrandOption[] {
+  return catalog.filter((b) => b.businessSlug === slug && (!b.hidden || mine.includes(b.id)));
+}
+
+/** A person's saved brand list for one business, or null for all its brands. */
+const savedBrands = (person: PersonRow | null, slug: string): number[] | null =>
+  person?.brands && Object.hasOwn(person.brands, slug) ? person.brands[slug] : null;
+
 const ERROR_TEXT = "text-sm text-red-700 dark:text-red-400";
 const HINT_TEXT = "text-sm text-muted-foreground";
 const TICK = "size-4 shrink-0 accent-primary";
@@ -114,8 +125,37 @@ function businessOptions(catalog: readonly CatalogOption[], mine: readonly strin
   return catalog.filter((b) => !b.hidden || (mine ?? []).includes(b.slug));
 }
 
+/** Under one ticked business: All brands, or tick boxes of its brands. Nothing when the business has no brands yet
+ *  (then it has all its brands). */
+function BrandPicker({ business, options, saved }: { business: CatalogOption; options: readonly BrandOption[]; saved: readonly number[] | null }) {
+  const [some, setSome] = useState(saved !== null);
+  if (options.length === 0) return null;
+  return (
+    <div role="group" aria-label={`Brands for ${business.name}`} data-field="brands" className="mb-1 ml-8 grid gap-0.5 border-l border-border pl-3 dark:border-input">
+      <div className="flex flex-wrap gap-x-2">
+        {(["all", "some"] as const).map((v) => (
+          <label key={v} className={cn(OPTION_ROW, "items-center")}>
+            <input type="radio" name={`brands-${business.slug}`} value={v} checked={(v === "some") === some} onChange={() => setSome(v === "some")} className={TICK} />
+            <span>{v === "all" ? "All brands" : "Some brands"}</span>
+          </label>
+        ))}
+      </div>
+      {some && (
+        <div className="grid gap-x-2 sm:grid-cols-2">
+          {options.map((o) => (
+            <label key={o.id} className={cn(OPTION_ROW, "items-center")}>
+              <input type="checkbox" name="brand" value={`${business.slug}:${o.id}`} defaultChecked={saved?.includes(o.id) ?? false} className={TICK} />
+              <span className="min-w-0 break-words">{o.name}{o.hidden && <span className="text-muted-foreground"> (hidden)</span>}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Add (staff ID and first password too) or edit (the staff ID is fixed) one person. */
-export function PersonForm({ person, catalog, onDone }: { person: PersonRow | null; catalog: readonly CatalogOption[]; onDone: () => void }) {
+export function PersonForm({ person, catalog, brandCatalog, onDone }: { person: PersonRow | null; catalog: readonly CatalogOption[]; brandCatalog: readonly BrandOption[]; onDone: () => void }) {
   const adding = person === null;
   const { state, pending, onSubmit } = useFormAction(adding ? addPersonAction : editPersonAction, onDone);
 
@@ -128,7 +168,7 @@ export function PersonForm({ person, catalog, onDone }: { person: PersonRow | nu
         </DialogDescription>
       </DialogHeader>
       {!adding && <input type="hidden" name="id" value={person.id} />}
-      <PersonFields person={person} catalog={catalog} state={state} />
+      <PersonFields person={person} catalog={catalog} brandCatalog={brandCatalog} state={state} />
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" size="lg" />}>Cancel</DialogClose>
         <Button type="submit" size="lg" disabled={pending}>{adding ? "Add person" : "Save"}</Button>
@@ -138,9 +178,12 @@ export function PersonForm({ person, catalog, onDone }: { person: PersonRow | nu
 }
 
 /** The person form's fields and its live region, for one refusal state. */
-export function PersonFields({ person, catalog, state }: { person: PersonRow | null; catalog: readonly CatalogOption[]; state: UsersState }) {
+export function PersonFields({ person, catalog, brandCatalog, state }: { person: PersonRow | null; catalog: readonly CatalogOption[]; brandCatalog: readonly BrandOption[]; state: UsersState }) {
   const adding = person === null;
   const [some, setSome] = useState(person?.businesses != null);
+  const [ticked, setTicked] = useState<readonly string[]>(person?.businesses ?? []);
+  const tick = (slug: string, on: boolean) => setTicked((t) => (on ? [...t, slug] : t.filter((x) => x !== slug)));
+  const brandsErrorId = useId();
   const options = businessOptions(catalog, person?.businesses ?? null);
 
   return (
@@ -179,7 +222,7 @@ export function PersonFields({ person, catalog, state }: { person: PersonRow | n
           </div>
         </Group>
 
-        <Group legend="Businesses" state={state} field="businesses">
+        <Group legend="Businesses" hint={some ? "Under each business you tick, keep All brands or pick some." : undefined} state={state} field="businesses">
           <div className="grid gap-1 sm:grid-cols-2">
             {[{ value: "all", label: "All businesses" }, { value: "some", label: "Some businesses" }].map((o) => (
               <label key={o.value} className={cn(OPTION_ROW, "items-center")}>
@@ -192,16 +235,24 @@ export function PersonFields({ person, catalog, state }: { person: PersonRow | n
             options.length === 0 ? (
               <p className={HINT_TEXT}>No businesses yet. Add them in 6.4 Businesses &amp; Brands.</p>
             ) : (
-              <div className="grid gap-x-2 rounded-md border border-border p-1 sm:grid-cols-2 dark:border-input">
-                {options.map((b) => (
-                  <label key={b.slug} className={cn(OPTION_ROW, "items-center")}>
-                    <input type="checkbox" name="businesses" value={b.slug} defaultChecked={person?.businesses?.includes(b.slug) ?? false} className={TICK} />
-                    <span className="min-w-0 break-words">{b.name}{b.hidden && <span className="text-muted-foreground"> (hidden)</span>}</span>
-                  </label>
-                ))}
+              <div className="grid gap-0.5 rounded-md border border-border p-1 dark:border-input">
+                {options.map((b) => {
+                  const on = ticked.includes(b.slug);
+                  const saved = savedBrands(person, b.slug);
+                  return (
+                    <div key={b.slug} className="grid">
+                      <label className={cn(OPTION_ROW, "items-center")}>
+                        <input type="checkbox" name="businesses" value={b.slug} checked={on} onChange={(e) => tick(b.slug, e.currentTarget.checked)} className={TICK} />
+                        <span className="min-w-0 break-words">{b.name}{b.hidden && <span className="text-muted-foreground"> (hidden)</span>}</span>
+                      </label>
+                      {on && <BrandPicker business={b} options={brandOptions(brandCatalog, b.slug, saved ?? [])} saved={saved} />}
+                    </div>
+                  );
+                })}
               </div>
             )
           )}
+          <FieldError id={brandsErrorId} state={state} field="brands" />
         </Group>
       </div>
       <FormError state={state} />

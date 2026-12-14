@@ -27,5 +27,5 @@ export default function Page() {
 async function MyAccess() {
   await connection();
   const [person, catalog] = await Promise.all([getPerson(), getStore().then(getCatalog)]);
-  return <MyAccessBody role={roleView(person, catalog.businesses)} pages={myAccessPages(visibleHrefs(person))} />;
+  return <MyAccessBody role={roleView(person, catalog.businesses, catalog.brands)} pages={myAccessPages(visibleHrefs(person))} />;
 }

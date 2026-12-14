@@ -192,6 +192,14 @@ describe("roleView (7.3)", () => {
   const staff = (role: "editor" | "viewer", businesses: string[] | null): Person =>
     ({ kind: "staff", id: "ACI-1", name: "Rahim", role, sections: ["home"], businesses, brands: null, mustChange: false });
 
+  it("lists a brand-limited person's brands under each of their businesses", () => {
+    const p: Person = { kind: "staff", id: "ACI-1", name: "Rahim", role: "viewer", sections: ["home"], businesses: ["salt", "foods"], brands: { salt: [2, 1] }, mustChange: false };
+    const brands = [{ id: 1, name: "Pure Salt", businessSlug: "salt" }, { id: 2, name: "Rock Salt", businessSlug: "salt" }, { id: 3, name: "Oil", businessSlug: "foods" }];
+    expect(roleView(p, catalogBiz, brands).brands).toEqual([{ business: "Salt", brands: "Pure Salt, Rock Salt" }, { business: "Foods", brands: "All brands" }]);
+    expect(roleView(staff("viewer", ["salt"]), catalogBiz, brands)).not.toHaveProperty("brands");
+    expect(roleView({ kind: "admin" }, catalogBiz, brands)).not.toHaveProperty("brands");
+  });
+
   it("tells the admin what they can do, with no sign-in link", () => {
     expect(roleView({ kind: "admin" }, catalogBiz)).toEqual({
       role: "Admin",

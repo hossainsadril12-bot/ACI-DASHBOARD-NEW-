@@ -14,7 +14,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { setPersonActiveAction, setRequireSignInAction, type UsersState } from "./actions";
-import { PasswordForm, PersonForm, type CatalogOption } from "./person-form";
+import type { BrandAccess } from "@/store/staff";
+import { PasswordForm, PersonForm, type BrandOption, type CatalogOption } from "./person-form";
 import { SECTION_LABELS } from "./person-input";
 
 // The 7.1 body: the Require sign-in switch and the people. Admin only: the page renders it only for the admin, and
@@ -29,6 +30,7 @@ export type PersonRow = {
   mustChange: boolean;
   sections: SectionKey[];
   businesses: string[] | null;
+  brands: BrandAccess;
 };
 
 type Mode = { kind: "add" } | { kind: "edit"; person: PersonRow } | { kind: "password"; person: PersonRow } | null;
@@ -45,6 +47,16 @@ const businessesText = (p: PersonRow, catalog: readonly CatalogOption[]) => {
   const mine = p.businesses;
   return mine === null ? "All" : catalog.filter((b) => mine.includes(b.slug)).map((b) => b.name).join(", ") || "None";
 };
+
+/** "All brands", "1 brand", "3 brands", or "3 brands + 1 whole business" when some of their businesses have all brands. */
+export function brandsText(p: Pick<PersonRow, "businesses" | "brands">): string {
+  const lists = p.businesses !== null && p.brands ? p.brands : null;
+  if (!lists || Object.keys(lists).length === 0) return "All brands";
+  const n = Object.values(lists).reduce((t, ids) => t + ids.length, 0);
+  const whole = p.businesses!.filter((s) => !Object.hasOwn(lists, s)).length;
+  const brands = `${n} ${n === 1 ? "brand" : "brands"}`;
+  return whole === 0 ? brands : `${brands} + ${whole} whole ${whole === 1 ? "business" : "businesses"}`;
+}
 
 function RequireSignInCard({ on, limited }: { on: boolean; limited: boolean }) {
   const titleId = useId();
@@ -120,7 +132,7 @@ function RowActions({ person, onMode }: { person: PersonRow; onMode: (m: Mode) =
   );
 }
 
-export function UsersBody({ people, requireSignIn, catalog }: { people: PersonRow[]; requireSignIn: boolean; catalog: CatalogOption[] }) {
+export function UsersBody({ people, requireSignIn, catalog, brandCatalog }: { people: PersonRow[]; requireSignIn: boolean; catalog: CatalogOption[]; brandCatalog: BrandOption[] }) {
   const [mode, setMode] = useState<Mode>(null);
   const close = () => setMode(null);
 
@@ -144,8 +156,8 @@ export function UsersBody({ people, requireSignIn, catalog }: { people: PersonRo
             <EmptyNote icon={Users}>No people yet. Add the first person.</EmptyNote>
           ) : (
             <div className="overflow-x-auto">
-              {/* Phone cards: the name on top, then staff ID, role, sections, businesses, status and the actions. */}
-              <Table data-testid="users-table" searchLabel="Search people" phone={{ title: 1, keys: [0, 2, 3, 4, 5, 6] }}>
+              {/* Phone cards: the name on top, then staff ID, role, sections, businesses, brands, status and the actions. */}
+              <Table data-testid="users-table" searchLabel="Search people" phone={{ title: 1, keys: [0, 2, 3, 4, 5, 6, 7] }}>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Staff ID</TableHead>
@@ -153,6 +165,7 @@ export function UsersBody({ people, requireSignIn, catalog }: { people: PersonRo
                     <TableHead>Role</TableHead>
                     <TableHead>Sections</TableHead>
                     <TableHead>Businesses</TableHead>
+                    <TableHead>Brands</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead><span className="sr-only">Actions</span></TableHead>
                   </TableRow>
@@ -165,6 +178,7 @@ export function UsersBody({ people, requireSignIn, catalog }: { people: PersonRo
                       <TableCell>{p.role === "editor" ? "Editor" : "Viewer"}</TableCell>
                       <TableCell className="min-w-48 whitespace-normal">{sectionsText(p)}</TableCell>
                       <TableCell className="min-w-36 whitespace-normal">{businessesText(p, catalog)}</TableCell>
+                      <TableCell className="min-w-28 whitespace-normal">{brandsText(p)}</TableCell>
                       <TableCell>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Badge className={p.active ? ON_TAG : OFF_TAG}>{p.active ? "On" : "Off"}</Badge>
@@ -185,8 +199,8 @@ export function UsersBody({ people, requireSignIn, catalog }: { people: PersonRo
 
       <Dialog open={mode !== null} onOpenChange={(open) => { if (!open) close(); }}>
         <DialogContent className="sm:max-w-lg">
-          {mode?.kind === "add" && <PersonForm person={null} catalog={catalog} onDone={close} />}
-          {mode?.kind === "edit" && <PersonForm key={mode.person.id} person={mode.person} catalog={catalog} onDone={close} />}
+          {mode?.kind === "add" && <PersonForm person={null} catalog={catalog} brandCatalog={brandCatalog} onDone={close} />}
+          {mode?.kind === "edit" && <PersonForm key={mode.person.id} person={mode.person} catalog={catalog} brandCatalog={brandCatalog} onDone={close} />}
           {mode?.kind === "password" && <PasswordForm person={mode.person} onDone={close} />}
         </DialogContent>
       </Dialog>

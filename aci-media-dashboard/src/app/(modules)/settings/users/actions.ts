@@ -6,7 +6,7 @@ import { toActionError, type ActionState } from "@/server/action-state";
 import { ValidationError } from "@/server/errors";
 import { assertStoreEnv } from "@/store/assert-store-env";
 import { getStore } from "@/store/client";
-import { createStaff, getStaff, setRequireSignIn, setStaffActive, setStaffPassword, updateStaff } from "@/store/staff";
+import { BRANDS_NEED_BUSINESSES, PICK_A_BRAND, UNKNOWN_BRAND, createStaff, getStaff, setRequireSignIn, setStaffActive, setStaffPassword, updateStaff } from "@/store/staff";
 import { ID_MESSAGE, PASSWORD_MESSAGE, formStaffId, parseOnOff, parsePassword, parsePersonFields, type PersonField } from "./person-input";
 
 // 7.1 User Settings. Every action checks the admin first, then reads the form; the store checks every value again.
@@ -26,6 +26,9 @@ const STORE_FIELD: Readonly<Record<string, PersonField>> = {
   "Unknown section.": "sections",
   "Unknown business.": "businesses",
   "Pick at least one business, or all businesses.": "businesses",
+  [UNKNOWN_BRAND]: "brands",
+  [PICK_A_BRAND]: "brands",
+  [BRANDS_NEED_BUSINESSES]: "brands",
   [PASSWORD_MESSAGE]: "password",
 };
 

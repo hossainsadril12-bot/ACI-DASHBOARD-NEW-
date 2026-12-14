@@ -8,8 +8,8 @@ vi.mock("./actions", () => ({ addPersonAction: vi.fn(), editPersonAction: vi.fn(
 
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 const CATALOG = [{ slug: "salt", name: "Salt", hidden: false }];
-const KARIM: PersonRow = { id: "ACI-102", name: "Karim", role: "viewer", active: true, mustChange: false, sections: ["home"], businesses: ["salt"] };
-const add = (state: UsersState) => renderToStaticMarkup(<PersonFields person={null} catalog={CATALOG} state={state} />);
+const KARIM: PersonRow = { id: "ACI-102", name: "Karim", role: "viewer", active: true, mustChange: false, sections: ["home"], businesses: ["salt"], brands: null };
+const add = (state: UsersState) => renderToStaticMarkup(<PersonFields person={null} catalog={CATALOG} brandCatalog={[]} state={state} />);
 const live = (html: string) => html.match(/<p aria-live="polite"[^>]*>(.*?)<\/p>/)![1];
 
 describe("PersonForm fields (7.1)", () => {
@@ -36,7 +36,7 @@ describe("PersonForm fields (7.1)", () => {
   it("marks every field so focus can move to the one refused", () => {
     const html = add({ error: null });
     expect([...html.matchAll(/data-field="(\w+)"/g)].map((m) => m[1])).toEqual(["id", "name", "password", "role", "sections", "businesses"]);
-    const edit = renderToStaticMarkup(<PersonFields person={KARIM} catalog={CATALOG} state={{ error: null }} />);
+    const edit = renderToStaticMarkup(<PersonFields person={KARIM} catalog={CATALOG} brandCatalog={[]} state={{ error: null }} />);
     expect([...edit.matchAll(/data-field="(\w+)"/g)].map((m) => m[1])).toEqual(["name", "role", "sections", "businesses"]);
     const pw = renderToStaticMarkup(<PasswordFields state={{ error: "Use a password of at least 12 characters and at most 72 bytes.", field: "password" }} />);
     expect(pw).toContain('data-field="password"');
@@ -69,5 +69,39 @@ describe("focusField", () => {
     expect(none.focus).not.toHaveBeenCalled();
     const missing = fakeForm(false);
     expect(() => focusField(missing.form, "id")).not.toThrow();
+  });
+});
+
+describe("the brand picker (7.1)", () => {
+  const BRANDS = [
+    { id: 1, name: "Pure Salt", businessSlug: "salt", hidden: false },
+    { id: 2, name: "Rock Salt", businessSlug: "salt", hidden: false },
+    { id: 3, name: "Old Salt", businessSlug: "salt", hidden: true },
+  ];
+  const edit = (brands: Record<string, number[]> | null) =>
+    renderToStaticMarkup(<PersonFields person={{ ...KARIM, brands }} catalog={CATALOG} brandCatalog={BRANDS} state={{ error: null }} />);
+  // The brand radios only (name="brands-salt"): the business radios share the values "all" and "some".
+  const input = (html: string, value: string) =>
+    html.match(new RegExp(`<input[^>]*(?:name="brands-salt"[^>]*value="${value}"|value="${value}"[^>]*name="brands-salt"|value="${value}")[^>]*>`, "g"))?.find((x) => !x.includes('name="access"')) ?? null;
+
+  it("under a ticked business offers All brands or Some brands; All brands by default, no brand boxes", () => {
+    const html = edit(null);
+    expect(html).toContain('aria-label="Brands for Salt"');
+    expect(text(html)).toContain("All brands Some brands");
+    expect(input(html, "all")).toContain('checked=""');
+    expect(html).not.toContain('name="brand"');
+  });
+
+  it("shows a saved list ticked, and a hidden brand only when the person already has it", () => {
+    const html = edit({ salt: [2, 3] });
+    expect(input(html, "some")).toContain('checked=""');
+    expect(input(html, "salt:2")).toContain('checked=""');
+    expect(input(html, "salt:1")).not.toContain('checked=""');
+    expect(text(html)).toContain("Old Salt (hidden)");
+    expect(edit({ salt: [2] })).not.toContain('value="salt:3"');
+  });
+
+  it("the add form shows no brand picker until a business is ticked", () => {
+    expect(renderToStaticMarkup(<PersonFields person={null} catalog={CATALOG} brandCatalog={BRANDS} state={{ error: null }} />)).not.toContain("Brands for");
   });
 });

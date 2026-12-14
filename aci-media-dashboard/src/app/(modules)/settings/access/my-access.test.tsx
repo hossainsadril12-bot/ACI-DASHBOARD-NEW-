@@ -60,6 +60,13 @@ describe("MyAccessBody (7.3)", () => {
     expect(text(block(render(staff("editor", null)), "ma-role")!)).toContain("Businesses All businesses");
   });
 
+  it("lists a brand-limited person's brands under Brands", () => {
+    const p: Person = { kind: "staff", id: "ACI-1", name: "Rahim", role: "viewer", sections: ["spend"], businesses: ["salt", "foods"], brands: { salt: [1] }, mustChange: false };
+    const html = renderToStaticMarkup(<MyAccessBody role={roleView(p, CATALOG, [{ id: 1, name: "Pure Salt", businessSlug: "salt" }])} pages={PRD_PAGES} />);
+    expect(text(block(html, "ma-brands")!)).toBe("Brands Salt: Pure Salt Foods: All brands");
+    expect(render(staff("viewer", ["salt"]))).not.toContain('data-testid="ma-brands"');
+  });
+
   it("tags the pages it is given", () => {
     for (const pages of [PRD_PAGES, PRD_PAGES.filter((p) => p.href === "/calendar" || p.href === "/settings/access")]) {
       const sections = block(render(ADMIN, pages), "ma-sections")!;
