@@ -68,7 +68,7 @@ async function DataEntryContent({ searchParams }: { searchParams: Search }) {
     // A limited person's uploads are a few among many: read further back so their latest 200 still show.
     const rows = await listHistory(store, { limit: scope === null ? 200 : 1000 });
     const atl = scope === null ? [] : (await getCatalog(store)).atl;
-    return <HistoryTable rows={historyFor(rows, atl, scope).slice(0, 200)} restore={restore} download={download} />;
+    return <HistoryTable rows={historyFor(rows, atl, scope).slice(0, 200)} restore={restore} download={download} limited={scope !== null} />;
   }
   if (tab === "manual") return <ManualEntry enter={enter} lock={lock} data={await loadManualEntry(store, new Date(), scope)} />;
   const catalog = await getCatalog(store);

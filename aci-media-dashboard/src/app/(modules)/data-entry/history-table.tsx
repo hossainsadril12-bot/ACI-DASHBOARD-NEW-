@@ -8,18 +8,27 @@ import type { HistoryRow } from "@/store/datasets";
 import { whenDhaka } from "./logic";
 import { RestoreVersionButton } from "./restore-version-button";
 
+/** Shown to a person limited to some businesses: files that cover every business are hidden from them (spec decision 5). */
+const LIMITED_NOTE = "Files that cover more than your businesses are not listed here.";
+
 /** `restore`: the admin's Restore button. `download`: the original file's Download link (the admin, an editor who sees
- *  every business). The route and the action check again. */
-export function HistoryTable({ rows, restore, download }: { rows: HistoryRow[]; restore: boolean; download: boolean }) {
+ *  every business). `limited`: the person sees only some businesses, so whole-company files are left out. The route and
+ *  the action check again. */
+export function HistoryTable({ rows, restore, download, limited = false }: {
+  rows: HistoryRow[]; restore: boolean; download: boolean; limited?: boolean;
+}) {
   const actions = restore || download;
   return (
     <Card>
       <CardHeader><CardTitle>Upload History</CardTitle></CardHeader>
       <CardContent>
         {rows.length === 0 ? (
-          <EmptyState title="No uploads yet" message="Uploaded files appear here with their original file." />
+          limited
+            ? <EmptyState title="Nothing for your businesses yet" message={LIMITED_NOTE} />
+            : <EmptyState title="No uploads yet" message="Uploaded files appear here with their original file." />
         ) : (
           <div className="overflow-x-auto">
+            {limited && <p className="mb-3 text-sm text-muted-foreground">{LIMITED_NOTE}</p>}
             {/* Phone cards: type, what, rows, status and the actions under the time. */}
             <Table data-testid="history-table" phone={{ keys: [1, 2, 4, 5, 6] }}>
               <TableHeader>
