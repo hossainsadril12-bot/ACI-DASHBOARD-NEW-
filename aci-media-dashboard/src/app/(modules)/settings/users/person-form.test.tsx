@@ -80,10 +80,10 @@ describe("the brand picker (7.1)", () => {
   ];
   const edit = (brands: Record<string, number[]> | null) =>
     renderToStaticMarkup(<PersonFields person={{ ...KARIM, brands }} catalog={CATALOG} brandCatalog={BRANDS} state={{ error: null }} />);
-  it("wires a brands refusal to the brand group: aria-invalid and aria-describedby point at the error", () => {
+  it("wires a brands refusal to the brand group: aria-describedby points at the error and aria-invalid is not on the group", () => {
     const html = renderToStaticMarkup(<PersonFields person={KARIM} catalog={CATALOG} brandCatalog={BRANDS} state={{ error: "Pick at least one brand.", field: "brands" }} />);
     const group = html.match(/<div[^>]*role="group"[^>]*>/)![0];
-    expect(group).toContain('aria-invalid="true"');
+    expect(group).not.toContain("aria-invalid");
     const id = group.match(/aria-describedby="([^"]+)"/)![1];
     expect(html).toMatch(new RegExp(`<p id="${id.replace(/[:]/g, "\\$&")}"[^>]*>Pick at least one brand\\.</p>`));
     const ok = renderToStaticMarkup(<PersonFields person={KARIM} catalog={CATALOG} brandCatalog={BRANDS} state={{ error: null }} />);

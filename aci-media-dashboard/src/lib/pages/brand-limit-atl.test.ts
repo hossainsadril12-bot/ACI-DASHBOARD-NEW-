@@ -76,12 +76,16 @@ describe("2.1 ATL competitor rules under a brand limit", () => {
     ["a rule hides Hexisol", [rule("Hexisol", [], true)]],
     ["a rule gives Lifebuoy the extra spelling Hexisol", [rule("Lifebuoy", ["Hexisol"])]],
     ["a rule named Dettol takes the spelling Hexisol", [rule("Dettol", ["Hexisol"])]],
-    ["a rule named Savlon Handwash takes the spelling Dettol", [rule("Savlon Handwash", ["Dettol"])]],
+    ["a rule named Hexisol (an ACI brand they lack) takes the market spelling Lifebuoy", [rule("Hexisol", ["Lifebuoy"])]],
   ];
-  it.each(cases)("%s: Hexisol stays ACI, the only ours is Savlon Handwash at 0.35", (_n, rules) => {
+  it.each(cases)("%s: Hexisol stays ACI at 0.25, Lifebuoy stays a competitor at 0.4, the only ours is Savlon Handwash at 0.35", (_n, rules) => {
     const v = withRules(rules);
     const set = v.detail!.set;
     expect(set.find((s) => s.name === "Hexisol")?.tag).toBe("aci");
+    // Name, tag and SOV together: a merge of another line into Hexisol would change its SOV or tag.
+    const line = (n: string) => { const s = set.find((x) => x.name === n); return s ? [s.name, s.tag, s.sov] : null; };
+    expect(line("Hexisol")).toEqual(["Hexisol", "aci", 0.25]);
+    expect(line("Lifebuoy")).toEqual(["Lifebuoy", null, 0.4]);
     expect(set.filter((s) => s.tag === "ours").map((s) => s.name)).toEqual(["Savlon Handwash"]);
     expect(v.overview.rows[0].own!.sov).toBe(0.35);
     expect(v.detail!.cards!.sov).toBe(0.35);

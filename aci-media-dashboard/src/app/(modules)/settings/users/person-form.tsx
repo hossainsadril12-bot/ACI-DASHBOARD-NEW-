@@ -131,7 +131,7 @@ function BrandPicker({ business, options, saved, errorId }: { business: CatalogO
   const [some, setSome] = useState(saved !== null);
   if (options.length === 0) return null;
   return (
-    <div role="group" aria-label={`Brands for ${business.name}`} aria-invalid={errorId ? true : undefined} aria-describedby={errorId} data-field="brands" className="mb-1 ml-8 grid gap-0.5 border-l border-border pl-3 dark:border-input">
+    <div role="group" aria-label={`Brands for ${business.name}`} aria-describedby={errorId} data-field="brands" className="mb-1 ml-8 grid gap-0.5 border-l border-border pl-3 dark:border-input">
       <div className="flex flex-wrap gap-x-2">
         {(["all", "some"] as const).map((v) => (
           <label key={v} className={cn(OPTION_ROW, "items-center")}>
