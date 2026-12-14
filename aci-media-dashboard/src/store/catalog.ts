@@ -203,6 +203,8 @@ async function competitorSameAs(db: StoreTx, atlName: string, name: string, comp
   const atl = await openAtl(db, atlName);
   const target = await findCompetitorName(db, atl.slug, normName(competitor));
   if (!target) throw new ValidationError(`"${competitor}" is not a competitor of ${atl.name}.`);
+  // Same competitor rules as addCompetitors: not-names and the category's own brands are a silent no-op.
+  if (isNotName(name) || atl.ownBrands.map(normName).includes(normName(name))) return;
   const spelling = cleanName(name);
   if (await findCompetitorName(db, atl.slug, normName(spelling))) return;
   await db.insert(atlCompetitorName).values({ atlSlug: atl.slug, normName: normName(spelling), name: spelling, competitorId: target.competitorId });
