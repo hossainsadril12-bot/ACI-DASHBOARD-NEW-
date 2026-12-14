@@ -200,7 +200,7 @@ test("admin adds a business, hides it, and its page says it is hidden instead of
   await page.getByRole("link", { name: HIDDEN_BIZ, exact: true }).click();
   await expect(page.getByRole("heading", { name: HIDDEN_BIZ, exact: true })).toBeVisible();
   await expect(page.getByText("No brands yet.")).toBeVisible();
-  await expect(page.getByText("No ATL categories yet.")).toBeVisible();
+  await expect(page.getByText("No TV categories yet.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add brand" })).toBeVisible();
 
   // Hide it from the list.

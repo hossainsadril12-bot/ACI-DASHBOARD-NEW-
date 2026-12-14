@@ -17,10 +17,14 @@ import {
   createBrandAction, renameBrandAction, setAtlCategoryAction, setAtlHiddenAction, setBrandHiddenAction, setBusinessHiddenAction,
 } from "../actions";
 import { FormDialog, HideToggle } from "../catalog-controls";
+import { RestoreButton } from "../competitor-controls";
 import { HiddenTag, NameField } from "../fields";
+import { TvCategories } from "../tv-categories";
 import { FormSelect } from "@/components/ui/form-select";
 
 export const metadata: Metadata = { title: "Businesses & Brands" };
+
+const deletedOn = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dhaka" });
 
 type Params = Promise<{ slug: string }>;
 
@@ -52,6 +56,9 @@ async function BusinessContent({ params }: { params: Params }) {
   // (the store refuses a move onto a hidden business, but staying put is fine).
   const targets = catalog.businesses.filter((b) => !b.hidden || b.slug === slug);
   const others = biz.names.slice(1);
+  // Deleted (skipped) competitors of this business's TV categories only.
+  const atlName = new Map(atl.map((a) => [a.slug, a.name]));
+  const skipped = catalog.competitors.filter((c) => c.skippedAt && atlName.has(c.atlSlug));
 
   return (
     <>
@@ -125,65 +132,88 @@ async function BusinessContent({ params }: { params: Params }) {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>ATL categories</CardTitle></CardHeader>
+          <CardHeader><CardTitle>TV categories</CardTitle></CardHeader>
           <CardContent>
             {atl.length === 0 ? (
-              <EmptyState title="No ATL categories yet." />
+              <EmptyState title="No TV categories yet." />
             ) : (
-              <div className="overflow-x-auto">
-                {/* Phone cards: our brands and the admin's actions under the category. */}
-                <Table data-testid="atl-table" searchLabel="Search ATL categories" phone={{ keys: [1, 2] }}>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Category</TableHead>
-                      <TableHead>Our brands</TableHead>
-                      {admin && <TableHead><span className="sr-only">Actions</span></TableHead>}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {atl.map((a) => (
-                      <TableRow key={a.slug} className={a.hidden ? "text-muted-foreground" : undefined}>
-                        <TableCell className="min-w-40">
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium text-foreground">{a.name}</span>
-                            {a.hidden && <HiddenTag />}
-                          </div>
-                        </TableCell>
-                        <TableCell className="min-w-40 whitespace-normal">{a.ownBrands.join(", ")}</TableCell>
-                        {admin && (
-                          <TableCell>
-                            <div className="flex items-start justify-end gap-2 max-sm:flex-wrap max-sm:justify-start">
-                              <FormDialog
-                                trigger="Change"
-                                triggerLabel={`Change ${a.name}`}
-                                title={`Change ${a.name}`}
-                                submit="Save"
-                                action={setAtlCategoryAction}
-                                fields={{ slug: a.slug }}
-                              >
-                                <label className="flex flex-col gap-1.5 font-medium">
-                                  Business
-                                  <FormSelect name="businessSlug" aria-label="Business" defaultValue={a.businessSlug} className="w-full font-normal"
-                                    options={targets.map((t) => ({ value: t.slug, label: t.name }))} />
-                                </label>
-                                <label className="flex flex-col gap-1.5 font-medium">
-                                  Our brands
-                                  <Textarea name="ownBrands" defaultValue={a.ownBrands.join("\n")} rows={4} required className="font-normal" />
-                                  <span className="text-xs font-normal text-muted-foreground">One name per line.</span>
-                                </label>
-                              </FormDialog>
-                              <HideToggle action={setAtlHiddenAction} fields={{ slug: a.slug }} hidden={a.hidden} name={a.name} />
-                            </div>
-                          </TableCell>
-                        )}
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+              <TvCategories
+                businessSlug={slug}
+                admin={admin}
+                categories={atl.map((a) => ({
+                  slug: a.slug,
+                  name: a.name,
+                  hidden: a.hidden,
+                  ownBrands: a.ownBrands,
+                  competitors: catalog.competitors.filter((c) => c.atlSlug === a.slug && !c.skippedAt),
+                  actions: admin ? (
+                    <div className="flex items-start justify-end gap-2 max-sm:flex-wrap max-sm:justify-start">
+                      <FormDialog
+                        trigger="Change"
+                        triggerLabel={`Change ${a.name}`}
+                        title={`Change ${a.name}`}
+                        submit="Save"
+                        action={setAtlCategoryAction}
+                        fields={{ slug: a.slug }}
+                      >
+                        <label className="flex flex-col gap-1.5 font-medium">
+                          Business
+                          <FormSelect name="businessSlug" aria-label="Business" defaultValue={a.businessSlug} className="w-full font-normal"
+                            options={targets.map((t) => ({ value: t.slug, label: t.name }))} />
+                        </label>
+                        <label className="flex flex-col gap-1.5 font-medium">
+                          Our brands
+                          <Textarea name="ownBrands" defaultValue={a.ownBrands.join("\n")} rows={4} required className="font-normal" />
+                          <span className="text-xs font-normal text-muted-foreground">One name per line.</span>
+                        </label>
+                      </FormDialog>
+                      <HideToggle action={setAtlHiddenAction} fields={{ slug: a.slug }} hidden={a.hidden} name={a.name} />
+                    </div>
+                  ) : undefined,
+                }))}
+              />
             )}
           </CardContent>
         </Card>
+
+        {atl.length > 0 && (
+          <Card>
+            <CardHeader><CardTitle>{`Skipped names (${skipped.length})`}</CardTitle></CardHeader>
+            <CardContent>
+              {skipped.length === 0 ? (
+                <EmptyState title="No skipped names." message="A deleted competitor shows here, with Restore." />
+              ) : (
+                <div className="overflow-x-auto">
+                  {/* Phone cards: the TV category, the date and the admin's Restore under the name. */}
+                  <Table data-testid="skipped-table" searchLabel="Search skipped names" phone={{ keys: admin ? [1, 2, 3] : [1, 2] }}>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Name</TableHead>
+                        <TableHead>TV category</TableHead>
+                        <TableHead>Deleted</TableHead>
+                        {admin && <TableHead><span className="sr-only">Actions</span></TableHead>}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {skipped.map((c) => (
+                        <TableRow key={c.id}>
+                          <TableCell className="min-w-40 font-medium text-foreground">{c.name}</TableCell>
+                          <TableCell className="min-w-40 whitespace-normal">{atlName.get(c.atlSlug)}</TableCell>
+                          <TableCell>{c.skippedAt && deletedOn(c.skippedAt)}</TableCell>
+                          {admin && (
+                            <TableCell className="text-right">
+                              <RestoreButton competitor={c} atlSlug={c.atlSlug} businessSlug={slug} />
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
       </div>
     </>
   );
