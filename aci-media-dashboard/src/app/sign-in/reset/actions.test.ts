@@ -75,10 +75,7 @@ describe("resetAction", () => {
   });
 
   it("limits tries per address, not another address", async () => {
-    for (let i = 0; i < 20; i++) expect((await resetAction(idle, form({ next: "short", repeat: "short" }))).error).not.toBe(TOO_MANY_TRIES);
-    h.ip = "10.0.0.1";
-    // Rule failures do not count; wrong codes do. 20 wrong codes from one address, then the address is refused.
-    resetAddressLimits();
+    // Every try counts except a success (it is given back): 20 wrong tries from one address, then the address is refused.
     for (let i = 0; i < 20; i++) await resetAction(idle, form({ user: "nobody" }));
     expect(await resetAction(idle, form())).toEqual({ error: TOO_MANY_TRIES });
     expect(h.jar.has(SESSION_COOKIE)).toBe(false);

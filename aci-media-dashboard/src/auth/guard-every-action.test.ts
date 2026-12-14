@@ -80,7 +80,7 @@ async function callUnchanged(fn: Action): Promise<unknown> {
 }
 
 describe("every server action, called by a viewer", () => {
-  it("finds them all", () => expect(actions.length).toBeGreaterThanOrEqual(31));
+  it("finds them all", () => expect(actions.length).toBeGreaterThanOrEqual(57));
   it("covers the page-rule reads", () => expect(actions.filter(([, , n]) => PAGE_READS.has(n)).length).toBe(PAGE_READS.size));
 
   // A page-rule read is open to a visitor while sign-in is not required, so it is checked with Require sign-in on.

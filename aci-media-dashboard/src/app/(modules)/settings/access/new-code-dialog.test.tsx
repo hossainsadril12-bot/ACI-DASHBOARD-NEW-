@@ -6,6 +6,7 @@ import { CodeStep, ConfirmStep, NewCodeDialog, shouldClose } from "./new-code-di
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("./actions", () => ({ makeRecoveryCodeAction: async () => ({ error: "x" }) }));
+const noop = () => {};
 
 // The steps need a Dialog root around them; the popup itself is portalled, so it is not rendered here.
 const inDialog = (el: ReactNode) => renderToStaticMarkup(<Dialog open>{el}</Dialog>);
@@ -24,7 +25,7 @@ describe("NewCodeDialog", () => {
 
 describe("the confirm step", () => {
   it("asks first, with Cancel and Make new code", () => {
-    const html = inDialog(<ConfirmStep pending={false} error={null} onMake={() => {}} />);
+    const html = inDialog(<ConfirmStep pending={false} error={null} onMake={noop} />);
     const t = text(html);
     expect(t).toContain("Make a new recovery code?");
     expect(t).toContain("Your current code will stop working.");
@@ -33,10 +34,25 @@ describe("the confirm step", () => {
     expect(html).not.toMatch(/<button[^>]*\sdisabled(=|\s|>)/);
   });
 
-  it("disables the button while it works and shows a refusal as an alert", () => {
-    const html = inDialog(<ConfirmStep pending error="Only the admin can change data. Please sign in." onMake={() => {}} />);
+  it("asks for the current password, between the warning and the buttons", () => {
+    const html = inDialog(<ConfirmStep pending={false} error={null} onMake={noop} />);
+    const input = html.match(/<input[^>]*>/)?.[0] ?? "";
+    expect(input).toMatch(/type="password"/);
+    expect(input).toMatch(/autoComplete="current-password"|autocomplete="current-password"/i);
+    expect(input).toMatch(/\srequired(=|\s|>|\/)/);
+    expect(input).not.toMatch(/\saria-invalid=/);
+    const id = input.match(/id="([^"]+)"/)?.[1];
+    expect(html).toMatch(new RegExp(`<label[^>]*for="${id}"[^>]*>Current password</label>`));
+    expect(html.indexOf("Your current code will stop working.")).toBeLessThan(html.indexOf("<input"));
+    expect(html.indexOf("<input")).toBeLessThan(html.indexOf("Cancel"));
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Make new code/);
+  });
+
+  it("disables the button while it works and shows a refusal as an alert, marking the field", () => {
+    const html = inDialog(<ConfirmStep pending error="Only the admin can change data. Please sign in." onMake={noop} />);
     expect(html).toMatch(/<button[^>]*\sdisabled(=|\s|>)[^>]*>Making/);
     expect(html).toMatch(/role="alert"[^>]*>Only the admin can change data\. Please sign in\./);
+    expect(html.match(/<input[^>]*>/)?.[0]).toMatch(/aria-invalid="true"/);
   });
 });
 

@@ -1,4 +1,6 @@
+import { eq } from "drizzle-orm";
 import type { Store } from "@/store/client";
+import { setting } from "@/store/schema";
 import { WRONG_CURRENT_PASSWORD } from "@/store/staff";
 import { MISMATCH_MESSAGE, changeLockedMessage, dhakaClock } from "@/app/change-password/messages";
 import { RECOVERY_HASH_KEY, checkRecoveryCode, getAdminPasswordHash, makeRecoveryCode, setAdminPassword } from "./admin-credentials";
@@ -6,8 +8,9 @@ import { ADMIN_LOCK_KEY, LOCK_MS, RECOVERY_LOCK_KEY, beginAttempt, clearFailures
 import { checkPasswordRules, hashPassword, verifyPassword } from "./password";
 import { createSession, deleteAdminSessions } from "./session";
 import { sameText } from "./sign-in";
-import { setting } from "@/store/schema";
-import { eq } from "drizzle-orm";
+
+/** One plain line for the server log: what happened, never a password, code or hash. */
+const audit = (what: string): void => console.info(`[admin] ${what}`);
 
 export const RESET_WRONG_MESSAGE = "The user name or recovery code is wrong. Check both and try again.";
 export const resetLockedMessage = (retryAt: Date): string =>
@@ -69,6 +72,7 @@ export async function attemptAdminReset(
   if (code === null) return wrong();
 
   const { token, expiresAt } = await createSession(store, now);
+  audit("password reset with a recovery code");
   return { ok: true, token, expiresAt, code };
 }
 
@@ -105,18 +109,49 @@ export async function changeAdminPassword(
     await deleteAdminSessions(tx, keepToken);
   });
   await clearFailures(store, now, key);
+  audit("password changed");
   return { ok: true };
+}
+
+export type MakeCodeResult = { ok: true; code: string } | { ok: false; error: string };
+
+/** The signed-in admin makes a new recovery code, and proves it with the current password (same lock as sign-in). */
+export async function makeCodeWithPassword(
+  store: Store,
+  envHash: string,
+  current: string,
+  now: Date = new Date(),
+): Promise<MakeCodeResult> {
+  const key = ADMIN_LOCK_KEY;
+  const ticket = await beginAttempt(store, now, key);
+  if (!ticket.allowed) {
+    return { ok: false, error: changeLockedMessage(ticket.state.retryAt ?? new Date(now.getTime() + LOCK_MS)) };
+  }
+  const live = await getAdminPasswordHash(store, envHash);
+  if (!(await verifyPassword(current, live))) {
+    const after = await failAttempt(store, ticket, now, key);
+    if (after.locked && after.retryAt) return { ok: false, error: changeLockedMessage(after.retryAt) };
+    return { ok: false, error: WRONG_CURRENT_PASSWORD };
+  }
+  const lock = await getLockState(store, now, key);
+  if (lock.locked && lock.retryAt) return { ok: false, error: changeLockedMessage(lock.retryAt) };
+  await clearFailures(store, now, key);
+  const code = await store.transaction((tx) => makeRecoveryCode(tx, now));
+  audit("new recovery code made");
+  return { ok: true, code };
 }
 
 /** The last resort, from the server: set the password and make a new code. Throws hashPassword's rule errors. */
 export async function serverResetAdmin(store: Store, plain: string, now: Date = new Date()): Promise<string> {
   const hash = await hashPassword(plain);
-  return store.transaction(async (tx) => {
+  const code = await store.transaction(async (tx) => {
     await setAdminPassword(tx, hash, now);
-    const code = await makeRecoveryCode(tx, now);
+    const made = await makeRecoveryCode(tx, now);
     await deleteAdminSessions(tx);
     await liftLock(tx, ADMIN_LOCK_KEY);
     await liftLock(tx, RECOVERY_LOCK_KEY);
-    return code;
+    return made;
   });
+  audit("password reset from the server");
+  return code;
 }

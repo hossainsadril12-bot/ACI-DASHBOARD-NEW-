@@ -3,56 +3,89 @@ import { createInterface } from "node:readline";
 import { loadEnvConfig } from "@next/env";
 import { assertStoreEnv } from "../src/store/assert-store-env";
 import { STORE_FILE, openStore, toFileUrl } from "../src/store/client";
-import { runAdminReset } from "../src/auth/admin-reset-cli";
+import { feedKeys, runAdminReset, startKeys, type KeyState } from "../src/auth/admin-reset-cli";
 
-/** Hidden input on a terminal: nothing is echoed. Ctrl+C exits 1. */
-function askHidden(prompt: string): Promise<string> {
-  return new Promise((resolve) => {
-    const stdin = process.stdin;
+const ENDED = "Input ended before the password was entered.";
+
+/** Hidden input on a terminal: nothing is echoed. Ctrl+C and Ctrl+D exit 1. The key handling is feedKeys (tested). */
+function hiddenReader(): { ask: (prompt: string) => Promise<string>; close: () => void } {
+  const stdin = process.stdin;
+  let carry = ""; // Typed or pasted after an Enter: it belongs to the next prompt.
+  let state: KeyState = startKeys();
+  let failed: Error | null = null;
+  let wake: (() => void) | null = null;
+  const queue: string[] = [];
+  const fail = (e: Error) => {
+    failed ??= e;
+    wake?.();
+  };
+  stdin.setEncoding("utf8");
+  stdin.on("data", (chunk: string) => {
+    queue.push(chunk);
+    wake?.();
+  });
+  stdin.on("end", () => fail(new Error(ENDED)));
+  stdin.on("error", () => fail(new Error(ENDED)));
+
+  const ask = async (prompt: string): Promise<string> => {
     process.stderr.write(prompt);
-    let value = "";
+    state = startKeys(state);
     stdin.setRawMode(true);
     stdin.resume();
-    stdin.setEncoding("utf8");
-    const onData = (chunk: string) => {
-      for (const ch of chunk) {
-        if (ch === "\u0003") {
+    try {
+      for (;;) {
+        if (carry === "") {
+          if (queue.length === 0) {
+            if (failed) throw failed;
+            await new Promise<void>((r) => (wake = r));
+            wake = null;
+            continue;
+          }
+          carry = queue.shift()!;
+        }
+        const r = feedKeys(state, carry);
+        state = r.state;
+        carry = r.rest;
+        if (r.abort) {
           process.stderr.write("\n");
           process.exit(1);
-        } else if (ch === "\r" || ch === "\n") {
-          stdin.setRawMode(false);
-          stdin.pause();
-          stdin.off("data", onData);
+        }
+        if (r.done) {
           process.stderr.write("\n");
-          resolve(value);
-          return;
-        } else if (ch === "\u007f" || ch === "\b") {
-          value = value.slice(0, -1);
-        } else {
-          value += ch;
+          return r.value;
         }
       }
-    };
-    stdin.on("data", onData);
-  });
+    } finally {
+      stdin.setRawMode(false);
+      stdin.pause();
+    }
+  };
+  return { ask, close: () => stdin.pause() };
 }
 
 /** Piped input: one line per answer. */
-function lineReader(): (prompt: string) => Promise<string> {
+function lineReader(): { ask: (prompt: string) => Promise<string>; close: () => void } {
   const rl = createInterface({ input: process.stdin });
   const lines: string[] = [];
-  const waiting: ((l: string) => void)[] = [];
+  const waiting: { resolve: (l: string) => void; reject: (e: Error) => void }[] = [];
   let ended = false;
-  rl.on("line", (l) => (waiting.shift() ?? ((x: string) => lines.push(x)))(l));
+  rl.on("line", (l) => {
+    const w = waiting.shift();
+    if (w) w.resolve(l);
+    else lines.push(l);
+  });
   rl.on("close", () => {
     ended = true;
-    while (waiting.length) waiting.shift()!("");
+    while (waiting.length) waiting.shift()!.reject(new Error(ENDED));
   });
-  return (prompt) => {
-    process.stderr.write(prompt + "\n");
-    if (lines.length) return Promise.resolve(lines.shift()!);
-    if (ended) return Promise.resolve("");
-    return new Promise((r) => waiting.push(r));
+  return {
+    ask: (prompt) => {
+      process.stderr.write(prompt + "\n");
+      if (lines.length) return Promise.resolve(lines.shift()!);
+      if (ended) return Promise.reject(new Error(ENDED));
+      return new Promise((resolve, reject) => waiting.push({ resolve, reject }));
+    },
+    close: () => rl.close(),
   };
 }
 
@@ -61,14 +94,17 @@ async function main() {
   const { dataDir } = assertStoreEnv(process.env);
   const store = await openStore(toFileUrl(path.join(dataDir, STORE_FILE)));
   try {
-    const ask = process.stdin.isTTY ? askHidden : lineReader();
-    const code = await runAdminReset({
-      ask,
-      out: (s) => console.log(s),
-      err: (s) => console.error(s),
-      store,
-    });
-    process.exitCode = code;
+    const reader = process.stdin.isTTY ? hiddenReader() : lineReader();
+    try {
+      process.exitCode = await runAdminReset({
+        ask: reader.ask,
+        out: (s) => console.log(s),
+        err: (s) => console.error(s),
+        store,
+      });
+    } finally {
+      reader.close();
+    }
   } finally {
     store.$client.close();
   }

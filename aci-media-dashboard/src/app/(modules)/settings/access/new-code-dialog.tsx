@@ -4,6 +4,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
@@ -33,10 +35,10 @@ export function NewCodeDialog({ hasCode }: { hasCode: boolean }) {
     if (made) router.refresh();
   }
 
-  function make() {
+  function make(password: string) {
     setError(null);
     start(async () => {
-      const res = await makeRecoveryCodeAction();
+      const res = await makeRecoveryCodeAction(password);
       if ("code" in res) setCode(res.code);
       else setError(res.error);
     });
@@ -59,21 +61,41 @@ export function NewCodeDialog({ hasCode }: { hasCode: boolean }) {
   );
 }
 
-export function ConfirmStep({ pending, error, onMake }: { pending: boolean; error: string | null; onMake: () => void }) {
+export function ConfirmStep({ pending, error, onMake }: { pending: boolean; error: string | null; onMake: (password: string) => void }) {
+  // The password lives only here: when the code shows, this step is gone and so is the password.
+  const [password, setPassword] = useState("");
   return (
-    <>
+    <form
+      className="grid gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!pending) onMake(password);
+      }}
+    >
       <DialogHeader>
         <DialogTitle>Make a new recovery code?</DialogTitle>
         <DialogDescription>Your current code will stop working.</DialogDescription>
       </DialogHeader>
+      <div className="grid gap-1.5">
+        <Label htmlFor="new-code-password">Current password</Label>
+        <Input
+          id="new-code-password"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          aria-invalid={error ? true : undefined}
+        />
+      </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" className="whitespace-nowrap" disabled={pending} />}>Cancel</DialogClose>
-        <Button type="button" className="whitespace-nowrap" onClick={onMake} disabled={pending}>
+        <Button type="submit" className="whitespace-nowrap" disabled={pending}>
           {pending ? "Making…" : "Make new code"}
         </Button>
       </DialogFooter>
-    </>
+    </form>
   );
 }
 

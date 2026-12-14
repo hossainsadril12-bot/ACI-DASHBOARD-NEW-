@@ -20,7 +20,7 @@ export function RecoveryCodeBox({ code }: { code: string }) {
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-input bg-muted px-4 py-3.5">
-        <code className="select-all font-mono text-xl font-semibold tracking-wider text-foreground">{shown}</code>
+        <code data-testid="recovery-code" className="select-all font-mono text-xl font-semibold tracking-wider text-foreground">{shown}</code>
         <Button type="button" variant="outline" onClick={copy}>
           {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
           <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>

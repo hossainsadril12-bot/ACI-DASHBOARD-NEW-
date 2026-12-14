@@ -10,13 +10,14 @@ export function isBcryptHash(stored: string): boolean {
   return BCRYPT_RE.test(Buffer.from(stored.slice(PREFIX.length), "base64url").toString("utf8"));
 }
 
-/** Hash for ADMIN_PASSWORD_HASH. Base64url keeps "$" out of .env files, which would expand it. */
+/** The password rules: at least 12 characters, at most 72 bytes (bcrypt reads no more). Returns the message, or null. */
 export function checkPasswordRules(plain: string): string | null {
   if (plain.length < 12) return "Use a password of at least 12 characters.";
   if (Buffer.byteLength(plain, "utf8") > 72) return "Use a password of at most 72 bytes.";
   return null;
 }
 
+/** Hash for ADMIN_PASSWORD_HASH. Base64url keeps "$" out of .env files, which would expand it. */
 export async function hashPassword(plain: string): Promise<string> {
   const broken = checkPasswordRules(plain);
   if (broken) throw new Error(broken);
