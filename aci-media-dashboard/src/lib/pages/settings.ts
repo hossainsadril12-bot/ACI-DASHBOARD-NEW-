@@ -98,10 +98,16 @@ export type RoleView = {
   changePassword: string | null;
   /** A person's businesses: "All businesses" or their names in catalog order. Null for the admin and visitors. */
   businesses: string | null;
+  /** A brand-limited person: each of their businesses with its brands ("All brands" where not limited). Absent otherwise. */
+  brands?: { business: string; brands: string }[];
 };
 
-/** 7.3: who this is and what they may do. `catalog`: the businesses, in catalog order, to name a person's own. */
-export function roleView(person: Person, catalog: readonly { slug: string; name: string }[]): RoleView {
+/** 7.3: who this is and what they may do. `catalog`: the businesses, in catalog order, to name a person's own.
+ *  `brandCatalog`: the brands, to name a brand-limited person's own. */
+export function roleView(
+  person: Person, catalog: readonly { slug: string; name: string }[],
+  brandCatalog: readonly { id: number; name: string; businessSlug: string }[] = [],
+): RoleView {
   if (person.kind === "admin") {
     return { role: "Admin", text: "You can see every page, upload Excel files and edit data in 6 Data Entry, and set the USD rate.", signIn: null, changePassword: null, businesses: null };
   }
@@ -109,7 +115,7 @@ export function roleView(person: Person, catalog: readonly { slug: string; name:
     return { role: "Viewer", text: "You can see every page. Only the admin uploads or edits data.", signIn: "/sign-in", changePassword: null, businesses: null };
   }
   const mine = person.businesses;
-  return {
+  const view: RoleView = {
     role: person.role === "editor" ? "Editor" : "Viewer",
     text: person.role === "editor"
       ? "You can see the sections below, and upload Excel files and enter data in 6 Data Entry."
@@ -117,6 +123,14 @@ export function roleView(person: Person, catalog: readonly { slug: string; name:
     signIn: null,
     changePassword: "/change-password",
     businesses: mine === null ? "All businesses" : catalog.filter((b) => mine.includes(b.slug)).map((b) => b.name).join(", "),
+  };
+  const limit = mine === null ? null : person.brands;
+  if (mine === null || !limit || Object.keys(limit).length === 0) return view;
+  const namesOf = (slug: string) =>
+    brandCatalog.filter((x) => x.businessSlug === slug && limit[slug].includes(x.id)).map((x) => x.name).join(", ") || "None";
+  return {
+    ...view,
+    brands: catalog.filter((b) => mine.includes(b.slug)).map((b) => ({ business: b.name, brands: Object.hasOwn(limit, b.slug) ? namesOf(b.slug) : "All brands" })),
   };
 }
 

@@ -44,7 +44,7 @@ export type InfluencerInput = {
 };
 
 export function influencerView(input: InfluencerInput): InfluencerView {
-  const { empty, sources } = sourcesInView(input.sources, input.business, input.files);
+  const { empty, sources } = sourcesInView(input.sources, input.business, input.brandOf, input.files);
   const { platform } = input;
   const rate = usableRate(input.rate);
   const name = fullName(input.brandOf);

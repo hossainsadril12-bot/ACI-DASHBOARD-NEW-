@@ -34,7 +34,7 @@ describe("Sign out button", () => {
 // Per-person access: a signed-in person sees their name and Sign out; the admin keeps the backup; visitors get Login.
 describe("AdminStatus for each kind of person", () => {
   it("shows a person their name and Sign out, with no backup and no Login", async () => {
-    const html = await renderFor({ kind: "staff", id: "ACI-1", name: "Rahim Uddin", role: "viewer", sections: [], businesses: null, mustChange: false });
+    const html = await renderFor({ kind: "staff", id: "ACI-1", name: "Rahim Uddin", role: "viewer", sections: [], businesses: null, brands: null, mustChange: false });
     expect(html).toContain("Rahim Uddin");
     expect(html).toContain("Sign out");
     expect(html).not.toContain("/api/backup");

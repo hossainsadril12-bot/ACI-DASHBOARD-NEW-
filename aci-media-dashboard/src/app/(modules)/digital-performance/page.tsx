@@ -79,7 +79,7 @@ async function Digital({ searchParams }: { searchParams: Search }) {
 
   return (
     <>
-      <Header view={view} menu={digitalHasReport(view) ? <DownloadMenu page="digital-performance" sources={await getMenuSources("digital-performance", { digitalBusinesses: sourcesInView(sources, choice, files.length).sources.map((s) => s.slug) }, choice)} /> : undefined} />
+      <Header view={view} menu={digitalHasReport(view) ? <DownloadMenu page="digital-performance" sources={await getMenuSources("digital-performance", { digitalBusinesses: sourcesInView(sources, choice, catalog.brandOf, files.length).sources.map((s) => s.slug) }, choice)} /> : undefined} />
       <DigitalPage view={view} />
     </>
   );

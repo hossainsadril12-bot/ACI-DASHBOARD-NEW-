@@ -171,7 +171,7 @@ describe("dataSourceRows (7.2)", () => {
 
 describe("dataSourcesRights (7.2)", () => {
   const staff = (role: "editor" | "viewer", businesses: string[] | null, mustChange = false): Person =>
-    ({ kind: "staff", id: "ACI-1", name: "Rahim", role, sections: ["home"], businesses, mustChange });
+    ({ kind: "staff", id: "ACI-1", name: "Rahim", role, sections: ["home"], businesses, brands: null, mustChange });
 
   it("the admin: the rate form, the upload card links, every business", () => {
     expect(dataSourcesRights({ kind: "admin" })).toEqual({ admin: true, links: true, scope: null });
@@ -190,7 +190,15 @@ describe("dataSourcesRights (7.2)", () => {
 describe("roleView (7.3)", () => {
   const catalogBiz = [{ slug: "salt", name: "Salt" }, { slug: "foods", name: "Foods" }, { slug: "toiletries", name: "Toiletries" }];
   const staff = (role: "editor" | "viewer", businesses: string[] | null): Person =>
-    ({ kind: "staff", id: "ACI-1", name: "Rahim", role, sections: ["home"], businesses, mustChange: false });
+    ({ kind: "staff", id: "ACI-1", name: "Rahim", role, sections: ["home"], businesses, brands: null, mustChange: false });
+
+  it("lists a brand-limited person's brands under each of their businesses", () => {
+    const p: Person = { kind: "staff", id: "ACI-1", name: "Rahim", role: "viewer", sections: ["home"], businesses: ["salt", "foods"], brands: { salt: [2, 1] }, mustChange: false };
+    const brands = [{ id: 1, name: "Pure Salt", businessSlug: "salt" }, { id: 2, name: "Rock Salt", businessSlug: "salt" }, { id: 3, name: "Oil", businessSlug: "foods" }];
+    expect(roleView(p, catalogBiz, brands).brands).toEqual([{ business: "Salt", brands: "Pure Salt, Rock Salt" }, { business: "Foods", brands: "All brands" }]);
+    expect(roleView(staff("viewer", ["salt"]), catalogBiz, brands)).not.toHaveProperty("brands");
+    expect(roleView({ kind: "admin" }, catalogBiz, brands)).not.toHaveProperty("brands");
+  });
 
   it("tells the admin what they can do, with no sign-in link", () => {
     expect(roleView({ kind: "admin" }, catalogBiz)).toEqual({

@@ -29,9 +29,12 @@ const person = (over: Partial<Extract<Person, { kind: "staff" }>> = {}): Person 
   role: "viewer",
   sections: [],
   businesses: null,
+  brands: null,
   mustChange: false,
   ...over,
 });
+const t0 = new Date("2026-12-13T10:00:00Z");
+const row = { id: "ACI-1", name: "Rahim", passwordHash: "h", role: "editor" as const, sections: ["home" as const], businesses: ["acme"] };
 const ALL_SECTIONS: SectionKey[] = ["home", "campaign", "plan", "spend", "channel", "billing"];
 
 const pathOf = (href: string) => href.split("?")[0];
@@ -272,9 +275,6 @@ describe("firstPage and visibleHrefs", () => {
 });
 
 describe("personFromToken", () => {
-  const t0 = new Date("2026-12-13T10:00:00Z");
-  const row = { id: "ACI-1", name: "Rahim", passwordHash: "h", role: "editor" as const, sections: ["home" as const], businesses: ["acme"] };
-
   it("no token, an unknown token or an expired one is a visitor", async () => {
     const store = await createTestStore();
     expect(await personFromToken(store, undefined, t0)).toEqual(VISITOR);
@@ -300,6 +300,7 @@ describe("personFromToken", () => {
       role: "editor",
       sections: ["home"],
       businesses: ["acme"],
+      brands: null,
       mustChange: true,
     });
   });
@@ -318,5 +319,32 @@ describe("personFromToken", () => {
     await store.insert(staff).values({ ...row, active: false });
     const { token } = await createSession(store, t0, "ACI-1");
     expect(await personFromToken(store, token, t0)).toEqual(VISITOR);
+  });
+});
+
+describe("brand limits", () => {
+  const acme = { slug: "acme", name: "Acme" };
+
+  it("the scope carries a person's brand limit, for their set and for one business they pick", () => {
+    const p = person({ businesses: ["acme", "beta"], brands: { acme: [1, 2] } });
+    expect(businessScopeFor(p, null)).toEqual({ slugs: ["acme", "beta"], name: YOUR_BUSINESSES, brands: { acme: [1, 2] } });
+    expect(businessScopeFor(p, acme)).toEqual({ ...acme, brands: { acme: [1, 2] } });
+    expect(businessScopeFor(p, { slug: "other", name: "Other" })).toEqual({ slugs: ["acme", "beta"], name: YOUR_BUSINESSES, brands: { acme: [1, 2] } });
+  });
+
+  it("no limit, or an empty one, adds nothing (positive control)", () => {
+    expect(businessScopeFor(person({ businesses: ["acme"], brands: null }), acme)).toEqual(acme);
+    expect(businessScopeFor(person({ businesses: ["acme"], brands: {} }), acme)).toEqual(acme);
+  });
+
+  it("source files stay refused to a brand-limited person", () => {
+    expect(canGetSourceFiles(person({ businesses: ["acme"], brands: { acme: [1] } }))).toBe(false);
+  });
+
+  it("a staff session carries the saved brand list", async () => {
+    const store = await createTestStore();
+    await store.insert(staff).values({ ...row, brands: { acme: [7] } });
+    const { token } = await createSession(store, t0, "ACI-1");
+    expect(await personFromToken(store, token, t0)).toMatchObject({ kind: "staff", businesses: ["acme"], brands: { acme: [7] } });
   });
 });

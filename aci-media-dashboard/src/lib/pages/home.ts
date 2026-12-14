@@ -188,7 +188,7 @@ function digitalSnapshot(input: HomeInput): HomeSnapshot {
   if (all.empty || !month) return none;
   const c = digitalView({ ...base, params: { ...params, month } }).cards;
   const rate = usableRate(input.rate);
-  const live = sourcesInView(input.digital, input.business, input.digitalFiles).sources
+  const live = sourcesInView(input.digital, input.business, input.catalog.brandOf, input.digitalFiles).sources
     .flatMap((s) => s.data.dig)
     .filter((o) => o.m === month && (o.spend ?? 0) > 0).length;
   return {

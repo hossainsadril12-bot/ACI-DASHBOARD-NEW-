@@ -1,4 +1,4 @@
-import { inScope, type BusinessScope } from "@/lib/business-scope";
+import { rowInScope, type BusinessScope } from "@/lib/business-scope";
 import type { CalendarData } from "@/lib/ingest/readers/calendar";
 import { normName } from "@/lib/names-normal";
 import { FY_MEDIA, fyMonthLabels, fyMonths, fyName } from "@/lib/manual/rules";
@@ -63,7 +63,7 @@ export type CalendarInput = {
   today: string; // "YYYY-MM" in Dhaka
   businessOf: (name: string) => { slug: string; name: string } | null;
   /** A brand's official name and its business; a brand with no business shows only under All. */
-  brandOf: (name: string) => { name: string; businessSlug?: string } | null;
+  brandOf: (name: string) => { id?: number; name: string; businessSlug?: string } | null;
   business: BusinessScope;
   params: CalendarParams;
 };
@@ -200,9 +200,10 @@ export function calendarView(input: CalendarInput): CalendarView {
       const key = biz ? `list:${biz.slug}` : `own:${normName(r.biz)}`;
       let g = groups.find((x) => x.key === key);
       if (!g) groups.push((g = { key, name: biz?.name ?? tidy(r.biz), brands: new Map() }));
-      if (!inScope(business, biz?.slug)) continue;
+      const own = brandOf(r.b);
+      if (!rowInScope(business, biz?.slug, own?.id)) continue;
       rowsInBusiness++;
-      const name = brandOf(r.b)?.name ?? tidy(r.b);
+      const name = own?.name ?? tidy(r.b);
       const bk = normName(name);
       const b = g.brands.get(bk) ?? { name, mv: monthKeys.map(() => [0, 0, 0, 0]) };
       r.v.forEach((x, n) => { if (n < 4) b.mv[i][n] = r6(b.mv[i][n] + x); });
@@ -265,12 +266,12 @@ export function calendarView(input: CalendarInput): CalendarView {
   // Sheet: one uploaded month or FY to date, every brand listed, the Business filter only (never the media toggles).
   const latest = upIdx.length ? monthKeys[upIdx[upIdx.length - 1]] : null;
   /** The month's notes, the TV count chips named by their official brand name (else as written). Under a scope, only
-   *  chips whose brand's business is in it: an unknown brand shows only under All. */
+   *  chips whose brand is in it: an unknown brand shows only under All. */
   const notesOf = (m: string) => {
     const n = parseNotes(byKey.get(m)!.notes);
     const tvByBrand = n.tvByBrand.flatMap((x) => {
       const b = brandOf(x.brand);
-      return inScope(business, b?.businessSlug) ? [{ brand: b?.name ?? x.brand, count: x.count }] : [];
+      return rowInScope(business, b?.businessSlug, b?.id) ? [{ brand: b?.name ?? x.brand, count: x.count }] : [];
     });
     return { ...n, tvByBrand };
   };

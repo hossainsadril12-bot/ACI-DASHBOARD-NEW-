@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PRD_PAGES, type PrdPage } from "@/components/shell/nav-items";
 import type { RoleView } from "@/lib/pages/settings";
 
-// The 7.3 body: the role (with a person's businesses and Change password) and a tag for every page they can open.
+// The 7.3 body: the role (with a person's businesses and brands and Change password) and a tag for every page they can open.
 
 /** The PRD pages a person sees in the menu (visibleHrefs), in menu order. */
 export function myAccessPages(visible: ReadonlySet<string> | "all"): readonly PrdPage[] {
@@ -27,6 +27,18 @@ export function MyAccessBody({ role, pages }: { role: RoleView; pages: readonly 
             <div className="space-y-0.5">
               <p className="text-xs font-semibold text-muted-foreground">Businesses</p>
               <p className="text-gray-700 dark:text-foreground">{role.businesses}</p>
+            </div>
+          )}
+          {role.brands && (
+            <div data-testid="ma-brands" className="space-y-0.5">
+              <p className="text-xs font-semibold text-muted-foreground">Brands</p>
+              <ul className="space-y-0.5">
+                {role.brands.map((x) => (
+                  <li key={x.business} className="text-gray-700 dark:text-foreground">
+                    <span className="font-medium">{x.business}:</span> {x.brands}
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           {role.signIn && (

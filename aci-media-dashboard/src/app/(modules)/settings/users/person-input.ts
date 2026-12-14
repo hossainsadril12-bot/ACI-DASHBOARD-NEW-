@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SECTION_KEYS, type SectionKey } from "@/auth/sections";
-import { normStaffId, type StaffInput } from "@/store/staff";
+import { PICK_A_BRAND, UNKNOWN_BRAND, normStaffId, type BrandAccess, type StaffInput } from "@/store/staff";
 
 // 7.1: reading the person form. Pure. The store checks everything again (business slugs against the catalog,
 // password length in bytes, the staff ID's format and that it is free); the actions name the field of its refusals.
@@ -15,7 +15,7 @@ export const SECTION_LABELS: Readonly<Record<SectionKey, string>> = {
   billing: "Billing & Statement",
 };
 
-export type PersonField = "id" | "name" | "role" | "sections" | "businesses" | "password";
+export type PersonField = "id" | "name" | "role" | "sections" | "businesses" | "brands" | "password";
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string; field?: PersonField };
 
 export const ID_MESSAGE = "Staff ID must be 2 to 40 letters, digits, dots, dashes or underscores.";
@@ -45,7 +45,39 @@ export function formStaffId(fd: FormData): string | null {
   return typeof raw === "string" ? normStaffId(raw) : null;
 }
 
-/** Name, role, sections and businesses. "All businesses" ignores any business ticks. */
+export const BRAND_MODE_MESSAGE = "Pick all brands, or some.";
+const BRAND_ID = /^\d{1,9}$/;
+const MAX_BRAND_TICKS = 2000;
+
+/**
+ * The brand list from the form, for the businesses already read: each business has a radio `brands-<slug>` ("all",
+ * the default, or "some") and, for "some", tick boxes `brand` = "<slug>:<id>". Ticks under All brands, or for a business
+ * not ticked, are ignored. The store checks every id against the catalog and the business again.
+ */
+export function parseBrands(fd: FormData, businesses: readonly string[] | null): Parsed<BrandAccess> {
+  if (businesses === null) return { ok: true, value: null };
+  const ticks = fd.getAll("brand");
+  if (ticks.length > MAX_BRAND_TICKS || ticks.some((v) => typeof v !== "string")) return { ok: false, error: UNKNOWN_BRAND, field: "brands" };
+  const lists: [string, number[]][] = [];
+  for (const slug of businesses) {
+    const modes = fd.getAll(`brands-${slug}`);
+    if (modes.length === 0 || (modes.length === 1 && modes[0] === "all")) continue;
+    if (modes.length !== 1 || modes[0] !== "some") return { ok: false, error: BRAND_MODE_MESSAGE, field: "brands" };
+    const ids: number[] = [];
+    for (const v of ticks as string[]) {
+      if (!v.startsWith(`${slug}:`)) continue;
+      const raw = v.slice(slug.length + 1);
+      if (!BRAND_ID.test(raw)) return { ok: false, error: UNKNOWN_BRAND, field: "brands" };
+      ids.push(Number(raw));
+    }
+    if (ids.length === 0) return { ok: false, error: PICK_A_BRAND, field: "brands" };
+    lists.push([slug, [...new Set(ids)]]);
+  }
+  // fromEntries makes own keys only, whatever the slug text.
+  return { ok: true, value: lists.length ? Object.fromEntries(lists) : null };
+}
+
+/** Name, role, sections, businesses and brands. "All businesses" ignores any business or brand ticks. */
 export function parsePersonFields(fd: FormData): Parsed<StaffInput> {
   const parsed = Fields.safeParse({
     name: one(fd, "name"),
@@ -64,7 +96,10 @@ export function parsePersonFields(fd: FormData): Parsed<StaffInput> {
   if (access === "some" && businesses.length === 0) {
     return { ok: false, error: "Pick at least one business, or all businesses.", field: "businesses" };
   }
-  return { ok: true, value: { name, role, sections: [...new Set(sections)], businesses: access === "all" ? null : [...new Set(businesses)] } };
+  const mine = access === "all" ? null : [...new Set(businesses)];
+  const brands = parseBrands(fd, mine);
+  if (!brands.ok) return brands;
+  return { ok: true, value: { name, role, sections: [...new Set(sections)], businesses: mine, brands: brands.value } };
 }
 
 /** A password from a form (first or new). The store checks its length in bytes again. */

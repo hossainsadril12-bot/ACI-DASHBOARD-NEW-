@@ -90,4 +90,23 @@ describe("loadManualEntry", () => {
     expect(all.billboard.data.rows).toHaveLength(3);
     expect(all.businesses).toHaveLength(2);
   });
+
+  it("opens only a brand-limited person's own brands: rows, bills, brand lists", async () => {
+    const store = await createTestStore();
+    await createBusiness(store, "Toiletries");
+    const savlon = (await createBrand(store, "toiletries", "Savlon")).id;
+    await createBrand(store, "toiletries", "Lux");
+    const row = (b: string) => ({ biz: "Toiletries", b, med: "TV", m: Array.from({ length: 12 }, () => 0), py: 0 });
+    await publishVersion(store, { datasetKey: "fy", kind: "fy", label: "FY spend, FY 2026-27", source: "upload", summary: {}, data: [row("Savlon"), row("Lux")] });
+    const billOf = (sl: number, b: string) => ({
+      sl0: sl, v: `V${sl}`, po: "", bill: "", poa: 0, ba: 0, diff: 0, st: null, en: null, sb: null, pr: null, stR: null, enR: null,
+      biz: "Toiletries", bz: "Toiletries", b, billc: null, chq: null, loc: "", cm: "", show: "", status: "Paid", sl,
+    });
+    await publishVersion(store, { datasetKey: "billboard", kind: "billboard", label: "Billboard billing", source: "upload", summary: {}, data: { legend: ["Paid"], rows: [billOf(1, "Savlon"), billOf(2, "Lux"), billOf(3, "")] } });
+    const d = await loadManualEntry(store, NOW, { slugs: ["toiletries"], name: "Your businesses", brands: { toiletries: [savlon] } });
+    expect(d.fy.rows.map((r) => r.b)).toEqual(["Savlon"]);
+    expect(d.billboard.data.rows.map((r) => r.b)).toEqual(["Savlon"]);
+    expect(d.businesses).toEqual([{ slug: "toiletries", name: "Toiletries", brands: ["Savlon"] }]);
+    expect(d.brandNames).toEqual({ savlon: "Savlon" });
+  });
 });

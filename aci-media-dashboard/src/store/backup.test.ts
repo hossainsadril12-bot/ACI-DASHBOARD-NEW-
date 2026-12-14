@@ -6,6 +6,8 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@libsql/client";
 import { eq } from "drizzle-orm";
 import { meta } from "./schema";
+import { createBrand, createBusiness } from "./catalog";
+import { createStaff, getStaff } from "./staff";
 import { createTestStore } from "./test-store";
 import { openStore, toFileUrl, STORE_FILE } from "./client";
 import { publishVersion, getActiveData } from "./datasets";
@@ -245,6 +247,43 @@ describe("restoreBackupFile", () => {
       expect((await getActiveData(restored, "billing"))?.data).toBe("backup-data");
       expect((await restored.$client.execute("SELECT count(*) AS n FROM admin_session")).rows[0].n).toBe(0);
       expect((await restored.$client.execute("SELECT count(*) AS n FROM login_lock")).rows[0].n).toBe(0);
+    } finally {
+      restored.$client.close();
+    }
+  });
+
+  it("carries each person's brand list across a backup and restore", async () => {
+    const dataDir = await liveDirWithFile();
+    const source = await createTestStore();
+    const { slug } = await createBusiness(source, "Salt");
+    const { id } = await createBrand(source, slug, "Pure Salt");
+    await createStaff(source, { id: "ACI-7", name: "Rahim", password: "first-password-123", role: "viewer", sections: ["spend"], businesses: [slug], brands: { [slug]: [id] } }, "admin");
+    await restoreBackupFile(dataDir, await backupCopy(source));
+    const restored = await openStore(toFileUrl(path.join(dataDir, STORE_FILE)));
+    try {
+      expect((await getStaff(restored, "ACI-7"))?.brands).toEqual({ [slug]: [id] });
+      expect((await restored.$client.execute("SELECT count(*) AS n FROM admin_session")).rows[0].n).toBe(0);
+    } finally {
+      restored.$client.close();
+    }
+  });
+
+  it("a backup made before brand lists restores, and opening it adds the column (all brands for everyone)", async () => {
+    const dataDir = await liveDirWithFile();
+    const source = await createTestStore();
+    await createStaff(source, { id: "ACI-8", name: "Karim", password: "first-password-123", role: "viewer", sections: ["spend"], businesses: null }, "admin");
+    const file = await backupCopy(source);
+    // Undo migration 0006 in the copy, as a part 1 backup is.
+    const c = createClient({ url: toFileUrl(file) });
+    await c.execute("DROP TRIGGER staff_brands_valid_insert");
+    await c.execute("DROP TRIGGER staff_brands_valid_update");
+    await c.execute("ALTER TABLE staff DROP COLUMN brands");
+    await c.execute("DELETE FROM __drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM __drizzle_migrations)");
+    c.close();
+    await restoreBackupFile(dataDir, file);
+    const restored = await openStore(toFileUrl(path.join(dataDir, STORE_FILE)));
+    try {
+      expect((await getStaff(restored, "ACI-8"))?.brands).toBeNull();
     } finally {
       restored.$client.close();
     }

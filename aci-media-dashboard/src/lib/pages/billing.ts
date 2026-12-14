@@ -1,4 +1,4 @@
-import { inScope, type BusinessScope } from "@/lib/business-scope";
+import { rowInScope, type BusinessScope } from "@/lib/business-scope";
 import type { BillingData } from "@/lib/ingest/readers/billing";
 import { monthLabel } from "@/lib/ingest/cells";
 import { fyMonthLabels, fyMonths, fyName, fyStartOfDate } from "@/lib/fy";
@@ -42,7 +42,7 @@ export const BL = {
 type Cell = BillingData["bl"][number][number];
 type Line = Cell[];
 export type BusinessOf = (name: string) => { slug: string; name: string } | null;
-export type BrandOf = (name: string) => { name: string } | null;
+export type BrandOf = (name: string) => { id?: number; name: string } | null;
 export type Business = BusinessScope;
 export type { FyChoice };
 /** `fy` null and `vendor` null mean "the default". */
@@ -104,13 +104,15 @@ function inView(input: BillingInput) {
   for (const l of input.bl) {
     const rawBiz = text(l[BL.BIZ]);
     const biz = input.businessOf(rawBiz);
-    if (!inScope(input.business, biz?.slug)) continue;
+    const rawBrand = text(l[BL.BRAND]);
+    const brand = rawBrand ? input.brandOf(rawBrand) : null;
+    // A line with no brand, or a brand off the list, is hidden from a person limited to some brands of its business.
+    if (!rowInScope(input.business, biz?.slug, brand?.id)) continue;
     const month = monthOf(l);
     if (fy !== "all" && (!month || fyOfMonth(month) !== fy)) continue;
-    const rawBrand = text(l[BL.BRAND]);
     lines.push({
       vendor: text(l[BL.VENDOR]), bizKey: biz ? `list:${biz.slug}` : `own:${normName(rawBiz)}`, bizName: biz?.name ?? rawBiz,
-      brand: rawBrand ? input.brandOf(rawBrand)?.name ?? rawBrand : "", month, monthText: text(l[BL.MONTH_TEXT]),
+      brand: rawBrand ? brand?.name ?? rawBrand : "", month, monthText: text(l[BL.MONTH_TEXT]),
       media: text(l[BL.MEDIA]) || "Other", mediaRaw: text(l[BL.MEDIA_RAW]), po: text(l[BL.PO]), invoice: text(l[BL.INVOICE]),
       poAmount: amount(l[BL.PO_AMOUNT]), billed: amount(l[BL.BILLED]), unbilled: amount(l[BL.UNBILLED]), asf: amount(l[BL.ASF]), vat: amount(l[BL.VAT]),
     });
@@ -369,13 +371,14 @@ export function billingSheet(input: SheetInput): SheetView {
   for (const r of br.r) {
     const rawBiz = text(r[RAW.BIZ]);
     const biz = input.businessOf(rawBiz);
-    if (!inScope(input.business, biz?.slug)) continue;
+    const rawBrand = text(r[RAW.BRAND]);
+    const own = rawBrand ? input.brandOf(rawBrand) : null;
+    if (!rowInScope(input.business, biz?.slug, own?.id)) continue;
     const month = monthOfRaw(r);
     if (fy !== "all" && (!month || fyOfMonth(month) !== fy)) continue;
     const u = r[RAW.UNBILLED];
     if (params.unbilled && !(typeof u === "number" && u > 0)) continue;
-    const rawBrand = text(r[RAW.BRAND]);
-    const brand = rawBrand ? input.brandOf(rawBrand)?.name ?? rawBrand : "";
+    const brand = rawBrand ? own?.name ?? rawBrand : "";
     const shown = r.slice(0, SHEET_COLUMN_COUNT);
     shown[RAW.BIZ] = biz?.name ?? rawBiz;
     shown[RAW.BRAND] = brand;

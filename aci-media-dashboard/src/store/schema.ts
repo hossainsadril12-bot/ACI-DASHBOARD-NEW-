@@ -203,6 +203,9 @@ export const staff = sqliteTable(
     sections: text("sections", { mode: "json" }).$type<SectionKey[]>().notNull(),
     /** null = all businesses. */
     businesses: text("businesses", { mode: "json" }).$type<string[] | null>(),
+    /** null = all brands. Else, per business slug, the brand ids the person sees; a business missing here has all its
+     *  brands. Needs `businesses` (the triggers in 0006 refuse it otherwise). */
+    brands: text("brands", { mode: "json" }).$type<Record<string, number[]> | null>(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
   },

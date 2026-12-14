@@ -40,6 +40,15 @@ describe("UsersContent (7.1)", () => {
     expect(html).not.toContain(REFUSAL);
   });
 
+  it("lists a brand-limited person with their brand count", async () => {
+    const { createBusiness, createBrand } = await import("@/store/catalog");
+    const { slug } = await createBusiness(h.store, "Salt");
+    const { id } = await createBrand(h.store, slug, "Pure Salt");
+    await createStaff(h.store, { id: "ACI-102", name: "Karim", password: "first-password-1", role: "viewer", sections: ["home"], businesses: [slug], brands: { [slug]: [id] } }, "admin");
+    h.jar.set(SESSION_COOKIE, (await createSession(h.store)).token);
+    expect(await render()).toContain("ACI-102 Karim Viewer Home Salt 1 brand");
+  });
+
   it("shows a visitor only the refusal and a Sign in link", async () => {
     const html = await render();
     expect(html).toBe(`${REFUSAL} Sign in as the admin to add people or change their access. Sign in`);

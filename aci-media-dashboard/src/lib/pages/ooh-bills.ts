@@ -1,4 +1,4 @@
-import { inScope } from "@/lib/business-scope";
+import { rowInScope } from "@/lib/business-scope";
 import { DEFAULT_BILL_COLORS, type BillboardData, type BillboardRow } from "@/lib/ingest/readers/billboard";
 import { dayLabel } from "@/lib/month";
 import { fyLabel, fyOfMonth, fyOptions, type BrandOf, type Business, type BusinessOf, type CardText } from "@/lib/pages/billing";
@@ -105,7 +105,8 @@ export function oohBills(input: OohInput): OohView {
 
   // The bills in the FY and the Business filter: what the cards, charts and chip counts add.
   const inView = data.rows.filter((b) => {
-    if (!inScope(input.business, input.businessOf(cellText(b.biz))?.slug)) return false;
+    const rawBrand = cellText(b.b);
+    if (!rowInScope(input.business, input.businessOf(cellText(b.biz))?.slug, rawBrand ? input.brandOf(rawBrand)?.id : null)) return false;
     return fy === "all" || (!!b.sb && fyOfMonth(b.sb.slice(0, 7)) === fy);
   });
   const open = inView.filter((b) => !isPaid(b));

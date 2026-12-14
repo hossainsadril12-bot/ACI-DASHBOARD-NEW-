@@ -14,7 +14,7 @@ const { NOT_ADMIN_MESSAGE } = await import("@/auth/admin");
 const { SESSION_COOKIE, createSession, getSession } = await import("@/auth/session");
 const { getRequireSignIn, getStaff, getStaffHash, listStaff } = await import("@/store/staff");
 const { verifyPassword } = await import("@/auth/password");
-const { createBusiness } = await import("@/store/catalog");
+const { createBrand, createBusiness } = await import("@/store/catalog");
 
 const opened: Store[] = [];
 afterAll(() => { for (const s of opened.splice(0)) s.$client.close(); });
@@ -187,5 +187,43 @@ describe("setRequireSignInAction", () => {
   it("refuses anything but true or false", async () => {
     expect(await setRequireSignInAction(idle, form({ on: "yes" }))).toEqual({ error: "Pick on or off." });
     expect(await getRequireSignIn(h.store)).toBe(false);
+  });
+});
+
+describe("brands per person (7.1)", () => {
+  beforeEach(asAdmin);
+
+  it("saves All brands by default, and a list when Some brands is picked", async () => {
+    const pure = (await createBrand(h.store, salt, "Pure Salt")).id;
+    expect(await addPersonAction(idle, person({ access: "some", businesses: [salt] }))).toMatchObject({ ok: true });
+    expect((await getStaff(h.store, "ACI-101"))!.brands).toBeNull();
+    expect(await editPersonAction(idle, person({ access: "some", businesses: [salt], [`brands-${salt}`]: "some", brand: [`${salt}:${pure}`] }))).toMatchObject({ ok: true });
+    expect((await getStaff(h.store, "ACI-101"))!.brands).toEqual({ [salt]: [pure] });
+  });
+
+  it("ignores brand ticks under All brands and under All businesses", async () => {
+    const pure = (await createBrand(h.store, salt, "Pure Salt")).id;
+    await addPersonAction(idle, person({ access: "some", businesses: [salt], [`brands-${salt}`]: "all", brand: [`${salt}:${pure}`] }));
+    expect((await getStaff(h.store, "ACI-101"))!.brands).toBeNull();
+    await editPersonAction(idle, person({ access: "all", [`brands-${salt}`]: "some", brand: [`${salt}:${pure}`] }));
+    expect((await getStaff(h.store, "ACI-101"))!).toMatchObject({ businesses: null, brands: null });
+  });
+
+  it.each([
+    [{ [`brands-SALT`]: "some" }, "Pick at least one brand, or all brands."],
+    [{ [`brands-SALT`]: ["all", "some"] }, "Pick all brands, or some."],
+    [{ [`brands-SALT`]: "some", brand: ["SALT:abc"] }, "Unknown brand."],
+    [{ [`brands-SALT`]: "some", brand: ["SALT:OIL"] }, "Unknown brand."], // a brand of another business (server check)
+  ])("refuses %j under the brands field and changes nothing", async (over, error) => {
+    const foods = (await createBusiness(h.store, "Foods")).slug;
+    const oil = (await createBrand(h.store, foods, "Mustard Oil")).id;
+    await addPersonAction(idle, person({ access: "some", businesses: [salt] }));
+    // Fill in the real slug and id the test store gave.
+    const fixed = Object.fromEntries(Object.entries(over).map(([k, v]) => [
+      k.replace("SALT", salt),
+      ([v].flat() as string[]).map((x) => x.replace("SALT", salt).replace("OIL", String(oil))),
+    ]));
+    expect(await editPersonAction(idle, person({ access: "some", businesses: [salt], ...fixed }))).toEqual({ error, field: "brands" });
+    expect((await getStaff(h.store, "ACI-101"))!.brands).toBeNull();
   });
 });

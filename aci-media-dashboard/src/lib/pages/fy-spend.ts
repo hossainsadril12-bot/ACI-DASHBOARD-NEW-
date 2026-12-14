@@ -1,4 +1,4 @@
-import { inScope, type BusinessScope } from "@/lib/business-scope";
+import { rowInScope, type BusinessScope } from "@/lib/business-scope";
 import type { FyRow } from "@/lib/ingest/readers/fy";
 import { normName } from "@/lib/names-normal";
 import { FY_MEDIA, fyMonthLabels, fyName } from "@/lib/manual/rules";
@@ -20,7 +20,7 @@ export type FySpendInput = {
   rows: FyRow[];
   fyStart: number;
   businessOf: (name: string) => { slug: string; name: string } | null;
-  brandOf: (name: string) => { name: string } | null;
+  brandOf: (name: string) => { id?: number; name: string } | null;
   business: BusinessScope;
   media: MediaChoice;
 };
@@ -51,12 +51,16 @@ export function fySpendView(input: FySpendInput): FySpendView {
   let reported = 0;
   for (let i = 0; i < 12; i++) if (rows.some((r) => r.m[i])) reported = i + 1;
 
-  // Each row with its business group (list business, or its own name) and shown brand name.
+  // Each row with its business group (list business, or its own name), shown brand name and brand id.
   const placed = rows.map((r) => {
     const biz = businessOf(r.biz);
-    return { r, groupKey: biz ? `list:${biz.slug}` : `own:${normName(r.biz)}`, slug: biz?.slug ?? null, bizName: biz?.name ?? tidy(r.biz), brand: brandOf(r.b)?.name ?? tidy(r.b) };
+    const own = brandOf(r.b);
+    return {
+      r, groupKey: biz ? `list:${biz.slug}` : `own:${normName(r.biz)}`, slug: biz?.slug ?? null, bizName: biz?.name ?? tidy(r.biz),
+      brand: own?.name ?? tidy(r.b), brandId: own?.id ?? null,
+    };
   });
-  const inBusiness = placed.filter((p) => inScope(business, p.slug));
+  const inBusiness = placed.filter((p) => rowInScope(business, p.slug, p.brandId));
 
   const cardOf = (medium: FyMedium | "Other", mine: typeof placed) => ({ medium, fytd: r6(sum(mine.map((p) => sum(p.r.m.slice(0, reported))))), py: r6(sum(mine.map((p) => p.r.py))) });
   const cards = FY_MEDIA.map((medium) => cardOf(medium, inBusiness.filter((p) => p.r.med === medium)));

@@ -2,10 +2,12 @@ import { and, eq, inArray } from "drizzle-orm";
 import { ValidationError } from "@/server/errors";
 import { hashPassword, verifyPassword } from "@/auth/password";
 import { SECTION_KEYS, type SectionKey } from "@/auth/sections";
-import { adminSession, business, setting, staff } from "./schema";
+import { adminSession, brand, business, setting, staff } from "./schema";
 import type { Store, StoreTx } from "./client";
 
 export type StaffRole = "editor" | "viewer";
+/** null = all brands; else per business slug the brand ids the person sees (a business missing here: all its brands). */
+export type BrandAccess = Record<string, number[]> | null;
 /** A person, never with the password hash. */
 export type Staff = {
   id: string;
@@ -15,10 +17,18 @@ export type Staff = {
   mustChange: boolean;
   sections: SectionKey[];
   businesses: string[] | null;
+  brands: BrandAccess;
   createdAt: Date;
   updatedAt: Date;
 };
-export type StaffInput = { name: string; role: StaffRole; sections: SectionKey[]; businesses: string[] | null };
+/** `brands` left out = all brands. */
+export type StaffInput = { name: string; role: StaffRole; sections: SectionKey[]; businesses: string[] | null; brands?: BrandAccess };
+
+export const UNKNOWN_BRAND = "Unknown brand.";
+export const PICK_A_BRAND = "Pick at least one brand, or all brands.";
+export const BRANDS_NEED_BUSINESSES = "Pick some businesses before you limit brands.";
+/** Most brand ids one person can be given, over all their businesses. */
+const MAX_BRAND_IDS = 2000;
 
 /** changeOwnPassword's refusal for a wrong current password (or a switched-off person); the action counts these. */
 export const WRONG_CURRENT_PASSWORD = "Your current password is wrong.";
@@ -36,6 +46,7 @@ const PUBLIC_COLUMNS = {
   mustChange: true,
   sections: true,
   businesses: true,
+  brands: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -48,6 +59,7 @@ const PUBLIC_ROW = {
   mustChange: staff.mustChange,
   sections: staff.sections,
   businesses: staff.businesses,
+  brands: staff.brands,
   createdAt: staff.createdAt,
   updatedAt: staff.updatedAt,
 };
@@ -70,8 +82,41 @@ async function endSessionsTx(tx: StoreTx, staffId: string): Promise<void> {
   await tx.delete(adminSession).where(eq(adminSession.staffId, staffId));
 }
 
-/** Checks name, role, sections and businesses; returns the cleaned values. */
-async function cleanInput(store: Store, input: StaffInput): Promise<StaffInput> {
+/**
+ * Checks a brand list against the person's businesses and the catalog: each key is one of their businesses, each list
+ * has at least one id, every id is a brand of that business. A hidden brand is kept only when the person already had it
+ * under that business (`before`); as a new choice it is refused. An empty object is all brands (null).
+ */
+async function cleanBrands(store: Store, businesses: string[] | null, raw: unknown, before: BrandAccess): Promise<BrandAccess> {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw !== "object" || Array.isArray(raw)) throw new ValidationError(UNKNOWN_BRAND);
+  const entries = Object.entries(raw as Record<string, unknown>);
+  if (entries.length === 0) return null;
+  if (businesses === null) throw new ValidationError(BRANDS_NEED_BUSINESSES);
+  const wanted: [string, number[]][] = [];
+  for (const [slug, ids] of entries) {
+    if (!businesses.includes(slug)) throw new ValidationError(BRANDS_NEED_BUSINESSES);
+    if (!Array.isArray(ids) || ids.length === 0) throw new ValidationError(PICK_A_BRAND);
+    if (ids.some((id) => typeof id !== "number" || !Number.isSafeInteger(id) || id < 1)) throw new ValidationError(UNKNOWN_BRAND);
+    wanted.push([slug, [...new Set(ids as number[])].sort((a, b) => a - b)]);
+  }
+  const all = [...new Set(wanted.flatMap(([, ids]) => ids))];
+  if (all.length > MAX_BRAND_IDS) throw new ValidationError(UNKNOWN_BRAND);
+  const rows = await store.select({ id: brand.id, businessSlug: brand.businessSlug, hidden: brand.hidden }).from(brand).where(inArray(brand.id, all));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const had = (slug: string, id: number) => !!before && Object.hasOwn(before, slug) && before[slug].includes(id);
+  for (const [slug, ids] of wanted) {
+    for (const id of ids) {
+      const b = byId.get(id);
+      if (!b || b.businessSlug !== slug) throw new ValidationError(UNKNOWN_BRAND);
+      if (b.hidden && !had(slug, id)) throw new ValidationError(UNKNOWN_BRAND);
+    }
+  }
+  return Object.fromEntries(wanted);
+}
+
+/** Checks name, role, sections, businesses and brands; returns the cleaned values. `before`: the person's saved brand list. */
+async function cleanInput(store: Store, input: StaffInput, before: BrandAccess): Promise<Required<StaffInput>> {
   const name = typeof input.name === "string" ? input.name.trim() : "";
   if (name.length < 1 || name.length > 80) throw new ValidationError("Name must be 1 to 80 characters.");
   if (!ROLES.includes(input.role)) throw new ValidationError("Role must be Editor or Viewer.");
@@ -90,7 +135,8 @@ async function cleanInput(store: Store, input: StaffInput): Promise<StaffInput> 
     if (found.length !== wanted.length) throw new ValidationError("Unknown business.");
     businesses = wanted;
   }
-  return { name, role: input.role, sections, businesses };
+  const brands = await cleanBrands(store, businesses, input.brands, before);
+  return { name, role: input.role, sections, businesses, brands };
 }
 
 function idOrThrow(raw: string): string {
@@ -128,7 +174,7 @@ export async function createStaff(
   const id = typeof input.id === "string" ? normStaffId(input.id) : null;
   if (!id) throw new ValidationError("Staff ID must be 2 to 40 letters, digits, dots, dashes or underscores.");
   if (id === adminUser.trim().toUpperCase()) throw new ValidationError("That staff ID is taken.");
-  const clean = await cleanInput(store, input);
+  const clean = await cleanInput(store, input, null);
   checkPassword(input.password);
   if (await getStaff(store, id)) throw new ValidationError("That staff ID is already used.");
   const passwordHash = await hashPassword(input.password);
@@ -144,7 +190,8 @@ export async function createStaff(
 
 export async function updateStaff(store: Store, id: string, input: StaffInput): Promise<Staff> {
   const norm = idOrThrow(id);
-  const clean = await cleanInput(store, input);
+  const before = await getStaff(store, norm);
+  const clean = await cleanInput(store, input, before?.brands ?? null);
   const [row] = await store
     .update(staff)
     .set({ ...clean, updatedAt: new Date() })
