@@ -1,7 +1,10 @@
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { clientFile, hasClientFiles, makeXlsx } from "../src/lib/ingest/test-workbooks";
 import { UPLOAD_CARDS, notThisFileMessage, wrongCardMessage, type CardKey } from "../src/lib/ingest/cards";
-import { XLSX_TYPE, card, checkDialog, fileOf, exactly, historyRows, openUpload, pickOption, publishBtn, ready, sheetFile, uploadToCard } from "./helpers";
+import {
+  XLSX_TYPE, atlLine, atlPublish, card, checkDialog, fileOf, exactly, historyRows, openUpload, pickOption, publishBtn, publishToAtl, ready, sheetFile, sortAtl,
+  uploadToAtl, uploadToCard,
+} from "./helpers";
 
 // Phase 2 Part A user flow, every path, through the Upload Data cards (Part D). Serial: paths 7 to 9 build on each other.
 test.describe.configure({ mode: "serial" });
@@ -10,6 +13,8 @@ const SAVLON = "atl/1._2026_Dash_Board_-_Savlon_Soap_-_Oct26.xlsx";
 const SEPTEX = "atl/2._2026_Dash_Board_-_Septex_-_Oct26.xlsx";
 // The category is named from the file's own "Brand Name:" title now that lists start empty.
 const SAVLON_LABEL = "ATL, ACI Savlon Soap, Jul'25 to Oct'26";
+const SAVLON_TITLE = "ACI Savlon Soap";
+const SEPTEX_TITLE = "ACI Septex Antiseptic Bar";
 const VIEWER_NOTE = "Sign in to upload.";
 
 const cardOf = (key: CardKey) => UPLOAD_CARDS.find((c) => c.key === key)!;
@@ -20,26 +25,23 @@ const calendarFile = (name: string, business: string) => sheetFile(name, [
 ], "Nov'26");
 
 /**
- * Lists start empty, and the specs share one store: an ATL file whose category is not on the list yet asks for it.
- * Add it with the suggested business and brands, so this spec works whether or not the category exists.
+ * Lists start empty, and the specs share one store: an ATL file whose category is not on the list yet goes through
+ * first setup (its suggested business, else Others, and its suggested brands), so this spec works whether or not the
+ * category exists.
  */
-const addCategoryIfAsked = async (row: Locator) => {
-  const ask = row.getByText(/^New category found: /);
-  await expect(ready(row).or(ask).first()).toBeVisible();
-  if (await ask.isVisible()) await row.getByRole("button", { name: "Add category" }).click();
-  await expect(ready(row)).toBeVisible();
-};
+const OTHERS = "Others";
 
 test("1. a read error blocks publishing", async ({ page }) => {
   // The "Brand Name:" line is there, but no "Brand Name" / "Brand" header row: unsure, read as ATL, a read error.
   const f = sheetFile("noheader.xlsx", [["Brand Name: E2E No Header"], ["Category: Soap"], ["Brands", "Jul'26"], ["Lux", 1]], "GRP");
-  const dialog = await uploadToCard(page, "atl", [f]);
-  await expect(dialog).toContainText("Check before publishing · ATL (TV) performance");
-  const row = dialog.getByTestId("preview-row");
+  const dialog = await uploadToAtl(page, [f]);
+  await expect(dialog.getByRole("heading", { name: "Check 1 file" })).toBeVisible();
+  const row = atlLine(dialog, "noheader.xlsx");
+  await expect(row).toHaveAttribute("data-status", "blocked");
   await expect(row.getByText("Can't publish")).toBeVisible();
   await expect(row.getByText(`The header row with "Brand Name" or "Brand" wasn't found.`)).toBeVisible();
-  await expect(row.getByText(/New category/)).toHaveCount(0);
-  await expect(publishBtn(page)).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Check categories" })).toHaveCount(0); // no category question
+  await expect(atlPublish(dialog)).toBeDisabled();
 });
 
 test("2. a plain workbook is refused, saying what the card expects", async ({ page }) => {
@@ -76,13 +78,18 @@ test("4. an unsure file on its card is read as that type: Ready with a warning",
   await expect(publishBtn(page)).toBeEnabled();
 });
 
-test("5. real Savlon Soap file previews with its label (16 months from Jul'25)", async ({ page }) => {
+test("5. real Savlon Soap file previews with its TV category, rows and newest month (Oct'26)", async ({ page }) => {
   test.skip(!hasClientFiles, "client files not present");
-  const dialog = await uploadToCard(page, "atl", [fileOf(SAVLON)]);
-  const row = dialog.getByTestId("preview-row");
-  await addCategoryIfAsked(row);
-  await expect(row.getByText(SAVLON_LABEL)).toBeVisible();
-  await expect(publishBtn(page)).toBeEnabled();
+  const dialog = await uploadToAtl(page, [fileOf(SAVLON)]);
+  await sortAtl(page, dialog, OTHERS);
+  // A category already on the list shows its line; a new one was set up (its chip under step 1).
+  const line = atlLine(dialog, SAVLON_TITLE);
+  await expect(line.or(dialog.getByTestId("setup-category").filter({ hasText: SAVLON_TITLE }))).toBeVisible();
+  if (await line.count()) {
+    await expect(line).toHaveAttribute("data-status", "ready");
+    await expect(line).toContainText(/\d+ rows · Oct'26/);
+  }
+  await expect(atlPublish(dialog)).toBeEnabled();
 });
 
 let rowsBefore = 0;
@@ -96,13 +103,12 @@ test("6. Cancel changes nothing in Upload History", async ({ page }) => {
 
 test("7. publish two ATL files on the ATL card: toast, In use, two In use rows", async ({ page }) => {
   test.skip(!hasClientFiles, "client files not present");
-  const dialog = await uploadToCard(page, "atl", [fileOf(SAVLON), fileOf(SEPTEX)]);
-  for (const f of [SAVLON, SEPTEX]) await addCategoryIfAsked(dialog.getByTestId("preview-row").filter({ hasText: fileOf(f).name }));
-  await expect(ready(dialog.getByTestId("preview-row"))).toHaveCount(2);
-  await publishBtn(page).click();
-  await expect(page.getByText(/^Published 2 files/)).toBeVisible();
-  await expect(checkDialog(page)).toHaveCount(0);
-  await expect(card(page, "atl")).toContainText(/In use: \d+ categories · \d+\._2026_Dash_Board_-_\w+_-_Oct26\.xlsx · /);
+  await publishToAtl(page, [fileOf(SAVLON), fileOf(SEPTEX)], OTHERS, /^Published 2 files/);
+  await expect(card(page, "atl")).toContainText(/In use: \d+ TV categories/);
+  await expect(card(page, "atl").getByText(/^Last upload: \d+ files, today \d{2}:\d{2}\. See Upload History for the files\.$/)).toBeVisible();
+  for (const title of [SAVLON_TITLE, SEPTEX_TITLE]) {
+    await expect(card(page, "atl").getByTestId("atl-chip").filter({ hasText: title }).locator('[data-slot="badge"]'), title).toHaveText("Oct'26");
+  }
   const rows = await historyRows(page);
   await expect(rows.filter({ hasText: SAVLON_LABEL }).filter({ hasText: "In use" })).toHaveCount(1);
   await expect(rows.filter({ hasText: "Septex" }).filter({ hasText: "In use" })).toHaveCount(1);
@@ -117,9 +123,13 @@ test("8. republish the same file with a warning, then restore the older one", as
   });
   // The specs share one store, and atl.spec also publishes his Savlon file: count from here.
   const before = await (await historyRows(page)).filter({ hasText: SAVLON_LABEL }).count();
-  const dialog = await uploadToCard(page, "atl", [fileOf(SAVLON)]);
-  await expect(dialog.getByTestId("preview-row").getByText("This is the same file as the one in use.")).toBeVisible();
-  await publishBtn(page).click();
+  const dialog = await uploadToAtl(page, [fileOf(SAVLON)]);
+  const line = atlLine(dialog, SAVLON_TITLE);
+  await expect(line).toHaveAttribute("data-status", "ready");
+  // A grey note, not a block. The line shows the file's first warning only: for his Savlon file that is the odd GRP
+  // warning (a competitor over 3,000 GRP), ahead of "This is the same file as the one in use.".
+  await expect(line.getByText(/^(This is the same file as the one in use\.|.+ GRP in .+ Please check the file\.)$/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Publish 1 ready" }).click();
   await expect(page.getByText(/^Published 1 file/)).toBeVisible();
 
   const rows = await historyRows(page);

@@ -1,8 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
-import { checkDialog, pickBusiness, publishBtn, ready, settled, sheetFile, uploadToCard, type Upload } from "./helpers";
+import { atlLine, atlSettled, checkDialog, exactly, listOptions, pickOption, sheetFile, uploadToAtl, type Upload } from "./helpers";
 
-// ATL competitors under each TV category, end to end: an ATL file's new competitors in Check before publishing, Add all,
-// Publish; then the business page's TV categories: rename into another name (merge), hide, delete (Skipped names),
+// ATL competitors under each TV category, end to end: an ATL file's new competitors in first setup's brands view, Add
+// all, Publish; then the business page's TV categories: rename into another name (merge), hide, delete (Skipped names),
 // restore, each seen on the ATL page. A built-in file with a category no other spec uses, so it needs no client files.
 // Serial: each step builds on the one before.
 test.describe.configure({ mode: "serial" });
@@ -20,8 +20,6 @@ const rivals = (): Upload => {
   const jul = new Date(Date.UTC(2026, 6, 1));
   return sheetFile("e2e-rivals-soap.xlsx", [[`Brand Name: ${CATEGORY}`], ["Brand Name", jul], [null, "GRP", "Spend"], ...ROWS.map(([b, g]) => [b, g, g * 100])], "GRP");
 };
-
-const section = (page: Page) => checkDialog(page).getByRole("region", { name: "New competitors, by TV category" });
 
 /** Opens the business page from /businesses. */
 const openBusiness = async (page: Page) => {
@@ -64,18 +62,21 @@ const atlSet = async (page: Page) => {
 const rankingNames = (page: Page) => page.getByTestId("atl-ranking-bar").evaluateAll((lis) => lis.map((li) => li.getAttribute("title") ?? ""));
 
 test("1. upload: new competitors by TV category, our brand in green, first 3 and +2 more, Add all, Undo, Publish", async ({ page }) => {
-  const dialog = await uploadToCard(page, "atl", [rivals()]);
-  const row = dialog.getByTestId("preview-row");
-  await expect(row.getByText(`New category found: ${CATEGORY}`)).toBeVisible();
-  await settled(page);
-  await pickBusiness(page, `Business for category ${CATEGORY}`, `New business name for ${CATEGORY}`, BUSINESS);
-  await row.getByLabel(`Our brand ${OURS}`).check();
-  await row.getByRole("button", { name: "Add category" }).click();
-  await expect(ready(row)).toBeVisible();
-  await settled(page);
+  const dialog = await uploadToAtl(page, [rivals()]);
+  // First setup: the category's business and our brand in the categories table.
+  await expect(dialog.getByTestId("setup-category").filter({ hasText: CATEGORY })).toContainText("needs a business");
+  await dialog.getByRole("button", { name: "Check categories" }).click();
+  const onList = (await listOptions(page, exactly(`Business for ${CATEGORY}`))).some(([, label]) => label === BUSINESS);
+  await pickOption(page, exactly(`Business for ${CATEGORY}`), exactly(onList ? BUSINESS : "New business…"));
+  if (!onList) await dialog.getByLabel(`New business name for ${CATEGORY}`, { exact: true }).fill(BUSINESS);
+  await pickOption(page, exactly(`Add one of our brands to ${CATEGORY}`), exactly(OURS));
+  await dialog.getByRole("button", { name: "Confirm 1 category" }).click();
+  await atlSettled(dialog);
 
-  const s = section(page);
-  await expect(s).toBeVisible();
+  // The brands view: the competitors under their TV category.
+  await dialog.getByRole("button", { name: "Check brands" }).click();
+  const s = dialog.getByTestId("brands-row").filter({ hasText: CATEGORY });
+  await expect(s).toHaveCount(1);
   await expect(s.getByText(CATEGORY, { exact: true })).toBeVisible();
   await expect(s.getByTitle(OURS, { exact: true })).toHaveText(`Our brand: ${OURS}`); // the green pill, read out as ours
   for (const n of COMPETITORS.slice(0, 3)) await expect(s.getByText(n, { exact: true })).toBeVisible();
@@ -83,21 +84,22 @@ test("1. upload: new competitors by TV category, our brand in green, first 3 and
   await expect(s.getByTitle(OURS, { exact: true })).toHaveCount(1); // our brand is never offered as a competitor
   await s.getByRole("button", { name: `Show 2 more for ${CATEGORY}` }).click();
   for (const n of COMPETITORS) await expect(s.getByText(n, { exact: true })).toBeVisible();
-  await expect(publishBtn(page)).toBeEnabled(); // never blocks Publish
 
-  const adding = s.getByText("5 competitors will be added when you publish.");
-  await s.getByRole("button", { name: "Add all 5" }).click();
-  await expect(adding).toBeVisible();
-  await settled(page);
-  await expect(s.getByRole("button", { name: /^Add all/ })).toHaveCount(0);
-  await s.getByRole("button", { name: "Undo" }).click();
-  await expect(adding).toHaveCount(0);
-  await settled(page);
-  await s.getByRole("button", { name: "Add all 5" }).click();
-  await expect(adding).toBeVisible();
-  await settled(page);
+  // Add all (our brand and the five competitors), Undo, Add all again.
+  const added = dialog.getByText("Added.", { exact: true });
+  await dialog.getByRole("button", { name: "Add all 6" }).click();
+  await expect(added).toBeVisible();
+  await atlSettled(dialog);
+  await expect(dialog.getByRole("button", { name: /^Add all/ })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Undo" }).click();
+  await expect(added).toHaveCount(0);
+  await atlSettled(dialog);
+  await dialog.getByRole("button", { name: "Add all 6" }).click();
+  await expect(added).toBeVisible();
+  await atlSettled(dialog);
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
 
-  await publishBtn(page).click();
+  await dialog.getByRole("button", { name: "Publish 1", exact: true }).click();
   await expect(page.getByText(new RegExp(`^Published 1 file: ATL, ${CATEGORY}`))).toBeVisible();
   await expect(checkDialog(page)).toHaveCount(0);
 
@@ -176,12 +178,13 @@ test("5. delete Delta Soap: in Skipped names, gone from the ATL page, and not of
   expect(atl.total).toBe(String(TOTAL_GRP - 10)); // the row and its numbers are gone
 
   // The same file again: the category asks nothing, and no name is new (Delta Soap is skipped, not new).
-  const again = await uploadToCard(page, "atl", [rivals()]);
-  await expect(ready(again.getByTestId("preview-row"))).toBeVisible();
-  await settled(page);
-  await expect(section(page)).toHaveCount(0);
+  const again = await uploadToAtl(page, [rivals()]);
+  const line = atlLine(again, CATEGORY);
+  await expect(line).toHaveAttribute("data-status", "ready");
+  await expect(line.getByText(/new brands? to check/)).toHaveCount(0);
+  await expect(again.getByRole("button", { name: /^Sort/ })).toHaveCount(0);
   await expect(again.getByText("Delta Soap", { exact: true })).toHaveCount(0);
-  await again.getByRole("button", { name: "Cancel", exact: true }).click();
+  await again.getByRole("button", { name: "Close", exact: true }).click();
   await expect(checkDialog(page)).toHaveCount(0);
 });
 

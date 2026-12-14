@@ -6,7 +6,7 @@ import { clientFile, hasClientFiles } from "../src/lib/ingest/test-workbooks";
 import { openWorkbook } from "../src/lib/ingest/workbook";
 import { readDigital } from "../src/lib/ingest/readers/digital";
 import { readFy } from "../src/lib/ingest/readers/fy";
-import { addAtlCategory, addBusinessesAsNew, cardValueFits, chooseBusiness, escapeRegExp, fileOf, pickBusiness, publishBtn, ready, settled, uploadToCard, listOptions } from "./helpers";
+import { addBusinessesAsNew, cardValueFits, chooseBusiness, escapeRegExp, fileOf, pickBusiness, publishBtn, publishToAtl, ready, settled, uploadToCard, listOptions } from "./helpers";
 
 // 1 Home, 7.2 Data Sources and USD rate and 7.3 My Access, end to end with his FY file, his first ATL file and his
 // Toiletries Digital file. Expected numbers are his workbook cells or plain sums over the readers' rows, worked out here,
@@ -148,11 +148,7 @@ test("his files on Home: cards match 3.2 and his cells, the ATL snapshot names 2
   await publishBtn(page).click();
   await expect(page.getByText(/^Published 1 file: FY spend/)).toBeVisible({ timeout: 60_000 });
 
-  dialog = await uploadToCard(page, "atl", [fileOf(ATL)]);
-  await addAtlCategory(page, dialog.getByTestId("preview-row"), OTHERS);
-  await expect(publishBtn(page)).toBeEnabled();
-  await publishBtn(page).click();
-  await expect(page.getByText(/^Published 1 file/)).toBeVisible({ timeout: 60_000 });
+  await publishToAtl(page, [fileOf(ATL)], OTHERS, /^Published 1 file/);
 
   dialog = await uploadToCard(page, "digital", [fileOf(DIGITAL)]);
   const row = dialog.getByTestId("preview-row");

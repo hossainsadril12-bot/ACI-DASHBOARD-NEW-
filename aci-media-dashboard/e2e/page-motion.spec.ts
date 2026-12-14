@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { hasClientFiles } from "../src/lib/ingest/test-workbooks";
-import { addAtlCategory, fileOf, publishBtn, uploadToCard } from "./helpers";
+import { fileOf, publishToAtl } from "./helpers";
 
 // Page motion and premium hover (spec docs/spine/specs/2026-12-09-page-motion-design.md, Proof), sampled on every
 // animation frame as in animated-sidebar.spec.ts: pages appear (and replay), the table row highlight glides without
@@ -394,11 +394,7 @@ test.describe("the table glide, on Savlon Soap's seeded ATL file", () => {
     // Savlon already in the store (table-search.spec.ts seeds the same file): nothing to do. Any other category (such
     // as phase2c's Lux Soap, two rows) is no stand-in for its long table.
     if (await savlonRow(page).count()) return;
-    const dialog = await uploadToCard(page, "atl", [fileOf(SAVLON)]);
-    await addAtlCategory(page, dialog.getByTestId("preview-row").first(), "Others");
-    await expect(publishBtn(page)).toBeEnabled();
-    await publishBtn(page).click();
-    await expect(page.getByText(/^Published 1 file/)).toBeVisible({ timeout: 60_000 });
+    await publishToAtl(page, [fileOf(SAVLON)], "Others", /^Published 1 file/);
     await gotoAtl(page);
     await expect(savlonRow(page).first(), "Savlon Soap is on the ATL overview").toBeVisible();
   });

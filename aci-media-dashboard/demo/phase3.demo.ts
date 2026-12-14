@@ -15,8 +15,8 @@ import { suggestAtlCategory, suggestOwnBrands } from "../src/lib/ingest/suggesti
 import { normName } from "../src/lib/names-normal";
 import { E2E_ADMIN } from "../e2e/admin-credentials";
 import {
-  addAtlCategory, addBusinessesAsNew, card as uploadCard, chooseBusiness, escapeRegExp, fileOf, historyRows, pickBusiness, publishBtn, ready,
-  settled, uploadToCard, XLSX_TYPE,
+  addBusinessesAsNew, atlPublish, card as uploadCard, chooseBusiness, escapeRegExp, fileOf, historyRows, pickBusiness, publishBtn, ready,
+  settled, sortAtl, uploadToAtl, uploadToCard, XLSX_TYPE,
 } from "../e2e/helpers";
 import { runDir } from "./demo3-paths";
 import { chapterLabel as chapterLabelIn, hasFigure, parseLang, textOf } from "./script/lang";
@@ -678,11 +678,13 @@ test("Phase 3 live demo: from an empty store, every Phase 3 page, as the admin a
 
       // ATL files 1, 2, 7 and 12
       await say(page, "atl-upload");
-      const atlDialog = await uploadToCard(page, "atl", atl.files.map((f) => ({ name: f.name, mimeType: XLSX_TYPE, buffer: clientFile(f.rel) })));
+      const atlDialog = await uploadToAtl(page, atl.files.map((f) => ({ name: f.name, mimeType: XLSX_TYPE, buffer: clientFile(f.rel) })));
       await say(page, "atl-category");
-      for (const f of atl.files) await addAtlCategory(page, atlDialog.getByTestId("preview-row").filter({ hasText: f.name }), OTHERS);
+      await sortAtl(page, atlDialog, OTHERS);
       await say(page, "atl-ready");
-      await publish(page, /^Published 4 files/);
+      await expect(atlPublish(atlDialog)).toBeEnabled();
+      await atlPublish(atlDialog).click();
+      await expect(page.getByText(/^Published 4 files/).first()).toBeVisible({ timeout: 120_000 });
       await viaSidebar(page, "Campaign Performance", "ATL Media Performance");
       await contentIn(page, tid(page, "atl-overview"), "2.1");
       const names = new Map((await tid(page, "atl-detail").locator('select[name="cat"] option').evaluateAll((opts) => opts.map((o) => [(o as HTMLOptionElement).value, o.textContent!.trim()]))) as [string, string][]);

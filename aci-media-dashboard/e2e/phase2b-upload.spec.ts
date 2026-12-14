@@ -29,9 +29,13 @@ const NEW_TYPES = [
 const pickFileBusiness = (page: Page, fileName: string, name: string) =>
   pickBusiness(page, `Business for ${fileName}`, `New business name for ${fileName}`, name);
 
-/** Review and add, Tick all, Done: every brand of the file goes on the list under the file's business. */
+/**
+ * Review and add, Tick all, Done: every brand of the file goes on the list under the file's business. An ATL setup that
+ * ran first (atl-upload.spec, atl.spec) adds our TV brands to their business, so they may all be on the list already.
+ */
 const addAllBrands = async (page: Page, row: Locator) => {
-  await expect(row.getByText(/brands? not on your list\./)).toBeVisible();
+  await settled(page);
+  if (!(await row.getByText(/brands? not on your list\./).isVisible())) return;
   await row.getByRole("button", { name: "Review and add" }).click();
   await row.getByRole("button", { name: "Tick all" }).first().click();
   await row.getByRole("button", { name: "Done" }).first().click();
@@ -51,12 +55,16 @@ const addHygieneAsDigital = async (page: Page) => {
 
 test("1. Digital from brands: once its brands are added, Hygiene gets its own card and a renamed file comes back Ready", async ({ page }) => {
   test.skip(!hasClientFiles, "client files not present");
-  // First upload: no brand of the file is on the list yet, so the admin picks the business and adds the brands.
+  // First upload: the admin picks the business and adds the brands. An ATL setup that ran first (atl-upload.spec,
+  // atl.spec) may have put some of Hygiene's own TV brands on the list already: then the business comes from them.
   const dialog = await uploadToCard(page, "digital", [fileOf(HYGIENE, "digital.xlsx")]);
   const row = dialog.getByTestId("preview-row");
-  await expect(row.getByText("Needs a business")).toBeVisible();
-  await expect(publishBtn(page)).toBeDisabled();
-  await pickFileBusiness(page, "digital.xlsx", "Hygiene");
+  const ask = row.getByText("Needs a business");
+  await expect(ready(row).or(ask).first()).toBeVisible();
+  if (await ask.isVisible()) {
+    await expect(publishBtn(page)).toBeDisabled();
+    await pickFileBusiness(page, "digital.xlsx", "Hygiene");
+  }
   await expect(ready(row)).toBeVisible();
   await expect(row.getByText(/^Digital, Hygiene, /)).toBeVisible();
   await addAllBrands(page, row);

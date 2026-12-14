@@ -270,7 +270,11 @@ for (const theme of ["light", "dark"] as const) {
     test("3. 2.1 ATL: a tap on a card opens its category; a tap on Show all does not", async ({ page }) => {
       test.setTimeout(120_000);
       await loaded(page, "/atl");
-      const card = page.getByTestId("atl-overview-row").filter({ visible: true }).first();
+      // A category with data in the overview's month: other specs' categories (atl-competitors, atl-upload) can sort
+      // first with only a "No TV monitoring" line.
+      const withData = page.getByTestId("atl-overview-row").filter({ visible: true }).filter({ has: page.getByRole("checkbox", { name: "Show all", exact: true }) });
+      const slug = await withData.first().getAttribute("data-slug");
+      const card = page.locator(`[data-testid="atl-overview-row"][data-slug="${slug}"]`).filter({ visible: true });
       await expect(card).toHaveCSS("display", "grid");
       const before = page.url();
       await expect(showAll(card), "the positive control below needs a Show all").toHaveCount(1);
