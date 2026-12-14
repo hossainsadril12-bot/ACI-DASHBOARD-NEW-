@@ -4,6 +4,7 @@ import type { AtlLive } from "@/store/datasets";
 import { NEW_BUSINESS, emptyDraft, type RowDraft } from "./logic";
 import {
   addAllSetup, applyNames, namesFileCount, atlCardData, atlChips, atlLines, footNote, isSetup, lastUploadLine, nameRows, readyAfterNames, readyIndexes, setupCounts, statusCounts,
+  brandsDone, categoriesDone, confirmCategories, guessedDrafts, setupBrandRows, setupTableRows, undoSetup,
 } from "./atl-batch";
 
 const preview = (over: Partial<FilePreview> = {}): FilePreview => ({
@@ -218,5 +219,96 @@ describe("ready after names", () => {
       preview({ status: "blocked", atlCategory: { name: "Tea", ownBrands: [] }, newCompetitors: ["X"] }),
     ];
     expect(readyAfterNames(list)).toBe(2);
+  });
+});
+
+describe("atl first setup", () => {
+  const BIZ = [{ slug: "toiletries", name: "Toiletries" }, { slug: "food", name: "Food" }];
+  // Before Confirm: the server asks for the category and offers no competitors yet.
+  const luxNew = preview({
+    status: "needs", canPublish: false, datasetKey: null, fileName: "lux.xlsx",
+    newCategory: { title: "Lux Soap", suggestion: { business: "Toiletries", ownBrands: ["Lux"] }, brands: ["Lux", "Lifebuoy", "Others", "Dettol", "lifebuoy"] },
+  });
+  const teaNew = preview({
+    status: "needs", canPublish: false, datasetKey: null, fileName: "tea.xlsx",
+    newCategory: { title: "Tea", suggestion: { business: null, ownBrands: [] }, brands: ["Ispahani", "Seylon"] },
+  });
+  // After Confirm: the server reads the file under the new category and offers the rest as competitors.
+  const luxRead = preview({
+    status: "ready", fileName: "lux.xlsx", atlCategory: { name: "Lux Soap", ownBrands: ["Lux"] }, newCompetitors: ["Lifebuoy", "Dettol"],
+    newBrands: [{ name: "Lux", business: "Toiletries", suggestion: null }],
+  });
+  const savlon = preview({ status: "ready", atlCategory: { name: "Savlon Soap", ownBrands: [] } });
+  const luxAtl = { title: "Lux Soap", business: { value: "toiletries", newName: "" }, ownBrands: ["Lux"] };
+
+  it("table rows: guessed business and own brands, file brands without Others or repeats, competitor count", () => {
+    const rows = setupTableRows([luxNew, savlon, teaNew], [draft(), draft(), draft()], BIZ);
+    expect(rows).toEqual([
+      { index: 0, name: "Lux Soap", business: { value: "toiletries", newName: "" }, ownBrands: ["Lux"], fileBrands: ["Lux", "Lifebuoy", "Dettol"], competitors: 2 },
+      { index: 2, name: "Tea", business: { value: "", newName: "" }, ownBrands: [], fileBrands: ["Ispahani", "Seylon"], competitors: 2 },
+    ]);
+  });
+
+  it("table rows after Confirm keep the answers and rebuild the file brands from what the server offers", () => {
+    const rows = setupTableRows([luxRead], [draft({ atl: { ...luxAtl, business: { value: NEW_BUSINESS, newName: "Soaps" } } })], BIZ);
+    expect(rows).toEqual([
+      { index: 0, name: "Lux Soap", business: { value: NEW_BUSINESS, newName: "Soaps" }, ownBrands: ["Lux"], fileBrands: ["Lux", "Lifebuoy", "Dettol"], competitors: 2 },
+    ]);
+    // After Add all the server offers nothing more: the names come from the draft.
+    const added = setupTableRows([{ ...luxRead, newCompetitors: [] }], [draft({ atl: luxAtl, competitors: ["Lifebuoy", "Dettol"] })], BIZ);
+    expect(added[0].fileBrands).toEqual(["Lux", "Lifebuoy", "Dettol"]);
+  });
+
+  it("guessed drafts fill the guesses for the counts, never a confirmed answer", () => {
+    const out = guessedDrafts([luxNew, savlon, luxRead], [draft(), draft(), draft({ atl: luxAtl })], BIZ);
+    expect(out[0].atl).toEqual({ title: "Lux Soap", business: { value: "toiletries", newName: "" }, ownBrands: ["Lux"] });
+    expect(out[1].atl).toBeNull();
+    expect(out[2].atl).toBe(luxAtl);
+    expect(setupCounts([luxNew, teaNew], guessedDrafts([luxNew, teaNew], [draft(), draft()], BIZ))).toMatchObject({ categories: 2, needBusiness: 1 });
+  });
+
+  it("categories are done only when every new category has a business, an own brand and the server took it", () => {
+    expect(categoriesDone([draft(), draft()], [luxNew, savlon])).toBe(false); // guesses are not answers
+    expect(categoriesDone([draft({ atl: luxAtl }), draft()], [luxNew, savlon])).toBe(false); // waiting on the preview
+    expect(categoriesDone([draft({ atl: luxAtl }), draft()], [luxRead, savlon])).toBe(true);
+    expect(categoriesDone([draft({ atl: { ...luxAtl, ownBrands: [] } })], [luxRead])).toBe(false);
+    expect(categoriesDone([draft({ atl: { ...luxAtl, business: { value: NEW_BUSINESS, newName: "  " } } })], [luxRead])).toBe(false);
+    expect(categoriesDone([draft()], [savlon])).toBe(false); // nothing to set up
+  });
+
+  it("brands are done once Add all took every offered name, before and after the files are read again", () => {
+    const d = [draft({ atl: luxAtl }), draft()];
+    expect(brandsDone(d, [luxRead, savlon])).toBe(false);
+    const after = addAllSetup(d, [luxRead, savlon]);
+    expect(brandsDone(after, [luxRead, savlon])).toBe(true);
+    expect(brandsDone(after, [{ ...luxRead, newCompetitors: [] }, savlon])).toBe(true);
+    expect(brandsDone(undoSetup(after, [luxRead, savlon]), [luxRead, savlon])).toBe(false);
+    expect(brandsDone([draft()], [luxNew])).toBe(false); // categories first
+  });
+
+  it("brand rows: category, our brands, every competitor name offered or added", () => {
+    const rows = setupBrandRows([luxRead, savlon, luxNew], [draft({ atl: luxAtl }), draft(), draft()]);
+    expect(rows).toEqual([{ category: "Lux Soap", ours: ["Lux"], names: ["Lifebuoy", "Dettol"] }]);
+    const added = setupBrandRows([{ ...luxRead, newCompetitors: [] }], [draft({ atl: luxAtl, competitors: ["Lifebuoy", "Dettol"] })]);
+    expect(added[0].names).toEqual(["Lifebuoy", "Dettol"]);
+  });
+
+  it("Confirm writes each draft's atl with the file's title and leaves the others", () => {
+    const out = confirmCategories([draft(), draft(), draft()], [luxNew, savlon, teaNew], [
+      { index: 0, business: { value: "toiletries", newName: "" }, ownBrands: ["Lux"] },
+      { index: 2, business: { value: NEW_BUSINESS, newName: "Beverage" }, ownBrands: ["Ispahani"] },
+    ]);
+    expect(out[0].atl).toEqual(luxAtl);
+    expect(out[1]).toEqual(draft());
+    expect(out[2].atl).toEqual({ title: "Tea", business: { value: NEW_BUSINESS, newName: "Beverage" }, ownBrands: ["Ispahani"] });
+  });
+
+  it("Undo takes back the competitors and the brand ticks of the setup files", () => {
+    const brand = { name: "Lux", business: null, suggestion: null, ticked: false, fullName: "Lux", pick: "" };
+    const added = addAllSetup([draft({ atl: luxAtl, brands: [brand] })], [luxRead]);
+    expect(added[0].brands[0].ticked).toBe(true);
+    const out = undoSetup(added, [luxRead]);
+    expect(out[0].competitors).toEqual([]);
+    expect(out[0].brands[0].ticked).toBe(false);
   });
 });

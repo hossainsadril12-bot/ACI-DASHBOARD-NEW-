@@ -11,12 +11,18 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { cn } from "@/lib/utils";
 import type { FileType } from "@/lib/ingest/file-types";
 import type { FilePreview } from "@/server/ingest";
-import { applyNames, atlLines, nameRows, namesFileCount, readyAfterNames, readyIndexes, type AtlChip, type AtlLine } from "./atl-batch";
+import {
+  addAllSetup, applyNames, atlLines, brandsDone, categoriesDone, confirmCategories, guessedDrafts, isSetup, nameRows, namesFileCount, readyAfterNames,
+  readyIndexes, setupBrandRows, setupCounts, setupTableRows, undoSetup, type AtlChip, type AtlLine,
+} from "./atl-batch";
+import { AtlBrandsView } from "./atl-brands-view";
+import { AtlCategoriesTable } from "./atl-categories-table";
 import { AtlCheckList } from "./atl-check-list";
 import { AtlNamesBox } from "./atl-names-box";
+import { AtlSetup } from "./atl-setup";
 import { NOTHING_YET, startDraft, type CardState } from "./cards-state";
 import { SkeletonBlock } from "./file-block";
-import { afterPreview, postUploads, publishedMessage, same, takeFiles, takeThenReset, toDecisions, uploadForm, type BusinessOption, type NameChoice, type RowDraft } from "./logic";
+import { afterPreview, pickValue, postUploads, publishedMessage, same, takeFiles, takeThenReset, toDecisions, uploadForm, type BusinessOption, type NameChoice, type RowDraft } from "./logic";
 
 /** The ready files and their drafts: Publish N ready sends these only, the rest keep the data that is live now. */
 export function readyBatch(files: File[], drafts: RowDraft[], previews: FilePreview[]): { files: File[]; drafts: RowDraft[] } {
@@ -38,8 +44,14 @@ export function leftOutLine(lines: AtlLine[]): string | null {
 
 const CARD_LINE = "Dash Board files, one per TV category. Updates Home and ATL Media Performance.";
 
-/** The view the dialog shows. The names box and the first setup screens come in later. */
+/** The view the dialog shows. */
 type View = "list" | "names" | "setup" | "categories" | "brands";
+
+/** What the dialog shows: while a file brings a new TV category, the setup steps, the table or the brands view; else the list or the names box. */
+export function dialogView(view: View, setup: boolean): View {
+  if (setup) return view === "categories" || view === "brands" ? view : "setup";
+  return view === "names" ? "names" : "list";
+}
 
 /** One TV category and its newest live month; green when it went live in the last upload. */
 function Chip({ chip }: { chip: AtlChip }) {
@@ -115,6 +127,20 @@ export function AtlCard({ state, chips, lastUpload, businesses, canEnter }: {
     else setDrafts(next);
   }
 
+  /** Confirm in the categories table: each new category's answers, then the files are read again. */
+  function confirmSetup(next: Parameters<typeof confirmCategories>[2]) {
+    if (previews) apply(confirmCategories(drafts, previews, next));
+    setView("setup");
+  }
+
+  function addAllBrands() {
+    if (previews) apply(addAllSetup(drafts, previews));
+  }
+
+  function undoBrands() {
+    if (previews) apply(undoSetup(drafts, previews));
+  }
+
   function nameDone(choices: NameChoice[]) {
     if (previews) apply(applyNames(drafts, previews, choices));
     setView("list");
@@ -151,6 +177,28 @@ export function AtlCard({ state, chips, lastUpload, businesses, canEnter }: {
   const listReady = previews !== null && previews.length === files.length;
   const lines = listReady && previews ? atlLines(previews, files.map((f) => f.name)) : [];
   const liveMonth = (category: string) => chips.find((c) => same(c.name, category))?.month ?? null;
+  const setup = listReady && previews ? isSetup(previews, drafts) : false;
+  const shown = dialogView(view, setup);
+
+  /** The setup steps, the categories table or the brands view: each new TV category and its answers so far. */
+  function setupScreen(list: FilePreview[]) {
+    const rows = setupTableRows(list, drafts, businesses);
+    const readyCount = readyIndexes(list).length;
+    if (shown === "categories") {
+      return <AtlCategoriesTable rows={rows} businesses={businesses} onBack={() => setView("setup")} onConfirm={confirmSetup} />;
+    }
+    if (shown === "brands") {
+      const brandRows = setupBrandRows(list, drafts);
+      const ours = brandRows.reduce((n, r) => n + r.ours.length, 0);
+      return <AtlBrandsView rows={brandRows} total={ours + brandRows.reduce((n, r) => n + r.names.length, 0)} ours={ours}
+        added={brandsDone(drafts, list)} busy={busy} readyCount={readyCount} onBack={() => setView("setup")}
+        onAddAll={addAllBrands} onUndo={undoBrands} />;
+    }
+    return <AtlSetup counts={setupCounts(list, guessedDrafts(list, drafts, businesses))} firstUpload={chips.length === 0}
+      categories={rows.map((r) => ({ name: r.name, guessed: !!pickValue(r.business) }))}
+      categoriesDone={categoriesDone(drafts, list)} brandsDone={brandsDone(drafts, list)} readyCount={readyCount} busy={busy} publishing={publishing}
+      onCategories={() => setView("categories")} onBrands={() => setView("brands")} onPublish={() => void publish()} onCancel={clear} />;
+  }
 
   async function publish() {
     if (!previews) return;
@@ -220,14 +268,16 @@ export function AtlCard({ state, chips, lastUpload, businesses, canEnter }: {
       </Card>
       {canEnter && (
         <Dialog open={files.length > 0} onOpenChange={(open) => { if (!open && !publishing) clear(); }}>
-          <DialogContent data-view={view} className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl" showCloseButton={!publishing}>
+          <DialogContent data-view={shown} className={cn("max-h-[90dvh] overflow-y-auto sm:max-w-2xl", shown === "categories" && "sm:max-w-4xl")} showCloseButton={!publishing}>
             <DialogHeader>
               <DialogTitle className="pr-8">{`Check ${files.length} ${files.length === 1 ? "file" : "files"}`}</DialogTitle>
             </DialogHeader>
             {leftOut.length > 0 && <LeftOut notes={leftOut} />}
             {checking && <span role="status" className="sr-only">Reading the files…</span>}
             {error && <p role="alert" className="text-sm break-words text-danger-foreground">{error}</p>}
-            {listReady && view === "names" && previews ? (
+            {setup && previews ? (
+              setupScreen(previews)
+            ) : listReady && shown === "names" && previews ? (
               <AtlNamesBox rows={nameRows(previews)} files={namesFileCount(previews)} readyCount={readyAfterNames(previews)} decided={drafts.flatMap((d) => d.names)}
                 onBack={() => setView("list")} onDone={nameDone} />
             ) : listReady ? (

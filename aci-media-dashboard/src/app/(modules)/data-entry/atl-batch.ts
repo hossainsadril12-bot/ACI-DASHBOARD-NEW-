@@ -1,9 +1,9 @@
 import { monthLabel } from "@/lib/ingest/cells";
 import { datasetBusiness, inScope, type BusinessScope } from "@/lib/business-scope";
-import { normName } from "@/lib/names-normal";
+import { isNotName, normName } from "@/lib/names-normal";
 import type { FilePreview } from "@/server/ingest";
 import type { AtlLive } from "@/store/datasets";
-import { pickValue, same, whenDhaka, type NameChoice, type RowDraft } from "./logic";
+import { categoryDefaults, pickValue, same, undoCompetitors, whenDhaka, type BusinessOption, type BusinessPick, type NameChoice, type RowDraft } from "./logic";
 
 // Pure helpers for the ATL card: file lines, the decide-once name rows, first-setup counts and the live month chips.
 // Safe for the browser: types only from the server.
@@ -110,6 +110,84 @@ export function addAllSetup(drafts: RowDraft[], previews: FilePreview[]): RowDra
 }
 
 export const readyIndexes = (previews: FilePreview[]): number[] => previews.flatMap((p, i) => (p.status === "ready" ? [i] : []));
+
+/** One new TV category in the categories table. competitors: the file's brands that are not ours. */
+export type SetupRow = { index: number; name: string; business: BusinessPick; ownBrands: string[]; fileBrands: string[]; competitors: number };
+
+/** Names once each (first spelling), never blank, Others, Total or All. */
+const brandNames = (names: string[]) =>
+  names.filter((n, i) => n.trim() !== "" && !isNotName(n) && names.findIndex((x) => same(x, n)) === i);
+
+export const competitorCount = (fileBrands: string[], ownBrands: string[]) => fileBrands.filter((b) => !ownBrands.some((o) => same(o, b))).length;
+
+/**
+ * The table's rows: the answers given, else the guesses. Once the server took the category it no longer lists the
+ * file's brands, so they are our brands plus every name offered or already added.
+ */
+export function setupTableRows(previews: FilePreview[], drafts: RowDraft[], businesses: BusinessOption[]): SetupRow[] {
+  return previews.flatMap((p, index) => {
+    const d = drafts[index];
+    if (!setupFile(p, d)) return [];
+    const guess = p.newCategory ? categoryDefaults(p.newCategory, businesses) : null;
+    const business = d?.atl?.business ?? guess?.business ?? { value: "", newName: "" };
+    const ownBrands = d?.atl?.ownBrands ?? guess?.ownBrands ?? [];
+    const fileBrands = brandNames(p.newCategory ? p.newCategory.brands : [...ownBrands, ...p.newCompetitors, ...(d?.competitors ?? [])]);
+    const name = p.newCategory?.title ?? d?.atl?.title ?? p.fileName;
+    return [{ index, name, business, ownBrands, fileBrands, competitors: competitorCount(fileBrands, ownBrands) }];
+  });
+}
+
+/** The drafts with the guesses filled in where nothing is confirmed yet: for the counts and chips, never sent. */
+export function guessedDrafts(previews: FilePreview[], drafts: RowDraft[], businesses: BusinessOption[]): RowDraft[] {
+  return drafts.map((d, i) => {
+    const cat = previews[i]?.newCategory;
+    return cat && !d.atl ? { ...d, atl: { title: cat.title, ...categoryDefaults(cat, businesses) } } : d;
+  });
+}
+
+const setupIndexes = (previews: FilePreview[], drafts: RowDraft[]) => previews.flatMap((p, i) => (setupFile(p, drafts[i]) ? [i] : []));
+
+/** Step 1 is done: every new category has a business and an own brand, and the server took it. */
+export function categoriesDone(drafts: RowDraft[], previews: FilePreview[]): boolean {
+  const files = setupIndexes(previews, drafts);
+  return files.length > 0 && files.every((i) => {
+    const atl = drafts[i]?.atl;
+    return !!atl && !!pickValue(atl.business) && atl.ownBrands.length > 0 && !previews[i].newCategory && !!previews[i].atlCategory;
+  });
+}
+
+/** Step 2 is done: Add all took every name each new category offers (the server stops offering them once read again). */
+export function brandsDone(drafts: RowDraft[], previews: FilePreview[]): boolean {
+  if (!categoriesDone(drafts, previews)) return false;
+  return setupIndexes(previews, drafts).every((i) => previews[i].newCompetitors.every((n) => drafts[i].competitors.some((c) => same(c, n))));
+}
+
+/** The brands view's rows: each new category, our brands, and every competitor name it offers or Add all took. */
+export function setupBrandRows(previews: FilePreview[], drafts: RowDraft[]): { category: string; ours: string[]; names: string[] }[] {
+  return previews.flatMap((p, i) => {
+    const d = drafts[i];
+    if (!setupFile(p, d) || !p.atlCategory) return [];
+    const ours = p.atlCategory.ownBrands;
+    const names = brandNames([...p.newCompetitors, ...(d?.competitors ?? [])]).filter((n) => !ours.some((o) => same(o, n)));
+    return [{ category: p.atlCategory.name, ours, names }];
+  });
+}
+
+/** Confirm in the table: each row's draft gets its category with the file's own title. */
+export function confirmCategories(drafts: RowDraft[], previews: FilePreview[], next: { index: number; business: BusinessPick; ownBrands: string[] }[]): RowDraft[] {
+  return drafts.map((d, i) => {
+    const row = next.find((n) => n.index === i);
+    if (!row) return d;
+    const title = previews[i]?.newCategory?.title ?? d.atl?.title ?? previews[i]?.fileName ?? "";
+    return { ...d, atl: { title, business: row.business, ownBrands: row.ownBrands } };
+  });
+}
+
+/** Undo in the brands view: no competitors, and the brands Add all ticked are unticked again. */
+export function undoSetup(drafts: RowDraft[], previews: FilePreview[]): RowDraft[] {
+  return undoCompetitors(drafts).map((d, i) =>
+    setupFile(previews[i], d) && d.brands.some((b) => b.ticked) ? { ...d, brands: d.brands.map((b) => ({ ...b, ticked: false })) } : d);
+}
 
 export type AtlChip = { slug: string; name: string; month: string; fresh: boolean };
 

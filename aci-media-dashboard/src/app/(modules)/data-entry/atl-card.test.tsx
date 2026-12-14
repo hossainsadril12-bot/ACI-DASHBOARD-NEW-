@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { UPLOAD_CARDS } from "@/lib/ingest/cards";
 import type { FilePreview } from "@/server/ingest";
 import type { AtlChip, AtlLine } from "./atl-batch";
-import { AtlCard, leftOutLine, publishForm, readyBatch } from "./atl-card";
+import { AtlCard, dialogView, leftOutLine, publishForm, readyBatch } from "./atl-card";
 import type { CardState } from "./cards-state";
 import { emptyDraft } from "./logic";
 
@@ -73,6 +73,20 @@ describe("AtlCard", () => {
 
 const preview = (status: FilePreview["status"]) => ({ status }) as FilePreview;
 const line = (category: string, status: AtlLine["status"]): AtlLine => ({ index: 0, category, status, rows: 1, month: null, newNames: 0, reason: null, note: null });
+
+describe("first setup views", () => {
+  it("a batch with a new TV category shows the setup steps, the table or the brands view; otherwise the list or the names box", () => {
+    expect(dialogView("list", true)).toBe("setup");
+    expect(dialogView("names", true)).toBe("setup");
+    expect(dialogView("setup", true)).toBe("setup");
+    expect(dialogView("categories", true)).toBe("categories");
+    expect(dialogView("brands", true)).toBe("brands");
+    expect(dialogView("list", false)).toBe("list");
+    expect(dialogView("names", false)).toBe("names");
+    expect(dialogView("categories", false)).toBe("list");
+    expect(dialogView("setup", false)).toBe("list");
+  });
+});
 
 describe("Publish N ready", () => {
   it("sends only the ready files and their drafts", () => {
