@@ -4,7 +4,7 @@ import { PRD_PAGES } from "@/components/shell/nav-items";
 import {
   MAX_NEW_BUSINESS_NAME, NEW_BUSINESS, addAllAsNew, afterPreview, brandMatches, brandPickValue, brandWarning, businessCountLine, businessRows, canPublishAll, categoryDefaults, emptyDraft, greyReason, knownBrandLine, pickValue, postUploads,
   publishedMessage, rowStatus, sameAsOptions, seenBrands, seenNames, setBusinessDecision, takeFiles, takeThenReset, tickShown, toDecisions, uploadForm, whenDhaka,
-  addAllCompetitors, addingLine, competitorSection, firstNames, undoCompetitors,
+  addAllCompetitors, addingLine, competitorSection, firstNames, focusTarget, undoCompetitors,
   type RowDraft,
 } from "./logic";
 
@@ -509,6 +509,15 @@ describe("new competitors, by TV category", () => {
     expect(firstNames(["A", "B", "C", "D", "E"], false)).toEqual({ shown: ["A", "B", "C"], more: 2 });
     expect(firstNames(["A", "B", "C", "D", "E"], true)).toEqual({ shown: ["A", "B", "C", "D", "E"], more: 0 });
     expect(firstNames(["A"], false)).toEqual({ shown: ["A"], more: 0 });
+  });
+  it("after Add all, focus goes to Undo once it shows; after Undo, back to Add all; nothing while the files are read", () => {
+    expect(focusTarget("undo", { offered: 0, adding: 5, disabled: false })).toBe("undo");
+    expect(focusTarget("undo", { offered: 0, adding: 5, disabled: true })).toBeNull();
+    expect(focusTarget("undo", { offered: 5, adding: 0, disabled: false })).toBeNull();
+    expect(focusTarget("add", { offered: 5, adding: 0, disabled: false })).toBe("add");
+    expect(focusTarget("add", { offered: 5, adding: 0, disabled: true })).toBeNull();
+    expect(focusTarget("add", { offered: 0, adding: 5, disabled: false })).toBeNull();
+    expect(focusTarget(null, { offered: 5, adding: 5, disabled: false })).toBeNull();
   });
   it("says how many will be added on Publish", () => {
     expect(addingLine(3)).toBe("3 competitors will be added when you publish.");

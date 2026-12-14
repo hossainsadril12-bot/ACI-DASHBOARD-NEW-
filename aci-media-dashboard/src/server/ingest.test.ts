@@ -4,7 +4,7 @@ import { createTestStore as openTestStore } from "@/store/test-store";
 import * as datasets from "@/store/datasets";
 import { getActiveData, listHistory } from "@/store/datasets";
 import { applyCatalogChanges, createBrand, createBusiness, getCatalog, setAtlHidden, setBusinessHidden, type CatalogChange } from "@/store/catalog";
-import { renameCompetitor, skipCompetitor } from "@/store/competitors";
+import { renameCompetitor, setCompetitorHidden, skipCompetitor } from "@/store/competitors";
 import { ValidationError } from "./errors";
 import { ReadError } from "@/lib/ingest/read-result";
 import { makeXlsx, clientFile, hasClientFiles } from "@/lib/ingest/test-workbooks";
@@ -928,6 +928,24 @@ describe("new competitors in an ATL file", () => {
     const [p] = await previewUploads(store, [rows("Lux", "dove", "sunsilk", "Pears")]);
     expect(p.newCompetitors).toEqual(["Pears"]); // positive control: an unknown name is offered
     expect(p.warnings).toContain("1 new competitor found.");
+  });
+  it("never offers a hidden competitor, in any spelling", async () => {
+    const store = await luxStore();
+    await addAll(store, [{ op: "addCompetitors", atlName: "lux soap", names: ["Dove"] }]);
+    const [dove] = (await getCatalog(store)).competitors;
+    await setCompetitorHidden(store, dove.id, true);
+    const [p] = await previewUploads(store, [rows("Lux", "DOVE", "Pears")]);
+    expect(p.newCompetitors).toEqual(["Pears"]); // positive control: an unknown name is offered
+  });
+  it("offers at most 500 new names per file, so Add all adds every one it offers", async () => {
+    const store = await luxStore();
+    const many = Array.from({ length: 600 }, (_, i) => `Brand ${i}`);
+    const [p] = await previewUploads(store, [rows("Lux", ...many)]);
+    expect(p.newCompetitors).toEqual(many.slice(0, 500));
+    expect(p.warnings).toContain("500 new competitors found.");
+    const [all] = await previewUploads(store, [decide(rows("Lux", ...many), { competitors: p.newCompetitors })]);
+    expect(all.newCompetitors).toEqual([]);
+    expect(all.pendingChanges).toEqual([{ op: "addCompetitors", atlName: "lux soap", names: many.slice(0, 500) }]);
   });
   it("leaves out a name over 120 characters, so it can never block Publish", async () => {
     const store = await luxStore();

@@ -8,7 +8,8 @@ import { cardForType, digitalCardSlugs, notThisFileMessage, wrongBusinessMessage
 import { READERS, READER_NEEDS_STYLES } from "@/lib/ingest/readers";
 import { NeedsBusinessError, NeedsCategoryError, ReadError, type ReaderContext, type ReadResult } from "@/lib/ingest/read-result";
 import type { BusinessSource } from "@/lib/ingest/brands";
-import { isNotName, namesIn } from "@/lib/ingest/names";
+import { namesIn } from "@/lib/ingest/names";
+import { isNotName } from "@/lib/names-normal";
 import { atlBrands, readAtlTitle, type AtlCategory } from "@/lib/ingest/readers/atl";
 import { digitalBrands } from "@/lib/ingest/readers/digital";
 import { FY_STANDARD_ORDER } from "@/lib/ingest/readers/fy";
@@ -19,6 +20,8 @@ import type { Store, StoreTx } from "@/store/client";
 import { ValidationError } from "./errors";
 
 export const MAX_FILES = 30;
+/** The most new competitor names one ATL file offers, and the most its decisions take. */
+export const MAX_NEW_COMPETITORS = 500;
 
 /** The admin's answers for one file. Untrusted: every value is checked against the lists and the re-read file before it counts. */
 export const DecisionsSchema = z.object({
@@ -29,7 +32,7 @@ export const DecisionsSchema = z.object({
   atl: z.object({ business: z.string().max(124), ownBrands: z.array(z.string().max(120)).min(1).max(50) }).nullish(),
   brands: z.array(z.object({ name: z.string().max(120), fullName: z.string().max(120), business: z.string().max(124) })).max(500).default([]),
   // ATL: competitor names to add to the file's TV category. Only names in the file's newCompetitors count.
-  competitors: z.array(z.string().max(120)).max(500).default([]),
+  competitors: z.array(z.string().max(120)).max(MAX_NEW_COMPETITORS).default([]),
 });
 export type Decisions = z.infer<typeof DecisionsSchema>;
 
@@ -241,7 +244,8 @@ function known<T>(items: T[], nameOf: (x: T) => string, lookup: (name: string) =
 
 /**
  * An ATL file's names to offer as new competitors: tidy, once each (first spelling), never our brands, blank/Others/
- * Total/All, a name over 120 characters (it could never be added) or one the category already knows.
+ * Total/All, a name over 120 characters (it could never be added) or one the category already knows. At most
+ * MAX_NEW_COMPETITORS, the most one file's decisions take, so Add all adds every name it offers.
  */
 function newCompetitors(brands: string[], ownBrands: string[], known: (name: string) => boolean): string[] {
   const own = new Set(ownBrands.map(normName));
@@ -250,6 +254,7 @@ function newCompetitors(brands: string[], ownBrands: string[], known: (name: str
     const name = tidy(String(raw ?? "")); // null when blank or over 120 characters: the length guard
     if (!name || isNotName(name) || own.has(normName(name)) || known(name) || out.has(normName(name))) continue;
     out.set(normName(name), name);
+    if (out.size >= MAX_NEW_COMPETITORS) break;
   }
   return [...out.values()];
 }

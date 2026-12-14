@@ -156,11 +156,11 @@ export function DataCard({ state, businesses, pickBusinesses }: {
           <DialogHeader>
             <DialogTitle className="pr-8 break-words">Check before publishing · {state.title}</DialogTitle>
           </DialogHeader>
-          {leftOut.length > 0 && <LeftOut notes={leftOut} />}
-          {checking && <span role="status" className="sr-only">Reading the files…</span>}
           <NewCompetitors rows={competitors.rows} offered={competitors.offered} adding={competitors.adding} disabled={busy}
             onAddAll={() => previews && apply(addAllCompetitors(drafts, previews))}
             onUndo={() => apply(undoCompetitors(drafts))} />
+          {leftOut.length > 0 && <LeftOut notes={leftOut} />}
+          {checking && <span role="status" className="sr-only">Reading the files…</span>}
           <ul className={cn("min-w-0 divide-y divide-border rounded-xl border border-border", checking && blocksReady && "opacity-60")} aria-busy={checking}>
             {files.map((f, i) => {
               const p = blocksReady && previews ? previews[i] : null;

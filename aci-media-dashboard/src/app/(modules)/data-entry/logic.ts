@@ -275,6 +275,16 @@ export function firstNames(names: string[], expanded: boolean): { shown: string[
   return { shown, more: names.length - shown.length };
 }
 
+/**
+ * Where focus goes once the section settles: Undo after Add all, Add all after Undo. null while the files are read
+ * (the buttons are disabled) or while the wanted button is not on screen.
+ */
+export function focusTarget(pending: "undo" | "add" | null, s: { offered: number; adding: number; disabled: boolean }): "undo" | "add" | null {
+  if (!pending || s.disabled) return null;
+  if (pending === "undo") return s.adding > 0 ? "undo" : null;
+  return s.offered > 0 ? "add" : null;
+}
+
 export const addingLine = (n: number) => `${n} ${n === 1 ? "competitor" : "competitors"} will be added when you publish.`;
 
 /** The server's warning for the brands not on the list (the Review and add button sits next to it), or null when there are none. */

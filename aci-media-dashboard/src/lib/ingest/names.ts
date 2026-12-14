@@ -1,4 +1,4 @@
-import { normName } from "@/lib/names-normal";
+import { isNotName, normName } from "@/lib/names-normal";
 import type { AtlCategory } from "./readers/atl";
 import type { BillboardData } from "./readers/billboard";
 import type { BillingData } from "./readers/billing";
@@ -22,10 +22,8 @@ export type FileNames = {
 
 type Pair = { biz: unknown; brand: unknown };
 
-const NOT_NAMES = new Set(["", "others", "total", "all"]);
-
-/** Blank, "Others", "Total" or "All": a row that is never a brand. */
-export const isNotName = (s: string) => NOT_NAMES.has(normName(s));
+/** Blank, "Others", "Total" or "All": a row that is never a brand. The rule lives in names-normal. */
+export { isNotName };
 
 /** The trimmed name, or null when it is blank, "Others", "Total" or "All". */
 function keep(v: unknown): string | null {

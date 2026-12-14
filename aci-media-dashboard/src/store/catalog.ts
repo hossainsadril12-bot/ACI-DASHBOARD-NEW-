@@ -1,6 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { MAX_NAME_CHARS, normName } from "@/lib/names-normal";
-import { isNotName } from "@/lib/ingest/names";
+import { MAX_NAME_CHARS, isNotName, normName } from "@/lib/names-normal";
 import { ValidationError } from "@/server/errors";
 import { atlCategory, atlCompetitor, atlCompetitorName, brand, business, nameMatch } from "./schema";
 import type { Store, StoreTx } from "./client";
