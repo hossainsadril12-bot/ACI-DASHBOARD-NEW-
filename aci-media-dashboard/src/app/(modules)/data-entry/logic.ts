@@ -22,6 +22,7 @@ const MAX_BUSINESS_VALUE = 124; // a slug, or "new:" + a name
 const MAX_BUSINESS_ENTRIES = 200;
 const MAX_BRAND_ENTRIES = 500;
 const MAX_COMPETITOR_ENTRIES = 500;
+const MAX_NAME_ENTRIES = 500;
 export const MAX_OWN_BRANDS = 50;
 /** The longest name a "New business…" box takes. */
 export const MAX_NEW_BUSINESS_NAME = MAX_NAME;
@@ -50,10 +51,14 @@ export type RowDraft = {
   foundBusiness: string | null;
   /** ATL: the new competitor names Add all took for this file. The server counts only the ones the file offers. */
   competitors: string[];
+  /** ATL: the decide-once name choices for this file's new names. */
+  names: NameChoice[];
 };
 
+export type NameChoice = { name: string; action: "competitor" | "own" | "same"; target: string | null };
+
 export const emptyDraft = (): RowDraft => ({
-  business: { value: "", newName: "" }, bizNames: [], businesses: [], atl: null, brands: [], type: null, foundBusiness: null, competitors: [],
+  business: { value: "", newName: "" }, bizNames: [], businesses: [], atl: null, brands: [], type: null, foundBusiness: null, competitors: [], names: [],
 });
 
 const tidy = (s: string) => s.trim().replace(/\s+/g, " ");
@@ -225,6 +230,10 @@ export function toDecisions(draft: RowDraft, businesses: BusinessOption[]): Deci
   }
 
   out.competitors = draft.competitors.filter((n) => fits(n)).slice(0, MAX_COMPETITOR_ENTRIES);
+  out.names = draft.names
+    .filter((c) => fits(c.name) && (c.target == null || fits(c.target)))
+    .slice(0, MAX_NAME_ENTRIES)
+    .map((c) => ({ name: c.name, action: c.action, target: c.target }));
 
   return hasContent(out) ? out : null;
 }
@@ -370,7 +379,7 @@ export const whenDhaka = (d: Date) => {
 };
 
 function hasContent(d: Decisions | null | undefined): d is Decisions {
-  return !!d && (!!d.business || d.businesses.length > 0 || !!d.atl || d.brands.length > 0 || d.competitors.length > 0);
+  return !!d && (!!d.business || d.businesses.length > 0 || !!d.atl || d.brands.length > 0 || d.competitors.length > 0 || d.names.length > 0);
 }
 
 /**

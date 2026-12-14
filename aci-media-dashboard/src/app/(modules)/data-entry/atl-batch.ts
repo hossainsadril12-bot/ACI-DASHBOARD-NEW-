@@ -1,0 +1,133 @@
+import { monthLabel } from "@/lib/ingest/cells";
+import { datasetBusiness, inScope, type BusinessScope } from "@/lib/business-scope";
+import { normName } from "@/lib/names-normal";
+import type { FilePreview } from "@/server/ingest";
+import type { AtlLive } from "@/store/datasets";
+import { pickValue, whenDhaka, type NameChoice, type RowDraft } from "./logic";
+
+// Pure helpers for the ATL card: file lines, the decide-once name rows, first-setup counts and the live month chips.
+// Safe for the browser: types only from the server.
+
+export type AtlStatus = "ready" | "needs" | "blocked";
+export type AtlLine = { index: number; category: string; status: AtlStatus; rows: number; month: string | null; newNames: number; reason: string | null; note: string | null };
+
+const same = (a: string, b: string) => normName(a) === normName(b);
+
+export function atlLines(previews: FilePreview[], fileNames: string[]): AtlLine[] {
+  return previews.map((p, i) => ({
+    index: i,
+    category: p.atlCategory?.name ?? p.newCategory?.title ?? fileNames[i] ?? p.fileName,
+    status: p.status,
+    rows: p.rowCount,
+    month: p.latestMonth,
+    newNames: p.status === "needs" && p.atlCategory ? p.newCompetitors.length : 0,
+    reason: p.status === "blocked" ? (p.errors[0] ?? p.blockReason) : null,
+    note: p.status === "ready" ? (p.warnings[0] ?? null) : null,
+  }));
+}
+
+export function statusCounts(lines: AtlLine[]): { ready: number; needs: number; blocked: number } {
+  const n = (s: AtlStatus) => lines.filter((l) => l.status === s).length;
+  return { ready: n("ready"), needs: n("needs"), blocked: n("blocked") };
+}
+
+export function footNote(lines: AtlLine[], liveMonth: (category: string) => string | null): string {
+  if (lines.some((l) => l.status === "needs")) return "Ready files can go live now. The rest keep last month's data until sorted.";
+  const blocked = lines.filter((l) => l.status === "blocked");
+  if (blocked.length === 0) return "";
+  const names = blocked.map((l) => l.category);
+  const left = `${names.join(", ")} will be left out.`;
+  const months = names.map(liveMonth);
+  const one = months[0];
+  if (!one || months.some((m) => m !== one)) return left;
+  return `${left} ${names.length === 1 ? "Its" : "Their"} ${one} data stays live.`;
+}
+
+export type NameRow = { key: string; name: string; categories: string[]; options: { value: string; label: string }[] };
+
+/** Files whose category is known and that wait on names. */
+const askingNames = (previews: FilePreview[]) => previews.filter((p) => p.status === "needs" && p.atlCategory);
+
+export function nameRows(previews: FilePreview[]): NameRow[] {
+  const rows = new Map<string, NameRow>();
+  for (const p of askingNames(previews)) {
+    for (const name of p.newCompetitors) {
+      const key = normName(name);
+      let row = rows.get(key);
+      if (!row) rows.set(key, (row = { key, name, categories: [], options: [] }));
+      if (!row.categories.includes(p.atlCategory!.name)) row.categories.push(p.atlCategory!.name);
+      for (const o of p.atlListNames) if (!row.options.some((x) => same(x.value, o))) row.options.push({ value: o, label: o });
+    }
+  }
+  return [...rows.values()];
+}
+
+export function applyNames(drafts: RowDraft[], previews: FilePreview[], choices: NameChoice[]): RowDraft[] {
+  return drafts.map((d, i) => {
+    const offered = previews[i]?.newCompetitors ?? [];
+    return { ...d, names: choices.filter((c) => offered.some((n) => same(n, c.name))) };
+  });
+}
+
+const setupFile = (p: FilePreview | undefined, d: RowDraft | undefined) => !!p?.newCategory || !!d?.atl;
+
+export function isSetup(previews: FilePreview[], drafts: RowDraft[]): boolean {
+  return previews.some((p) => p.newCategory) || drafts.some((d) => d.atl);
+}
+
+export type SetupCounts = { categories: number; newBusinesses: number; needBusiness: number; brands: number; ours: number; competitors: number };
+
+export function setupCounts(previews: FilePreview[], drafts: RowDraft[]): SetupCounts {
+  const out: SetupCounts = { categories: 0, newBusinesses: 0, needBusiness: 0, brands: 0, ours: 0, competitors: 0 };
+  const newBiz = new Set<string>();
+  previews.forEach((p, i) => {
+    const d = drafts[i];
+    if (!setupFile(p, d)) return;
+    out.categories++;
+    const biz = d?.atl ? pickValue(d.atl.business) : null;
+    if (!biz) out.needBusiness++;
+    else if (biz.startsWith("new:")) newBiz.add(normName(biz.slice(4)));
+    out.brands += p.newBrands.length;
+    out.ours += d?.atl?.ownBrands.length ?? 0;
+    out.competitors += p.newCompetitors.length;
+  });
+  out.newBusinesses = newBiz.size;
+  return out;
+}
+
+export function addAllSetup(drafts: RowDraft[], previews: FilePreview[]): RowDraft[] {
+  return drafts.map((d, i) => {
+    const p = previews[i];
+    if (!p || !setupFile(p, d)) return d;
+    return { ...d, competitors: [...p.newCompetitors], brands: d.brands.map((b) => ({ ...b, ticked: true })) };
+  });
+}
+
+export const readyIndexes = (previews: FilePreview[]): number[] => previews.flatMap((p, i) => (p.status === "ready" ? [i] : []));
+
+export type AtlChip = { slug: string; name: string; month: string; fresh: boolean };
+
+const FRESH_MS = 10 * 60 * 1000;
+
+export function atlChips(live: AtlLive[], atl: readonly { slug: string; name: string; businessSlug: string }[], scope: BusinessScope): AtlChip[] {
+  const shown = live.flatMap((v) => {
+    const slug = v.datasetKey.slice("atl:".length);
+    const at = atl.findIndex((a) => a.slug === slug);
+    const last = v.months[v.months.length - 1];
+    if (!v.datasetKey.startsWith("atl:") || at < 0 || !last || !inScope(scope, datasetBusiness(v.datasetKey, atl))) return [];
+    return [{ at, chip: { slug, name: atl[at].name, month: monthLabel(last) }, createdAt: v.createdAt.getTime() }];
+  });
+  const newest = Math.max(...shown.map((s) => s.createdAt));
+  return shown
+    .sort((a, b) => a.at - b.at)
+    .map((s) => ({ ...s.chip, fresh: newest - s.createdAt <= FRESH_MS }));
+}
+
+export function lastUploadLine(chips: AtlChip[], live: AtlLive[]): string | null {
+  if (chips.length === 0) return null;
+  const slugs = new Set(chips.map((c) => `atl:${c.slug}`));
+  const times = live.filter((v) => slugs.has(v.datasetKey)).map((v) => v.createdAt.getTime());
+  if (times.length === 0) return null;
+  const n = chips.filter((c) => c.fresh).length;
+  return `Last upload: ${n} ${n === 1 ? "file" : "files"}, ${whenDhaka(new Date(Math.max(...times)))}. See Upload History for the files.`;
+}

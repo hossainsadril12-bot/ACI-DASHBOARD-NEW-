@@ -108,6 +108,18 @@ describe("business picks", () => {
 });
 
 describe("toDecisions", () => {
+  it("sends the name choices alone, and drops an entry with a 121-character target", () => {
+    const ok = { name: "Molfix", action: "same" as const, target: "Molfix Pants" };
+    const bad = { name: "Huggies", action: "same" as const, target: "x".repeat(121) };
+    const own = { name: "Radhuni", action: "own" as const, target: null };
+    expect(toDecisions(draft({ names: [ok, bad, own] }), [])).toEqual({ businesses: [], brands: [], competitors: [], names: [ok, own] });
+    expect(toDecisions(draft({ names: [bad] }), [])).toBeNull();
+  });
+  it("uploadForm sends a draft whose only decision is names", () => {
+    const names = [{ name: "Molfix", action: "competitor" as const, target: null }];
+    const fd = uploadForm([new File(["a"], "a.xlsx")], ["atl"], [toDecisions(draft({ names }), [])]);
+    expect(JSON.parse(fd.get("decisions-0") as string).names).toEqual(names);
+  });
   it("is null when nothing is decided", () => {
     expect(toDecisions(draft(), [SALT])).toBeNull();
     expect(toDecisions(draft({ business: { value: NEW_BUSINESS, newName: " " } }), [SALT])).toBeNull();
