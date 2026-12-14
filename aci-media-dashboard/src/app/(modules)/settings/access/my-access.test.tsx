@@ -4,8 +4,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { PRD_PAGES } from "@/components/shell/nav-items";
 import { roleView } from "@/lib/pages/settings";
 import type { Person } from "@/auth/access";
-import { MyAccessBody, myAccessPages } from "./my-access";
+import { createTestStore } from "@/store/test-store";
+import { makeRecoveryCode } from "@/auth/admin-credentials";
+import { MyAccessBody, adminRecovery, myAccessPages } from "./my-access";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("next/link", () => ({
   default: ({ href, prefetch, children, ...p }: { href: string; prefetch?: boolean; children?: ReactNode }) =>
     <a href={href} data-prefetch={String(prefetch)} {...p}>{children}</a>,
@@ -85,5 +88,56 @@ describe("myAccessPages", () => {
   it("is the PRD pages the person may see in the menu", () => {
     expect(myAccessPages("all").map((p) => p.href)).toEqual(PRD_PAGES.map((p) => p.href));
     expect(myAccessPages(new Set(["/calendar", "/plan", "/settings/access"])).map((p) => p.href)).toEqual(["/calendar", "/settings/access"]);
+  });
+});
+
+describe("admin cards (Password and Recovery code)", () => {
+  const MADE = new Date("2026-12-14T04:42:00Z"); // 10:42 in Dhaka
+  const renderAdmin = (recovery: { madeAt: Date } | null | undefined) =>
+    renderToStaticMarkup(<MyAccessBody role={roleView(ADMIN, CATALOG)} pages={PRD_PAGES} recovery={recovery} />);
+
+  it("shows the Password card with a Change password link", () => {
+    const card = block(renderAdmin({ madeAt: MADE }), "ma-password")!;
+    expect(text(card)).toBe("Password Change the password you sign in with. Change password");
+    expect(card).toContain('href="/change-password"');
+  });
+
+  it("shows Ready, the Dhaka date and time, and Make a new code when a code exists", () => {
+    const card = block(renderAdmin({ madeAt: MADE }), "ma-recovery")!;
+    expect(text(card)).toContain("Recovery code Ready");
+    expect(text(card)).toContain("Made on 14 Dec 2026 at 10:42 (Dhaka time)");
+    expect(text(card)).toContain("Make a new code");
+    expect(text(card)).not.toContain("No recovery code yet");
+  });
+
+  it("shows the warning and Make a code when there is no code", () => {
+    const card = block(renderAdmin(null), "ma-recovery")!;
+    expect(text(card)).toContain("No recovery code yet. Make one now so you can reset a forgotten password.");
+    expect(text(card)).toContain("Make a code");
+    expect(text(card)).not.toContain("Make a new code");
+    expect(text(card)).not.toContain("Ready");
+  });
+
+  it("shows neither card unless the admin's recovery status is given", () => {
+    const html = render(ADMIN);
+    expect(html).not.toContain('data-testid="ma-password"');
+    expect(html).not.toContain('data-testid="ma-recovery"');
+  });
+});
+
+describe("adminRecovery (who gets the cards)", () => {
+  it("reads the status for the admin only, never for staff or a visitor", async () => {
+    const store = await createTestStore();
+    try {
+      const noCode = await adminRecovery(ADMIN, store);
+      expect(noCode).toBeNull();
+      await makeRecoveryCode(store, new Date());
+      expect(await adminRecovery(ADMIN, store)).toEqual({ madeAt: expect.any(Date) });
+      expect(await adminRecovery(staff("editor", null), store)).toBeUndefined();
+      expect(await adminRecovery(staff("viewer", ["salt"]), store)).toBeUndefined();
+      expect(await adminRecovery(VISITOR, store)).toBeUndefined();
+    } finally {
+      store.$client.close();
+    }
   });
 });
