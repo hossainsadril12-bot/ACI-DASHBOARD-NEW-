@@ -46,7 +46,7 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/admin.json" },
       dependencies: ["admin-setup", "fresh-store", "ooh-walk"],
-      testIgnore: [/phase1-.*\.spec\.ts/, /phase2c-.*\.spec\.ts/, /phase3-shell\.spec\.ts/, /phase4-walk\.spec\.ts/, /mobile\.spec\.ts/],
+      testIgnore: [/phase1-.*\.spec\.ts/, /phase2c-.*\.spec\.ts/, /phase3-shell\.spec\.ts/, /phase4-walk\.spec\.ts/, /mobile\.spec\.ts/, /admin-recovery\.spec\.ts/],
     },
     { name: "phase1-flow", use: { ...devices["Desktop Chrome"] }, testMatch: /phase1-.*\.spec\.ts/, dependencies: ["admin-setup"] },
     // The phone layout (375 x 812, light and dark) and the desktop check, signed in as the e2e admin. After ooh-walk: it
@@ -56,6 +56,13 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/admin.json" },
       testMatch: /mobile\.spec\.ts/,
       dependencies: ["admin-setup", "fresh-store", "ooh-walk"],
+    },
+    // Ends every admin session (it makes and uses recovery codes), so it signs in itself and runs after every other project.
+    {
+      name: "admin-recovery",
+      use: { ...devices["Desktop Chrome"] },
+      testMatch: /admin-recovery\.spec\.ts/,
+      dependencies: ["admin-setup", "empty-store", "fresh-store", "ooh-walk", "chromium", "phase1-flow", "mobile"],
     },
   ],
   webServer: {
