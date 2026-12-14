@@ -94,3 +94,17 @@ describe("AtlCheckList", () => {
       .toContain("Rice will be left out. Its Sep'26 data stays live.");
   });
 });
+
+describe("AtlCheckList publishing and checking states", () => {
+  it("while publishing the button reads Publishing… and stays disabled", () => {
+    const p = props({ busy: true, publishing: true });
+    const b = button(p, "Publishing…");
+    expect(b.props.disabled).toBe(true);
+    expect(text(render({ busy: true, publishing: true }))).not.toContain("Publish 2 ready");
+  });
+
+  it("aria-busy sits on the list while checking, not on a wrapper", () => {
+    expect(render({ checking: true })).toMatch(/<ul[^>]*aria-busy="true"/);
+    expect(render()).not.toContain('aria-busy="true"');
+  });
+});

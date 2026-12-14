@@ -8,7 +8,7 @@ import { SegmentedLinks } from "@/components/data/segmented";
 import { getCatalog } from "@/store/catalog";
 import { listActiveVersions, listAtlLive, listHistory } from "@/store/datasets";
 import { getStore } from "@/store/client";
-import { atlChips, lastUploadLine } from "./atl-batch";
+import { atlCardData } from "./atl-batch";
 import { AtlCard } from "./atl-card";
 import { CardFace } from "./card-face";
 import { anotherBusinessOptions, cardStates } from "./cards-state";
@@ -84,13 +84,13 @@ async function DataEntryContent({ searchParams }: { searchParams: Search }) {
   // The live ATL months, never the raw list: chips keep only the person's own TV categories, and the last upload line
   // reads the times of those chips only.
   const live = await listAtlLive(store);
-  const chips = atlChips(live, catalog.atl, scope);
+  const atlData = atlCardData(live, catalog.atl, scope, enter, businesses);
   return (
     <div className="space-y-4">
       <ReadOnlyNote lock={lock} what="upload" />
       <div data-card-grid="" className="grid grid-cols-1 gap-6 md:grid-cols-2">
         {cards.map((c) => (c.card.type === "atl"
-          ? <AtlCard key={c.id} state={c} chips={chips} lastUpload={lastUploadLine(chips, live)} businesses={businesses} canEnter={enter} />
+          ? <AtlCard key={c.id} state={c} {...atlData} canEnter={enter} />
           : enter ? <DataCard key={c.id} state={c} businesses={businesses} pickBusinesses={pickBusinesses} /> : <CardFace key={c.id} state={c} />))}
       </div>
     </div>

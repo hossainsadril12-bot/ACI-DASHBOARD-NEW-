@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { UPLOAD_CARDS } from "@/lib/ingest/cards";
 import type { FilePreview } from "@/server/ingest";
 import type { AtlChip, AtlLine } from "./atl-batch";
-import { AtlCard, leftOutLine, readyBatch } from "./atl-card";
+import { AtlCard, leftOutLine, publishForm, readyBatch } from "./atl-card";
 import type { CardState } from "./cards-state";
 import { emptyDraft } from "./logic";
 
@@ -87,5 +87,18 @@ describe("Publish N ready", () => {
     expect(leftOutLine([line("Soap", "ready"), line("Rice", "blocked")])).toBe("Left out: Rice.");
     expect(leftOutLine([line("Soap", "ready"), line("Diaper", "needs"), line("Rice", "blocked")])).toBe("Left out: Diaper, Rice.");
     expect(leftOutLine([line("Soap", "ready")])).toBeNull();
+  });
+
+  it("the form Publish posts holds only the ready file and its draft; every file when all are ready", () => {
+    const files = ["a", "b", "c"].map((n) => new File(["x"], `${n}.xlsx`));
+    const drafts = [{ ...emptyDraft(), competitors: ["Lux"] }, emptyDraft(), emptyDraft()];
+    const form = publishForm(files, drafts, [preview("ready"), preview("blocked"), preview("needs")], [], "atl");
+    expect((form.getAll("files") as File[]).map((f) => f.name)).toEqual(["a.xlsx"]);
+    expect(form.get("type-0")).toBe("atl");
+    expect(form.has("type-1")).toBe(false);
+    expect(JSON.parse(form.get("decisions-0") as string)).toMatchObject({ competitors: ["Lux"] });
+    expect(form.has("decisions-1")).toBe(false);
+    const all = publishForm(files, drafts, [preview("ready"), preview("ready"), preview("ready")], [], "atl");
+    expect((all.getAll("files") as File[]).map((f) => f.name)).toEqual(["a.xlsx", "b.xlsx", "c.xlsx"]);
   });
 });

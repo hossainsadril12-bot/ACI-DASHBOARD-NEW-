@@ -3,7 +3,7 @@ import type { FilePreview } from "@/server/ingest";
 import type { AtlLive } from "@/store/datasets";
 import { NEW_BUSINESS, emptyDraft, type RowDraft } from "./logic";
 import {
-  addAllSetup, applyNames, atlChips, atlLines, footNote, isSetup, lastUploadLine, nameRows, readyIndexes, setupCounts, statusCounts,
+  addAllSetup, applyNames, atlCardData, atlChips, atlLines, footNote, isSetup, lastUploadLine, nameRows, readyIndexes, setupCounts, statusCounts,
 } from "./atl-batch";
 
 const preview = (over: Partial<FilePreview> = {}): FilePreview => ({
@@ -156,5 +156,34 @@ describe("atl chips", () => {
     expect(atlChips(live, catalog, { slug: "food", name: "Food" }).map((c) => c.slug)).toEqual(["rice", "salt"]);
     expect(atlChips(live, catalog, { slug: "nothing", name: "None" })).toEqual([]);
     expect(atlChips([], catalog, null)).toEqual([]);
+  });
+});
+
+describe("atlCardData", () => {
+  const catalog = [
+    { slug: "soap", name: "Savlon Soap", businessSlug: "toiletries" },
+    { slug: "rice", name: "Rice", businessSlug: "food" },
+  ];
+  const live: AtlLive[] = [
+    { datasetKey: "atl:soap", months: ["2026-10"], createdAt: new Date("2026-12-14T12:00:00Z") },
+    { datasetKey: "atl:rice", months: ["2026-09"], createdAt: new Date("2026-12-14T11:00:00Z") },
+  ];
+  const biz = [{ slug: "toiletries", name: "Toiletries" }, { slug: "food", name: "Food" }];
+
+  it("a person scoped to one business gets only that business's chips and no other category name", () => {
+    const out = atlCardData(live, catalog, { slug: "food", name: "Food" }, true, biz);
+    expect(out.chips.map((c) => c.slug)).toEqual(["rice"]);
+    expect(JSON.stringify(out)).not.toContain("Savlon Soap");
+  });
+
+  it("a viewer gets no business names; a person who can enter gets them", () => {
+    expect(atlCardData(live, catalog, null, false, biz).businesses).toEqual([]);
+    expect(atlCardData(live, catalog, null, true, biz).businesses).toEqual(biz);
+  });
+
+  it("null scope shows every chip and the last upload line", () => {
+    const out = atlCardData(live, catalog, null, true, biz);
+    expect(out.chips.map((c) => c.slug)).toEqual(["soap", "rice"]);
+    expect(out.lastUpload).toContain("Last upload");
   });
 });

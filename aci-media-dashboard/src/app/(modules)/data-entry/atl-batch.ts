@@ -137,3 +137,12 @@ export function lastUploadLine(chips: AtlChip[], live: AtlLive[], now: Date = ne
     : whenDhaka(last);
   return `Last upload: ${n} ${n === 1 ? "file" : "files"}, ${when}. See Upload History for the files.`;
 }
+
+/** What the server hands the ATL card: chips and last upload for the person's scope, and the business names only for someone who can enter. */
+export function atlCardData(
+  live: AtlLive[], atl: readonly { slug: string; name: string; businessSlug: string }[], scope: BusinessScope,
+  canEnter: boolean, businesses: { slug: string; name: string }[],
+): { chips: AtlChip[]; lastUpload: string | null; businesses: { slug: string; name: string }[] } {
+  const chips = atlChips(live, atl, scope);
+  return { chips, lastUpload: lastUploadLine(chips, live), businesses: canEnter ? businesses : [] };
+}

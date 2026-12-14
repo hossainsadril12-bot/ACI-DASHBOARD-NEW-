@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import type { FileType } from "@/lib/ingest/file-types";
 import type { FilePreview } from "@/server/ingest";
 import { atlLines, readyIndexes, type AtlChip, type AtlLine } from "./atl-batch";
 import { AtlCheckList } from "./atl-check-list";
@@ -20,6 +21,12 @@ import { afterPreview, postUploads, publishedMessage, same, takeFiles, takeThenR
 export function readyBatch(files: File[], drafts: RowDraft[], previews: FilePreview[]): { files: File[]; drafts: RowDraft[] } {
   const ready = readyIndexes(previews);
   return { files: ready.map((i) => files[i]), drafts: ready.map((i) => drafts[i]) };
+}
+
+/** The form Publish N ready posts: the ready files and their drafts only, nothing else. */
+export function publishForm(files: File[], drafts: RowDraft[], previews: FilePreview[], businesses: BusinessOption[], type: FileType): FormData {
+  const batch = readyBatch(files, drafts, previews);
+  return uploadForm(batch.files, batch.files.map(() => type), batch.drafts.map((d) => toDecisions(d, businesses)));
 }
 
 /** "Left out: Diaper, Rice." for the files Publish N ready did not send, or null when every file went. */
@@ -135,12 +142,11 @@ export function AtlCard({ state, chips, lastUpload, businesses, canEnter }: {
 
   async function publish() {
     if (!previews) return;
-    const batch = readyBatch(files, drafts, previews);
-    if (batch.files.length === 0) return;
+    if (readyIndexes(previews).length === 0) return;
     setPublishing(true);
     setError(null);
     const res = await postUploads<{ published: { datasetKey: string; label: string; versionId: number }[] }>(
-      "/api/uploads/publish", uploadForm(batch.files, typesOf(batch.files), decisionsOf(batch.drafts)),
+      "/api/uploads/publish", publishForm(files, drafts, previews, businesses, card.type),
     );
     setPublishing(false);
     if (res.error) {
@@ -166,7 +172,7 @@ export function AtlCard({ state, chips, lastUpload, businesses, canEnter }: {
       <Card id={`card-${state.id}`} data-testid="upload-card" data-card-id={state.id} className="min-w-0 scroll-mt-20" {...drop}>
         <CardContent className="flex h-full flex-col gap-2">
           <h2 className="font-semibold text-foreground [overflow-wrap:anywhere]">{state.title}</h2>
-          <p className="text-sm text-gray-600 dark:text-muted-foreground">{CARD_LINE}</p>
+          <p className="text-sm text-muted-foreground">{CARD_LINE}</p>
           <p className="text-sm text-muted-foreground">
             {"In use: "}
             {chips.length > 0
@@ -210,10 +216,8 @@ export function AtlCard({ state, chips, lastUpload, businesses, canEnter }: {
             {checking && <span role="status" className="sr-only">Reading the files…</span>}
             {error && <p role="alert" className="text-sm break-words text-danger-foreground">{error}</p>}
             {listReady ? (
-              <div className={cn("contents", checking && "[&>ul]:opacity-60")} aria-busy={checking}>
-                <AtlCheckList lines={lines} liveMonth={liveMonth} busy={busy}
-                  onSort={() => setView("names")} onRemove={remove} onPublish={() => void publish()} />
-              </div>
+              <AtlCheckList lines={lines} liveMonth={liveMonth} busy={busy} checking={checking} publishing={publishing}
+                onSort={() => setView("names")} onRemove={remove} onPublish={() => void publish()} />
             ) : checking ? (
               <ul className="min-w-0 divide-y divide-border rounded-xl border border-border" aria-busy>
                 {files.map((f, i) => <SkeletonBlock key={`${i}-${f.name}`} name={f.name} />)}

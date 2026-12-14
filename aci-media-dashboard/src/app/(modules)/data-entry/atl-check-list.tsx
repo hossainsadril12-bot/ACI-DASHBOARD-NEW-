@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import { footNote, statusCounts, type AtlLine, type AtlStatus } from "./atl-batch";
 
 const PILL: Record<AtlStatus, { label: string; variant: "success" | "warning" | "danger" }> = {
@@ -15,8 +16,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  * "Check N files" on the ATL card: summary pills, one short row per file, the foot note, Sort the N left and
  * Publish N ready. No hooks: the card holds the files and decides what Sort, Remove and Publish do.
  */
-export function AtlCheckList({ lines, liveMonth, busy, onSort, onRemove, onPublish }: {
-  lines: AtlLine[]; liveMonth: (category: string) => string | null; busy: boolean;
+export function AtlCheckList({ lines, liveMonth, busy, checking = false, publishing = false, onSort, onRemove, onPublish }: {
+  lines: AtlLine[]; liveMonth: (category: string) => string | null; busy: boolean; checking?: boolean; publishing?: boolean;
   onSort: () => void; onRemove: (index: number) => void; onPublish: () => void;
 }) {
   const counts = statusCounts(lines);
@@ -31,7 +32,7 @@ export function AtlCheckList({ lines, liveMonth, busy, onSort, onRemove, onPubli
       <div className="flex min-w-0 flex-wrap gap-2">
         {pills.map((p) => <Badge key={p.variant} variant={p.variant}>{p.text}</Badge>)}
       </div>
-      <ul className="min-w-0 divide-y divide-border rounded-xl border border-border">
+      <ul aria-busy={checking} className={cn("min-w-0 divide-y divide-border rounded-xl border border-border", checking && "opacity-60")}>
         {lines.map((l) => (
           <li key={l.index} data-testid="atl-line" data-status={l.status}
             className="flex min-w-0 flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
@@ -61,7 +62,7 @@ export function AtlCheckList({ lines, liveMonth, busy, onSort, onRemove, onPubli
       {note && <p className="text-sm text-muted-foreground">{note}</p>}
       <DialogFooter className="flex-wrap">
         {counts.needs > 0 && <Button variant="outline" disabled={busy} onClick={onSort}>{`Sort the ${counts.needs} left`}</Button>}
-        <Button disabled={busy || counts.ready === 0} onClick={onPublish}>{`Publish ${counts.ready} ready`}</Button>
+        <Button disabled={busy || counts.ready === 0} onClick={onPublish}>{publishing ? "Publishing…" : `Publish ${counts.ready} ready`}</Button>
       </DialogFooter>
     </>
   );
