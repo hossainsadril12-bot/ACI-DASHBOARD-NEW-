@@ -98,7 +98,7 @@ describe("startDraft", () => {
     const [atl, hygiene, other] = cardStates([v("digital:hygiene", "h.xlsx", "2026-11-17T04:30:00Z")], BIZ);
     expect(hygiene.id).toBe("digital:hygiene");
     expect(startDraft(hygiene).business).toEqual({ value: "hygiene", newName: "" });
-    expect(toDecisions(startDraft(hygiene), BIZ)).toEqual({ business: "hygiene", businesses: [], brands: [] });
+    expect(toDecisions(startDraft(hygiene), BIZ)).toEqual({ business: "hygiene", businesses: [], brands: [], competitors: [] });
     expect(startDraft(other)).toEqual(emptyDraft());
     expect(startDraft(atl)).toEqual(emptyDraft());
   });

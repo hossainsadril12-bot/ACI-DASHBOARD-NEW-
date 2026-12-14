@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { blob, check, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { blob, check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import type { SectionKey } from "../auth/sections";
 
 const now = () => new Date();
@@ -126,6 +126,45 @@ export const atlCategory = sqliteTable(
     check("atl_category_slug_length", sql`length(${t.slug}) BETWEEN 1 AND 60`),
     check("atl_category_name_length", sql`length(${t.name}) BETWEEN 1 AND 120`),
     check("atl_category_own_brands_array", sql`json_type(${t.ownBrands}) = 'array' AND json_array_length(${t.ownBrands}) BETWEEN 1 AND 50`),
+  ],
+);
+
+/** Competitor brands under one ATL category (from its files). Hidden: off the page, numbers still count. Skipped: dropped. */
+export const atlCompetitor = sqliteTable(
+  "atl_competitor",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    atlSlug: text("atl_slug").notNull().references(() => atlCategory.slug),
+    name: text("name").notNull(),
+    normName: text("norm_name").notNull(),
+    hidden: integer("hidden", { mode: "boolean" }).notNull().default(false),
+    skippedAt: integer("skipped_at", { mode: "timestamp_ms" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
+  },
+  (t) => [
+    uniqueIndex("atl_competitor_slug_norm_uq").on(t.atlSlug, t.normName),
+    /** Lets a spelling's (competitor_id, atl_slug) point at its competitor, so a spelling never crosses categories. */
+    uniqueIndex("atl_competitor_id_slug_uq").on(t.id, t.atlSlug),
+    check("atl_competitor_name_length", sql`length(${t.name}) BETWEEN 1 AND 120`),
+    check("atl_competitor_norm_name_length", sql`length(${t.normName}) BETWEEN 1 AND 120`),
+  ],
+);
+
+/** Every spelling that points at a competitor, per ATL category. The competitor's own name is one of them. */
+export const atlCompetitorName = sqliteTable(
+  "atl_competitor_name",
+  {
+    atlSlug: text("atl_slug").notNull(),
+    normName: text("norm_name").notNull(),
+    name: text("name").notNull(),
+    competitorId: integer("competitor_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.atlSlug, t.normName] }),
+    foreignKey({ columns: [t.competitorId, t.atlSlug], foreignColumns: [atlCompetitor.id, atlCompetitor.atlSlug] }),
+    index("atl_competitor_name_competitor_idx").on(t.competitorId),
+    check("atl_competitor_name_name_length", sql`length(${t.name}) BETWEEN 1 AND 120`),
+    check("atl_competitor_name_norm_name_length", sql`length(${t.normName}) BETWEEN 1 AND 120`),
   ],
 );
 

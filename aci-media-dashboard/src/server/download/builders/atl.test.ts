@@ -8,6 +8,7 @@ import { openWorkbook } from "@/lib/ingest/workbook";
 import { atlSubtitle, atlView, parseAtlParams, type AtlSource } from "@/lib/pages/atl";
 import { applyCatalogChanges, getCatalog } from "@/store/catalog";
 import type { Store } from "@/store/client";
+import { setCompetitorHidden } from "@/store/competitors";
 import { publishVersion } from "@/store/datasets";
 import { createTestStore } from "@/store/test-store";
 import { atlHasReport, atlReport } from "./atl";
@@ -160,6 +161,25 @@ describe("atlReport on synthetic categories", () => {
     expect(table(r, "Categories").rows).toHaveLength(1);
     expect(r.subtitle).toBe(atlSubtitle(1));
     expect((await viewOf(store, sources, "", { slug: "hygiene", name: "Hygiene" })).detail!.slug).toBe("freedom");
+  });
+});
+
+describe("atlReport with a hidden competitor ahead of us", () => {
+  it("the ranking table's Rank is the real SOV rank (hidden brands counted), as the Categories table's SOV rank", async () => {
+    const store = await createTestStore();
+    await store.transaction((tx) => applyCatalogChanges(tx, [
+      { op: "addBusiness", name: "Toiletries" },
+      { op: "addAtl", name: "Savlon Soap", businessSlug: "toiletries", ownBrands: ["Savlon Soap"] },
+      { op: "addCompetitors", atlName: "Savlon Soap", names: ["Lux", "Septex"] },
+    ]));
+    const lux = (await getCatalog(store)).competitorOf("savlon-soap", "Lux")!;
+    await setCompetitorHidden(store, lux.id, true);
+    await publish(store, "savlon-soap", SOAP, "1._Soap.xlsx");
+    const r = (await build(store, "cat=savlon-soap"))!;
+    const ours = table(r, "Categories").rows.find((x) => x.cells[0] === "Savlon Soap")!;
+    expect(ours.cells[7]).toBe(3); // Lux (hidden) and Septex (tied, higher in the sheet) are ahead
+    const ranking = table(r, "Savlon Soap ranking").rows.map((x) => [x.cells[0], x.cells[1]]);
+    expect(ranking).toEqual([[2, "Septex"], [3, "Savlon Soap"]]);
   });
 });
 

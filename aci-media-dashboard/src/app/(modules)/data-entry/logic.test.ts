@@ -4,6 +4,7 @@ import { PRD_PAGES } from "@/components/shell/nav-items";
 import {
   MAX_NEW_BUSINESS_NAME, NEW_BUSINESS, addAllAsNew, afterPreview, brandMatches, brandPickValue, brandWarning, businessCountLine, businessRows, canPublishAll, categoryDefaults, emptyDraft, greyReason, knownBrandLine, pickValue, postUploads,
   publishedMessage, rowStatus, sameAsOptions, seenBrands, seenNames, setBusinessDecision, takeFiles, takeThenReset, tickShown, toDecisions, uploadForm, whenDhaka,
+  addAllCompetitors, addingLine, competitorSection, firstNames, focusTarget, undoCompetitors,
   type RowDraft,
 } from "./logic";
 
@@ -13,7 +14,7 @@ const preview = (over: Partial<FilePreview> = {}): FilePreview => ({
   label: "ATL, Savlon Soap, Jul'26 to Oct'26", summary: "4 months", datasetKey: "atl:soap",
   rowCount: 12, warnings: [], errors: [], canPublish: true, blockReason: null,
   business: null, businessSource: null, needsBusiness: false,
-  newBusinesses: [], newCategory: null, newBrands: [], knownBusinesses: [], knownBrands: [], pendingChanges: [], ...over,
+  newBusinesses: [], newCategory: null, newBrands: [], knownBusinesses: [], knownBrands: [], newCompetitors: [], atlCategory: null, pendingChanges: [], ...over,
 });
 
 describe("rowStatus", () => {
@@ -112,11 +113,11 @@ describe("toDecisions", () => {
     expect(toDecisions(draft({ business: { value: NEW_BUSINESS, newName: " " } }), [SALT])).toBeNull();
   });
   it("sends the Digital business pick", () => {
-    expect(toDecisions(draft({ business: { value: NEW_BUSINESS, newName: "Hygiene" } }), [])).toEqual({ business: "new:Hygiene", businesses: [], brands: [] });
+    expect(toDecisions(draft({ business: { value: NEW_BUSINESS, newName: "Hygiene" } }), [])).toEqual({ business: "new:Hygiene", businesses: [], brands: [], competitors: [] });
   });
   it("sends an added ATL category, never with empty or too many our brands", () => {
     const atl = { title: "Lux Soap", business: { value: NEW_BUSINESS, newName: "Toiletries" }, ownBrands: ["Lux"] };
-    expect(toDecisions(draft({ atl }), [])).toEqual({ businesses: [], brands: [], atl: { business: "new:Toiletries", ownBrands: ["Lux"] } });
+    expect(toDecisions(draft({ atl }), [])).toEqual({ businesses: [], brands: [], competitors: [], atl: { business: "new:Toiletries", ownBrands: ["Lux"] } });
     expect(toDecisions(draft({ atl: { ...atl, ownBrands: [] } }), [])).toBeNull();
     const many = Array.from({ length: 60 }, (_, i) => `Brand ${i}`);
     expect(toDecisions(draft({ atl: { ...atl, ownBrands: many } }), [])!.atl!.ownBrands).toHaveLength(50);
@@ -206,7 +207,7 @@ describe("brands under the file's business (Digital, ATL)", () => {
     expect(toDecisions(d, [TOILETRIES])!.brands).toEqual([{ name: "Freedom", fullName: "Freedom", business: "new:Hygiene" }]);
 
     const toToiletries = { ...d, business: { value: "toiletries", newName: "" } };
-    expect(toDecisions(toToiletries, [TOILETRIES])).toEqual({ business: "toiletries", businesses: [], brands: [{ name: "Freedom", fullName: "Freedom", business: "toiletries" }] });
+    expect(toDecisions(toToiletries, [TOILETRIES])).toEqual({ business: "toiletries", businesses: [], brands: [{ name: "Freedom", fullName: "Freedom", business: "toiletries" }], competitors: [] });
     const renamed = { ...d, business: { value: NEW_BUSINESS, newName: "Personal Care" } };
     expect(toDecisions(renamed, [TOILETRIES])!.brands[0].business).toBe("new:Personal Care");
     const cleared = { ...d, business: { value: "", newName: "" } };
@@ -393,8 +394,8 @@ describe("uploadForm", () => {
     const a = new File(["a"], "a.xlsx");
     const b = new File(["b"], "b.xlsx");
     const c = new File(["c"], "c.xlsx");
-    const one = { businesses: [{ name: "CB Core", action: "new" as const }], brands: [] };
-    const fd = uploadForm([a, b, c], ["", "", "digital"], [null, one, { businesses: [], brands: [] }]);
+    const one = { businesses: [{ name: "CB Core", action: "new" as const }], brands: [], competitors: [] };
+    const fd = uploadForm([a, b, c], ["", "", "digital"], [null, one, { businesses: [], brands: [], competitors: [] }]);
     expect(fd.get("decisions-0")).toBeNull();
     expect(JSON.parse(fd.get("decisions-1") as string)).toEqual(one);
     expect(fd.get("decisions-2")).toBeNull();
@@ -402,8 +403,8 @@ describe("uploadForm", () => {
     expect([...fd.keys()].some((k) => k.startsWith("business-"))).toBe(false);
   });
   it("sends a Digital business pick", () => {
-    const fd = uploadForm([new File(["a"], "a.xlsx")], ["digital"], [{ business: "new:Hygiene", businesses: [], brands: [] }]);
-    expect(JSON.parse(fd.get("decisions-0") as string)).toEqual({ business: "new:Hygiene", businesses: [], brands: [] });
+    const fd = uploadForm([new File(["a"], "a.xlsx")], ["digital"], [{ business: "new:Hygiene", businesses: [], brands: [], competitors: [] }]);
+    expect(JSON.parse(fd.get("decisions-0") as string)).toEqual({ business: "new:Hygiene", businesses: [], brands: [], competitors: [] });
   });
 });
 
@@ -473,5 +474,61 @@ describe("takeThenReset", () => {
     const reset = vi.fn();
     expect(takeThenReset(null, reset)).toEqual([]);
     expect(reset).toHaveBeenCalledOnce();
+  });
+});
+
+describe("new competitors, by TV category", () => {
+  const soap = preview({
+    index: 0, atlCategory: { name: "Savlon Soap", ownBrands: ["Savlon Soap"] }, newCompetitors: ["Lux", "Lifebuoy", "Dettol", "Dove"],
+    pendingChanges: [{ op: "addCompetitors", atlName: "Savlon Soap", names: ["Pears"] }],
+  });
+  const septex = preview({ index: 1, atlCategory: { name: "Septex", ownBrands: ["Septex"] }, newCompetitors: ["Hexisol"] });
+  const quiet = preview({ index: 2, atlCategory: { name: "Salt", ownBrands: ["ACI Pure Salt"] }, newCompetitors: [] });
+  const calendar = preview({ index: 3, type: "calendar", atlCategory: null, newCompetitors: [] });
+
+  it("gives one row per ATL file with names: the new names, then the ones Publish will add, and the counts", () => {
+    expect(competitorSection([soap, septex, quiet, calendar])).toEqual({
+      rows: [
+        { index: 0, category: "Savlon Soap", ownBrands: ["Savlon Soap"], names: ["Lux", "Lifebuoy", "Dettol", "Dove", "Pears"] },
+        { index: 1, category: "Septex", ownBrands: ["Septex"], names: ["Hexisol"] },
+      ],
+      offered: 5, adding: 1,
+    });
+    expect(competitorSection(null)).toEqual({ rows: [], offered: 0, adding: 0 });
+  });
+  it("Add all puts every offered name in its file's draft, keeping the ones already there", () => {
+    const drafts = [draft({ competitors: ["Pears"] }), draft(), draft(), draft()];
+    const next = addAllCompetitors(drafts, [soap, septex, quiet, calendar]);
+    expect(next.map((d) => d.competitors)).toEqual([["Pears", "Lux", "Lifebuoy", "Dettol", "Dove"], ["Hexisol"], [], []]);
+    expect(addAllCompetitors([draft({ competitors: ["lux"] })], [soap])[0].competitors).toEqual(["lux", "Lifebuoy", "Dettol", "Dove"]);
+  });
+  it("Undo clears the batch's competitor decisions", () => {
+    expect(undoCompetitors([draft({ competitors: ["Lux"] }), draft()]).map((d) => d.competitors)).toEqual([[], []]);
+  });
+  it("shows the first 3 names, then how many more", () => {
+    expect(firstNames(["A", "B", "C", "D", "E"], false)).toEqual({ shown: ["A", "B", "C"], more: 2 });
+    expect(firstNames(["A", "B", "C", "D", "E"], true)).toEqual({ shown: ["A", "B", "C", "D", "E"], more: 0 });
+    expect(firstNames(["A"], false)).toEqual({ shown: ["A"], more: 0 });
+  });
+  it("after Add all, focus goes to Undo once it shows; after Undo, back to Add all; nothing while the files are read", () => {
+    expect(focusTarget("undo", { offered: 0, adding: 5, disabled: false })).toBe("undo");
+    expect(focusTarget("undo", { offered: 0, adding: 5, disabled: true })).toBeNull();
+    expect(focusTarget("undo", { offered: 5, adding: 0, disabled: false })).toBeNull();
+    expect(focusTarget("add", { offered: 5, adding: 0, disabled: false })).toBe("add");
+    expect(focusTarget("add", { offered: 5, adding: 0, disabled: true })).toBeNull();
+    expect(focusTarget("add", { offered: 0, adding: 5, disabled: false })).toBeNull();
+    expect(focusTarget(null, { offered: 5, adding: 5, disabled: false })).toBeNull();
+  });
+  it("says how many will be added on Publish", () => {
+    expect(addingLine(3)).toBe("3 competitors will be added when you publish.");
+    expect(addingLine(1)).toBe("1 competitor will be added when you publish.");
+  });
+  it("sends the decided competitors, never a name over 120 characters, and they alone are worth sending", () => {
+    const out = toDecisions(draft({ competitors: ["Lux", "L".repeat(121)] }), []);
+    expect(out).toEqual({ businesses: [], brands: [], competitors: ["Lux"] });
+    expect(DecisionsSchema.safeParse(out).success).toBe(true);
+    expect(toDecisions(draft({ competitors: Array.from({ length: 600 }, (_, i) => `C${i}`) }), [])!.competitors).toHaveLength(500);
+    const fd = uploadForm([new File(["a"], "a.xlsx")], ["atl"], [out]);
+    expect(JSON.parse(fd.get("decisions-0") as string)).toEqual(out);
   });
 });

@@ -11,7 +11,11 @@ import type { FilePreview } from "@/server/ingest";
 import { CardFace } from "./card-face";
 import { startDraft, type CardState } from "./cards-state";
 import { FileBlock, SkeletonBlock } from "./file-block";
-import { afterPreview, canPublishAll, postUploads, publishedMessage, takeFiles, takeThenReset, toDecisions, uploadForm, type BusinessOption, type RowDraft } from "./logic";
+import { NewCompetitors } from "./new-competitors";
+import {
+  addAllCompetitors, afterPreview, canPublishAll, competitorSection, postUploads, publishedMessage, takeFiles, takeThenReset, toDecisions, undoCompetitors, uploadForm,
+  type BusinessOption, type RowDraft,
+} from "./logic";
 
 /** The files left out of a pick or a drop, and why. */
 function LeftOut({ notes }: { notes: string[] }) {
@@ -130,6 +134,7 @@ export function DataCard({ state, businesses, pickBusinesses }: {
 
   const blocksReady = previews !== null && previews.length === files.length;
   const canPublish = canPublishAll(previews, files.length) && !busy;
+  const competitors = competitorSection(blocksReady ? previews : null);
 
   return (
     <>
@@ -151,6 +156,9 @@ export function DataCard({ state, businesses, pickBusinesses }: {
           <DialogHeader>
             <DialogTitle className="pr-8 break-words">Check before publishing · {state.title}</DialogTitle>
           </DialogHeader>
+          <NewCompetitors rows={competitors.rows} offered={competitors.offered} adding={competitors.adding} disabled={busy}
+            onAddAll={() => previews && apply(addAllCompetitors(drafts, previews))}
+            onUndo={() => apply(undoCompetitors(drafts))} />
           {leftOut.length > 0 && <LeftOut notes={leftOut} />}
           {checking && <span role="status" className="sr-only">Reading the files…</span>}
           <ul className={cn("min-w-0 divide-y divide-border rounded-xl border border-border", checking && blocksReady && "opacity-60")} aria-busy={checking}>

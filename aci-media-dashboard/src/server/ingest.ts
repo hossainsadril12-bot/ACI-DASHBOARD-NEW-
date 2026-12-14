@@ -9,7 +9,8 @@ import { READERS, READER_NEEDS_STYLES } from "@/lib/ingest/readers";
 import { NeedsBusinessError, NeedsCategoryError, ReadError, type ReaderContext, type ReadResult } from "@/lib/ingest/read-result";
 import type { BusinessSource } from "@/lib/ingest/brands";
 import { namesIn } from "@/lib/ingest/names";
-import { atlBrands, readAtlTitle } from "@/lib/ingest/readers/atl";
+import { isNotName } from "@/lib/names-normal";
+import { atlBrands, readAtlTitle, type AtlCategory } from "@/lib/ingest/readers/atl";
 import { digitalBrands } from "@/lib/ingest/readers/digital";
 import { FY_STANDARD_ORDER } from "@/lib/ingest/readers/fy";
 import { suggestAtlCategory, suggestBusiness, suggestFullName, suggestOwnBrands } from "@/lib/ingest/suggestions";
@@ -19,6 +20,8 @@ import type { Store, StoreTx } from "@/store/client";
 import { ValidationError } from "./errors";
 
 export const MAX_FILES = 30;
+/** The most new competitor names one ATL file offers, and the most its decisions take. */
+export const MAX_NEW_COMPETITORS = 500;
 
 /** The admin's answers for one file. Untrusted: every value is checked against the lists and the re-read file before it counts. */
 export const DecisionsSchema = z.object({
@@ -28,6 +31,8 @@ export const DecisionsSchema = z.object({
   businesses: z.array(z.object({ name: z.string().max(120), action: z.enum(["new", "same"]), slug: z.string().max(124).nullish() })).max(200).default([]),
   atl: z.object({ business: z.string().max(124), ownBrands: z.array(z.string().max(120)).min(1).max(50) }).nullish(),
   brands: z.array(z.object({ name: z.string().max(120), fullName: z.string().max(120), business: z.string().max(124) })).max(500).default([]),
+  // ATL: competitor names to add to the file's TV category. Only names in the file's newCompetitors count.
+  competitors: z.array(z.string().max(120)).max(MAX_NEW_COMPETITORS).default([]),
 });
 export type Decisions = z.infer<typeof DecisionsSchema>;
 
@@ -54,6 +59,10 @@ export type FilePreview = {
   knownBusinesses: { name: string; listName: string }[];
   /** Brands in the file already on the list, once each. */
   knownBrands: { name: string; listName: string }[];
+  /** ATL: the file's names that are not our brands and match no competitor of the category (skipped ones included). Never blocks. */
+  newCompetitors: string[];
+  /** ATL: the TV category the file is for, known or decided; null otherwise. */
+  atlCategory: { name: string; ownBrands: string[] } | null;
   /**
    * What Publish will add to the lists for this file, after valid decisions. A blocked preview may list only part
    * of its changes (the check stopped early); Publish re-reads every file and works all of them out again.
@@ -233,6 +242,23 @@ function known<T>(items: T[], nameOf: (x: T) => string, lookup: (name: string) =
   return [...out.values()];
 }
 
+/**
+ * An ATL file's names to offer as new competitors: tidy, once each (first spelling), never our brands, blank/Others/
+ * Total/All, a name over 120 characters (it could never be added) or one the category already knows. At most
+ * MAX_NEW_COMPETITORS, the most one file's decisions take, so Add all adds every name it offers.
+ */
+function newCompetitors(brands: string[], ownBrands: string[], known: (name: string) => boolean): string[] {
+  const own = new Set(ownBrands.map(normName));
+  const out = new Map<string, string>();
+  for (const raw of brands) {
+    const name = tidy(String(raw ?? "")); // null when blank or over 120 characters: the length guard
+    if (!name || isNotName(name) || own.has(normName(name)) || known(name) || out.has(normName(name))) continue;
+    out.set(normName(name), name);
+    if (out.size >= MAX_NEW_COMPETITORS) break;
+  }
+  return [...out.values()];
+}
+
 /** Reads one file and checks its names against the catalog snapshot. No store, no network; only the batch's slug plan is shared. */
 function prepareFile(input: UploadInput, index: number, catalog: Catalog, plan: SlugPlan, digitalCards: ReadonlySet<string>, now: Date): Prepared {
   const fc = new FileChanges(catalog, plan);
@@ -244,7 +270,8 @@ function prepareFile(input: UploadInput, index: number, catalog: Catalog, plan: 
     detection: null, type: null, label: null, summary: null, datasetKey: null,
     rowCount: 0, warnings: [], errors: [], canPublish: false, blockReason: null,
     business: null, businessSource: null, needsBusiness: false,
-    newBusinesses: [], newCategory: null, newBrands: [], knownBusinesses: [], knownBrands: [], pendingChanges: fc.changes,
+    newBusinesses: [], newCategory: null, newBrands: [], knownBusinesses: [], knownBrands: [],
+    newCompetitors: [], atlCategory: null, pendingChanges: fc.changes,
   };
   const block = (reason: string, error: string | null = reason): Prepared => {
     if (error !== null) preview.errors = [error];
@@ -426,6 +453,20 @@ function prepareFile(input: UploadInput, index: number, catalog: Catalog, plan: 
   const n = preview.newBrands.length;
   if (n) preview.warnings.push(`${n} ${n === 1 ? "brand" : "brands"} not on your list.`);
 
+  if (result.type === "atl" && ctx.atlCategory) {
+    const cat = ctx.atlCategory;
+    const knownSlug = catalog.atlOf(cat.name)?.slug ?? null; // a category Publish adds has no competitors yet
+    const offered = newCompetitors((result.data as AtlCategory).brands, cat.ownBrands, (n) => !!knownSlug && !!catalog.competitorOf(knownSlug, n));
+    const wanted = new Set((decisions?.competitors ?? []).map(normName));
+    const decided = offered.filter((n) => wanted.has(normName(n)));
+    preview.atlCategory = { name: cat.name, ownBrands: cat.ownBrands };
+    preview.newCompetitors = offered.filter((n) => !wanted.has(normName(n)));
+    const c = preview.newCompetitors.length;
+    if (c) preview.warnings.push(`${c} new ${c === 1 ? "competitor" : "competitors"} found.`);
+    // Last, so the category it names exists first.
+    if (decided.length) fc.changes.push({ op: "addCompetitors", atlName: cat.name, names: decided });
+  }
+
   if (preview.newBusinesses.length) return block(DECIDE_BUSINESSES, null);
   preview.canPublish = true;
   const book = wb;
@@ -515,6 +556,9 @@ async function applyChanges(tx: StoreTx, prepared: Prepared[], plan: SlugPlan) {
           break;
         case "addBrand":
           await applyCatalogChanges(tx, [{ ...change, businessSlug: biz(change.businessSlug) }]);
+          break;
+        case "addCompetitors":
+          await applyCatalogChanges(tx, [change]); // finds the category by its name, which a real slug never changes
           break;
         case "addAtl": {
           const key = normName(change.name);

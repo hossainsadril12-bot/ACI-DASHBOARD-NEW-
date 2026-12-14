@@ -1,29 +1,37 @@
 import { and, eq } from "drizzle-orm";
-import { MAX_NAME_CHARS, normName } from "@/lib/names-normal";
+import { MAX_NAME_CHARS, isNotName, normName } from "@/lib/names-normal";
 import { ValidationError } from "@/server/errors";
-import { atlCategory, brand, business, nameMatch } from "./schema";
+import { atlCategory, atlCompetitor, atlCompetitorName, brand, business, nameMatch } from "./schema";
 import type { Store, StoreTx } from "./client";
 
 export type CatalogBusiness = { slug: string; name: string; hidden: boolean; names: string[] };
 export type CatalogBrand = { id: number; name: string; businessSlug: string; hidden: boolean; names: string[] };
 export type CatalogAtl = { slug: string; name: string; businessSlug: string; ownBrands: string[]; hidden: boolean };
+/** A competitor brand under one ATL category. names: the shown name first, then the other spellings A-Z. */
+export type CatalogCompetitor = { id: number; atlSlug: string; name: string; hidden: boolean; skippedAt: Date | null; names: string[] };
 export type Catalog = {
   businesses: CatalogBusiness[];
   brands: CatalogBrand[];
   atl: CatalogAtl[];
+  /** Every competitor of every ATL category, sorted by name. */
+  competitors: CatalogCompetitor[];
   /** Finds a business by any of its names (hidden ones included). */
   businessOf(name: string): CatalogBusiness | null;
   /** Finds a brand by any of its names (hidden ones included). */
   brandOf(name: string): CatalogBrand | null;
   /** Finds an ATL category by its name (hidden ones included). */
   atlOf(title: string): CatalogAtl | null;
+  /** Finds a competitor of one ATL category by any of its spellings (hidden and skipped ones included). */
+  competitorOf(atlSlug: string, name: string): CatalogCompetitor | null;
 };
 
 export type CatalogChange =
   | { op: "addBusiness"; name: string }
   | { op: "businessSameAs"; name: string; slug: string }
   | { op: "addBrand"; name: string; businessSlug: string; alsoMatches?: string[] }
-  | { op: "addAtl"; name: string; businessSlug: string; ownBrands: string[] };
+  | { op: "addAtl"; name: string; businessSlug: string; ownBrands: string[] }
+  /** atlName: the category's name (found by normName). Names already known to that category are left alone. */
+  | { op: "addCompetitors"; atlName: string; names: string[] };
 
 type MatchKind = "business" | "brand";
 
@@ -32,6 +40,8 @@ const MAX_SLUG = 60;
 const MAX_OWN_BRANDS = 50;
 
 export { normName };
+/** Blank, "Others", "Total" or "All" (by normName): never a brand or competitor name. One source: lib/names-normal. */
+export { isNotName };
 
 /** Trims and collapses whitespace, keeping the case. Refuses empty or over-long names. */
 export function cleanName(s: string): string {
@@ -140,6 +150,39 @@ async function insertBrand(db: StoreTx, businessSlug: string, name: string): Pro
   return row.id;
 }
 
+/** The competitor of one ATL category that has this spelling (normalised), or null. */
+export async function findCompetitorName(db: StoreTx, atlSlug: string, norm: string) {
+  const [row] = await db
+    .select({ competitorId: atlCompetitorName.competitorId })
+    .from(atlCompetitorName)
+    .where(and(eq(atlCompetitorName.atlSlug, atlSlug), eq(atlCompetitorName.normName, norm)))
+    .limit(1);
+  return row ?? null;
+}
+
+/**
+ * Adds a file's competitor names under one ATL category. Skips not-names, the category's own brands and any name
+ * that already matches a spelling of that category (skipped competitors included).
+ */
+async function addCompetitors(db: StoreTx, atlName: string, names: string[]) {
+  const [atl] = await db
+    .select({ slug: atlCategory.slug, ownBrands: atlCategory.ownBrands })
+    .from(atlCategory)
+    .where(eq(atlCategory.normName, normName(cleanName(atlName))))
+    .limit(1);
+  if (!atl) throw noAtl();
+  const own = new Set(atl.ownBrands.map(normName));
+  for (const raw of names) {
+    const norm = normName(raw);
+    if (isNotName(raw) || own.has(norm)) continue;
+    if (norm.length > MAX_NAME || raw.trim().replace(/\s+/g, " ").length > MAX_NAME) continue; // a name the lists can't take is skipped, never a reason to fail the publish
+    const name = cleanName(raw);
+    if (await findCompetitorName(db, atl.slug, norm)) continue;
+    const [row] = await db.insert(atlCompetitor).values({ atlSlug: atl.slug, name, normName: norm }).returning({ id: atlCompetitor.id });
+    await db.insert(atlCompetitorName).values({ atlSlug: atl.slug, normName: norm, name, competitorId: row.id });
+  }
+}
+
 /** The slugs this call created, keyed by the normalised name that was added. */
 export type CatalogChangeResult = { businessSlugs: Record<string, string>; atlSlugs: Record<string, string> };
 
@@ -151,6 +194,10 @@ export type CatalogChangeResult = { businessSlugs: Record<string, string>; atlSl
 export async function applyCatalogChanges(tx: StoreTx, changes: CatalogChange[]): Promise<CatalogChangeResult> {
   const result: CatalogChangeResult = { businessSlugs: {}, atlSlugs: {} };
   for (const change of changes) {
+    if (change.op === "addCompetitors") {
+      await addCompetitors(tx, change.atlName, change.names);
+      continue;
+    }
     const name = cleanName(change.name);
     switch (change.op) {
       case "addBusiness": {
@@ -185,7 +232,7 @@ export async function applyCatalogChanges(tx: StoreTx, changes: CatalogChange[])
   return result;
 }
 
-/** Loads every business, brand and ATL category, with lookups by name. */
+/** Loads every business, brand, ATL category and competitor, with lookups by name. */
 export async function getCatalog(store: Store | StoreTx): Promise<Catalog> {
   const db = store as StoreTx;
   // One after another: a transaction runs on one connection.
@@ -193,6 +240,8 @@ export async function getCatalog(store: Store | StoreTx): Promise<Catalog> {
   const brandRows = await db.select().from(brand);
   const atlRows = await db.select().from(atlCategory);
   const matchRows = await db.select().from(nameMatch);
+  const competitorRows = await db.select().from(atlCompetitor);
+  const spellingRows = await db.select().from(atlCompetitorName);
   const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name);
 
   // Group the match rows once: business slug -> rows, brand id -> rows.
@@ -242,13 +291,41 @@ export async function getCatalog(store: Store | StoreTx): Promise<Catalog> {
     })
     .sort(byName);
 
+  const spellingsOf = new Map<number, { normName: string; name: string }[]>();
+  for (const s of spellingRows) {
+    const list = spellingsOf.get(s.competitorId);
+    if (list) list.push(s);
+    else spellingsOf.set(s.competitorId, [s]);
+  }
+  /** Keyed by atl slug + NUL + normalised spelling. */
+  const competitorByName = new Map<string, CatalogCompetitor>();
+  const competitorKey = (atlSlug: string, norm: string) => `${atlSlug}\u0000${norm}`;
+  const competitors: CatalogCompetitor[] = competitorRows
+    .map((c) => {
+      const rows = spellingsOf.get(c.id) ?? [];
+      const others = rows.filter((s) => s.normName !== c.normName).map((s) => s.name);
+      const item: CatalogCompetitor = {
+        id: c.id,
+        atlSlug: c.atlSlug,
+        name: c.name,
+        hidden: c.hidden,
+        skippedAt: c.skippedAt,
+        names: [c.name, ...others.sort((a, b) => a.localeCompare(b))],
+      };
+      for (const s of rows) competitorByName.set(competitorKey(c.atlSlug, s.normName), item);
+      return item;
+    })
+    .sort(byName);
+
   return {
     businesses,
     brands,
     atl,
+    competitors,
     businessOf: (name) => bizByName.get(normName(name)) ?? null,
     brandOf: (name) => brandByName.get(normName(name)) ?? null,
     atlOf: (title) => atlByName.get(normName(title)) ?? null,
+    competitorOf: (atlSlug, name) => competitorByName.get(competitorKey(atlSlug, normName(name))) ?? null,
   };
 }
 
