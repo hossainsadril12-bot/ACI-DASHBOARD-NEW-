@@ -182,21 +182,23 @@ export function brandsDone(drafts: RowDraft[], previews: FilePreview[]): boolean
 export const NOT_TAKEN = "This category was not taken. Check its business.";
 
 /**
- * Confirmed categories the server did not take (it still asks for the category), with why: the server's error when the
- * file is blocked, else NOT_TAKEN. Its ask for the category itself ("Add the new ATL category.") says nothing here.
+ * Confirmed categories the server did not take (it still asks for the category): NOT_TAKEN. Its ask for the category
+ * itself ("Add the new ATL category.") says nothing here. A blocked file is left out: it shows under Other files.
  */
 export function refusedCategories(drafts: RowDraft[], previews: FilePreview[]): { index: number; name: string; reason: string }[] {
   return previews.flatMap((p, index) => {
     const atl = drafts[index]?.atl;
-    if (!atl || (p.atlCategory && !p.newCategory)) return [];
-    const reason = p.status === "blocked" ? (p.errors[0] ?? p.blockReason ?? NOT_TAKEN) : NOT_TAKEN;
-    return [{ index, name: p.newCategory?.title ?? atl.title, reason }];
+    if (!atl || p.status === "blocked" || (p.atlCategory && !p.newCategory)) return [];
+    return [{ index, name: p.newCategory?.title ?? atl.title, reason: NOT_TAKEN }];
   });
 }
 
-/** The files of a setup batch with no new category that are not ready: shown under Other files to sort or remove. */
+/**
+ * Under Other files in a setup batch, to sort or remove: every blocked file (a setup file too, e.g. two files for one
+ * new category), and the files with no new category that wait on you.
+ */
 export function otherFiles(lines: AtlLine[], previews: FilePreview[], drafts: RowDraft[]): AtlLine[] {
-  return lines.filter((l) => l.status !== "ready" && !setupFile(previews[l.index], drafts[l.index]));
+  return lines.filter((l) => l.status === "blocked" || (l.status !== "ready" && !setupFile(previews[l.index], drafts[l.index])));
 }
 
 /** The brands view's rows: each new category, our brands, and every competitor name it offers or Add all took. */

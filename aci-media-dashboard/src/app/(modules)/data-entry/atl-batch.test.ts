@@ -336,6 +336,21 @@ describe("atl first setup review fixes", () => {
     expect(out.map((l) => l.index)).toEqual([1, 2]);
   });
 
+  it("two setup files for one new category, both blocked after Confirm, show under Other files with the reason; removing one leaves the other", () => {
+    const reason = "Two files are for Lux Soap. Remove one.";
+    const twin = (fileName: string) => ({ ...serve(["Lux"], []), fileName, status: "blocked" as const, canPublish: false, blockReason: reason });
+    const previews = [twin("lux-a.xlsx"), twin("lux-b.xlsx"), preview({ status: "ready", atlCategory: { name: "Savlon Soap", ownBrands: [] } })];
+    const drafts = [draft({ atl: luxAtl }), draft({ atl: luxAtl }), draft()];
+    const lines = atlLines(previews, previews.map((p) => p.fileName));
+    const out = otherFiles(lines, previews, drafts);
+    expect(out.map((l) => [l.index, l.status, l.reason])).toEqual([[0, "blocked", reason], [1, "blocked", reason]]);
+    expect(refusedCategories(drafts, previews)).toEqual([]);
+    // Remove the first: the list is read again without it.
+    const keep = (_: unknown, i: number) => i !== 0;
+    const left = otherFiles(atlLines(previews.filter(keep), ["lux-b.xlsx", "savlon.xlsx"]), previews.filter(keep), drafts.filter(keep));
+    expect(left.map((l) => [l.category, l.reason])).toEqual([["Lux Soap", reason]]);
+  });
+
   it("the new brands pill counts ours and competitors found in the setup files, before Confirm and after Add all", () => {
     const before = setupCounts([luxNew], guessedDrafts([luxNew], [draft()], BIZ));
     expect(before.brands).toBe(3); // Lux, Lifebuoy, Dettol: the preview lists no newBrands yet
@@ -371,10 +386,10 @@ describe("atl first setup review fixes", () => {
 
   it("refused categories: a confirmed category the server did not take, with its reason", () => {
     const d = [draft({ atl: luxAtl }), draft({ atl: luxAtl }), draft(), draft({ atl: luxAtl })];
-    const blocked = { ...luxNew, status: "blocked" as const, errors: [], blockReason: "Two files are for Lux Soap. Remove one." };
+    const blocked = { ...luxNew, status: "blocked" as const, errors: [], blockReason: "Bad sheet." };
+    // A blocked file shows under Other files with its reason instead, never twice.
     expect(refusedCategories(d, [luxNew, serve(["Lux"], []), luxNew, blocked])).toEqual([
       { index: 0, name: "Lux Soap", reason: "This category was not taken. Check its business." },
-      { index: 3, name: "Lux Soap", reason: "Two files are for Lux Soap. Remove one." },
     ]);
     expect(refusedCategories([draft()], [luxNew])).toEqual([]); // nothing confirmed yet
   });
