@@ -3,10 +3,14 @@ import { ValidationError } from "@/server/errors";
 import { createSession, getSession } from "@/auth/session";
 import { hashPassword, verifyPassword } from "@/auth/password";
 import { createTestStore } from "./test-store";
-import { createBusiness } from "./catalog";
+import { eq } from "drizzle-orm";
+import { createBrand, createBusiness, setBrandHidden } from "./catalog";
 import { staff as staffTable } from "./schema";
 import type { Store } from "./client";
 import {
+  BRANDS_NEED_BUSINESSES,
+  PICK_A_BRAND,
+  UNKNOWN_BRAND,
   changeOwnPassword,
   createStaff,
   getRequireSignIn,
@@ -269,5 +273,87 @@ describe("Require sign-in", () => {
     expect(await getRequireSignIn(store)).toBe(true);
     await setRequireSignIn(store, false);
     expect(await getRequireSignIn(store)).toBe(false);
+  });
+});
+
+describe("brands per person", () => {
+  async function storeWithBrands() {
+    const store = await createTestStore();
+    const { slug: toiletries } = await createBusiness(store, "Toiletries");
+    const { slug: hygiene } = await createBusiness(store, "Hygiene");
+    const savlon = (await createBrand(store, toiletries, "Savlon")).id;
+    const lux = (await createBrand(store, toiletries, "Lux")).id;
+    const angel = (await createBrand(store, hygiene, "Angel")).id;
+    return { store, toiletries, hygiene, savlon, lux, angel };
+  }
+  const input = (businesses: string[] | null, brands: unknown) =>
+    ({ ...base, id: "ACI-1", password: PW, businesses, brands: brands as Record<string, number[]> | null });
+
+  it("saves a brand list per business, sorted and without repeats, and reads it back", async () => {
+    const s = await storeWithBrands();
+    const p = await createStaff(s.store, input([s.toiletries, s.hygiene], { [s.toiletries]: [s.lux, s.savlon, s.lux] }), ADMIN);
+    expect(p.brands).toEqual({ [s.toiletries]: [s.savlon, s.lux].sort((a, b) => a - b) });
+    expect((await getStaff(s.store, "ACI-1"))!.brands).toEqual(p.brands);
+    expect((await listStaff(s.store))[0].brands).toEqual(p.brands);
+  });
+
+  it("all brands is null: no list, an empty object, or a person made before brands", async () => {
+    const s = await storeWithBrands();
+    expect((await createStaff(s.store, input([s.toiletries], null), ADMIN)).brands).toBeNull();
+    expect((await createStaff(s.store, { ...input([s.toiletries], {}), id: "ACI-2" }, ADMIN)).brands).toBeNull();
+    expect((await createStaff(s.store, { ...base, id: "ACI-3", password: PW }, ADMIN)).brands).toBeNull();
+  });
+
+  it("refuses a bad brand list and saves nobody", async () => {
+    const s = await storeWithBrands();
+    const bad: Array<[string[] | null, unknown, string]> = [
+      [[s.toiletries], { [s.toiletries]: [s.angel] }, UNKNOWN_BRAND], // a brand of another business
+      [[s.toiletries], { [s.toiletries]: [99999] }, UNKNOWN_BRAND], // no such brand
+      [[s.toiletries], { [s.toiletries]: [1.5] }, UNKNOWN_BRAND],
+      [[s.toiletries], { [s.toiletries]: [0] }, UNKNOWN_BRAND],
+      [[s.toiletries], { [s.toiletries]: ["1"] }, UNKNOWN_BRAND],
+      [[s.toiletries], [s.savlon], UNKNOWN_BRAND], // an array, not an object
+      [[s.toiletries], { [s.toiletries]: [] }, PICK_A_BRAND],
+      [[s.toiletries], { [s.hygiene]: [s.angel] }, BRANDS_NEED_BUSINESSES], // a business not on their list
+      [null, { [s.toiletries]: [s.savlon] }, BRANDS_NEED_BUSINESSES], // all businesses
+    ];
+    for (const [businesses, brands, msg] of bad) {
+      await expectValidation(createStaff(s.store, input(businesses, brands), ADMIN), new RegExp(msg.replace(".", "\\.")));
+    }
+    expect(await listStaff(s.store)).toEqual([]);
+  });
+
+  it("updateStaff changes, clears and checks the list in both directions", async () => {
+    const s = await storeWithBrands();
+    await createStaff(s.store, input([s.toiletries, s.hygiene], { [s.toiletries]: [s.savlon] }), ADMIN);
+    const a = await updateStaff(s.store, "ACI-1", { ...base, businesses: [s.toiletries, s.hygiene], brands: { [s.hygiene]: [s.angel] } });
+    expect(a.brands).toEqual({ [s.hygiene]: [s.angel] });
+    await expectValidation(updateStaff(s.store, "ACI-1", { ...base, businesses: [s.hygiene], brands: { [s.hygiene]: [s.savlon] } }), /Unknown brand\./);
+    expect((await getStaff(s.store, "ACI-1"))!.brands).toEqual({ [s.hygiene]: [s.angel] });
+    expect((await updateStaff(s.store, "ACI-1", { ...base, businesses: [s.hygiene], brands: null })).brands).toBeNull();
+  });
+
+  it("refuses a hidden brand as a new choice, and keeps one the person already had", async () => {
+    const s = await storeWithBrands();
+    await createStaff(s.store, input([s.toiletries], { [s.toiletries]: [s.savlon] }), ADMIN);
+    await setBrandHidden(s.store, s.savlon, true);
+    await setBrandHidden(s.store, s.lux, true);
+    // Already theirs: saving the form again keeps it.
+    expect((await updateStaff(s.store, "ACI-1", { ...base, businesses: [s.toiletries], brands: { [s.toiletries]: [s.savlon] } })).brands)
+      .toEqual({ [s.toiletries]: [s.savlon] });
+    // New for them: refused, on update and on create.
+    await expectValidation(updateStaff(s.store, "ACI-1", { ...base, businesses: [s.toiletries], brands: { [s.toiletries]: [s.savlon, s.lux] } }), /Unknown brand\./);
+    await expectValidation(createStaff(s.store, { ...input([s.toiletries], { [s.toiletries]: [s.savlon] }), id: "ACI-2" }, ADMIN), /Unknown brand\./);
+  });
+
+  it("the database refuses brands without businesses, or brands that are not an object", async () => {
+    const store = await createTestStore();
+    const row = { name: "X", passwordHash: "h", role: "viewer" as const, sections: [] };
+    await expect(store.insert(staffTable).values({ ...row, id: "B1", businesses: null, brands: { x: [1] } })).rejects.toThrow();
+    await expect(store.insert(staffTable).values({ ...row, id: "B2", businesses: ["x"], brands: [1] as never })).rejects.toThrow();
+    // Positive control: a list under a business limit goes in.
+    await store.insert(staffTable).values({ ...row, id: "B3", businesses: ["x"], brands: { x: [1] } });
+    await expect(store.update(staffTable).set({ businesses: null }).where(eq(staffTable.id, "B3"))).rejects.toThrow();
+    await store.insert(staffTable).values({ ...row, id: "B4", businesses: null, brands: null });
   });
 });

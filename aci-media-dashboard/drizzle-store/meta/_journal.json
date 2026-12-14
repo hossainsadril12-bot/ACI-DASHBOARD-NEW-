@@ -43,6 +43,13 @@
       "when": 1797170280816,
       "tag": "0005_rich_doomsday",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797231464367,
+      "tag": "0006_small_justin_hammer",
+      "breakpoints": true
     }
   ]
 }
