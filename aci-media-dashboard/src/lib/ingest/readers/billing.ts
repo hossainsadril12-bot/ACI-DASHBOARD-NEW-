@@ -1,4 +1,5 @@
-import { round, xstr } from "../cells";
+import { isBlank, readNum, round, xstr } from "../cells";
+import { issues } from "../issues";
 import { ReadError, type ReadResult } from "../read-result";
 import type { Workbook } from "../workbook";
 
@@ -27,14 +28,22 @@ export function readBilling(wb: Workbook): ReadResult<BillingData> {
   const H: string[] = [];
   for (let c = 1; c <= 22; c++) H.push(xstr(ws.v(1, c)));
   const R: unknown[][] = [];
+  const iss = issues("excel");
+  const AMOUNT_COLS = [8, 10, 11, 12, 13, 15, 16];
   for (let r = 2; r <= ws.maxRow; r++) {
     const v: unknown[] = [];
     for (let c = 1; c <= 22; c++) { const cl = ws.cell(r, c); v.push(cl.date ? cl.date.toISOString().slice(0, 10) : cl.v); }
-    if (v[1] == null || !xstr(v[1])) continue;
+    const at = { row: r };
+    if (isBlank(v[1])) {
+      if (AMOUNT_COLS.some((i) => { const k = readNum(v[i]); return k.n !== 0 || k.junk; })) iss.missingName(at, H[1].trim() || "vendor");
+      continue;
+    }
+    for (const i of AMOUNT_COLS) if (readNum(v[i]).junk) iss.badNumber(at, H[i], v[i]);
+    if (isBlank(v[8])) iss.missingAmount(at, H[8]);
     R.push(v);
   }
   if (!R.length) throw new ReadError('The "Master" sheet has no rows.');
-  const n = (v: unknown): number => { const k = typeof v === "number" ? v : parseFloat(v as string); return isFinite(k) ? k : 0; };
+  const n = (v: unknown): number => readNum(v).n;
 
   // A bill split across lines (same PO and invoice, same amounts) is counted once. Each amount is kept to 6 decimals
   // (his JS rounded each share to whole BDT), so a split bill adds back to his cell; the pages round at display.
@@ -95,6 +104,6 @@ export function readBilling(wb: Workbook): ReadResult<BillingData> {
     months,
     rowCount: R.length,
     data: { bl: out, br: { h: H, r: raw } },
-    warnings: bad ? [`${bad} lines have a month that couldn't be read`] : [],
+    warnings: [...(bad ? [`${bad} lines have a month that couldn't be read`] : []), ...iss.lines()],
   };
 }

@@ -119,3 +119,22 @@ describe("Billing master rules", () => {
     expect(r.warnings).toEqual(["1 lines have a month that couldn't be read"]);
   });
 });
+
+describe("Billing master upload checks", () => {
+  const line = (over: Record<number, unknown>) => { const v: unknown[] = Array(22).fill(null); v[1] = "Desh TV"; v[2] = "Toiletries"; v[3] = "Savlon"; v[4] = "Nov'26"; v[5] = "TVC"; v[6] = "PO1"; v[9] = "INV1"; v[8] = 1000; v[10] = 1000; Object.entries(over).forEach(([k, x]) => { v[+k] = x; }); return v; };
+  it("reads '12,000' as 12000, warns on junk, an empty PO amount and a nameless line with amounts", () => {
+    const b = makeXlsx([{ name: "Master", rows: [H,
+      line({ 8: "12,000", 6: "PO1", 9: "INV1" }),
+      line({ 6: "PO2", 9: "INV2", 10: "1,000 tk" }),
+      line({ 6: "PO3", 9: "INV3", 8: null }),
+      line({ 1: null, 6: "PO4", 9: "INV4" })] }]);
+    const r = readBilling(open(b));
+    expect(r.data.bl.map((x) => [x[7], x[9]])).toEqual([["PO1", 12000], ["PO2", 1000], ["PO3", 0]]);
+    expect(r.warnings).toEqual([
+      `Row 3, ${H[10]}: '1,000 tk' is not a number, read as 0.`,
+      `Row 5: has amounts but no ${H[1]}, skipped.`,
+      `Row 4: ${H[8]} is empty, read as 0.`,
+      "Fix the cell in Excel and upload again.",
+    ]);
+  });
+});

@@ -83,6 +83,24 @@ describe("Billboard unreadable dates", () => {
     expect(read("05.09.2026", "")).toMatchObject({ sb: "2026-09-05", sbR: null, pr: null, prR: null });
   });
 });
+describe("Billboard upload checks", () => {
+  const head = ["SL", "Name of the Media/ Vendor", "Purchase Order", "Bill No", "PO Amount", "Bill Amount", "Bill Difference"];
+  it("reads '12,000' as 12000 and warns on junk, an empty PO amount and a nameless row with amounts", () => {
+    const rows = [head,
+      [1, "Vendor A", "PO1", "B1", "12,000", 10, 0],
+      [2, "Vendor B", "PO2", "B2", 10, "pending", 0],
+      [3, "Vendor C", "PO3", "B3", null, 10, 0],
+      [null, null, "PO4", "B4", 500, null, null]];
+    const r = readBillboard(openWorkbook(new Uint8Array(makeXlsx([{ name: "S", rows }])), { styles: true }));
+    expect(r.data.rows.map((x) => x.poa)).toEqual([12000, 10, 0]);
+    expect(r.warnings.slice(-4)).toEqual([
+      "Row 3, Bill Amount: 'pending' is not a number, read as 0.",
+      "Row 5: has amounts but no vendor, skipped.",
+      "Row 4: PO Amount is empty, read as 0.",
+      "Fix it in Manual Entry after publishing.",
+    ]);
+  });
+});
 describe("Billboard billing read errors", () => {
   it("needs the header row", () => {
     expect(() => readBillboard(openWorkbook(new Uint8Array(makeXlsx([{ name: "S", rows: [["Billboard Billing Status"]] }])), { styles: true })))
