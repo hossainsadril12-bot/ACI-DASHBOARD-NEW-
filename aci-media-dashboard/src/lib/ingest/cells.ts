@@ -6,3 +6,25 @@ export const pad2 = (n: number): string => String(n).padStart(2, "0");
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "2026-10" → "Oct'26" */
 export const monthLabel = (m: string): string => { const [y, mo] = m.split("-"); return `${MON[Number(mo) - 1]}'${y.slice(2)}`; };
+
+const PLAIN_NUM = /^-?(\d+(\.\d+)?|\.\d+)$/;
+const GROUPED_NUM = /^-?\d{1,3}(,\d{3})+(\.\d+)?$/;
+const LONE_DASH = /^[-–—]$/;
+
+/** Null, undefined, or text that is empty once trimmed. */
+export const isBlank = (v: unknown): boolean => v == null || (typeof v === "string" && v.trim() === "");
+
+/**
+ * A cell as a number. A number is itself; blank or a lone dash is 0; text that is only a number ("12,000", " 5000 ")
+ * is that number. Anything else is 0 and junk, so the reader can warn.
+ */
+export function readNum(v: unknown): { n: number; junk: boolean } {
+  if (typeof v === "number") return Number.isFinite(v) ? { n: v, junk: false } : { n: 0, junk: true };
+  if (isBlank(v)) return { n: 0, junk: false };
+  if (typeof v === "string") {
+    const t = v.trim();
+    if (LONE_DASH.test(t)) return { n: 0, junk: false };
+    if (PLAIN_NUM.test(t) || GROUPED_NUM.test(t)) return { n: Number(t.replace(/,/g, "")), junk: false };
+  }
+  return { n: 0, junk: true };
+}
