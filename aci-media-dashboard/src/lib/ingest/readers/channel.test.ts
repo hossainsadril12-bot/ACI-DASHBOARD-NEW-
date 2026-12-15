@@ -62,4 +62,18 @@ describe("Channel Cost read errors", () => {
     expect(r.summary).toBe(channelSummary(r.data));
     expect(channelLabel([])).toBe("Channel Cost");
   });
+  it("reads a text number as its number, and warns on junk and on a nameless row with amounts", () => {
+    const months = ["July'26", "Aug'26", "Sep'26", "Oct'26", "Nov'26", "Dec'26", "Jan'27", "Feb'27", "Mar'27", "Apr'27", "May'27", "Jun'27", "Total"];
+    const b = makeXlsx([{ name: "Electronic", rows: [["SL", "Channel Name", ...months], [],
+      [1, "ATN Bangla", "12,000", "5k", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12000],
+      [2, null, 300, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 300],
+      ["Total", null, 999, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 999]] }]);
+    const r = readChannel(open(b));
+    expect(r.data.elec.rows.map((x) => [x.n, x.m[0], x.m[1]])).toEqual([["ATN Bangla", 12000, 0]]);
+    expect(r.warnings.slice(-3)).toEqual([
+      "Sheet \"Electronic\", row 3, Aug'26: '5k' is not a number, read as 0.",
+      "Sheet \"Electronic\", row 4: has amounts but no channel name, skipped.",
+      "Fix it in Manual Entry after publishing.",
+    ]);
+  });
 });
