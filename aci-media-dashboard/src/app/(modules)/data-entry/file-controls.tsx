@@ -166,6 +166,7 @@ export function NewBrands({ draft, known, businesses, disabled, fileBusiness, on
   const set = (k: number, b: Partial<BrandDraft>) => setRows(rows.map((x, j) => (j === k ? { ...x, ...b } : x)));
   const shown = rows.filter((b) => brandMatches(b, query)).length;
   const tickable = rows.some((b) => brandMatches(b, query) && !oddNameReason(b.name));
+  const oddLeft = rows.filter((b) => brandMatches(b, query) && !b.ticked && oddNameReason(b.name)).length;
   const knownShown = known.filter((b) => brandMatches(b, query));
   const actions = (
     <div className="flex shrink-0 flex-wrap justify-end gap-2">
@@ -180,6 +181,7 @@ export function NewBrands({ draft, known, businesses, disabled, fileBusiness, on
           onChange={(e) => setQuery(e.target.value)} />
         {actions}
       </div>
+      <OddLeftOut count={oddLeft} />
       {shown === 0 && knownShown.length === 0 && <p className="text-sm text-muted-foreground">No brand matches the search.</p>}
       <ul className="space-y-3">
         {rows.map((b, k) => {

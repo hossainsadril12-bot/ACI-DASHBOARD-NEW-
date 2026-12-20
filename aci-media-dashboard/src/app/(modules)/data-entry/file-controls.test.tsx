@@ -20,6 +20,10 @@ describe("NewBrands odd names", () => {
     expect(button(brands(["Sav1on"]), "Tick all")).toContain('disabled=""');
     expect(button(brands(["Sav1on", "Lux"]), "Tick all")).not.toContain('disabled=""');
   });
+  it("says how many odd brands Tick all leaves out, and nothing when there are none", () => {
+    expect(text(brands(["Sav1on", "Lux", "Dett@l"]))).toContain("2 names look odd and were left out of Add all.");
+    expect(text(brands(["Lux"]))).not.toContain("left out");
+  });
 });
 
 describe("NewBusinesses odd names", () => {

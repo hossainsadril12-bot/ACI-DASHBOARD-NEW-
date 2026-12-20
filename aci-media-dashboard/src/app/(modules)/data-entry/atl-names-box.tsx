@@ -7,6 +7,7 @@ import { FormSelect } from "@/components/ui/form-select";
 import { normName } from "@/lib/names-normal";
 import { plural, type NameRow } from "./atl-batch";
 import type { NameChoice } from "./logic";
+import { OddNameMark } from "./odd-name-mark";
 
 type Action = NameChoice["action"];
 export type Picks = Record<string, { action: Action; target: string | null }>;
@@ -62,6 +63,7 @@ export function AtlNamesBox({ rows, files, readyCount, decided = [], onBack, onD
             <li key={r.key} data-testid="atl-name-row" className="flex min-w-0 flex-col gap-2 px-4 py-3 md:flex-row md:items-start md:gap-4">
               <div className="min-w-0 space-y-0.5 md:w-2/5">
                 <p id={nameId} className="text-sm font-medium break-words text-foreground">{r.name}</p>
+                <OddNameMark name={r.name} />
                 <p className="text-xs text-muted-foreground">{`Found in ${r.categories.join(", ")}`}</p>
               </div>
               <div className="min-w-0 flex-1 space-y-2">
