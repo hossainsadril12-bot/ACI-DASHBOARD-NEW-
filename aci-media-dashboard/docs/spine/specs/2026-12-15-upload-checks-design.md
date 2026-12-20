@@ -17,7 +17,7 @@ The owner's main goal is clean data on upload. Today:
 3. Text that clearly is a number is read as that number, with no warning:
    - Thousands commas and spaces around the number are allowed ("12,000", " 5000 ").
    - A lone dash ("-", "–", "—"), NA or N/A (any case), or an empty cell reads as 0, with no warning.
-   - Anything else reads as 0 and gets a warning. Examples: "12,000 tk", "abc", "N/A".
+   - Anything else reads as 0 and gets a warning. Examples: "12,000 tk", "abc", "tbd".
 4. A new name is "odd" when it has any of these:
    - a symbol outside letters, digits, spaces and `& ' - . ( ) / +` (for example a comma, `; @ # * ?` or an emoji);
    - a symbol as its first or last character;
