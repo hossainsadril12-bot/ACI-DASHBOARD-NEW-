@@ -17,6 +17,12 @@ describe("issues", () => {
       "Fix it in Manual Entry after publishing.",
     ]);
   });
+  it("the ooh hint points to the OOH page, and a junk cell can say it was left empty", () => {
+    const i = issues("ooh");
+    i.badNumber({ row: 2 }, "Cost", "x", "empty");
+    expect(i.lines()).toEqual(["Row 2, Cost: 'x' is not a number, left empty.", "Fix it on the OOH page after publishing."]);
+    expect(FIX_LINE.ooh).toBe("Fix it on the OOH page after publishing.");
+  });
   it("shows the first 5 of a kind, then how many more", () => {
     const i = issues("excel");
     for (let r = 1; r <= 8; r++) i.badNumber({ row: r }, "Spend", "x");

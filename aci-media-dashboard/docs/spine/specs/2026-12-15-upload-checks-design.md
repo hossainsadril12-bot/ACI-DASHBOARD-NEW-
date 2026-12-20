@@ -11,12 +11,14 @@ The owner's main goal is clean data on upload. Today:
 ## Decisions (from the grill)
 1. Problems warn. They never block publishing.
 2. Every warning ends with a how-to-fix line:
-   - Billboard bills, channel cost, FY spend, OOH sites: "Fix it in Manual Entry after publishing."
+   - Billboard bills, channel cost, FY spend: "Fix it in Manual Entry after publishing."
+   - OOH sites: "Fix it on the OOH page after publishing."
    - Billing master, activity calendar, digital, ATL: "Fix the cell in Excel and upload again."
    - There is no fix box on the check screen.
 3. Text that clearly is a number is read as that number, with no warning:
    - Thousands commas and spaces around the number are allowed ("12,000", " 5000 ").
    - A lone dash ("-", "–", "—"), NA or N/A (any case), or an empty cell reads as 0, with no warning.
+   - A clean number with an optional "Tk", "Tk.", "BDT" or "৳" in front (any case, optional space) and/or "/-" after ("Tk 5,000", "5000/-") reads as that number, with no warning.
    - Anything else reads as 0 and gets a warning. Examples: "12,000 tk", "abc", "tbd".
 4. A new name is "odd" when it has any of these:
    - a symbol outside letters, digits, spaces and `& ' - . ( ) / +` (for example a comma, `; @ # * ?` or an emoji);

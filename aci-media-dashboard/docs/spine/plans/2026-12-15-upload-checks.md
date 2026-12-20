@@ -19,11 +19,13 @@ Spec: `docs/spine/specs/2026-12-15-upload-checks-design.md`. App root (run every
 
 - Problems warn. They never block publishing. Never throw `ReadError` for any check in this plan.
 - The fix lines, verbatim:
-  - `"manual"`: `Fix it in Manual Entry after publishing.` Used by billboard, channel, fy and ooh-sites.
+  - `"manual"`: `Fix it in Manual Entry after publishing.` Used by billboard, channel and fy.
+  - `"ooh"`: `Fix it on the OOH page after publishing.` Used by ooh-sites.
   - `"excel"`: `Fix the cell in Excel and upload again.` Used by billing, calendar, digital and atl.
 - Clean text numbers read as numbers, with no warning:
   - commas between digit groups and spaces around the number are allowed ("12,000", " 5000 ");
-  - a lone dash `-`, `–` or `—`, or an empty cell, reads as 0 with no warning;
+  - a lone dash `-`, `–` or `—`, `NA` or `N/A` (any case), or an empty cell, reads as 0 with no warning;
+  - a clean number with an optional `Tk`, `Tk.`, `BDT` or `৳` prefix (any case, optional space) and/or a `/-` suffix reads as that number with no warning;
   - anything else reads as 0 and warns.
 - Digital keeps its own first-number reading (`xnum`). When text is more than a clean number, it warns `read as N`. Text with no number reads as 0 and warns as junk.
 - Each kind of warning shows its first 5 lines, then `…and N more like this.` The fix line comes once, at the end, only when there was at least one issue.
