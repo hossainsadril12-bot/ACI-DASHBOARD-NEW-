@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { oddNameReason } from "@/lib/names-normal";
+import { OddLeftOut } from "./odd-name-mark";
 import { addingLine, firstNames, focusTarget, type CompetitorRow } from "./logic";
 
 /** One TV category: its name, our brand(s) in green, the first 3 competitor names and +N more. */
@@ -18,7 +20,14 @@ function CategoryRow({ row, disabled }: { row: CompetitorRow; disabled: boolean 
         ))}
       </div>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-        {shown.map((n) => <Badge key={n} variant="outline" className="max-w-full truncate font-normal" title={n}>{n}</Badge>)}
+        {shown.map((n) => {
+          const why = oddNameReason(n);
+          return (
+            <Badge key={n} variant={why ? "warning" : "outline"} className="max-w-full truncate font-normal" title={why ?? n}>
+              {n}{why && <span className="sr-only">, {why}</span>}
+            </Badge>
+          );
+        })}
         {more > 0 && (
           <Button variant="link" size="xs" disabled={disabled} className="px-1" aria-label={`Show ${more} more for ${row.category}`}
             onClick={() => setExpanded(true)}>+{more} more</Button>
@@ -33,8 +42,8 @@ function CategoryRow({ row, disabled }: { row: CompetitorRow; disabled: boolean 
  * names, and one Add all for the batch. Never blocks Publish. offered: names Add all would add; adding: names Publish adds.
  * Add all and Undo each replace the other once the files are read again, so focus moves to the one that shows.
  */
-export function NewCompetitors({ rows, offered, adding, disabled, onAddAll, onUndo }: {
-  rows: CompetitorRow[]; offered: number; adding: number; disabled: boolean; onAddAll: () => void; onUndo: () => void;
+export function NewCompetitors({ rows, offered, odd, adding, disabled, onAddAll, onUndo }: {
+  rows: CompetitorRow[]; offered: number; odd: number; adding: number; disabled: boolean; onAddAll: () => void; onUndo: () => void;
 }) {
   const addRef = useRef<HTMLButtonElement>(null);
   const undoRef = useRef<HTMLButtonElement>(null);
@@ -54,6 +63,7 @@ export function NewCompetitors({ rows, offered, adding, disabled, onAddAll, onUn
           <Button ref={addRef} size="sm" disabled={disabled} onClick={() => { pending.current = "undo"; onAddAll(); }}>Add all {offered}</Button>
         )}
       </div>
+      <OddLeftOut count={odd} />
       {adding > 0 && (
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2 text-sm">
           <p role="status" className="min-w-0 text-emerald-700 dark:text-emerald-400">{addingLine(adding)}</p>

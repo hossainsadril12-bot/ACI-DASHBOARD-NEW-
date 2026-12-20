@@ -1,13 +1,13 @@
 import type { FileType } from "@/lib/ingest/file-types";
 import { dayLabel } from "@/lib/month";
 import { normName, oddNameReason } from "@/lib/names-normal";
+import type { Decisions, FilePreview } from "@/server/ingest";
 
 const isOdd = (n: string) => oddNameReason(n) !== null;
 
 /** The note under Add all when some names were skipped for looking odd, or null for none. */
 export const oddLeftOutLine = (n: number): string | null =>
   n === 0 ? null : n === 1 ? "1 name looks odd and was left out of Add all." : `${n} names look odd and were left out of Add all.`;
-import type { Decisions, FilePreview } from "@/server/ingest";
 
 // Pure helpers for the Data Entry page. Safe for the browser: types only from the server.
 

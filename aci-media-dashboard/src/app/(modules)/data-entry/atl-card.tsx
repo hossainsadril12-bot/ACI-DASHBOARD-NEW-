@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { oddNameReason } from "@/lib/names-normal";
 import type { FileType } from "@/lib/ingest/file-types";
 import type { FilePreview } from "@/server/ingest";
 import {
@@ -198,8 +199,9 @@ export function AtlCard({ state, chips, lastUpload, businesses, canEnter }: {
     }
     if (shown === "brands") {
       const brandRows = setupBrandRows(list, drafts);
+      const odd = brandRows.flatMap((r) => r.names).filter((n) => oddNameReason(n)).length;
       const ours = brandRows.reduce((n, r) => n + r.ours.length, 0);
-      return <AtlBrandsView rows={brandRows} total={brandsTotal(brandRows)} ours={ours}
+      return <AtlBrandsView rows={brandRows} total={brandsTotal(brandRows)} odd={odd} ours={ours}
         added={brandsDone(drafts, list)} busy={busy} readyCount={readyCount} onBack={() => setView("setup")}
         onAddAll={addAllBrands} onUndo={undoBrands} />;
     }
