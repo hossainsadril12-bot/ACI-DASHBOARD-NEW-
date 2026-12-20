@@ -16,7 +16,7 @@ The owner's main goal is clean data on upload. Today:
    - There is no fix box on the check screen.
 3. Text that clearly is a number is read as that number, with no warning:
    - Thousands commas and spaces around the number are allowed ("12,000", " 5000 ").
-   - A lone dash ("-", "–", "—") or an empty cell reads as 0, with no warning.
+   - A lone dash ("-", "–", "—"), NA or N/A (any case), or an empty cell reads as 0, with no warning.
    - Anything else reads as 0 and gets a warning. Examples: "12,000 tk", "abc", "N/A".
 4. A new name is "odd" when it has any of these:
    - a symbol outside letters, digits, spaces and `& ' - . ( ) / +` (for example a comma, `; @ # * ?` or an emoji);
@@ -36,7 +36,7 @@ One shared cell checker in `src/lib/ingest/cells.ts`, used by every reader. Reje
 `readNum(v: unknown): { n: number; junk: boolean }`:
 - A JS number gives `{ n: v, junk: false }`.
 - `null`, `""` or whitespace gives `{ n: 0, junk: false }`.
-- A string goes through two steps. First, trim it. Second, drop commas only when they sit between digit groups (`/^-?\d{1,3}(,\d{3})+(\.\d+)?$/` or a plain `/^-?\d+(\.\d+)?$/`). If either pattern matches, the number is the value. If the string is a lone dash, the number is 0. Otherwise the result is `{ n: 0, junk: true }`.
+- A string goes through two steps. First, trim it. Second, drop commas only when they sit between digit groups (`/^-?\d{1,3}(,\d{3})+(\.\d+)?$/` or a plain `/^-?\d+(\.\d+)?$/`). If either pattern matches, the number is the value. If the string is a lone dash or NA or N/A (any case), the number is 0. Otherwise the result is `{ n: 0, junk: true }`.
 - Any other type (a boolean, an error cell) gives `{ n: 0, junk: true }`.
 
 Excel date cells are never number cells, so they are out of this path.

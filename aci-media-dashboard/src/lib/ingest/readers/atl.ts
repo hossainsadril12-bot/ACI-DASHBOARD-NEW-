@@ -1,4 +1,5 @@
-import { monthLabel, pad2, round, sum, xstr } from "../cells";
+import { isBlank, monthLabel, pad2, readNum, round, sum, xstr } from "../cells";
+import { issues } from "../issues";
 import { normName } from "@/lib/names-normal";
 import { NeedsCategoryError, ReadError, type ReaderContext, type ReadResult } from "../read-result";
 import type { Sheet, Workbook } from "../workbook";
@@ -25,6 +26,8 @@ export const ATL_CATEGORIES: [string, string, string, RegExp, RegExp][] = [
 ];
 const MON3 = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const MAX_MONTH_GRP = 3000;
+/** Ratio columns (share of voice, share of expense, CPRP). A formula error in them (#DIV/0!) just means the base was 0, so it reads as 0 quietly. */
+const DERIVED = new Set(["sov%", "soe%", "cprp"]);
 
 /** The sheet his reader reads, and its top lines. Throws when the "Brand Name:" title is missing. */
 function readTop(wb: Workbook) {
@@ -82,6 +85,7 @@ export function readAtl(wb: Workbook, ctx: ReaderContext): ReadResult<AtlCategor
   const C = ctx.atlCategory;
   if (!C) throw new NeedsCategoryError(title);
   const warnings: string[] = [];
+  const iss = issues("excel");
 
   const { hr, bc, mr } = findHeader(ws);
 
@@ -121,12 +125,25 @@ export function readAtl(wb: Workbook, ctx: ReaderContext): ReadResult<AtlCategor
       const h = xstr(ws.v(hr, c)).toLowerCase().replace(/\s+/g, " ").replace(/ %/, "%").trim();
       if (h && !(h in hd)) hd[h] = c;
     }
-    const g = (r: number, ...ks: string[]) => { for (const k of ks) { const col = hd[k]; if (col) { const v = ws.v(r, col); if (typeof v === "number") return v; } } return 0; };
+    const g = (r: number, ...ks: string[]) => {
+      for (const k of ks) {
+        const col = hd[k];
+        if (!col) continue;
+        const v = ws.v(r, col), rn = readNum(v);
+        if (rn.junk) { if (!DERIVED.has(k)) iss.badNumber({ row: r }, `${monthLabel(bk.m)} ${xstr(ws.v(hr, col))}`, v); continue; }
+        if (!isBlank(v)) return rn.n;
+      }
+      return 0;
+    };
     const rows: AtlRow[] = [];
     for (let r = hr + 1; r <= ws.maxRow; r++) {
       const b = xstr(ws.v(r, bc)).replace(/\s+/g, " ").trim();
       if (/^(total|note|source)/i.test(b)) break;
-      if (!b) continue;
+      if (!b) {
+        // A spare row he left blank often holds only formula errors (#DIV/0!) or zeros; only a real number counts as an amount.
+        if (Object.entries(hd).some(([hk, col]) => !DERIVED.has(hk) && readNum(ws.v(r, col)).n !== 0)) iss.missingName({ row: r }, "brand");
+        continue;
+      }
       const row: AtlRow = {
         b, grp: round(g(r, "grp"), 1), acd: round(g(r, "acd"), 1), ngrp: round(g(r, "ngrp"), 1),
         sp: Math.round(g(r, "spend") || g(r, "spend mn") * 1e6), sov: round(g(r, "sov%"), 4), soe: round(g(r, "soe%"), 4),
@@ -152,6 +169,8 @@ export function readAtl(wb: Workbook, ctx: ReaderContext): ReadResult<AtlCategor
     if (r.grp > MAX_MONTH_GRP) warnings.push(`${r.b} has ${r.grp.toLocaleString("en-US")} GRP in ${monthLabel(m)}, more than 3,000 in one month. Please check the file.`);
     if (r.reach > 1) warnings.push(`${r.b} has 1+ Reach above 100% in ${monthLabel(m)}. Please check the file.`);
   }
+
+  warnings.push(...iss.lines());
 
   const brandsOnAir = new Set(ms.flatMap((m) => months[m].map((r) => r.b))).size;
   return {

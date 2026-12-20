@@ -136,4 +136,30 @@ describe("ATL read errors and warnings", () => {
       "Savlon Soap has 1+ Reach above 100% in Aug'26. Please check the file.",
     ]));
   });
+  it("reads a clean text number, and warns about junk and a nameless row with amounts", () => {
+    const b = makeXlsx([{ name: "GRP", rows: [
+      ["Brand Name: ACI Savlon Soap"],
+      ["Brand Name", new Date(Date.UTC(2026, 7, 1))],
+      [null, "GRP", "Spend"],
+      ["Savlon Soap", "1,234.5", "tbd"],
+      [null, 50, null],
+    ] }]);
+    const r = readAtl(open(b), SOAP);
+    expect(r.data.months["2026-08"][0]).toMatchObject({ b: "Savlon Soap", grp: 1234.5 });
+    expect(r.warnings.slice(-3)).toEqual([
+      "Row 4, Aug'26 Spend: 'tbd' is not a number, read as 0.",
+      "Row 5: has amounts but no brand, skipped.",
+      "Fix the cell in Excel and upload again.",
+    ]);
+  });
+  it("gives no warning for a #DIV/0! error in a CPRP cell", () => {
+    const b = makeXlsx([{ name: "GRP", rows: [
+      ["Brand Name: ACI Savlon Soap"],
+      ["Brand Name", new Date(Date.UTC(2026, 7, 1))],
+      [null, "GRP", "CPRP"],
+      ["Savlon Soap", 10, "#DIV/0!"],
+    ] }]);
+    const r = readAtl(open(b), SOAP);
+    expect(r.warnings.join("\n")).not.toMatch(/CPRP|not a number/i);
+  });
 });

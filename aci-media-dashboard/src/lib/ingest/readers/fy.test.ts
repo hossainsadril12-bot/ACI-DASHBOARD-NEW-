@@ -68,12 +68,12 @@ describe("FY spend read errors", () => {
   it("reads a text number as its number, and warns on junk and on a row with amounts but no media", () => {
     const head = ["Brand", "Media", "July", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Total", "FY 25-26"];
     const b = makeXlsx([{ name: "Final Report 2026-27", rows: [head,
-      ["Savlon Soap", "TV", "1.5", "N/A", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, 3],
+      ["Savlon Soap", "TV", "1.5", "tbd", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, 3],
       [null, null, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, 0]] }]);
     const r = readFy(open(b));
     expect(r.data.map((x) => [x.b, x.med, x.m[0], x.m[1]])).toEqual([["Savlon Soap", "TV", 1.5, 0]]);
     expect(r.warnings.slice(-3)).toEqual([
-      "Row 2, Aug: 'N/A' is not a number, read as 0.",
+      "Row 2, Aug: 'tbd' is not a number, read as 0.",
       "Row 3: has amounts but no media, skipped.",
       "Fix it in Manual Entry after publishing.",
     ]);

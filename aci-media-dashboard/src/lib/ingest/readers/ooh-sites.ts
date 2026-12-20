@@ -1,4 +1,5 @@
-import { xstr } from "../cells";
+import { isBlank, readNum, xstr } from "../cells";
+import { issues } from "../issues";
 import { ReadError, type ReadResult } from "../read-result";
 import type { Workbook } from "../workbook";
 
@@ -63,11 +64,16 @@ export function readOohSites(wb: Workbook): ReadResult<OohSiteRow[]> {
 
   const rows: OohSiteRow[] = [];
   const warnings: string[] = [];
+  const iss = issues("manual");
   for (let r = hr + 1; r <= ws.maxRow; r++) {
     const loc = xstr(val(r, col.location)).replace(/\s+/g, " ").trim().replace(/\.$/, "");
-    if (!loc) continue;
+    if (!loc) {
+      if ([col.cost, col.lat, col.lng].some((c) => c && !isBlank(val(r, c)))) iss.missingName({ row: r }, "location");
+      continue;
+    }
     const num = (c: number | undefined): number | "" => {
       const v = val(r, c);
+      if (c && readNum(v).junk) { iss.badNumber({ row: r }, xstr(ws.v(hr, c)), v); return ""; }
       if (typeof v === "number") return v;
       if (v != null && v !== "" && isFinite(+String(v).replace(/,/g, ""))) return +String(v).replace(/,/g, "");
       return "";
@@ -98,6 +104,6 @@ export function readOohSites(wb: Workbook): ReadResult<OohSiteRow[]> {
     months: [],
     rowCount: rows.length,
     data: rows,
-    warnings,
+    warnings: [...warnings, ...iss.lines()],
   };
 }

@@ -6,9 +6,9 @@ describe("readNum", () => {
     [1200, 1200], [0, 0], [-3.5, -3.5],
     ["12,000", 12000], [" 5000 ", 5000], ["1,234,567.89", 1234567.89], ["-2,500", -2500], ["0.75", 0.75], [".5", 0.5],
   ])("reads %j as %d, no warning", (v, n) => expect(readNum(v)).toEqual({ n, junk: false }));
-  it.each([[null], [undefined], [""], ["   "], ["-"], ["–"], ["—"], [" - "]])("reads %j as 0, no warning", (v) =>
+  it.each([[null], [undefined], [""], ["   "], ["-"], ["–"], ["—"], [" - "], ["NA"], ["N/A"], ["n/a"], [" na "]])("reads %j as 0, no warning", (v) =>
     expect(readNum(v)).toEqual({ n: 0, junk: false }));
-  it.each([["12,000 tk"], ["abc"], ["N/A"], ["12,00"], ["1,2345"], ["12k"], ["#N/A"], [true], [Number.NaN], [Infinity]])("reads %j as junk, 0", (v) =>
+  it.each([["12,000 tk"], ["abc"], ["N/B"], ["NAN"], ["12,00"], ["1,2345"], ["12k"], ["#N/A"], [true], [Number.NaN], [Infinity]])("reads %j as junk, 0", (v) =>
     expect(readNum(v)).toEqual({ n: 0, junk: true }));
 });
 

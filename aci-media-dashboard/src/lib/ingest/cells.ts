@@ -10,12 +10,13 @@ export const monthLabel = (m: string): string => { const [y, mo] = m.split("-");
 const PLAIN_NUM = /^-?(\d+(\.\d+)?|\.\d+)$/;
 const GROUPED_NUM = /^-?\d{1,3}(,\d{3})+(\.\d+)?$/;
 const LONE_DASH = /^[-–—]$/;
+const NOT_APPLICABLE = /^n\/?a$/i;
 
 /** Null, undefined, or text that is empty once trimmed. */
 export const isBlank = (v: unknown): boolean => v == null || (typeof v === "string" && v.trim() === "");
 
 /**
- * A cell as a number. A number is itself; blank or a lone dash is 0; text that is only a number ("12,000", " 5000 ")
+ * A cell as a number. A number is itself; blank, a lone dash, or "NA" / "N/A" (any case, "not applicable") is 0 and not junk; text that is only a number ("12,000", " 5000 ")
  * is that number. Anything else is 0 and junk, so the reader can warn.
  */
 export function readNum(v: unknown): { n: number; junk: boolean } {
@@ -23,7 +24,7 @@ export function readNum(v: unknown): { n: number; junk: boolean } {
   if (isBlank(v)) return { n: 0, junk: false };
   if (typeof v === "string") {
     const t = v.trim();
-    if (LONE_DASH.test(t)) return { n: 0, junk: false };
+    if (LONE_DASH.test(t) || NOT_APPLICABLE.test(t)) return { n: 0, junk: false };
     if (PLAIN_NUM.test(t) || GROUPED_NUM.test(t)) return { n: Number(t.replace(/,/g, "")), junk: false };
   }
   return { n: 0, junk: true };

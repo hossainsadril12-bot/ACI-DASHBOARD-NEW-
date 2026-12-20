@@ -44,4 +44,17 @@ describe("OOH master sheet read errors and warnings", () => {
       "Sl 2 Somewhere: no amount",
     ]));
   });
+  it("warns about a junk cost and a nameless row with an amount", () => {
+    const r = readOohSites(open(makeXlsx([{ name: "Master File", rows: [H,
+      [1, "Trishal, Mymensingh", "ACI Pure Salt", "W 10' x H 6'", null, null, "5,000 tk", "Sadaf Ad", 24.5, 90.3],
+      [2, null, "ACI Pure Salt", "W 10' x H 6'", null, null, 900, "Sadaf Ad", null, null],
+    ] }])));
+    expect(r.data[0].cost).toBe("");
+    expect(r.warnings).toContain("Sl 1 Trishal, Mymensingh: no amount");
+    expect(r.warnings.slice(-3)).toEqual([
+      "Row 2, Present Amount (inc. VAT): '5,000 tk' is not a number, read as 0.",
+      "Row 3: has amounts but no location, skipped.",
+      "Fix it in Manual Entry after publishing.",
+    ]);
+  });
 });
