@@ -1,6 +1,12 @@
 import type { FileType } from "@/lib/ingest/file-types";
 import { dayLabel } from "@/lib/month";
-import { normName } from "@/lib/names-normal";
+import { normName, oddNameReason } from "@/lib/names-normal";
+
+const isOdd = (n: string) => oddNameReason(n) !== null;
+
+/** The note under Add all when some names were skipped for looking odd, or null for none. */
+export const oddLeftOutLine = (n: number): string | null =>
+  n === 0 ? null : n === 1 ? "1 name looks odd and was left out of Add all." : `${n} names look odd and were left out of Add all.`;
 import type { Decisions, FilePreview } from "@/server/ingest";
 
 // Pure helpers for the Data Entry page. Safe for the browser: types only from the server.
@@ -79,6 +85,7 @@ export function pickValue(p: BusinessPick): string | null {
 export function addAllAsNew(preview: FilePreview, current: BusinessDecision[] = []): BusinessDecision[] {
   const out = [...current];
   for (const { name } of preview.newBusinesses) {
+    if (isOdd(name)) continue;
     if (!out.some((d) => same(d.name, name))) out.push({ name, action: "new" });
   }
   return out;
@@ -199,7 +206,7 @@ export function brandPickValue(pick: string, draft: RowDraft): string {
 export const brandMatches = (b: { name: string }, query: string) => normName(b.name).includes(normName(query));
 
 /** Tick all: ticks the brands the search shows, and leaves the others as they are. */
-export const tickShown = (rows: BrandDraft[], query: string) => rows.map((b) => (brandMatches(b, query) ? { ...b, ticked: true } : b));
+export const tickShown = (rows: BrandDraft[], query: string) => rows.map((b) => (brandMatches(b, query) && !isOdd(b.name) ? { ...b, ticked: true } : b));
 
 const fits = (s: string | null | undefined, max = MAX_NAME): s is string => !!s && s.length <= max;
 
@@ -252,18 +259,19 @@ const addingNames = (p: FilePreview) => p.pendingChanges.flatMap((c) => (c.op ==
  * The section's rows (ATL files with names to show: the new ones, then the ones Publish will add), how many names
  * Add all would add, and how many Publish will add.
  */
-export function competitorSection(previews: FilePreview[] | null): { rows: CompetitorRow[]; offered: number; adding: number } {
+export function competitorSection(previews: FilePreview[] | null): { rows: CompetitorRow[]; offered: number; adding: number; odd: number } {
   const rows: CompetitorRow[] = [];
-  let offered = 0, adding = 0;
+  let offered = 0, adding = 0, odd = 0;
   for (const p of previews ?? []) {
     if (!p.atlCategory) continue;
     const added = addingNames(p);
-    offered += p.newCompetitors.length;
+    offered += p.newCompetitors.filter((n) => !isOdd(n)).length;
+    odd += p.newCompetitors.filter(isOdd).length;
     adding += added.length;
     const names = [...p.newCompetitors, ...added];
     if (names.length) rows.push({ index: p.index, category: p.atlCategory.name, ownBrands: p.atlCategory.ownBrands, names });
   }
-  return { rows, offered, adding };
+  return { rows, offered, adding, odd };
 }
 
 /** Add all: every file's offered names join its draft, once each (by name). */
@@ -271,7 +279,7 @@ export function addAllCompetitors(drafts: RowDraft[], previews: FilePreview[]): 
   return drafts.map((d, i) => {
     const offered = previews[i]?.newCompetitors ?? [];
     const out = [...d.competitors];
-    for (const n of offered) if (!out.some((x) => same(x, n))) out.push(n);
+    for (const n of offered) if (!isOdd(n) && !out.some((x) => same(x, n))) out.push(n);
     return out.length === d.competitors.length ? d : { ...d, competitors: out };
   });
 }

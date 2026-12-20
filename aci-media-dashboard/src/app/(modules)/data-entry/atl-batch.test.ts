@@ -127,6 +127,14 @@ describe("atl setup", () => {
     expect(out[0].brands.map((b) => b.ticked)).toEqual([true]);
     expect(out[1]).toEqual(draft());
   });
+
+  it("Add all leaves odd competitors and odd brands alone", () => {
+    const brand = (name: string) => ({ name, business: null, suggestion: null, ticked: false, fullName: name, pick: "" });
+    const d = draft({ atl: { name: "Soap", ownBrands: [] } as never, brands: [brand("Savlon"), brand("Sav1on")] });
+    const out = addAllSetup([d], [preview({ newCompetitors: ["Lux", "12345"] })]);
+    expect(out[0].competitors).toEqual(["Lux"]);
+    expect(out[0].brands.map((b) => [b.name, b.ticked])).toEqual([["Savlon", true], ["Sav1on", false]]);
+  });
 });
 
 describe("atl chips", () => {

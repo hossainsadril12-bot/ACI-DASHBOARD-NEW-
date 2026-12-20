@@ -1,6 +1,6 @@
 import { monthLabel } from "@/lib/ingest/cells";
 import { datasetBusiness, inScope, type BusinessScope } from "@/lib/business-scope";
-import { isNotName, normName } from "@/lib/names-normal";
+import { isNotName, normName, oddNameReason } from "@/lib/names-normal";
 import type { FilePreview } from "@/server/ingest";
 import type { AtlLive } from "@/store/datasets";
 import { categoryDefaults, pickValue, same, undoCompetitors, whenDhaka, type BusinessOption, type BusinessPick, type NameChoice, type RowDraft } from "./logic";
@@ -110,8 +110,8 @@ export function addAllSetup(drafts: RowDraft[], previews: FilePreview[]): RowDra
     const p = previews[i];
     if (!p || !setupFile(p, d)) return d;
     const competitors = [...d.competitors];
-    for (const n of p.newCompetitors) if (!competitors.some((c) => same(c, n))) competitors.push(n);
-    return { ...d, competitors, brands: d.brands.map((b) => ({ ...b, ticked: true })), addedAll: true };
+    for (const n of p.newCompetitors) if (!oddNameReason(n) && !competitors.some((c) => same(c, n))) competitors.push(n);
+    return { ...d, competitors, brands: d.brands.map((b) => (oddNameReason(b.name) ? b : { ...b, ticked: true })), addedAll: true };
   });
 }
 
