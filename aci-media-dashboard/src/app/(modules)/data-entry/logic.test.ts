@@ -506,7 +506,7 @@ describe("new competitors, by TV category", () => {
       ],
       offered: 5, adding: 1, odd: 0,
     });
-    expect(competitorSection(null)).toEqual({ rows: [], offered: 0, adding: 0 });
+    expect(competitorSection(null)).toEqual({ rows: [], offered: 0, adding: 0, odd: 0 });
   });
   it("Add all puts every offered name in its file's draft, keeping the ones already there", () => {
     const drafts = [draft({ competitors: ["Pears"] }), draft(), draft(), draft()];
