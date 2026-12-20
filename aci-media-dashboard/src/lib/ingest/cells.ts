@@ -9,6 +9,8 @@ export const monthLabel = (m: string): string => { const [y, mo] = m.split("-");
 
 const PLAIN_NUM = /^-?(\d+(\.\d+)?|\.\d+)$/;
 const GROUPED_NUM = /^-?\d{1,3}(,\d{3})+(\.\d+)?$/;
+/** Money as typed in Bangladesh: "Tk", "Tk.", "BDT" or "৳" in front and/or "/-" after, around a clean number. */
+const MONEY = /^(?:(?:tk\.?|bdt|৳)\s*)?(-?(?:\d+(?:\.\d+)?|\.\d+|\d{1,3}(?:,\d{3})+(?:\.\d+)?))(?:\s*\/-)?$/i;
 const LONE_DASH = /^[-–—]$/;
 const NOT_APPLICABLE = /^n\/?a$/i;
 
@@ -17,7 +19,7 @@ export const isBlank = (v: unknown): boolean => v == null || (typeof v === "stri
 
 /**
  * A cell as a number. A number is itself; blank, a lone dash, or "NA" / "N/A" (any case, "not applicable") is 0 and not junk; text that is only a number ("12,000", " 5000 ")
- * is that number. Anything else is 0 and junk, so the reader can warn.
+ * is that number, also with a "Tk" / "BDT" / "৳" prefix and/or a "/-" suffix ("Tk 5,000/-"). Anything else is 0 and junk, so the reader can warn.
  */
 export function readNum(v: unknown): { n: number; junk: boolean } {
   if (typeof v === "number") return Number.isFinite(v) ? { n: v, junk: false } : { n: 0, junk: true };
@@ -26,6 +28,8 @@ export function readNum(v: unknown): { n: number; junk: boolean } {
     const t = v.trim();
     if (LONE_DASH.test(t) || NOT_APPLICABLE.test(t)) return { n: 0, junk: false };
     if (PLAIN_NUM.test(t) || GROUPED_NUM.test(t)) return { n: Number(t.replace(/,/g, "")), junk: false };
+    const money = MONEY.exec(t);
+    if (money && (money[0] !== money[1])) return { n: Number(money[1].replace(/,/g, "")), junk: false };
   }
   return { n: 0, junk: true };
 }

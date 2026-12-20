@@ -26,7 +26,7 @@ export const ATL_CATEGORIES: [string, string, string, RegExp, RegExp][] = [
 ];
 const MON3 = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const MAX_MONTH_GRP = 3000;
-/** Ratio columns (share of voice, share of expense, CPRP). A formula error in them (#DIV/0!) just means the base was 0, so it reads as 0 quietly. */
+/** Ratio columns (share of voice, share of expense, CPRP). An Excel formula error in them (text starting with "#", like #DIV/0!) just means the base was 0, so it reads as 0 quietly; other junk warns like any column. */
 const DERIVED = new Set(["sov%", "soe%", "cprp"]);
 
 /** The sheet his reader reads, and its top lines. Throws when the "Brand Name:" title is missing. */
@@ -130,7 +130,7 @@ export function readAtl(wb: Workbook, ctx: ReaderContext): ReadResult<AtlCategor
         const col = hd[k];
         if (!col) continue;
         const v = ws.v(r, col), rn = readNum(v);
-        if (rn.junk) { if (!DERIVED.has(k)) iss.badNumber({ row: r }, `${monthLabel(bk.m)} ${xstr(ws.v(hr, col))}`, v); continue; }
+        if (rn.junk) { if (!(DERIVED.has(k) && xstr(v).startsWith("#"))) iss.badNumber({ row: r }, `${monthLabel(bk.m)} ${xstr(ws.v(hr, col))}`, v); continue; }
         if (!isBlank(v)) return rn.n;
       }
       return 0;

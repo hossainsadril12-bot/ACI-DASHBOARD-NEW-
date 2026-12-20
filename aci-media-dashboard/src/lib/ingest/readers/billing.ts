@@ -1,5 +1,5 @@
 import { isBlank, readNum, round, xstr } from "../cells";
-import { issues } from "../issues";
+import { colLetter, issues } from "../issues";
 import { ReadError, type ReadResult } from "../read-result";
 import type { Workbook } from "../workbook";
 
@@ -38,8 +38,8 @@ export function readBilling(wb: Workbook): ReadResult<BillingData> {
       if (AMOUNT_COLS.some((i) => { const k = readNum(v[i]); return k.n !== 0 || k.junk; })) iss.missingName(at, H[1].trim() || "vendor");
       continue;
     }
-    for (const i of AMOUNT_COLS) if (readNum(v[i]).junk) iss.badNumber(at, H[i], v[i]);
-    if (isBlank(v[8])) iss.missingAmount(at, H[8]);
+    for (const i of AMOUNT_COLS) if (readNum(v[i]).junk) iss.badNumber(at, H[i] || colLetter(i + 1), v[i]);
+    if (isBlank(v[8])) iss.missingAmount(at, H[8] || colLetter(9));
     R.push(v);
   }
   if (!R.length) throw new ReadError('The "Master" sheet has no rows.');

@@ -11,7 +11,8 @@ const NOT_NAMES = new Set(["", "others", "total", "all"]);
 /** Blank, "Others", "Total" or "All" (by normName): a row that is never a brand or competitor name. Pure, so client code can use it. */
 export const isNotName = (s: string) => NOT_NAMES.has(normName(s));
 
-const OK_CHAR = /^[\p{L}\p{M}\p{N} &'\-.()/+]$/u;
+// U+200C / U+200D (zero-width non-joiner / joiner) are part of Bangla spelling.
+const OK_CHAR = /^[\p{L}\p{M}\p{N} &'\-.()/+\u200C\u200D]$/u;
 const WORDISH = /^[\p{L}\p{M}\p{N}]$/u;
 
 /** Why a new name looks odd (a stray symbol, a symbol at an end, a digit inside a word, only digits), or null. Pure. */

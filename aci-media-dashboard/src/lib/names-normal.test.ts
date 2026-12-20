@@ -26,5 +26,5 @@ describe("oddNameReason", () => {
     ["Dettol+", "Looks odd: starts or ends with a symbol"],
   ])("%s → %s", (name, why) => expect(oddNameReason(name)).toBe(why));
   it.each([["Savlon Soap"], ["Food & Beverage"], ["shower gel (skinzen)"], ["Pond's"], ["7Up"], ["Pran 100ml"],
-    ["ACI Pure Salt / Iodized"], ["সেভলন"], [""], ["   "]])("%s is fine", (name) => expect(oddNameReason(name)).toBeNull());
+    ["ACI Pure Salt / Iodized"], ["ক\u200Cষ"], ["র\u200Dয"], ["সেভলন"], [""], ["   "]])("%s is fine", (name) => expect(oddNameReason(name)).toBeNull());
 });

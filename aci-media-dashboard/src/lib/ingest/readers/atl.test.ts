@@ -162,4 +162,16 @@ describe("ATL read errors and warnings", () => {
     const r = readAtl(open(b), SOAP);
     expect(r.warnings.join("\n")).not.toMatch(/CPRP|not a number/i);
   });
+  it("only Excel formula errors in the ratio columns read quietly; other junk there warns", () => {
+    const b = makeXlsx([{ name: "GRP", rows: [
+      ["Brand Name: ACI Savlon Soap"],
+      ["Brand Name", new Date(Date.UTC(2026, 7, 1))],
+      [null, "GRP", "SOV%", "SOE%", "CPRP"],
+      ["Savlon Soap", 10, "#N/A", "#VALUE!", "#DIV/0!"],
+      ["Lux", 10, "tbd", 5, 7],
+    ] }]);
+    const w = readAtl(open(b), SOAP).warnings.join("\n");
+    expect(w).toContain("Row 5, Aug'26 SOV%: 'tbd' is not a number, read as 0.");
+    expect(w).not.toMatch(/Row 4/);
+  });
 });
