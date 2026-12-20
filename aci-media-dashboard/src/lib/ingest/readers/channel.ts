@@ -1,4 +1,5 @@
-import { monthLabel, pad2, round, xstr } from "../cells";
+import { isBlank, monthLabel, pad2, readNum, round, xstr } from "../cells";
+import { colLetter, issues } from "../issues";
 import { ReadError, type ReadResult } from "../read-result";
 import type { Sheet, Workbook } from "../workbook";
 
@@ -33,9 +34,16 @@ function headerMonth(ws: Sheet, r: number, c: number): string | null {
   return `${mm[2].length === 2 ? 2000 + Number(mm[2]) : Number(mm[2])}-${pad2(mon)}`;
 }
 
+/** The column's name for a warning: its month label, "Total" for column 15, else its letter. */
+function colName(ws: Sheet, c: number): string {
+  const h = headerMonth(ws, 2, c) ?? headerMonth(ws, 1, c);
+  return h ? monthLabel(h) : c === 15 ? "Total" : colLetter(c);
+}
+
 export function readChannel(wb: Workbook): ReadResult<ChannelData> {
   const out = {} as ChannelData;
   const warn: string[] = [];
+  const iss = issues("manual");
   const headers: (string | null)[][] = [];
   for (const [sh, key] of SHEETS) {
     const ws = wb.sheet(sh);
@@ -43,11 +51,17 @@ export function readChannel(wb: Workbook): ReadResult<ChannelData> {
     const rows: ChannelRow[] = [], notes: unknown[][] = [];
     for (let r = 3; r <= ws.maxRow; r++) {
       const a = ws.v(r, 1), b = ws.v(r, 2);
-      if (b == null || !xstr(b) || /^(total|contribution)$/i.test(xstr(a))) continue;
-      const m: number[] = [];
-      for (let c = 3; c <= 14; c++) { const v = ws.v(r, c); m.push(typeof v === "number" ? round(v, 6) : 0); }
-      const st = ws.v(r, 15), s = m.reduce((t, v) => t + v, 0);
-      if (Math.abs(s - (typeof st === "number" ? st : 0)) > 1) notes.push([xstr(b), Math.round(s), typeof st === "number" ? st : null]);
+      if (/^(total|contribution)$/i.test(xstr(a))) continue;
+      const at = { row: r, sheet: sh };
+      const cells = Array.from({ length: 13 }, (_, i) => ({ c: i + 3, v: ws.v(r, i + 3), rn: readNum(ws.v(r, i + 3)) }));
+      if (isBlank(b)) {
+        if (cells.some((x) => x.rn.n !== 0 || x.rn.junk)) iss.missingName(at, "channel name");
+        continue;
+      }
+      for (const x of cells) if (x.rn.junk) iss.badNumber(at, colName(ws, x.c), x.v);
+      const m = cells.slice(0, 12).map((x) => round(x.rn.n, 6));
+      const st = cells[12].rn.n, s = m.reduce((t, v) => t + v, 0);
+      if (Math.abs(s - st) > 1) notes.push([xstr(b), Math.round(s), typeof cells[12].v === "number" ? cells[12].v : null]);
       rows.push({ sl: a, n: xstr(b), m });
     }
     out[key] = { rows, notes };
@@ -77,6 +91,6 @@ export function readChannel(wb: Workbook): ReadResult<ChannelData> {
     months,
     rowCount,
     data: out,
-    warnings: warn,
+    warnings: [...warn, ...iss.lines()],
   };
 }

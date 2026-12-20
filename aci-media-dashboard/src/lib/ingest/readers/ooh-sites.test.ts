@@ -44,4 +44,32 @@ describe("OOH master sheet read errors and warnings", () => {
       "Sl 2 Somewhere: no amount",
     ]));
   });
+  it("warns about a junk cost and a nameless row with an amount", () => {
+    const r = readOohSites(open(makeXlsx([{ name: "Master File", rows: [H,
+      [1, "Trishal, Mymensingh", "ACI Pure Salt", "W 10' x H 6'", null, null, "5,000 tk", "Sadaf Ad", 24.5, 90.3],
+      [2, null, "ACI Pure Salt", "W 10' x H 6'", null, null, 900, "Sadaf Ad", null, null],
+    ] }])));
+    expect(r.data[0].cost).toBe("");
+    expect(r.warnings).not.toContain("Sl 1 Trishal, Mymensingh: no amount"); // the junk line already covers this cell
+    expect(r.warnings).toEqual([
+      "Row 2, Present Amount (inc. VAT): '5,000 tk' is not a number, left empty.",
+      "Row 3: has amounts but no location, skipped.",
+      "Fix it on the OOH page after publishing.",
+    ]);
+  });
+  it("gives one line for a junk latitude", () => {
+    const r = readOohSites(open(makeXlsx([{ name: "Master File", rows: [H,
+      [1, "Trishal, Mymensingh", "ACI Pure Salt", "W 10' x H 6'", null, null, "5,000 tk", "Sadaf Ad", "north", 90.3],
+    ] }])));
+    expect(r.warnings.join("\n")).not.toMatch(/no latitude/);
+    expect(r.warnings).toContain("Row 2, Latitude: 'north' is not a number, left empty.");
+    expect(r.warnings).toContain("Row 2, Present Amount (inc. VAT): '5,000 tk' is not a number, left empty.");
+  });
+  it("reads money notation in the cost", () => {
+    const r = readOohSites(open(makeXlsx([{ name: "Master File", rows: [H,
+      [1, "Trishal, Mymensingh", "ACI Pure Salt", "W 10' x H 6'", null, null, "Tk 5,000/-", "Sadaf Ad", 24.5, 90.3],
+    ] }])));
+    expect(r.data[0].cost).toBe(5000);
+    expect(r.warnings).toEqual([]);
+  });
 });

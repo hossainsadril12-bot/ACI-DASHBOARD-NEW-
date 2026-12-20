@@ -4,8 +4,8 @@ import { PRD_PAGES } from "@/components/shell/nav-items";
 import {
   MAX_NEW_BUSINESS_NAME, NEW_BUSINESS, addAllAsNew, afterPreview, brandMatches, brandPickValue, brandWarning, businessCountLine, businessRows, canPublishAll, categoryDefaults, emptyDraft, greyReason, knownBrandLine, pickValue, postUploads,
   publishedMessage, rowStatus, sameAsOptions, seenBrands, seenNames, setBusinessDecision, takeFiles, takeThenReset, tickShown, toDecisions, uploadForm, whenDhaka,
-  addAllCompetitors, addingLine, competitorSection, firstNames, focusTarget, undoCompetitors,
-  type RowDraft,
+  addAllCompetitors, addingLine, oddLeftOutLine, competitorSection, firstNames, focusTarget, undoCompetitors,
+  type RowDraft, type BrandDraft,
 } from "./logic";
 
 const preview = (over: Partial<FilePreview> = {}): FilePreview => ({
@@ -504,9 +504,9 @@ describe("new competitors, by TV category", () => {
         { index: 0, category: "Savlon Soap", ownBrands: ["Savlon Soap"], names: ["Lux", "Lifebuoy", "Dettol", "Dove", "Pears"] },
         { index: 1, category: "Septex", ownBrands: ["Septex"], names: ["Hexisol"] },
       ],
-      offered: 5, adding: 1,
+      offered: 5, adding: 1, odd: 0,
     });
-    expect(competitorSection(null)).toEqual({ rows: [], offered: 0, adding: 0 });
+    expect(competitorSection(null)).toEqual({ rows: [], offered: 0, adding: 0, odd: 0 });
   });
   it("Add all puts every offered name in its file's draft, keeping the ones already there", () => {
     const drafts = [draft({ competitors: ["Pears"] }), draft(), draft(), draft()];
@@ -542,5 +542,31 @@ describe("new competitors, by TV category", () => {
     expect(toDecisions(draft({ competitors: Array.from({ length: 600 }, (_, i) => `C${i}`) }), [])!.competitors).toHaveLength(500);
     const fd = uploadForm([new File(["a"], "a.xlsx")], ["atl"], [out]);
     expect(JSON.parse(fd.get("decisions-0") as string)).toEqual(out);
+  });
+});
+
+describe("odd names are left out of Add all", () => {
+  it("addAllAsNew skips an odd business name", () => {
+    const out = addAllAsNew(preview({ newBusinesses: [{ name: "CB Core" }, { name: "Bad, Name" }] as FilePreview["newBusinesses"] }));
+    expect(out.map((d) => d.name)).toEqual(["CB Core"]);
+  });
+  it("addAllCompetitors skips an odd competitor", () => {
+    const out = addAllCompetitors([emptyDraft()], [preview({ newCompetitors: ["Lux", "Sav1on"] })]);
+    expect(out[0].competitors).toEqual(["Lux"]);
+  });
+  it("competitorSection counts offered and odd, and the row still lists both", () => {
+    const s = competitorSection([preview({ atlCategory: { name: "Soap", ownBrands: [] }, newCompetitors: ["Lux", "Sav1on"] })]);
+    expect(s.offered).toBe(1);
+    expect(s.odd).toBe(1);
+    expect(s.rows[0].names).toEqual(["Lux", "Sav1on"]);
+  });
+  it("tickShown ticks only normal names", () => {
+    const out = tickShown([{ name: "Lux", ticked: false }, { name: "Lux@Home", ticked: false }] as BrandDraft[], "");
+    expect(out.map((b) => b.ticked)).toEqual([true, false]);
+  });
+  it("oddLeftOutLine words the count", () => {
+    expect(oddLeftOutLine(0)).toBeNull();
+    expect(oddLeftOutLine(1)).toBe("1 name looks odd and was left out of Add all.");
+    expect(oddLeftOutLine(3)).toBe("3 names look odd and were left out of Add all.");
   });
 });

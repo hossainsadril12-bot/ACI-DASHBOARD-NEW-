@@ -1,4 +1,5 @@
-import { xstr } from "../cells";
+import { isBlank, readNum, xstr } from "../cells";
+import { colLetter, issues } from "../issues";
 import { ReadError, type ReadResult } from "../read-result";
 import type { Workbook } from "../workbook";
 
@@ -63,14 +64,20 @@ export function readOohSites(wb: Workbook): ReadResult<OohSiteRow[]> {
 
   const rows: OohSiteRow[] = [];
   const warnings: string[] = [];
+  const iss = issues("ooh");
   for (let r = hr + 1; r <= ws.maxRow; r++) {
     const loc = xstr(val(r, col.location)).replace(/\s+/g, " ").trim().replace(/\.$/, "");
-    if (!loc) continue;
+    if (!loc) {
+      if ([col.cost, col.lat, col.lng].some((c) => c && !isBlank(val(r, c)))) iss.missingName({ row: r }, "location");
+      continue;
+    }
+    const junked = new Set<number>();
     const num = (c: number | undefined): number | "" => {
       const v = val(r, c);
+      const rn = readNum(v);
+      if (c && rn.junk) { junked.add(c); iss.badNumber({ row: r }, xstr(ws.v(hr, c)) || colLetter(c), v, "empty"); return ""; }
       if (typeof v === "number") return v;
-      if (v != null && v !== "" && isFinite(+String(v).replace(/,/g, ""))) return +String(v).replace(/,/g, "");
-      return "";
+      return typeof v === "string" && /\d/.test(v) ? rn.n : "";
     };
     const o: OohSiteRow = {
       sl: num(col.sl) || "", location: loc,
@@ -82,10 +89,12 @@ export function readOohSites(wb: Workbook): ReadResult<OohSiteRow[]> {
     if (col.city) o.city = xstr(val(r, col.city)).trim();
     if (o.cost !== "" && typeof o.cost === "number") o.cost = Math.round(o.cost * 100) / 100;
     const tag = `Sl ${o.sl || "?"} ${loc}`;
-    if (o.lat === "" || o.lng === "") warnings.push(`${tag}: no latitude/longitude, so no map pin`);
+    // A junk cell already has its own line: no second line for the same cell.
+    const latLngJunk = [col.lat, col.lng].some((c) => c && junked.has(c));
+    if (o.lat === "" || o.lng === "") { if (!latLngJunk) warnings.push(`${tag}: no latitude/longitude, so no map pin`); }
     else if (o.lat < 20.5 || o.lat > 26.7 || o.lng < 88 || o.lng > 92.8) warnings.push(`${tag}: coordinates are outside Bangladesh`);
     if (o.start && o.end && o.end < o.start) warnings.push(`${tag}: end date is before start date`);
-    if (!o.cost) warnings.push(`${tag}: no amount`);
+    if (!o.cost && !(col.cost && junked.has(col.cost))) warnings.push(`${tag}: no amount`);
     rows.push(o);
   }
   if (!rows.length) throw new ReadError("No billboard rows were found under the header.");
@@ -98,6 +107,6 @@ export function readOohSites(wb: Workbook): ReadResult<OohSiteRow[]> {
     months: [],
     rowCount: rows.length,
     data: rows,
-    warnings,
+    warnings: [...warnings, ...iss.lines()],
   };
 }

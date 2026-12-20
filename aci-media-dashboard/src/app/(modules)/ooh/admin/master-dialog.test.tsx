@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { MasterPreview } from "@/server/ooh-sites";
 import { renderSpied } from "@/lib/test-support/form-select-spy";
-import { MasterDropZone, MasterPreviewView, masterSummary, updateLabel, updatedMessage } from "./master-dialog";
+import { FIX_LINE } from "@/lib/ingest/issues";
+import { MasterDropZone, MasterPreviewView, masterSummary, updateLabel, updatedMessage, visibleWarnings } from "./master-dialog";
 
 vi.mock("@/components/ui/form-select", async () => (await import("@/lib/test-support/form-select-spy")).spyModule());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -53,6 +54,17 @@ describe("master sheet preview", () => {
     for (const w of WARNINGS.slice(0, 8)) expect(text(html)).toContain(w);
     expect(text(html)).not.toContain(WARNINGS[8]);
     expect(text(html)).toContain("…and 2 more");
+  });
+
+  it("keeps the fix line in view when the list is cut, and Show all gives the rest", () => {
+    const all = [...WARNINGS, "Row 20, Cost: 'x' is not a number, left empty.", FIX_LINE.ooh];
+    expect(visibleWarnings(all, false)).toEqual({ shown: [...WARNINGS.slice(0, 8), FIX_LINE.ooh], more: 3 });
+    expect(visibleWarnings(all, true)).toEqual({ shown: all, more: 0 });
+    expect(visibleWarnings(WARNINGS.slice(0, 3), false)).toEqual({ shown: WARNINGS.slice(0, 3), more: 0 });
+    const html = renderToStaticMarkup(<MasterPreviewView preview={{ ...PREVIEW, warnings: all }} businesses={BUSINESSES} picks={[]} onPicks={() => {}} disabled={false} />);
+    expect(text(html)).toContain(FIX_LINE.ooh);
+    expect(text(html)).toContain("…and 3 more");
+    expect(html).toMatch(/<button[^>]*>Show all 12<\/button>/);
   });
 
   it("lists the brands not on the list, each with Add it", () => {

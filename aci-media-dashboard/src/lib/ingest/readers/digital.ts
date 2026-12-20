@@ -1,4 +1,5 @@
-import { monthLabel, round, xstr } from "../cells";
+import { monthLabel, readNum, round, xstr } from "../cells";
+import { colLetter, issues } from "../issues";
 import { NeedsBusinessError, ReadError, type ReaderContext, type ReadResult } from "../read-result";
 import type { CellValue, Workbook } from "../workbook";
 import { currentFyStart, fyMonths, fyReadNote, fyStartInName } from "../../fy";
@@ -108,17 +109,19 @@ export function readDigital(wb: Workbook, ctx: ReaderContext): ReadResult<Digita
   const raw: DigitalData["raw"] = { Meta: [], YouTube: [], TikTok: [] };
   const { monk: MONK, note } = fyMonthMap(ctx);
   const warn: string[] = [];
+  const iss = issues("excel");
   let usedFy = false;
   for (const plat of PLATFORMS) {
     const ws = wb.sheet(plat);
     if (!ws) { warn.push(`No "${plat}" sheet`); continue; }
     const h: Record<string, number> = {};
+    const hText: Record<number, string> = {};
     let last: string | null = null;
     for (let c = 1; c <= ws.maxCol; c++) {
       const a = ws.v(1, c), b = ws.v(2, c);
       if (a != null && xstr(a)) last = xstr(a);
       const k = typeof b === "number" && last ? `${last} ${Math.round(b * 100)}%` : a != null && xstr(a) ? xstr(a) : null;
-      if (k && !(k.toLowerCase() in h)) h[k.toLowerCase()] = c;
+      if (k && !(k.toLowerCase() in h)) { h[k.toLowerCase()] = c; hText[c] = k; }
     }
     const m: Record<string, number> = {};
     for (const [k, al] of Object.entries(DAL)) for (const a of al) if (a in h) { m[k] = h[a]; break; }
@@ -136,13 +139,21 @@ export function readDigital(wb: Workbook, ctx: ReaderContext): ReadResult<Digita
       const cm = mv != null && xstr(mv) ? cellMonth(xstr(mv), MONK) : null;
       if (cm) { mo = cm.m; moFy = !cm.fromCell; }
       const s_ = sp ? ws.v(r, sp) : null, i_ = im ? ws.v(r, im) : null;
-      if (typeof s_ !== "number" && typeof i_ !== "number") continue;
+      if (xnum(s_) == null && xnum(i_) == null) continue;
+      if (b === null) { iss.missingName({ row: r, sheet: plat }, "brand"); continue; }
       if (mo && moFy) usedFy = true;
       const o: Record<string, unknown> = { bz: biz, p: plat, b, m: mo };
       for (const [k, c] of Object.entries(m)) {
         const v = ws.v(r, c);
         if (["content", "link", "bid"].includes(k)) { if (v != null && xstr(v)) o[k] = xstr(v); }
-        else { const nv = xnum(v); if (nv != null) o[k] = nv; }
+        else {
+          const nv = xnum(v);
+          if (typeof v === "string" && readNum(v).junk) {
+            if (nv != null) iss.readAs({ row: r, sheet: plat }, hText[c] ?? colLetter(c), v, nv);
+            else iss.badNumber({ row: r, sheet: plat }, hText[c] ?? colLetter(c), v);
+          }
+          if (nv != null) o[k] = nv;
+        }
       }
       const mm = (b || "").match(/\(([^)]+)\)|\|\s*(.+)$| - (.+)$/);
       if (mm && !o.content && (b || "").toLowerCase().includes("savlon")) o.content = TVC + (mm[1] || mm[2] || mm[3]).trim();
@@ -170,6 +181,7 @@ export function readDigital(wb: Workbook, ctx: ReaderContext): ReadResult<Digita
   if (!dig.length) throw new ReadError("No ad rows were found in the Meta, YouTube or TikTok sheets.");
   warn.unshift(usedFy ? note : WITH_YEAR);
   if (dig.some((o) => !o.m)) warn.push(`${dig.filter((o) => !o.m).length} rows have no month`);
+  warn.push(...iss.lines());
   const spend = dig.reduce((t, o) => t + (o.spend || 0), 0);
   const months = [...new Set(dig.map((o) => o.m).filter((x): x is string => !!x))].sort();
   return {

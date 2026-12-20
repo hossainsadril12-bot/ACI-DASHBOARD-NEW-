@@ -11,6 +11,14 @@ const ROWS: NameRow[] = [
 ];
 const render = (rows = ROWS, files = 2) => renderToStaticMarkup(<AtlNamesBox rows={rows} files={files} readyCount={3} onBack={() => {}} onDone={() => {}} />);
 
+describe("names box odd names", () => {
+  it("marks an odd new name with its reason and leaves a fine one alone", () => {
+    const t = text(render([{ key: "sav1on", name: "Sav1on", categories: ["Diaper"], options: [] }, ROWS[0]]));
+    expect(t.match(/Looks odd/g)).toHaveLength(1);
+    expect(t).toContain("Looks odd: a number inside a word");
+  });
+});
+
 describe("names box choices", () => {
   it("every row starts as a new competitor and Done is open", () => {
     const picks = defaultPicks(ROWS);

@@ -1,4 +1,5 @@
-import { monthLabel, pad2, sum, xstr } from "../cells";
+import { monthLabel, pad2, readNum, sum, xstr } from "../cells";
+import { issues } from "../issues";
 import { ReadError, type ReadResult } from "../read-result";
 import type { Workbook } from "../workbook";
 
@@ -13,6 +14,7 @@ const r6 = (v: number) => Math.round(v * 1e6) / 1e6;
 export function readCalendar(wb: Workbook): ReadResult<CalendarData> {
   const months: CalendarMonth[] = [];
   const warnings: string[] = [];
+  const iss = issues("excel");
   for (const ws of wb.visibleSheets()) {
     const title = xstr(ws.v(1, 1));
     const mm = `${title} ${ws.name}`.toLowerCase().match(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s'’-]*(\d{2,4})/);
@@ -34,10 +36,19 @@ export function readCalendar(wb: Workbook): ReadResult<CalendarData> {
       const a = xstr(ws.v(r, 1)), b = xstr(ws.v(r, 2));
       if (/^grand total$/i.test(a)) { sawGrandTotal = true; break; }
       if (a) biz = a;
-      if (!b || /^total$/i.test(b)) continue;
+      if (/^total$/i.test(b)) continue;
+      const at = { row: r, sheet: ws.name };
+      const cells = ([["TV", col.tv], ["Digital", col.digital], ["Print", col.print], ["OOH", col.ooh]] as const).map(([name, c]) => {
+        const raw = c ? ws.v(r, c) : null;
+        return { name, raw, rn: readNum(raw) };
+      });
+      if (!b) {
+        if (cells.some((x) => x.rn.n !== 0 || x.rn.junk)) iss.missingName(at, "brand");
+        continue;
+      }
+      for (const x of cells) if (x.rn.junk) iss.badNumber(at, x.name, x.raw);
       const bn = /^skin\s*gen$/i.test(b) ? "SkinZen" : b;
-      const n = (c: number | undefined) => { const v = c ? ws.v(r, c) : null; return typeof v === "number" ? r6(v) : 0; };
-      const v = [n(col.tv), n(col.digital), n(col.print), n(col.ooh)];
+      const v = cells.map((x) => r6(x.rn.n));
       rows.push({ biz: biz || "Others", b: bn, v, t: r6(v.reduce((x, y2) => x + y2, 0)) });
     }
     if (!sawGrandTotal) warnings.push(`Sheet "${ws.name}" has no Grand Total row; read to the last row.`);
@@ -63,6 +74,6 @@ export function readCalendar(wb: Workbook): ReadResult<CalendarData> {
     months: ms,
     rowCount: sum(months, (x) => x.rows.length),
     data: { months },
-    warnings,
+    warnings: [...warnings, ...iss.lines()],
   };
 }

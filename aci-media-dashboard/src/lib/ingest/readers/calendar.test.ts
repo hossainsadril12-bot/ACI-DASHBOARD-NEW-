@@ -65,4 +65,15 @@ describe("Activity Calendar read errors and warnings", () => {
   it("is registered with the ATL and Digital readers", () => {
     expect(Object.keys(READERS).sort()).toEqual(["atl", "billboard", "billing", "calendar", "channel", "digital", "fy", "ooh-sites"]);
   });
+  it("reads a text number as its number, and warns on junk and on a nameless row with amounts", () => {
+    const b = makeXlsx([{ name: "Nov'26", rows: [["CB Media Activity Nov 2026"], ["Business", "Brand", "Media"], [null, null, "TV", "Digital", "Print", "OOH"],
+      ["Toiletries", "Savlon Soap", "1,000", "abc", 0, 0], [null, null, 0.5, 0, 0, 0], ["Grand Total", null, 1000.5, 0, 0, 0]] }]);
+    const r = readCalendar(open(b));
+    expect(r.data.months[0].rows.map((x) => [x.b, x.v[0], x.v[1]])).toEqual([["Savlon Soap", 1000, 0]]);
+    expect(r.warnings.slice(-3)).toEqual([
+      "Sheet \"Nov'26\", row 4, Digital: 'abc' is not a number, read as 0.",
+      "Sheet \"Nov'26\", row 5: has amounts but no brand, skipped.",
+      "Fix the cell in Excel and upload again.",
+    ]);
+  });
 });

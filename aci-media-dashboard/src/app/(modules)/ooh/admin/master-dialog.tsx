@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { FileSpreadsheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FIX_LINE } from "@/lib/ingest/issues";
 import { cn } from "@/lib/utils";
 import type { MasterPreview, NewBrand } from "@/server/ooh-sites";
 import { useOohAdmin, type AdminBusiness } from "./admin-context";
@@ -28,11 +29,20 @@ export function masterSummary(p: Pick<MasterPreview, "rows" | "updated" | "added
 export const updateLabel = (n: number) => `Update ${n} ${plural(n, "site", "sites")}`;
 export const updatedMessage = (n: number) => `${n} billboard ${plural(n, "site", "sites")} updated from the master sheet.`;
 
+/** The first 8 warnings, plus the fix line (the reader's last line) even when it is past them; all of them once shown. */
+export function visibleWarnings(warnings: string[], showAll: boolean): { shown: string[]; more: number } {
+  if (showAll || warnings.length <= MAX_WARNINGS) return { shown: warnings, more: 0 };
+  const last = warnings[warnings.length - 1];
+  const fix = (Object.values(FIX_LINE) as string[]).includes(last);
+  const shown = [...warnings.slice(0, MAX_WARNINGS), ...(fix ? [last] : [])];
+  return { shown, more: warnings.length - shown.length };
+}
+
 export function MasterPreviewView({ preview, businesses, picks, onPicks, disabled }: {
   preview: MasterPreview; businesses: AdminBusiness[]; picks: NewBrand[]; onPicks(p: NewBrand[]): void; disabled: boolean;
 }) {
-  const shown = preview.warnings.slice(0, MAX_WARNINGS);
-  const more = preview.warnings.length - shown.length;
+  const [showAll, setShowAll] = useState(false);
+  const { shown, more } = visibleWarnings(preview.warnings, showAll);
   return (
     <div className="space-y-5" data-testid="ooh-master-preview">
       <div className="rounded-lg border border-border bg-gray-50 px-3 py-2.5 dark:bg-muted/40">
@@ -45,7 +55,12 @@ export function MasterPreviewView({ preview, businesses, picks, onPicks, disable
           <ul className="list-disc space-y-0.5 pl-5 text-sm break-words text-amber-800 dark:text-amber-300">
             {shown.map((w, i) => <li key={i}>{w}</li>)}
           </ul>
-          {more > 0 && <p className="pl-5 text-sm text-muted-foreground">{`…and ${more} more`}</p>}
+          {more > 0 && (
+            <p className="flex flex-wrap items-center gap-x-2 pl-5 text-sm text-muted-foreground">
+              {`…and ${more} more`}
+              <Button variant="link" size="xs" className="px-1" onClick={() => setShowAll(true)}>{`Show all ${preview.warnings.length}`}</Button>
+            </p>
+          )}
         </div>
       )}
       <BrandPicks names={preview.unknownBrands} businesses={businesses} picks={picks} onChange={onPicks} disabled={disabled} />

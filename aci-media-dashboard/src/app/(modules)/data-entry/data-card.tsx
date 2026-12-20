@@ -156,7 +156,7 @@ export function DataCard({ state, businesses, pickBusinesses }: {
           <DialogHeader>
             <DialogTitle className="pr-8 break-words">Check before publishing · {state.title}</DialogTitle>
           </DialogHeader>
-          <NewCompetitors rows={competitors.rows} offered={competitors.offered} adding={competitors.adding} disabled={busy}
+          <NewCompetitors rows={competitors.rows} offered={competitors.offered} odd={competitors.odd} adding={competitors.adding} disabled={busy}
             onAddAll={() => previews && apply(addAllCompetitors(drafts, previews))}
             onUndo={() => apply(undoCompetitors(drafts))} />
           {leftOut.length > 0 && <LeftOut notes={leftOut} />}

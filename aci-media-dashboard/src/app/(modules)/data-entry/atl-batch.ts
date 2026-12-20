@@ -1,6 +1,6 @@
 import { monthLabel } from "@/lib/ingest/cells";
 import { datasetBusiness, inScope, type BusinessScope } from "@/lib/business-scope";
-import { isNotName, normName } from "@/lib/names-normal";
+import { isNotName, normName, oddNameReason } from "@/lib/names-normal";
 import type { FilePreview } from "@/server/ingest";
 import type { AtlLive } from "@/store/datasets";
 import { categoryDefaults, pickValue, same, undoCompetitors, whenDhaka, type BusinessOption, type BusinessPick, type NameChoice, type RowDraft } from "./logic";
@@ -110,8 +110,8 @@ export function addAllSetup(drafts: RowDraft[], previews: FilePreview[]): RowDra
     const p = previews[i];
     if (!p || !setupFile(p, d)) return d;
     const competitors = [...d.competitors];
-    for (const n of p.newCompetitors) if (!competitors.some((c) => same(c, n))) competitors.push(n);
-    return { ...d, competitors, brands: d.brands.map((b) => ({ ...b, ticked: true })), addedAll: true };
+    for (const n of p.newCompetitors) if (!oddNameReason(n) && !competitors.some((c) => same(c, n))) competitors.push(n);
+    return { ...d, competitors, brands: d.brands.map((b) => (oddNameReason(b.name) ? b : { ...b, ticked: true })), addedAll: true };
   });
 }
 
@@ -174,8 +174,38 @@ export function categoriesDone(drafts: RowDraft[], previews: FilePreview[]): boo
 export function brandsDone(drafts: RowDraft[], previews: FilePreview[]): boolean {
   if (!categoriesDone(drafts, previews)) return false;
   return setupIndexes(previews, drafts).every((i) => {
+    const d = drafts[i], p = previews[i];
+    // Odd names are never taken by Add all and never block: a problem warns, it does not stop Publish.
+    const offered = p.newCompetitors.filter((n) => !oddNameReason(n));
+    const brands = d.brands.filter((b) => !oddNameReason(b.name));
+    const onlyOdd = offered.length === 0 && brands.length === 0 && (p.newCompetitors.length > 0 || d.brands.length > 0);
+    return (d.addedAll || onlyOdd) && brands.every((b) => b.ticked) && offered.every((n) => d.competitors.some((c) => same(c, n)));
+  });
+}
+
+/** The odd names Add all leaves out (odd competitors not taken, odd brands not ticked), each name once. */
+export function oddLeftOut(previews: FilePreview[], drafts: RowDraft[]): number {
+  let total = 0;
+  previews.forEach((p, i) => {
     const d = drafts[i];
-    return d.addedAll && d.brands.every((b) => b.ticked) && previews[i].newCompetitors.every((n) => d.competitors.some((c) => same(c, n)));
+    if (!setupFile(p, d) || !p.atlCategory) return;
+    const left = new Set<string>();
+    for (const n of p.newCompetitors) if (oddNameReason(n) && !(d?.competitors ?? []).some((c) => same(c, n))) left.add(normName(n));
+    for (const b of d?.brands ?? []) if (oddNameReason(b.name) && !b.ticked) left.add(normName(b.name));
+    total += left.size;
+  });
+  return total;
+}
+
+/** The odd competitor names in the brands view's rows that nobody took: the ones the Add all number leaves out. */
+export const oddInRows = (rows: { names: string[]; taken?: string[] }[]): number =>
+  rows.reduce((n, r) => n + r.names.filter((x) => oddNameReason(x) && !r.taken?.some((t) => same(t, x))).length, 0);
+
+/** Take one odd name by itself: it joins the file's competitors (once) for the category with this name. */
+export function addOneCompetitor(drafts: RowDraft[], previews: FilePreview[], category: string, name: string): RowDraft[] {
+  return drafts.map((d, i) => {
+    if (previews[i]?.atlCategory?.name !== category || d.competitors.some((c) => same(c, name))) return d;
+    return { ...d, competitors: [...d.competitors, name] };
   });
 }
 
@@ -202,13 +232,13 @@ export function otherFiles(lines: AtlLine[], previews: FilePreview[], drafts: Ro
 }
 
 /** The brands view's rows: each new category, our brands, and every competitor name it offers or Add all took. */
-export function setupBrandRows(previews: FilePreview[], drafts: RowDraft[]): { category: string; ours: string[]; names: string[] }[] {
+export function setupBrandRows(previews: FilePreview[], drafts: RowDraft[]): { category: string; ours: string[]; names: string[]; taken: string[] }[] {
   return previews.flatMap((p, i) => {
     const d = drafts[i];
     if (!setupFile(p, d) || !p.atlCategory) return [];
     const ours = p.atlCategory.ownBrands;
     const names = brandNames([...p.newCompetitors, ...(d?.competitors ?? [])]).filter((n) => !ours.some((o) => same(o, n)));
-    return [{ category: p.atlCategory.name, ours, names }];
+    return [{ category: p.atlCategory.name, ours, names, taken: names.filter((n) => (d?.competitors ?? []).some((c) => same(c, n))) }];
   });
 }
 

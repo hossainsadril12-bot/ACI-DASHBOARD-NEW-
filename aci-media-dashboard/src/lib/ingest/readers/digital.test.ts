@@ -286,3 +286,33 @@ describe("Digital read errors", () => {
     expect(() => readDigital(open(b), { fileName: "Salt.xlsx", business: SALT })).toThrow(new ReadError("No ad rows were found in the Meta, YouTube or TikTok sheets."));
   });
 });
+
+describe("Digital junk numbers and nameless rows", () => {
+  const head = ["Brand", "Month", "Content Type", "Content Link", "Bid Type", "Reach", "Impressions", "Spent (USD)"];
+  const SALT = { slug: "salt", name: "Salt" };
+  const read = (rows: unknown[][]) => readDigital(open(makeXlsx([{ name: "Meta", rows: [head, [], ...rows] }, { name: "YouTube", rows: [head] }, { name: "TikTok", rows: [head] }])), { fileName: "Salt.xlsx", business: SALT, now: NOW });
+  it("reads '12k' as 12, drops 'abc', and keeps a clean text spend without a line", () => {
+    const r = read([
+      ["Mystery Brand", "Jul'26", "Video", "https://facebook.com/x", "CPV", 10, "abc", "12k"],
+      ["Mystery Brand", "Jul'26", "Video", "https://facebook.com/x", "CPV", 10, null, "1,500"],
+    ]);
+    expect(r.data.dig[0].spend).toBe(12);
+    expect(r.data.dig[0]).not.toHaveProperty("imp");
+    expect(r.data.dig[1].spend).toBe(1500);
+    expect(r.warnings).toEqual(expect.arrayContaining([
+      `Sheet "Meta", row 3, Spent (USD): '12k' read as 12.`,
+      `Sheet "Meta", row 3, Impressions: 'abc' is not a number, read as 0.`,
+    ]));
+    expect(r.warnings.filter((w) => w.includes("row 4"))).toEqual([]);
+    expect(r.warnings.at(-1)).toBe("Fix the cell in Excel and upload again.");
+  });
+  it("skips a row with amounts before any brand, with a line", () => {
+    const r = read([
+      [null, "Jul'26", "Video", "https://facebook.com/x", "CPV", 10, 100, 5],
+      ["Mystery Brand", "Jul'26", "Video", "https://facebook.com/x", "CPV", 10, 100, 5],
+    ]);
+    expect(r.data.dig).toHaveLength(1);
+    expect(r.warnings.slice(-2)).toEqual([`Sheet "Meta", row 3: has amounts but no brand, skipped.`, "Fix the cell in Excel and upload again."]);
+  });
+});
+

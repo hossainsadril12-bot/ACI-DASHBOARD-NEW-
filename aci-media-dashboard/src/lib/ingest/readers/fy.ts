@@ -1,4 +1,5 @@
-import { pad2, round, xstr } from "../cells";
+import { pad2, readNum, round, xstr } from "../cells";
+import { colLetter, issues } from "../issues";
 import { currentFyStart, fyName, fyReadNote, fyStartInName } from "../../fy";
 import { ReadError, type ReaderContext, type ReadResult } from "../read-result";
 import type { Workbook } from "../workbook";
@@ -30,6 +31,8 @@ export function readFy(wb: Workbook, ctx?: ReaderContext): ReadResult<FyRow[]> {
   }
   const groups = names.length ? names : ["Toiletries", "Hygiene", "Salt", "Foods", "Electrolyte", "Commodity"];
   const out: FyRow[] = [];
+  const iss = issues("manual");
+  const colName = (c: number) => xstr(ws.v(hr, c)) || colLetter(c);
   let g = 0, b: string | null = null;
   for (let r = hr + 1; r <= ws.maxRow; r++) {
     const a = xstr(ws.v(r, 1));
@@ -37,12 +40,16 @@ export function readFy(wb: Workbook, ctx?: ReaderContext): ReadResult<FyRow[]> {
     if (/^total$/i.test(a)) { g++; b = null; continue; }
     if (a) b = a;
     let med = xstr(ws.v(r, 2));
-    if (!med || !b) continue;
+    const at = { row: r };
+    const cells = [...Array.from({ length: 12 }, (_, i) => i + 3), 16].map((c) => ({ c, v: ws.v(r, c), rn: readNum(ws.v(r, c)) }));
+    if (!med || !b) {
+      if (cells.some((x) => x.rn.n !== 0 || x.rn.junk)) iss.missingName(at, b ? "media" : "brand");
+      continue;
+    }
     if (med === "Press") med = "Print";
-    const mv: number[] = [];
-    for (let c = 3; c <= 14; c++) { const v = ws.v(r, c); mv.push(typeof v === "number" ? round(v, 6) : 0); }
-    const py = ws.v(r, 16);
-    out.push({ biz: groups[g] || "Others", b, med, m: mv, py: typeof py === "number" ? round(py, 6) : 0 });
+    for (const x of cells) if (x.rn.junk) iss.badNumber(at, colName(x.c), x.v);
+    const mv = cells.slice(0, 12).map((x) => round(x.rn.n, 6));
+    out.push({ biz: groups[g] || "Others", b, med, m: mv, py: round(cells[12].rn.n, 6) });
   }
   const rows = out.filter((r) => r.m.some((v) => v) || r.py);
   if (!rows.length) throw new ReadError("No brand rows with values were found.");
@@ -69,6 +76,6 @@ export function readFy(wb: Workbook, ctx?: ReaderContext): ReadResult<FyRow[]> {
     months,
     rowCount: rows.length,
     data: rows,
-    warnings,
+    warnings: [...warnings, ...iss.lines()],
   };
 }

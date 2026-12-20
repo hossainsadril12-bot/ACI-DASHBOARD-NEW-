@@ -1,4 +1,5 @@
-import { xstr } from "../cells";
+import { isBlank, readNum, xstr } from "../cells";
+import { colLetter, issues } from "../issues";
 import { ReadError, type ReadResult } from "../read-result";
 import type { Cell as WbCell, CellValue, Workbook } from "../workbook";
 
@@ -87,10 +88,18 @@ export function readBillboard(wb: Workbook): ReadResult<BillboardData> {
   };
 
   const rows: BillboardRow[] = [];
+  const iss = issues("manual");
+  const head = (c: number): string => xstr(ws.v(hr, c)) || colLetter(c);
   for (let r = hr + 1; r <= ws.maxRow; r++) {
     const a = ws.v(r, 1), b = ws.v(r, 2);
-    if (a == null && (b == null || !xstr(b))) continue;
-    const n = (c: number): number => { const v = ws.v(r, c); return typeof v === "number" ? v : 0; };
+    const at = { row: r };
+    if (a == null && (b == null || !xstr(b))) {
+      if ([5, 6, 7].some((c) => { const k = readNum(ws.v(r, c)); return k.n !== 0 || k.junk; })) iss.missingName(at, "vendor");
+      continue;
+    }
+    const n = (c: number): number => readNum(ws.v(r, c)).n;
+    for (const c of [5, 6, 7]) if (readNum(ws.v(r, c)).junk) iss.badNumber(at, head(c), ws.v(r, c));
+    if (isBlank(ws.v(r, 5))) iss.missingAmount(at, head(5));
     const [st] = dt(ws.cell(r, 8)), [en] = dt(ws.cell(r, 9)), [sb] = dt(ws.cell(r, 12)), [pr] = dt(ws.cell(r, 13));
     const biz = xstr(ws.v(r, 10));
     rows.push({
@@ -118,6 +127,6 @@ export function readBillboard(wb: Workbook): ReadResult<BillboardData> {
     months: [],
     rowCount: rows.length,
     data: { legend: [...new Set(Object.values(LEG))], legendColors: colorsOf(LEG), rows },
-    warnings,
+    warnings: [...warnings, ...iss.lines()],
   };
 }

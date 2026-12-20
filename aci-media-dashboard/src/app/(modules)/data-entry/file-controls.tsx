@@ -5,7 +5,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FormSelect } from "@/components/ui/form-select";
 import { Input } from "@/components/ui/input";
+import { oddNameReason } from "@/lib/names-normal";
 import type { FilePreview } from "@/server/ingest";
+import { OddLeftOut, OddNameMark } from "./odd-name-mark";
 import {
   MAX_NEW_BUSINESS_NAME, MAX_OWN_BRANDS, NEW_BUSINESS, addAllAsNew, brandMatches, brandPickValue, businessCountLine, businessRows, categoryDefaults,
   decisionValue, otherListName, sameAsOptions, setBusinessDecision, tickShown,
@@ -57,12 +59,13 @@ const ROW = "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2
 const TAG_CELL = "order-2 flex shrink-0 justify-end md:order-last";
 
 /** The name (and "= <list name>"), then the tag on the right. Used inside a ROW. */
-function NameTag({ name, tag, green, listName }: { name: string; tag: string; green: boolean; listName?: string | null }) {
+function NameTag({ name, tag, green, listName, mark }: { name: string; tag: string; green: boolean; listName?: string | null; mark?: boolean }) {
   return (
     <>
       <div className="order-1 flex min-w-0 flex-1 items-center gap-2">
         <p className="min-w-0 truncate text-sm text-foreground" title={name}>{name}</p>
         {listName && <p className="min-w-0 truncate text-sm text-muted-foreground" title={listName}>= {listName}</p>}
+        {mark && <OddNameMark name={name} />}
       </div>
       <div className={`${TAG_CELL} md:w-24`}><Badge className={green ? GREEN_TAG : ORANGE_TAG}>{tag}</Badge></div>
     </>
@@ -75,6 +78,8 @@ export function NewBusinesses({ preview: p, draft, businesses, disabled, onDraft
   preview: FilePreview; draft: RowDraft; businesses: BusinessOption[]; disabled: boolean; onDraft: (d: RowDraft) => void;
 }) {
   const rows = businessRows(p, draft);
+  const odd = p.newBusinesses.filter((b) => oddNameReason(b.name)).length;
+  const addable = p.newBusinesses.length - odd;
   return (
     <Panel>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -82,17 +87,18 @@ export function NewBusinesses({ preview: p, draft, businesses, disabled, onDraft
           <p className="text-sm font-medium break-words text-foreground">Businesses in this file</p>
           <p className="text-xs text-muted-foreground">{businessCountLine(rows)}</p>
         </div>
-        {p.newBusinesses.length > 0 && (
+        {addable > 0 && (
           <Button variant="outline" size="sm" disabled={disabled}
             onClick={() => onDraft({ ...draft, businesses: addAllAsNew(p, draft.businesses) })}>
-            {p.newBusinesses.length === 1 ? "Add as new" : "Add all as new"}
+            {addable === 1 ? "Add as new" : "Add all as new"}
           </Button>
         )}
       </div>
+      <OddLeftOut count={odd} />
       <ul className="space-y-2">
         {rows.map(({ name: n, state, listName }) => (
           <li key={n} className={`${ROW} ${state === "new" ? ORANGE_ROW : GREEN_ROW}`}>
-            <NameTag name={n} tag={TAG[state]} green={state !== "new"} listName={listName} />
+            <NameTag name={n} tag={TAG[state]} green={state !== "new"} listName={listName} mark={state === "new"} />
             {state !== "known" && (
               <FormSelect aria-label={`Decision for ${n}`} value={decisionValue(draft.businesses, n)} disabled={disabled} size="sm"
                 className={`${SELECT} order-3 md:order-2`} placeholder="Decide…"
@@ -159,10 +165,12 @@ export function NewBrands({ draft, known, businesses, disabled, fileBusiness, on
   const adding = draft.bizNames.filter((n) => decisionValue(draft.businesses, n) === "add");
   const set = (k: number, b: Partial<BrandDraft>) => setRows(rows.map((x, j) => (j === k ? { ...x, ...b } : x)));
   const shown = rows.filter((b) => brandMatches(b, query)).length;
+  const tickable = rows.some((b) => brandMatches(b, query) && !oddNameReason(b.name));
+  const oddLeft = rows.filter((b) => brandMatches(b, query) && !b.ticked && oddNameReason(b.name)).length;
   const knownShown = known.filter((b) => brandMatches(b, query));
   const actions = (
     <div className="flex shrink-0 flex-wrap justify-end gap-2">
-      <Button variant="outline" size="sm" disabled={disabled || shown === 0} onClick={() => setRows(tickShown(rows, query))}>Tick all</Button>
+      <Button variant="outline" size="sm" disabled={disabled || !tickable} onClick={() => setRows(tickShown(rows, query))}>Tick all</Button>
       <Button size="sm" disabled={disabled} onClick={() => onDone(rows)}>Done</Button>
     </div>
   );
@@ -173,6 +181,7 @@ export function NewBrands({ draft, known, businesses, disabled, fileBusiness, on
           onChange={(e) => setQuery(e.target.value)} />
         {actions}
       </div>
+      <OddLeftOut count={oddLeft} />
       {shown === 0 && knownShown.length === 0 && <p className="text-sm text-muted-foreground">No brand matches the search.</p>}
       <ul className="space-y-3">
         {rows.map((b, k) => {
@@ -184,6 +193,7 @@ export function NewBrands({ draft, known, businesses, disabled, fileBusiness, on
                 <input type="checkbox" aria-label={`Add ${b.name}`} checked={b.ticked} disabled={disabled}
                   onChange={(e) => set(k, { ticked: e.target.checked })} className="size-4 shrink-0 accent-primary" />
                 <span className="min-w-0 truncate" title={b.name}>{b.name}</span>
+                <OddNameMark name={b.name} />
               </label>
               <div className={`${TAG_CELL} md:w-20`}>
                 <Badge className={b.ticked ? GREEN_TAG : ORANGE_TAG}>{b.ticked ? "Will add" : "New"}</Badge>

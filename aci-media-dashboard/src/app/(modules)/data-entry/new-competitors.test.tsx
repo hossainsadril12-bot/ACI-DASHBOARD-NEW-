@@ -7,8 +7,8 @@ const ROWS = [
   { index: 0, category: "Savlon Soap", ownBrands: ["Savlon Soap"], names: ["Lux", "Lifebuoy", "Dettol", "Dove", "Pears"] },
   { index: 1, category: "Septex", ownBrands: ["Septex"], names: ["Hexisol"] },
 ];
-const render = (offered: number, adding: number, rows = ROWS) =>
-  renderToStaticMarkup(<NewCompetitors rows={rows} offered={offered} adding={adding} disabled={false} onAddAll={vi.fn()} onUndo={vi.fn()} />);
+const render = (offered: number, adding: number, rows = ROWS, odd = 0) =>
+  renderToStaticMarkup(<NewCompetitors rows={rows} offered={offered} odd={odd} adding={adding} disabled={false} onAddAll={vi.fn()} onUndo={vi.fn()} />);
 
 // The "New competitors, by TV category" section at the top of Check before publishing.
 describe("NewCompetitors", () => {
@@ -37,5 +37,13 @@ describe("NewCompetitors", () => {
   });
   it("shows nothing when no file has new competitors", () => {
     expect(render(0, 0, [])).toBe("");
+  });
+  it("an odd name gets an orange badge with its reason, and the line says it was left out", () => {
+    const html = render(1, 0, [{ index: 0, category: "Soap", ownBrands: [], names: ["Lux", "Sav1on"] }], 1);
+    expect(text(html)).toContain("Add all 1");
+    expect(text(html)).toContain("1 name looks odd and was left out of Add all.");
+    expect(html).toMatch(/title="Looks odd: a number inside a word"/);
+    expect(html).toContain('<span class="sr-only">, Looks odd: a number inside a word</span>');
+    expect(html.match(/bg-warning/g)).toHaveLength(1);
   });
 });
