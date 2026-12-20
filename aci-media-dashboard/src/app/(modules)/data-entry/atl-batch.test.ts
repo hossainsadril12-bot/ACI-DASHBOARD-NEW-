@@ -4,7 +4,7 @@ import type { AtlLive } from "@/store/datasets";
 import { NEW_BUSINESS, emptyDraft, type RowDraft } from "./logic";
 import {
   addAllSetup, applyNames, namesFileCount, atlCardData, atlChips, atlLines, footNote, isSetup, lastUploadLine, nameRows, readyAfterNames, readyIndexes, setupCounts, statusCounts,
-  brandsDone, brandsTotal, categoriesDone, confirmCategories, guessedDrafts, otherFiles, plural, refusedCategories, setupBrandRows, setupTableRows, undoSetup,
+  brandsDone, brandsTotal, addOneCompetitor, oddInRows, oddLeftOut, categoriesDone, confirmCategories, guessedDrafts, otherFiles, plural, refusedCategories, setupBrandRows, setupTableRows, undoSetup,
 } from "./atl-batch";
 
 const preview = (over: Partial<FilePreview> = {}): FilePreview => ({
@@ -134,6 +134,47 @@ describe("atl setup", () => {
     const out = addAllSetup([d], [preview({ newCompetitors: ["Lux", "12345"] })]);
     expect(out[0].competitors).toEqual(["Lux"]);
     expect(out[0].brands.map((b) => [b.name, b.ticked])).toEqual([["Savlon", true], ["Sav1on", false]]);
+  });
+});
+
+describe("odd names in first setup", () => {
+  const brand = (name: string) => ({ name, business: null, suggestion: null, ticked: false, fullName: name, pick: "" });
+  const atlOf = { title: "Lux Soap", business: { value: "toiletries", newName: "" }, ownBrands: ["Lux"] };
+  const read = (names: string[]) => preview({ status: "needs", atlCategory: { name: "Lux Soap", ownBrands: ["Lux"] }, newCompetitors: names });
+
+  it("brands are done after Add all even when an odd competitor and an odd brand were left out", () => {
+    const d = [draft({ atl: atlOf, brands: [brand("Savlon"), brand("Sav1on")] })];
+    const p = [read(["Lifebuoy", "12345"])];
+    expect(brandsDone(d, p)).toBe(false);
+    const after = addAllSetup(d, p);
+    expect(after[0].competitors).toEqual(["Lifebuoy"]);
+    expect(after[0].brands.map((b) => b.ticked)).toEqual([true, false]);
+    expect(brandsDone(after, p)).toBe(true);
+    expect(brandsDone(undoSetup(after, p), p)).toBe(false);
+  });
+
+  it("brands are done when every offered name is odd, though Add all had nothing to add", () => {
+    const d = [draft({ atl: atlOf })];
+    const p = [read(["12345"])];
+    expect(brandsDone(d, p)).toBe(true);
+  });
+
+  it("a normal name still has to be taken", () => {
+    const p = [read(["Lifebuoy", "12345"])];
+    expect(brandsDone([draft({ atl: atlOf, addedAll: true })], p)).toBe(false);
+  });
+
+  it("counts the odd names Add all leaves out, odd competitors and odd brands, once each, and not the ones taken one by one", () => {
+    const d = [draft({ atl: atlOf, brands: [brand("Savlon"), brand("Sav1on"), brand("12345")] })];
+    const p = [read(["Lifebuoy", "12345", "Dett@l"])];
+    expect(oddLeftOut(p, d)).toBe(3); // 12345 (also a brand) once, Dett@l, Sav1on
+    const one = addOneCompetitor(d, p, "Lux Soap", "Dett@l");
+    expect(one[0].competitors).toEqual(["Dett@l"]);
+    expect(oddLeftOut(p, one)).toBe(2);
+    expect(addOneCompetitor(one, p, "Lux Soap", "Dett@l")[0].competitors).toEqual(["Dett@l"]);
+    expect(oddInRows(setupBrandRows(p, d))).toBe(2); // 12345, Dett@l: brands are not in the rows
+    expect(oddInRows(setupBrandRows(p, one))).toBe(1);
+    expect(addOneCompetitor(d, p, "Rice", "Dett@l")).toEqual(d);
   });
 });
 
@@ -323,7 +364,7 @@ describe("atl first setup", () => {
 
   it("brand rows: category, our brands, every competitor name offered or added", () => {
     const rows = setupBrandRows([luxRead, savlon, luxNew], [draft({ atl: luxAtl }), draft(), draft()]);
-    expect(rows).toEqual([{ category: "Lux Soap", ours: ["Lux"], names: ["Lifebuoy", "Dettol"] }]);
+    expect(rows).toEqual([{ category: "Lux Soap", ours: ["Lux"], names: ["Lifebuoy", "Dettol"], taken: [] }]);
     const added = setupBrandRows([{ ...luxRead, newCompetitors: [] }], [draft({ atl: luxAtl, competitors: ["Lifebuoy", "Dettol"] })]);
     expect(added[0].names).toEqual(["Lifebuoy", "Dettol"]);
   });

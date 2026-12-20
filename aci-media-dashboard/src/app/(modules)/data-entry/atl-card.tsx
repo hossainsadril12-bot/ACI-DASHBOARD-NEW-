@@ -9,11 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { oddNameReason } from "@/lib/names-normal";
 import type { FileType } from "@/lib/ingest/file-types";
 import type { FilePreview } from "@/server/ingest";
 import {
-  addAllSetup, applyNames, atlLines, brandsDone, brandsTotal, categoriesDone, confirmCategories, guessedDrafts, isSetup, nameRows, namesFileCount, otherFiles,
+  addAllSetup, addOneCompetitor, applyNames, atlLines, brandsDone, brandsTotal, categoriesDone, confirmCategories, guessedDrafts, isSetup, nameRows, namesFileCount, oddInRows, oddLeftOut, otherFiles,
   plural, readyAfterNames, readyIndexes, refusedCategories, setupBrandRows, setupCounts, setupTableRows, undoSetup, type AtlChip, type AtlLine,
 } from "./atl-batch";
 import { AtlBrandsView } from "./atl-brands-view";
@@ -145,6 +144,10 @@ export function AtlCard({ state, chips, lastUpload, businesses, canEnter }: {
     if (previews) apply(addAllSetup(drafts, previews));
   }
 
+  function addOneBrand(category: string, name: string) {
+    if (previews) apply(addOneCompetitor(drafts, previews, category, name));
+  }
+
   function undoBrands() {
     if (previews) apply(undoSetup(drafts, previews));
   }
@@ -199,11 +202,12 @@ export function AtlCard({ state, chips, lastUpload, businesses, canEnter }: {
     }
     if (shown === "brands") {
       const brandRows = setupBrandRows(list, drafts);
-      const odd = brandRows.flatMap((r) => r.names).filter((n) => oddNameReason(n)).length;
+      // Odd names Add all skips and nobody took: in the Add all number; the left-out line adds the odd brands too.
+      const odd = oddInRows(brandRows);
       const ours = brandRows.reduce((n, r) => n + r.ours.length, 0);
-      return <AtlBrandsView rows={brandRows} total={brandsTotal(brandRows)} odd={odd} ours={ours}
+      return <AtlBrandsView rows={brandRows} total={brandsTotal(brandRows)} odd={odd} leftOut={oddLeftOut(list, drafts)} ours={ours}
         added={brandsDone(drafts, list)} busy={busy} readyCount={readyCount} onBack={() => setView("setup")}
-        onAddAll={addAllBrands} onUndo={undoBrands} />;
+        onAddAll={addAllBrands} onUndo={undoBrands} onAddOne={addOneBrand} />;
     }
     return <AtlSetup counts={setupCounts(list, guessedDrafts(list, drafts, businesses))} firstUpload={chips.length === 0}
       categories={rows.map((r) => ({ name: r.name, guessed: !!pickValue(r.business) }))}

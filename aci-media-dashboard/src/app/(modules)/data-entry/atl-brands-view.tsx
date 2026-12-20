@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { oddNameReason } from "@/lib/names-normal";
+import { normName, oddNameReason } from "@/lib/names-normal";
 import { DialogFooter } from "@/components/ui/dialog";
 import { plural } from "./atl-batch";
 import { OddLeftOut } from "./odd-name-mark";
 import { firstNames, focusTarget } from "./logic";
 
-export type BrandsRow = { category: string; ours: string[]; names: string[] };
+/** taken: the odd names already added one by one. */
+export type BrandsRow = { category: string; ours: string[]; names: string[]; taken?: string[] };
 
 const FIRST_ROWS = 6;
 
@@ -24,7 +25,7 @@ export function splitRows(rows: BrandsRow[], showAll: boolean): { shown: BrandsR
 }
 
 /** One TV category: its name, our brands in green, the first 3 competitor names and +N more. */
-export function BrandRow({ row, startExpanded = false }: { row: BrandsRow; startExpanded?: boolean }) {
+export function BrandRow({ row, startExpanded = false, onAdd }: { row: BrandsRow; startExpanded?: boolean; onAdd?: (category: string, name: string) => void }) {
   const [expanded, setExpanded] = useState(startExpanded);
   const { shown, more } = firstNames(row.names, expanded);
   return (
@@ -37,11 +38,15 @@ export function BrandRow({ row, startExpanded = false }: { row: BrandsRow; start
       </div>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
         {shown.map((n) => {
-          const why = oddNameReason(n);
+          const taken = !!row.taken?.some((t) => normName(t) === normName(n));
+          const why = taken ? null : oddNameReason(n);
           return (
-            <Badge key={n} variant={why ? "warning" : "outline"} className="max-w-full truncate font-normal" title={why ?? n}>
-              {n}{why && <span className="sr-only">, {why}</span>}
-            </Badge>
+            <span key={n} className="inline-flex max-w-full items-center gap-0.5">
+              <Badge variant={why ? "warning" : "outline"} className="max-w-full truncate font-normal" title={why ?? n}>
+                {n}{why && <span className="sr-only">, {why}</span>}
+              </Badge>
+              {why && onAdd && <Button variant="link" size="xs" className="px-1" aria-label={`Add ${n}`} onClick={() => onAdd(row.category, n)}>Add</Button>}
+            </span>
           );
         })}
         {more > 0 && (
@@ -56,9 +61,9 @@ export function BrandRow({ row, startExpanded = false }: { row: BrandsRow; start
  * The brands view (frame 17): every new brand of the new TV categories, ours and competitors, and one Add all. Add all
  * and Undo each replace the other once the files are read again, so focus moves to the one that shows.
  */
-export function AtlBrandsView({ rows, total, odd, ours, added, busy, readyCount, onAddAll, onUndo, onBack }: {
-  rows: BrandsRow[]; total: number; odd: number; ours: number; added: boolean; busy: boolean; readyCount: number;
-  onAddAll: () => void; onUndo: () => void; onBack: () => void;
+export function AtlBrandsView({ rows, total, odd, leftOut = odd, ours, added, busy, readyCount, onAddAll, onUndo, onBack, onAddOne }: {
+  rows: BrandsRow[]; total: number; odd: number; leftOut?: number; ours: number; added: boolean; busy: boolean; readyCount: number;
+  onAddAll: () => void; onUndo: () => void; onBack: () => void; onAddOne?: (category: string, name: string) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
   const addRef = useRef<HTMLButtonElement>(null);
@@ -81,7 +86,7 @@ export function AtlBrandsView({ rows, total, odd, ours, added, busy, readyCount,
         <div className="min-w-0 flex-1 space-y-0.5">
           <h4 id="atl-add-all-title" className="text-sm font-semibold text-foreground">{`Add all ${total - odd} to your list`}</h4>
           <p className="text-sm text-muted-foreground">You can rename, hide or delete any brand later in Businesses &amp; Brands.</p>
-          <OddLeftOut count={odd} />
+          <OddLeftOut count={leftOut} />
         </div>
         {added ? (
           <div className="flex shrink-0 items-center gap-2">
@@ -97,7 +102,7 @@ export function AtlBrandsView({ rows, total, odd, ours, added, busy, readyCount,
       <div className="min-w-0 space-y-1">
         <p className="text-sm text-muted-foreground">Or look through them first, category by category.</p>
         <ul aria-busy={busy} className="min-w-0 divide-y divide-border">
-          {shown.map((r, i) => <BrandRow key={`${i}-${r.category}`} row={r} />)}
+          {shown.map((r, i) => <BrandRow key={`${i}-${r.category}`} row={r} onAdd={busy ? undefined : onAddOne} />)}
         </ul>
         {hidden.length > 0 && (
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-t border-border pt-3 text-sm">

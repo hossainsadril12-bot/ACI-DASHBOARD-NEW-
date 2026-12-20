@@ -82,6 +82,19 @@ describe("AtlBrandsView", () => {
     expect(text(html)).toContain("Add all 7 to your list");
     expect(text(html)).toContain("1 name looks odd and was left out of Add all.");
   });
+  it("an odd name has an Add button that names it; a taken odd name has none and is no longer orange", () => {
+    const r: BrandsRow = { category: "Soap", ours: [], names: ["Sav1on", "Dett@l"], taken: ["Dett@l"] };
+    const html = renderToStaticMarkup(<BrandRow row={r} onAdd={noop} />);
+    expect(button(html, "Add")).toContain('aria-label="Add Sav1on"');
+    expect(html).not.toContain('aria-label="Add Dett@l"');
+    expect(renderToStaticMarkup(<BrandRow row={r} />)).not.toContain("aria-label=\"Add ");
+  });
+  it("the left-out line counts the names Add all skips, not the Add all number", () => {
+    const html = renderToStaticMarkup(<AtlBrandsView rows={[LUX]} total={8} odd={1} leftOut={3} ours={1} added={false} busy={false} readyCount={3}
+      onAddAll={noop} onUndo={noop} onBack={noop} />);
+    expect(text(html)).toContain("Add all 7 to your list");
+    expect(text(html)).toContain("3 names look odd and were left out of Add all.");
+  });
   it("an odd brand's badge is orange with its reason", () => {
     const html = renderToStaticMarkup(<BrandRow row={{ category: "Soap", ours: [], names: ["Sav1on"] }} />);
     expect(html).toContain('title="Looks odd: a number inside a word"');
