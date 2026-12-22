@@ -11,7 +11,7 @@ type DialogProps = { open: boolean; campaign: CampaignView | null; onOpenChange:
 const h = vi.hoisted(() => ({ dialog: undefined as unknown as { form: number; props: DialogProps }, forms: 0 }));
 vi.mock("next/navigation", async () => ({ useSearchParams: (await import("@/lib/test-support/live-render")).useSearchParams }));
 vi.mock("next/link", () => ({ default: ({ children }: { children?: React.ReactNode }) => <span>{children}</span> }));
-vi.mock("@/components/ui/button", async (o) => ({ ...(await o<typeof import("@/components/ui/button")>()), Button:({ children }: { children?: React.ReactNode }) => <b>{children}</b> }));
+vi.mock("@/components/ui/button", async (o) => ({ ...(await o<typeof import("@/components/ui/button")>()), Button: ({ children }: { children?: React.ReactNode }) => <b>{children}</b> }));
 vi.mock("./campaign-dialog", () => ({
   CampaignDialog: (props: DialogProps) => {
     const [form] = useState(() => ++h.forms); // a new number means a freshly mounted form

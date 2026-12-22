@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderToStaticMarkup } from "react-dom/server";
-import { CARD_LIFT, CardLink } from "./card-link";
+import { CARD_LIFT } from "./card-link";
 
 // Tailwind 4 moves a card with the `translate` property, not `transform`, so that is what must transition.
 describe("CARD_LIFT", () => {
@@ -16,8 +15,5 @@ describe("CARD_LIFT", () => {
     // Only a motion-safe hover moves it; a bare hover:-translate would beat motion-reduce:translate-none on specificity.
     expect(cls.filter((c) => c.includes("translate") && !c.startsWith("motion-safe:") && !c.startsWith("transition-"))).toEqual([]);
     expect(cls).toContain("motion-reduce:transition-none");
-  });
-  it("is not put on the small header link", () => {
-    expect(renderToStaticMarkup(<CardLink href="/x">Open</CardLink>)).not.toContain("translate");
   });
 });

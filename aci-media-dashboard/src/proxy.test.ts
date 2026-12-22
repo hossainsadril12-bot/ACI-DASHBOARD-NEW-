@@ -45,7 +45,7 @@ describe("decide: who may open a page", () => {
 
   it("sends a person to No access for a page they were not given, so the address bar shows No access", () => {
     expect(decide(staff(), false, "/atl", q())).toEqual({ do: "redirect", to: "/no-access" });
-    expect(decide(staff(), false, "/old-home", q())).toEqual({ do: "redirect", to: "/no-access" });
+    expect(decide(staff(), false, "/made-up", q())).toEqual({ do: "redirect", to: "/no-access" });
     expect(decide(staff(), false, "/settings/users", q("x=1"))).toEqual({ do: "redirect", to: "/no-access" });
   });
 
@@ -60,23 +60,24 @@ describe("decide: who may open a page", () => {
     expect(decide(staff({ sections: ["home"] }), false, "/", q())).toEqual({ do: "next" });
   });
 
-  it("lets the admin open every page, old ones too", () => {
-    for (const path of ["/", "/old-home", "/settings/users", "/businesses/x"]) expect(decide(ADMIN, true, path, q())).toEqual({ do: "next" });
+  it("lets the admin open every page", () => {
+    for (const path of ["/", "/plan", "/settings/users", "/businesses/x"]) expect(decide(ADMIN, true, path, q())).toEqual({ do: "next" });
   });
 });
 
 describe("decide: the remembered month and brand", () => {
-  it("adds the saved month and brand on the old six pages only", () => {
+  it("adds the saved month and brand on Plan only, never on a removed address", () => {
     const saved = { month: "2026-03", brand: "7" };
-    expect(decide(ADMIN, false, "/plan", q(), saved)).toEqual({ do: "rewrite", to: "/plan?month=2026-03&brand=7" });
-    expect(decide(VISITOR, false, "/old-home", q(), saved)).toEqual({ do: "rewrite", to: "/old-home?month=2026-03&brand=7" });
-    expect(decide(ADMIN, false, "/atl", q(), saved)).toEqual({ do: "next" });
+    for (const who of [ADMIN, VISITOR]) {
+      expect(decide(who, false, "/plan", q(), saved)).toEqual({ do: "rewrite", to: "/plan?month=2026-03&brand=7" });
+      for (const path of ["/atl", "/old-home", "/spend", "/performance", "/digital", "/competitors"])
+        expect(decide(who, false, path, q(), saved), path).toEqual({ do: "next" });
+    }
   });
 
-  it("keeps what the address already has, and Competitors keeps its own brand", () => {
+  it("keeps what the address already has", () => {
     expect(decide(ADMIN, false, "/plan", q("month=2025-12&brand=2"), { month: "2026-03", brand: "7" })).toEqual({ do: "next" });
     expect(decide(ADMIN, false, "/plan", q("month=2025-12"), { month: "2026-03", brand: "7" })).toEqual({ do: "rewrite", to: "/plan?month=2025-12&brand=7" });
-    expect(decide(ADMIN, false, "/competitors", q(), { month: "2026-03", brand: "7" })).toEqual({ do: "rewrite", to: "/competitors?month=2026-03" });
   });
 
   it("ignores a bad saved month or brand", () => {
