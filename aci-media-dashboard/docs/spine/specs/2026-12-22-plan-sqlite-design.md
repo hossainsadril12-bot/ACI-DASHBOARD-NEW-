@@ -9,8 +9,10 @@ The Plan page (/plan) keeps its look and moves to the app's one SQLite store, st
 - Same three views (Timeline, Calendar, List), the same campaign dialog and the same budget table. It starts empty: nothing is copied from Neon.
 - **Brands** come from 6.4 Businesses & Brands. A hidden brand, or a brand of a hidden business, is off the page (no row, no campaigns, not in the pickers). Its campaigns and budgets stay stored and come back when it is shown again. With no visible brand, the empty state links to /businesses.
 - **Channels** are fixed: TV, Press, Radio, OOH, Digital, Meta, YouTube, TikTok.
-- **Actual spend** is the active 3.2 FY Media Spend data: every row whose brand name matches the brand, for that month, BDT Mn turned into taka. When there is no FY data, the month is outside that file's FY, or it comes after the last month with any figure, spend is unknown: the cell shows "–" and a budgeted brand's status is "No spend data yet". Unknown spend is never shown as 0 or "On track".
+- **Actual spend** is the active 3.2 FY Media Spend data: every row whose brand name matches the brand, for that month, BDT Mn turned into taka. When there is no FY data, the month is outside that file's FY, it comes after the last month with any figure, or the brand has no row in that file, spend is unknown: the cell shows "–" and a budgeted brand's status is "No spend data yet". Unknown spend is never shown as 0 or "On track".
 - **Budget status**: orange from 90% used, red from 100%. Fixed: the page that changed these limits is removed.
+- **A budget of 0 means no budget**: the row reads as a brand without one, and the reason still shows.
+- A campaign or budget cannot be saved for a hidden brand or a brand of a hidden business.
 - **A budget change needs a reason.** The latest reason shows in the budget table. Every campaign and budget change is also kept in an append-only change log in the store.
 - Only the admin edits. Reading follows the Plan section rule, as now. Plan is not split by business or brand (owner decision of 14 Dec, kept on 22 Dec).
 - The Excel upload panel on Plan goes; campaigns are typed in the form.
