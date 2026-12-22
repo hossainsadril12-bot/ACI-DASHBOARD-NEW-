@@ -273,12 +273,13 @@ describe("restoreBackupFile", () => {
     const source = await createTestStore();
     await createStaff(source, { id: "ACI-8", name: "Karim", password: "first-password-123", role: "viewer", sections: ["spend"], businesses: null }, "admin");
     const file = await backupCopy(source);
-    // Undo migration 0006 in the copy, as a part 1 backup is.
+    // Undo migrations 0007 (the Plan tables) and 0006 in the copy, as a part 1 backup is.
     const c = createClient({ url: toFileUrl(file) });
+    for (const t of ["plan_campaign_line", "plan_campaign", "plan_budget", "plan_change"]) await c.execute(`DROP TABLE ${t}`);
     await c.execute("DROP TRIGGER staff_brands_valid_insert");
     await c.execute("DROP TRIGGER staff_brands_valid_update");
     await c.execute("ALTER TABLE staff DROP COLUMN brands");
-    await c.execute("DELETE FROM __drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM __drizzle_migrations)");
+    await c.execute("DELETE FROM __drizzle_migrations WHERE created_at IN (SELECT created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 2)");
     c.close();
     await restoreBackupFile(dataDir, file);
     const restored = await openStore(toFileUrl(path.join(dataDir, STORE_FILE)));

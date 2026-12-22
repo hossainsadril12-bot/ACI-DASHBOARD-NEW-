@@ -235,3 +235,71 @@ export const loginLock = sqliteTable(
   },
   (t) => [check("login_lock_failed_count_nonneg", sql`${t.failedCount} >= 0`)],
 );
+
+/** Plan (/plan): one campaign of one brand. Dates are "YYYY-MM-DD". */
+export const planCampaign = sqliteTable(
+  "plan_campaign",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    brandId: integer("brand_id").notNull().references(() => brand.id),
+    name: text("name").notNull(),
+    startDate: text("start_date").notNull(),
+    endDate: text("end_date").notNull(),
+    status: text("status", { enum: ["planned", "live", "done"] }).notNull(),
+    notes: text("notes"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
+  },
+  (t) => [
+    index("plan_campaign_dates_idx").on(t.startDate, t.endDate),
+    check("plan_campaign_name_length", sql`length(${t.name}) BETWEEN 1 AND 120`),
+    check("plan_campaign_status_valid", sql`${t.status} IN ('planned', 'live', 'done')`),
+    check("plan_campaign_dates_valid", sql`${t.startDate} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND ${t.endDate} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND ${t.endDate} >= ${t.startDate}`),
+  ],
+);
+
+/** A campaign's planned cost per channel, whole taka. The channel codes are PLAN_CHANNELS in src/lib/plan.ts. */
+export const planCampaignLine = sqliteTable(
+  "plan_campaign_line",
+  {
+    campaignId: integer("campaign_id").notNull().references(() => planCampaign.id),
+    channel: text("channel").notNull(),
+    amount: integer("amount").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.campaignId, t.channel] }),
+    check("plan_campaign_line_channel_valid", sql`${t.channel} IN ('TV', 'PRESS', 'RADIO', 'OOH', 'DIGITAL', 'META', 'YOUTUBE', 'TIKTOK')`),
+    check("plan_campaign_line_amount_valid", sql`typeof(${t.amount}) = 'integer' AND ${t.amount} >= 0`),
+  ],
+);
+
+/** A brand's budget for one month ("YYYY-MM"), whole taka, with the reason for its latest change. */
+export const planBudget = sqliteTable(
+  "plan_budget",
+  {
+    brandId: integer("brand_id").notNull().references(() => brand.id),
+    month: text("month").notNull(),
+    amount: integer("amount").notNull(),
+    reason: text("reason").notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
+  },
+  (t) => [
+    primaryKey({ columns: [t.brandId, t.month] }),
+    check("plan_budget_month_valid", sql`${t.month} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]'`),
+    check("plan_budget_amount_valid", sql`typeof(${t.amount}) = 'integer' AND ${t.amount} >= 0`),
+    check("plan_budget_reason_length", sql`length(${t.reason}) BETWEEN 1 AND 200`),
+  ],
+);
+
+/** Every campaign and budget change. Append-only (triggers in the migration), like the Upload History. */
+export const planChange = sqliteTable("plan_change", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  entity: text("entity", { enum: ["campaign", "budget"] }).notNull(),
+  /** The campaign id, or "<brand id>:<month>" for a budget. */
+  entityKey: text("entity_key").notNull(),
+  action: text("action", { enum: ["create", "update", "delete"] }).notNull(),
+  before: text("before", { mode: "json" }).$type<unknown>(),
+  after: text("after", { mode: "json" }).$type<unknown>(),
+  reason: text("reason"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
+});

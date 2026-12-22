@@ -12,7 +12,7 @@ describe("openStore", () => {
     const store = await createTestStore();
     const rows = await store.all<{ name: string }>(sql`SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name`);
     const names = rows.map((r) => r.name);
-    for (const t of ["admin_session", "dataset", "dataset_version", "login_lock", "meta", "setting", "upload_file"]) {
+    for (const t of ["admin_session", "dataset", "dataset_version", "login_lock", "meta", "plan_budget", "plan_campaign", "plan_campaign_line", "plan_change", "setting", "upload_file"]) {
       expect(names).toContain(t);
     }
     expect(await store.select().from(meta)).toEqual([{ key: "app", value: "media-mind" }]);
