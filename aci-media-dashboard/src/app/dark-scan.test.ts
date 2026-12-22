@@ -15,7 +15,7 @@ const IN_SCOPE = [
   "src/components/shell", "src/components/data", "src/components/ui",
   "src/app/(modules)/billing", "src/app/(modules)/data-entry", "src/app/(modules)/businesses", "src/app/(modules)/settings", "src/app/sign-in",
   "src/app/(modules)/atl", "src/app/(modules)/digital-performance", "src/app/(modules)/influencer", "src/app/(modules)/calendar",
-  "src/app/(modules)/fy-spend", "src/app/(modules)/channel",
+  "src/app/(modules)/fy-spend", "src/app/(modules)/channel", "src/app/(modules)/plan",
   "src/app/(modules)/page.tsx", "src/app/(modules)/home-body.tsx", "src/app/(modules)/error.tsx", "src/app/not-found.tsx",
 ];
 

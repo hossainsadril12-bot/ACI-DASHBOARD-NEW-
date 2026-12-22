@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { CampaignView } from "@/server/plan";
+import { CHANNEL_COLORS } from "@/lib/channel-colors";
+import { PLAN_CHANNELS, type CampaignView } from "@/lib/plan";
 import { List, PlanBoard } from "./plan-board";
 
 // The dialog pulls in the server actions; the board only needs to know whether it is there.
@@ -8,7 +9,7 @@ vi.mock("./campaign-dialog", () => ({ CampaignDialog: () => <div data-testid="ca
 
 const campaign = (id: number): CampaignView => ({
   id, brandId: 1, brandName: "Savlon", name: `Campaign ${id}`, startDate: "2026-10-01", endDate: "2026-10-31",
-  status: "planned", notes: null, source: "manual", updatedAt: "2026-10-01T00:00:00Z", total: 1_000_000, lines: [],
+  status: "planned", notes: null, updatedAt: "2026-10-01T20:00:00.000Z", total: 1_000_000, lines: [],
 });
 
 describe("plan list", () => {
@@ -19,13 +20,53 @@ describe("plan list", () => {
     expect(classes).toEqual(expect.arrayContaining(["border", "p-5"]));
     expect(html).toMatch(/<input[^>]*type="search"/);
   });
+
+  it("ends with the day each campaign was last updated, in Dhaka, and has no Source column", () => {
+    const html = renderToStaticMarkup(<List campaigns={[campaign(1)]} />);
+    expect([...html.matchAll(/<th\b[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]).slice(0, 7))
+      .toEqual(["Brand", "Campaign", "Dates", "Status", "Channels", "Planned (M)", "Updated"]);
+    expect(html).toMatch(/>2 Oct 2026<\/td>/);
+  });
+});
+
+describe("plan board with no brand to show", () => {
+  const empty = (admin: boolean) => renderToStaticMarkup(
+    <PlanBoard view="timeline" month="2026-10" today="2026-10-15" brands={[]} campaigns={[]} admin={admin} autoOpen />,
+  );
+
+  it("sends the admin to Businesses & Brands", () => {
+    const html = empty(true);
+    expect(html).toContain("No brands yet");
+    expect(html).toMatch(/<a[^>]*href="\/businesses"[^>]*>Open Businesses &amp; Brands<\/a>/);
+    expect(html).not.toContain("old-settings");
+  });
+
+  it("gives a visitor no link", () => {
+    const html = empty(false);
+    expect(html).toContain("No brands yet");
+    expect(html).not.toContain("<a");
+  });
 });
 
 describe("plan board: only the admin edits", () => {
-  const board = (admin: boolean, autoOpen = false) => renderToStaticMarkup(
-    <PlanBoard view="timeline" month="2026-10" today="2026-10-15" brands={[{ id: 1, name: "Savlon" }]} channels={[{ id: 1, name: "TV" }]}
+  const board = (admin: boolean, autoOpen = false, view: "timeline" | "calendar" = "timeline") => renderToStaticMarkup(
+    <PlanBoard view={view} month="2026-10" today="2026-10-15" brands={[{ id: 1, name: "Savlon" }]}
       campaigns={[campaign(1)]} admin={admin} autoOpen={autoOpen} />,
   );
+
+  it("names every channel in the legend, each with its own colour", () => {
+    const legend = board(false).split('aria-label="Channel colours"')[1].split("</ul>")[0];
+    for (const c of PLAN_CHANNELS) {
+      expect(legend).toContain(c.name);
+      expect(legend).toContain(CHANNEL_COLORS[c.code]);
+    }
+  });
+
+  it("the admin's bars and calendar entries are 44 px high on a phone", () => {
+    expect(board(true)).toContain("max-sm:[--lane:50px]"); // a bar is its lane less 6 px
+    expect(board(false)).not.toContain("max-sm:[--lane:50px]");
+    expect(board(true, false, "calendar")).toMatch(/<button[^>]*class="[^"]*max-sm:min-h-11/);
+  });
 
   it("a visitor sees the sign-in notice and reads the bars; no Add campaign, no dialog, no clickable bar", () => {
     const html = board(false, true);

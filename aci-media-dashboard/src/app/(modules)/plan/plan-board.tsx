@@ -7,13 +7,12 @@ import { useClearNewParam } from "@/lib/use-new-param";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState } from "@/components/data/empty-state";
-import { SourceTag } from "@/components/data/source-tag";
 import { CHANNEL_COLORS, FALLBACK_COLOR, mainChannel } from "@/lib/channel-colors";
 import { formatMillion } from "@/lib/money";
-import { daysInMonth, monthBounds } from "@/lib/month";
+import { dayLabel, daysInMonth, monthBounds } from "@/lib/month";
+import { PLAN_CHANNELS, type CampaignView } from "@/lib/plan";
 import { assignLanes, barPosition } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
-import type { CampaignView } from "@/server/plan";
 import { CampaignDialog } from "./campaign-dialog";
 
 export type PlanView = "timeline" | "calendar" | "list";
@@ -34,7 +33,6 @@ export function PlanBoard({
   month,
   today,
   brands,
-  channels,
   campaigns,
   brandId,
   autoOpen = false,
@@ -44,7 +42,6 @@ export function PlanBoard({
   month: string;
   today: string;
   brands: Option[];
-  channels: Option[];
   campaigns: CampaignView[];
   brandId?: number;
   /** Open the "add campaign" dialog on load (from Quick actions). */
@@ -63,10 +60,12 @@ export function PlanBoard({
   const defaultStart = today.startsWith(month) ? today : monthBounds(month).start;
 
   if (brands.length === 0) {
-    return (
-      <EmptyState title="No brands yet" message="Add ACI's brands in Settings first, then plan their campaigns here.">
-        <a href="/old-settings" className="text-sm font-medium underline">Open Settings</a>
+    return admin ? (
+      <EmptyState title="No brands yet" message="Add a brand in Businesses & Brands, or show a hidden one, then plan its campaigns here.">
+        <Link href="/businesses" className="text-sm font-medium underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Open Businesses & Brands</Link>
       </EmptyState>
+    ) : (
+      <EmptyState title="No brands yet" message="The admin adds the brands. Their campaigns then show here." />
     );
   }
 
@@ -76,7 +75,7 @@ export function PlanBoard({
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-gray-50 px-4 py-3 text-sm text-gray-700 dark:bg-muted dark:text-foreground">
           <Lock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           <span>Only the admin can edit the plan. Sign in to edit.</span>
-          <Link href="/sign-in" className="font-medium text-primary underline underline-offset-2">Sign in</Link>
+          <Link href="/sign-in" className="font-medium text-primary underline underline-offset-2 max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Sign in</Link>
         </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -97,7 +96,6 @@ export function PlanBoard({
         onOpenChange={setOpen}
         campaign={editing}
         brands={brands}
-        channels={channels}
         defaultStart={defaultStart}
         defaultBrandId={brandId}
       />}
@@ -115,13 +113,12 @@ function Pick({ c, onSelect, children, ...rest }: { c: CampaignView; onSelect?: 
 }
 
 function Legend() {
-  const items: [string, string][] = [["TV", "TV"], ["PRESS", "Press"], ["RADIO", "Radio"], ["OOH", "OOH"], ["META", "Meta"], ["YOUTUBE", "YouTube"], ["TIKTOK", "TikTok"], ["DIGITAL", "Digital"]];
   return (
     <ul className="flex flex-wrap gap-3 text-xs text-muted-foreground" aria-label="Channel colours">
-      {items.map(([code, label]) => (
-        <li key={code} className="flex items-center gap-1">
-          <span className={cn("inline-block size-3 rounded-sm", CHANNEL_COLORS[code])} />
-          {label}
+      {PLAN_CHANNELS.map((c) => (
+        <li key={c.code} className="flex items-center gap-1">
+          <span className={cn("inline-block size-3 rounded-sm", CHANNEL_COLORS[c.code])} />
+          {c.name}
         </li>
       ))}
     </ul>
@@ -134,10 +131,10 @@ function Timeline({
   const days = daysInMonth(month);
   const todayOffset = today.startsWith(month) ? Number(today.slice(8, 10)) - 1 : null;
   const pct = (n: number) => `${(n / days) * 100}%`;
-  const LANE = 30;
 
+  // A bar is its lane less 6 px. On a phone the admin's bars are buttons, so their lanes grow to give a 44 px target.
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-card" data-testid="plan-timeline">
+    <div className={cn("overflow-x-auto rounded-lg border border-border bg-card [--lane:30px]", onSelect && "max-sm:[--lane:50px]")} data-testid="plan-timeline">
       <div className="min-w-[900px]">
         <div className="flex border-b border-border text-[11px] text-muted-foreground">
           <div className="w-40 shrink-0 px-3 py-2 font-medium">Brand</div>
@@ -154,7 +151,7 @@ function Timeline({
           return (
             <div key={b.id} className="flex border-b border-border/60 last:border-b-0">
               <div className="w-40 shrink-0 px-3 py-2 text-sm font-medium text-foreground">{b.name}</div>
-              <div className="relative flex-1" style={{ height: laneCount * LANE + 8 }}>
+              <div className="relative flex-1" style={{ height: `calc(var(--lane) * ${laneCount} + 8px)` }}>
                 {todayOffset !== null && (
                   <div aria-hidden className="absolute inset-y-0 w-px bg-red-400" style={{ left: pct(todayOffset + 0.5) }} />
                 )}
@@ -168,7 +165,7 @@ function Timeline({
                       c={c}
                       title={`${c.name} · ${dateLabel(c.startDate)} to ${dateLabel(c.endDate)} · ${formatMillion(c.total)}M`}
                       className={cn("absolute truncate rounded px-2 text-left text-xs font-medium shadow-sm hover:opacity-90", colorOf(c))}
-                      style={{ left: pct(pos.offset), width: pct(pos.span), top: 4 + (lanes.get(c.id) ?? 0) * LANE, height: LANE - 6 }}
+                      style={{ left: pct(pos.offset), width: pct(pos.span), top: `calc(var(--lane) * ${lanes.get(c.id) ?? 0} + 4px)`, height: "calc(var(--lane) - 6px)" }}
                     >
                       {c.name}
                     </Pick>
@@ -208,7 +205,7 @@ function Calendar({
                   <div className="mt-1 space-y-0.5">
                     {on.slice(0, 3).map((c) => (
                       <Pick key={c.id} onSelect={onSelect} c={c}
-                        className={cn("block w-full truncate rounded px-1 text-left text-[11px]", colorOf(c))}>
+                        className={cn("block w-full truncate rounded px-1 text-left text-[11px]", onSelect && "max-sm:min-h-11", colorOf(c))}>
                         {c.brandName}: {c.name}
                       </Pick>
                     ))}
@@ -237,7 +234,7 @@ export function List({ campaigns, onSelect }: { campaigns: CampaignView[]; onSel
             <TableHead>Status</TableHead>
             <TableHead>Channels</TableHead>
             <TableHead className="text-right">Planned (M)</TableHead>
-            <TableHead>Source</TableHead>
+            <TableHead>Updated</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -249,7 +246,7 @@ export function List({ campaigns, onSelect }: { campaigns: CampaignView[]; onSel
               <TableCell><span className={cn("rounded-md px-2 py-0.5 text-xs capitalize", STATUS_CLASS[c.status])}>{c.status}</span></TableCell>
               <TableCell>{c.lines.map((l) => l.name).join(", ")}</TableCell>
               <TableCell className="text-right tabular-nums">{formatMillion(c.total)}</TableCell>
-              <TableCell><SourceTag source={c.source} updatedAt={c.updatedAt} label="" /></TableCell>
+              <TableCell className="text-xs text-muted-foreground">{dayLabel(new Date(c.updatedAt))}</TableCell>
             </TableRow>
           ))}
         </TableBody>

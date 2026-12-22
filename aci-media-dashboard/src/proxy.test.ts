@@ -209,4 +209,10 @@ describe("proxy(): reads the session and the setting from the store", () => {
     const res = await proxy(request("/plan", { "aci-month": "2026-03" }));
     expect(getRewrittenUrl(res)).toBe("http://localhost:3000/plan?month=2026-03");
   });
+
+  it("reads Plan's brand from its own cookie, not the old one with the old database's ids", async () => {
+    const res = await proxy(request("/plan", { "aci-brand": "7", "aci-plan-brand": "3" }));
+    expect(getRewrittenUrl(res)).toBe("http://localhost:3000/plan?brand=3");
+    expect(passes(await proxy(request("/plan", { "aci-brand": "7" })))).toBe(true);
+  });
 });
