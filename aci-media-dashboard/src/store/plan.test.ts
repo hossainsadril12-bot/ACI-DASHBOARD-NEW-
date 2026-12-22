@@ -3,7 +3,7 @@ import type { CampaignInput } from "@/lib/plan";
 import { ValidationError } from "@/server/errors";
 import { createBrand, createBusiness, renameBrand, setBrandHidden, setBusinessHidden } from "./catalog";
 import type { Store } from "./client";
-import { publishVersion } from "./datasets";
+import { STALE_MESSAGE, publishVersion } from "./datasets";
 import { createCampaign, deleteCampaign, getPlan, setBudget, updateCampaign } from "./plan";
 import { planChange } from "./schema";
 import { createTestStore } from "./test-store";
@@ -28,6 +28,15 @@ const plan = (month: string, brandId?: number) => getPlan(store, { month, brandI
 const names = async (month: string, brandId?: number) => (await plan(month, brandId)).campaigns.map((c) => c.name);
 const row = async (month: string, brandId: number) => (await plan(month)).rows.find((r) => r.brandId === brandId);
 const changes = () => store.select().from(planChange).orderBy(planChange.id);
+
+/** Starts the saves together. Gives the places of those that landed, at least one; any other got the plain refusal. */
+async function overlap(saves: (() => Promise<void>)[]): Promise<number[]> {
+  const results = await Promise.allSettled(saves.map((save) => save()));
+  for (const r of results) if (r.status === "rejected") expect(r.reason).toEqual(new ValidationError(STALE_MESSAGE));
+  const landed = results.flatMap((r, i) => (r.status === "fulfilled" ? [i] : []));
+  expect(landed.length).toBeGreaterThan(0);
+  return landed;
+}
 
 /** FY 2026-27 spend in BDT Mn, Jul first. */
 async function publishFy(rows: { b: string; med: string; m: number[] }[]) {
@@ -158,6 +167,19 @@ describe("campaigns", () => {
     await expect(deleteCampaign(store, id)).rejects.toThrow();
     expect((await plan("2026-10")).campaigns).toEqual(before);
   });
+
+  it("never mixes two overlapping updates: the one that loses gets the plain refusal", async () => {
+    const { id } = await createCampaign(store, base());
+    const edits: CampaignInput[] = [
+      { ...base(), name: "Edit A", lines: [{ channel: "TV", plannedAmount: 1 }, { channel: "OOH", plannedAmount: 2 }] },
+      { ...base(), name: "Edit B", lines: [{ channel: "PRESS", plannedAmount: 30 }] },
+    ];
+    const landed = await overlap(edits.map((e) => () => updateCampaign(store, id, e)));
+    const last = edits[landed[landed.length - 1]];
+    const [c] = (await plan("2026-10")).campaigns;
+    expect({ name: c.name, lines: c.lines.map((l) => ({ channel: l.code, plannedAmount: l.plannedAmount })) }).toEqual({ name: last.name, lines: last.lines });
+    expect((await changes()).slice(1)).toMatchObject(landed.map((i) => ({ action: "update", after: { name: edits[i].name } })));
+  });
 });
 
 describe("budgets", () => {
@@ -197,6 +219,14 @@ describe("budgets", () => {
       { entity: "budget", entityKey: `${soap}:2026-10`, action: "create", reason: "Initial", before: null, after: { amount: 100 } },
       { entity: "budget", entityKey: `${soap}:2026-10`, action: "update", reason: "Puja top-up", before: { amount: 100 }, after: { amount: MAX_TAKA } },
     ]);
+  });
+
+  it("keeps one budget and one log row per save that landed when two overlap", async () => {
+    const saves = [{ ...budget(), amount: 1, reason: "Save A" }, { ...budget(), amount: 2, reason: "Save B" }];
+    const landed = await overlap(saves.map((s) => () => setBudget(store, s)));
+    const last = saves[landed[landed.length - 1]];
+    expect(await row("2026-10", soap)).toMatchObject({ budget: last.amount, reason: last.reason });
+    expect(await changes()).toMatchObject(landed.map((i) => ({ reason: saves[i].reason, after: { amount: saves[i].amount } })));
   });
 });
 
