@@ -6,7 +6,7 @@ CREATE TABLE `plan_budget` (
 	`updated_at` integer NOT NULL,
 	PRIMARY KEY(`brand_id`, `month`),
 	FOREIGN KEY (`brand_id`) REFERENCES `brand`(`id`) ON UPDATE no action ON DELETE no action,
-	CONSTRAINT "plan_budget_month_valid" CHECK("plan_budget"."month" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]'),
+	CONSTRAINT "plan_budget_month_valid" CHECK("plan_budget"."month" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]' AND substr("plan_budget"."month", 6, 2) BETWEEN '01' AND '12'),
 	CONSTRAINT "plan_budget_amount_valid" CHECK(typeof("plan_budget"."amount") = 'integer' AND "plan_budget"."amount" >= 0),
 	CONSTRAINT "plan_budget_reason_length" CHECK(length("plan_budget"."reason") BETWEEN 1 AND 200)
 );
@@ -24,7 +24,7 @@ CREATE TABLE `plan_campaign` (
 	FOREIGN KEY (`brand_id`) REFERENCES `brand`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "plan_campaign_name_length" CHECK(length("plan_campaign"."name") BETWEEN 1 AND 120),
 	CONSTRAINT "plan_campaign_status_valid" CHECK("plan_campaign"."status" IN ('planned', 'live', 'done')),
-	CONSTRAINT "plan_campaign_dates_valid" CHECK("plan_campaign"."start_date" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND "plan_campaign"."end_date" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND "plan_campaign"."end_date" >= "plan_campaign"."start_date")
+	CONSTRAINT "plan_campaign_dates_valid" CHECK(date("plan_campaign"."start_date") IS "plan_campaign"."start_date" AND date("plan_campaign"."end_date") IS "plan_campaign"."end_date" AND "plan_campaign"."end_date" >= "plan_campaign"."start_date")
 );
 --> statement-breakpoint
 CREATE INDEX `plan_campaign_dates_idx` ON `plan_campaign` (`start_date`,`end_date`);--> statement-breakpoint
@@ -46,7 +46,9 @@ CREATE TABLE `plan_change` (
 	`before` text,
 	`after` text,
 	`reason` text,
-	`created_at` integer NOT NULL
+	`created_at` integer NOT NULL,
+	CONSTRAINT "plan_change_entity_valid" CHECK("plan_change"."entity" IN ('campaign', 'budget')),
+	CONSTRAINT "plan_change_action_valid" CHECK("plan_change"."action" IN ('create', 'update', 'delete'))
 );
 --> statement-breakpoint
 CREATE TRIGGER `plan_change_no_update` BEFORE UPDATE ON `plan_change`

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d3f8d230-fc12-4530-b3a3-e96f793c3e6e",
+  "id": "eddc3758-c73e-4d20-821b-cf1df4e928ff",
   "prevId": "4f83ffa3-f7c9-4113-a0ef-70c83cbd0efc",
   "tables": {
     "admin_session": {
@@ -892,7 +892,7 @@
       "checkConstraints": {
         "plan_budget_month_valid": {
           "name": "plan_budget_month_valid",
-          "value": "\"plan_budget\".\"month\" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]'"
+          "value": "\"plan_budget\".\"month\" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]' AND substr(\"plan_budget\".\"month\", 6, 2) BETWEEN '01' AND '12'"
         },
         "plan_budget_amount_valid": {
           "name": "plan_budget_amount_valid",
@@ -1009,7 +1009,7 @@
         },
         "plan_campaign_dates_valid": {
           "name": "plan_campaign_dates_valid",
-          "value": "\"plan_campaign\".\"start_date\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND \"plan_campaign\".\"end_date\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND \"plan_campaign\".\"end_date\" >= \"plan_campaign\".\"start_date\""
+          "value": "date(\"plan_campaign\".\"start_date\") IS \"plan_campaign\".\"start_date\" AND date(\"plan_campaign\".\"end_date\") IS \"plan_campaign\".\"end_date\" AND \"plan_campaign\".\"end_date\" >= \"plan_campaign\".\"start_date\""
         }
       }
     },
@@ -1139,7 +1139,16 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "plan_change_entity_valid": {
+          "name": "plan_change_entity_valid",
+          "value": "\"plan_change\".\"entity\" IN ('campaign', 'budget')"
+        },
+        "plan_change_action_valid": {
+          "name": "plan_change_action_valid",
+          "value": "\"plan_change\".\"action\" IN ('create', 'update', 'delete')"
+        }
+      }
     },
     "setting": {
       "name": "setting",

@@ -254,7 +254,7 @@ export const planCampaign = sqliteTable(
     index("plan_campaign_dates_idx").on(t.startDate, t.endDate),
     check("plan_campaign_name_length", sql`length(${t.name}) BETWEEN 1 AND 120`),
     check("plan_campaign_status_valid", sql`${t.status} IN ('planned', 'live', 'done')`),
-    check("plan_campaign_dates_valid", sql`${t.startDate} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND ${t.endDate} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND ${t.endDate} >= ${t.startDate}`),
+    check("plan_campaign_dates_valid", sql`date(${t.startDate}) IS ${t.startDate} AND date(${t.endDate}) IS ${t.endDate} AND ${t.endDate} >= ${t.startDate}`),
   ],
 );
 
@@ -285,21 +285,28 @@ export const planBudget = sqliteTable(
   },
   (t) => [
     primaryKey({ columns: [t.brandId, t.month] }),
-    check("plan_budget_month_valid", sql`${t.month} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]'`),
+    check("plan_budget_month_valid", sql`${t.month} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]' AND substr(${t.month}, 6, 2) BETWEEN '01' AND '12'`),
     check("plan_budget_amount_valid", sql`typeof(${t.amount}) = 'integer' AND ${t.amount} >= 0`),
     check("plan_budget_reason_length", sql`length(${t.reason}) BETWEEN 1 AND 200`),
   ],
 );
 
 /** Every campaign and budget change. Append-only (triggers in the migration), like the Upload History. */
-export const planChange = sqliteTable("plan_change", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  entity: text("entity", { enum: ["campaign", "budget"] }).notNull(),
-  /** The campaign id, or "<brand id>:<month>" for a budget. */
-  entityKey: text("entity_key").notNull(),
-  action: text("action", { enum: ["create", "update", "delete"] }).notNull(),
-  before: text("before", { mode: "json" }).$type<unknown>(),
-  after: text("after", { mode: "json" }).$type<unknown>(),
-  reason: text("reason"),
-  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
-});
+export const planChange = sqliteTable(
+  "plan_change",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    entity: text("entity", { enum: ["campaign", "budget"] }).notNull(),
+    /** The campaign id, or "<brand id>:<month>" for a budget. */
+    entityKey: text("entity_key").notNull(),
+    action: text("action", { enum: ["create", "update", "delete"] }).notNull(),
+    before: text("before", { mode: "json" }).$type<unknown>(),
+    after: text("after", { mode: "json" }).$type<unknown>(),
+    reason: text("reason"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
+  },
+  (t) => [
+    check("plan_change_entity_valid", sql`${t.entity} IN ('campaign', 'budget')`),
+    check("plan_change_action_valid", sql`${t.action} IN ('create', 'update', 'delete')`),
+  ],
+);

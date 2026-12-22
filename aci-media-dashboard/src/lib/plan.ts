@@ -33,13 +33,16 @@ export type CampaignView = {
 export type PlanLevel = BudgetLevel | "no-spend";
 export type BudgetRow = {
   brandId: number; brandName: string; budget: number | null; reason: string | null; planned: number;
-  /** null = unknown (no FY data, another FY, or a month not reported yet). Never shown as 0. */
+  /** null = unknown (no FY data, another FY, a month not reported yet, or the brand is not in the file). Never shown as 0. */
   actual: number | null; level: PlanLevel; pct: number | null; plannedOverBudget: boolean;
 };
 
 type FyActive = { label: string; summary: Record<string, unknown>; data: FyRow[] };
 
-/** Taka spent per brand id in one month, from the active FY data. null when the data says nothing about that month. */
+/**
+ * Taka spent per brand id in one month, from the active FY data. null when the data says nothing about that month;
+ * a brand with no row in the data is not in the map (its spend is unknown).
+ */
 export function fySpendByBrand(active: FyActive | null, month: string, brandIdOf: (name: string) => number | null, now: Date): Map<number, number> | null {
   if (!active) return null;
   const i = fyMonths(fyStartOf(active, now)).indexOf(month);

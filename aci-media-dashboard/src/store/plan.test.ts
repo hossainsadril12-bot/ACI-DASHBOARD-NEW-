@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { CampaignInput } from "@/lib/plan";
+import { PLAN_CHANNELS, type CampaignInput } from "@/lib/plan";
 import { ValidationError } from "@/server/errors";
 import { createBrand, createBusiness, renameBrand, setBrandHidden, setBusinessHidden } from "./catalog";
 import type { Store } from "./client";
@@ -243,7 +243,7 @@ describe("plan against budget and spend", () => {
     expect(rows.map((r) => r.brandName)).toEqual(["ACI Pure Salt", "Savlon Soap"]);
     expect(rows[1]).toMatchObject({ planned: 500_000, actual: 950_000, budget: 1_000_000, level: "orange", plannedOverBudget: false });
     expect(rows[1].pct).toBeCloseTo(95);
-    expect(rows[0]).toMatchObject({ budget: null, planned: 0, actual: 0, level: "no-budget", pct: null });
+    expect(rows[0]).toMatchObject({ budget: null, planned: 0, actual: null, level: "no-budget", pct: null });
     expect((await plan("2026-10", salt)).rows.map((r) => r.brandId)).toEqual([salt]);
   });
 
@@ -259,6 +259,22 @@ describe("plan against budget and spend", () => {
     expect(await row("2026-10", soap)).toMatchObject(unknown);
     await publishFy([{ b: "Savlon Soap", med: "TV", m: [1, 1] }]);
     expect(await row("2026-10", soap)).toMatchObject(unknown);
+  });
+
+  it("knows a brand's empty month is 0, but not the spend of a brand with no row in the file", async () => {
+    for (const brandId of [soap, salt]) await setBudget(store, { brandId, month: "2026-10", amount: 100, reason: "Plan" });
+    await publishFy([{ b: "Savlon Soap", med: "TV", m: [1] }, { b: "Mystery", med: "TV", m: [0, 0, 0, 4] }]);
+    expect(await row("2026-10", soap)).toMatchObject({ actual: 0, level: "ok", pct: 0 });
+    expect(await row("2026-10", salt)).toMatchObject({ actual: null, level: "no-spend", pct: null });
+  });
+
+  it("reads a budget of 0 as no budget, and keeps its reason", async () => {
+    await createCampaign(store, base());
+    await publishFy([{ b: "Savlon Soap", med: "TV", m: [0, 0, 0, 1] }]);
+    await setBudget(store, { brandId: soap, month: "2026-10", amount: 0, reason: "Paused for now" });
+    expect(await row("2026-10", soap)).toMatchObject({
+      budget: null, reason: "Paused for now", planned: 500_000, actual: 1_000_000, level: "no-budget", pct: null, plannedOverBudget: false,
+    });
   });
 
   it("flags planned over budget", async () => {
@@ -309,6 +325,32 @@ describe("hidden brands", () => {
     }
   });
 
+  it.each<[string, (hidden: boolean) => Promise<void>]>([
+    ["a hidden brand", (h) => setBrandHidden(store, soap, h)],
+    ["a brand of a hidden business", (h) => setBusinessHidden(store, "toiletries", h)],
+  ])("takes no campaign or budget for %s, but its campaign can be deleted", async (_label, hide) => {
+    const own = (await plan("2026-10", soap)).campaigns[0].id;
+    const other = (await plan("2026-10", salt)).campaigns[0].id;
+    const saves = [
+      () => createCampaign(store, base()),
+      () => updateCampaign(store, own, { ...base(), name: "New name" }),
+      () => updateCampaign(store, other, base()), // moving a shown brand's campaign to the hidden one
+      () => setBudget(store, { brandId: soap, month: "2026-10", amount: 5, reason: "Late" }),
+    ];
+    await hide(true);
+    const before = await changes();
+    for (const save of saves) await expect(save()).rejects.toEqual(new ValidationError("That brand is hidden. Show it first."));
+    expect(await changes()).toEqual(before);
+
+    await hide(false);
+    for (const save of saves) await save();
+    expect(await changes()).toHaveLength(before.length + saves.length);
+
+    await hide(true);
+    await deleteCampaign(store, own);
+    expect((await changes()).at(-1)).toMatchObject({ entityKey: String(own), action: "delete" });
+  });
+
   it("is empty, not broken, with no visible brand", async () => {
     await setBrandHidden(store, soap, true);
     await setBrandHidden(store, salt, true);
@@ -334,15 +376,33 @@ describe("the tables' own rules", () => {
     await expect(campaign({ name: "" })).rejects.toThrow(/CHECK/);
     await expect(campaign({ start_date: "1 Oct 2026" })).rejects.toThrow(/CHECK/);
     await expect(campaign({ end_date: "2026-09-30" })).rejects.toThrow(/CHECK/);
+    await expect(campaign({ start_date: "2026-02-30" })).rejects.toThrow(/CHECK/);
+    await expect(campaign({ end_date: "2026-11-31" })).rejects.toThrow(/CHECK/);
+    await expect(campaign({ end_date: "2026-13-01" })).rejects.toThrow(/CHECK/);
     await expect(campaign({ brand_id: 99999 })).rejects.toThrow(/FOREIGN KEY/);
     await expect(line("CINEMA", 5)).rejects.toThrow(/CHECK/);
     await expect(line("OOH", -1)).rejects.toThrow(/CHECK/);
     await expect(line("OOH", 1.5)).rejects.toThrow(/CHECK/);
     await expect(line("TV", 6)).rejects.toThrow(/UNIQUE/);
     await expect(budget(salt, -1)).rejects.toThrow(/CHECK/);
-    await expect(budget(salt, 5, "Oct 2026")).rejects.toThrow(/CHECK/);
+    for (const month of ["Oct 2026", "2026-00", "2026-13", "2026-19"]) await expect(budget(salt, 5, month)).rejects.toThrow(/CHECK/);
+    for (const month of ["2026-01", "2026-12"]) await budget(salt, 5, month);
     await expect(budget(salt, 5, "2026-10", "")).rejects.toThrow(/CHECK/);
     await expect(budget(99999, 5)).rejects.toThrow(/FOREIGN KEY/);
+  });
+
+  it("take only the change log's own words", async () => {
+    const log = (entity: string, action: string) =>
+      run("INSERT INTO plan_change (entity, entity_key, action, created_at) VALUES (?, '1', ?, 1)", [entity, action]);
+    for (const [entity, action] of [["campaign", "create"], ["campaign", "delete"], ["budget", "update"]]) await log(entity, action);
+    await expect(log("brand", "create")).rejects.toThrow(/CHECK/);
+    await expect(log("budget", "rename")).rejects.toThrow(/CHECK/);
+  });
+
+  it("take every channel on the list", async () => {
+    const lines = PLAN_CHANNELS.map((c, i) => ({ channel: c.code, plannedAmount: i }));
+    await createCampaign(store, { ...base(), lines });
+    expect((await plan("2026-10")).campaigns[0].lines.map((l) => l.code)).toEqual(PLAN_CHANNELS.map((c) => c.code));
   });
 
   it("keep the change log append-only", async () => {

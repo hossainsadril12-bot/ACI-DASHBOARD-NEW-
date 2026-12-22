@@ -10,7 +10,7 @@ import { saveTx } from "@/server/save-tx";
 import { getCatalog } from "./catalog";
 import type { Store, StoreTx } from "./client";
 import { getActiveData } from "./datasets";
-import { brand, planBudget, planCampaign, planCampaignLine, planChange } from "./schema";
+import { brand, business, planBudget, planCampaign, planCampaignLine, planChange } from "./schema";
 
 // Plan (/plan): campaigns, monthly budgets and their change log. The caller checks who may read or write.
 
@@ -82,9 +82,16 @@ function checkBudget(input: unknown): BudgetInput {
   return { brandId, month, amount, reason };
 }
 
-async function requireBrand(tx: StoreTx, id: number) {
-  const [row] = await tx.select({ id: brand.id }).from(brand).where(eq(brand.id, id)).limit(1);
+/** The brand must exist and be on the page: neither it nor its business is hidden. */
+async function requireShownBrand(tx: StoreTx, id: number) {
+  const [row] = await tx
+    .select({ brandHidden: brand.hidden, businessHidden: business.hidden })
+    .from(brand)
+    .innerJoin(business, eq(brand.businessSlug, business.slug))
+    .where(eq(brand.id, id))
+    .limit(1);
   if (!row) throw noBrand();
+  if (row.brandHidden || row.businessHidden) throw new ValidationError("That brand is hidden. Show it first.");
 }
 
 /** Campaigns with their lines in PLAN_CHANNELS order, by start date, then id. */
@@ -145,12 +152,12 @@ export async function getPlan(store: Store, q: { month: string; brandId?: number
 
   const rows = shown.map((b): BudgetRow => {
     const own = budgets.get(b.id);
-    const budget = own?.amount ?? null;
+    const budget = own?.amount || null; // a budget of 0 means none
     const planned = campaigns
       .filter((c) => c.brandId === b.id)
       .flatMap((c) => c.lines.map((l) => prorateByMonth(c.startDate, c.endDate, l.plannedAmount)[q.month] ?? 0))
       .reduce((s, v) => s + v, 0);
-    const actual = spend ? spend.get(b.id) ?? 0 : null;
+    const actual = spend?.get(b.id) ?? null; // no row in the FY file: unknown, not 0
     return {
       brandId: b.id, brandName: b.name, budget, reason: own?.reason ?? null, planned, actual,
       ...planStatus(actual, budget), plannedOverBudget: budget !== null && planned > budget,
@@ -162,7 +169,7 @@ export async function getPlan(store: Store, q: { month: string; brandId?: number
 export async function createCampaign(store: Store, input: CampaignInput): Promise<{ id: number }> {
   const { fields, lines } = checkCampaign(input);
   return saveTx(store, async (tx) => {
-    await requireBrand(tx, fields.brandId);
+    await requireShownBrand(tx, fields.brandId);
     const [{ id }] = await tx.insert(planCampaign).values(fields).returning({ id: planCampaign.id });
     await insertLines(tx, id, lines);
     await tx.insert(planChange).values({ entity: "campaign", entityKey: String(id), action: "create", after: await campaignNow(tx, id) });
@@ -174,7 +181,7 @@ export async function updateCampaign(store: Store, id: number, input: CampaignIn
   const { fields, lines } = checkCampaign(input);
   await saveTx(store, async (tx) => {
     const before = await campaignNow(tx, id);
-    await requireBrand(tx, fields.brandId);
+    await requireShownBrand(tx, fields.brandId);
     await tx.update(planCampaign).set({ ...fields, updatedAt: new Date() }).where(eq(planCampaign.id, id));
     await tx.delete(planCampaignLine).where(eq(planCampaignLine.campaignId, id));
     await insertLines(tx, id, lines);
@@ -194,7 +201,7 @@ export async function deleteCampaign(store: Store, id: number): Promise<void> {
 export async function setBudget(store: Store, input: BudgetInput): Promise<void> {
   const { brandId, month, amount, reason } = checkBudget(input);
   await saveTx(store, async (tx) => {
-    await requireBrand(tx, brandId);
+    await requireShownBrand(tx, brandId);
     const [before] = await tx.select().from(planBudget).where(and(eq(planBudget.brandId, brandId), eq(planBudget.month, month)));
     const [after] = await tx
       .insert(planBudget)
