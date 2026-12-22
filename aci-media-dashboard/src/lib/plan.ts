@@ -20,6 +20,10 @@ export type PlanChannel = (typeof PLAN_CHANNELS)[number]["code"];
 export const CAMPAIGN_STATUSES = ["planned", "live", "done"] as const;
 export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
 
+/** Money on Plan: whole taka, 0 or more. The form and the store both ask this. */
+export const isTaka = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
+export const BAD_PLANNED_AMOUNT = "Planned amounts must be whole taka, 0 or more";
+
 export type CampaignInput = {
   brandId: number; name: string; startDate: string; endDate: string; status: CampaignStatus; notes?: string | null;
   lines: { channel: PlanChannel; plannedAmount: number }[];

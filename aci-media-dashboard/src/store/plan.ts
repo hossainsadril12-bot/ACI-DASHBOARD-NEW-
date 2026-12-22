@@ -2,7 +2,8 @@ import { and, asc, eq, gte, inArray, lte, type SQL } from "drizzle-orm";
 import type { FyRow } from "@/lib/ingest/readers/fy";
 import { isIsoDate, isMonth, monthBounds } from "@/lib/month";
 import {
-  CAMPAIGN_STATUSES, PLAN_CHANNELS, fySpendByBrand, planStatus, type BudgetRow, type CampaignInput, type CampaignView,
+  BAD_PLANNED_AMOUNT, CAMPAIGN_STATUSES, PLAN_CHANNELS, fySpendByBrand, isTaka, planStatus,
+  type BudgetRow, type CampaignInput, type CampaignView,
 } from "@/lib/plan";
 import { prorateByMonth } from "@/lib/rules";
 import { ValidationError } from "@/server/errors";
@@ -32,7 +33,6 @@ const noCampaign = () => new ValidationError("Campaign not found");
 const fieldsOf = (input: unknown): Record<string, unknown> =>
   typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
 const isId = (v: unknown): v is number => Number.isSafeInteger(v);
-const isTaka = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
 
 function checkLines(raw: unknown): CampaignInput["lines"] {
   if (!Array.isArray(raw) || raw.length === 0) throw new ValidationError("Add at least one channel with a planned amount");
@@ -43,7 +43,7 @@ function checkLines(raw: unknown): CampaignInput["lines"] {
     if (!known) throw new ValidationError("Unknown channel");
     if (seen.has(known.code)) throw new ValidationError("Each channel can appear only once");
     seen.add(known.code);
-    if (!isTaka(plannedAmount)) throw new ValidationError("Planned amounts must be whole taka, 0 or more");
+    if (!isTaka(plannedAmount)) throw new ValidationError(BAD_PLANNED_AMOUNT);
     if (plannedAmount > MAX_AMOUNT) throw new ValidationError(TOO_MUCH);
     return { channel: known.code, plannedAmount };
   });

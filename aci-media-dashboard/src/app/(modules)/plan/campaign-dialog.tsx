@@ -6,8 +6,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Button } from "@/components/ui/button";
 import { FormSelect } from "@/components/ui/form-select";
 import { Input } from "@/components/ui/input";
-import { formatMillion, formatTaka } from "@/lib/money";
-import { PLAN_CHANNELS, type CampaignStatus, type CampaignView, type PlanChannel } from "@/lib/plan";
+import { formatMillion, formatTaka, parseAmount } from "@/lib/money";
+import { BAD_PLANNED_AMOUNT, PLAN_CHANNELS, isTaka, type CampaignStatus, type CampaignView, type PlanChannel } from "@/lib/plan";
 import { deleteCampaignAction, saveCampaignAction } from "./actions";
 
 type Option = { id: number; name: string };
@@ -75,11 +75,16 @@ export function CampaignForm({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const amountOf = (s: string) => Number(s.replace(/,/g, "")) || 0;
-  const total = lines.reduce((sum, l) => sum + amountOf(l.amount), 0);
+  // Lines whose amount is blank, not a number or not whole taka are left out here: the total skips them, Save refuses them.
+  const planned = lines.flatMap((l) => {
+    const plannedAmount = parseAmount(l.amount);
+    return isTaka(plannedAmount) ? [{ channel: l.channel, plannedAmount }] : [];
+  });
+  const total = planned.reduce((sum, l) => sum + l.plannedAmount, 0);
   const setLine = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
   function save() {
+    if (planned.length < lines.length) return setError(BAD_PLANNED_AMOUNT);
     setError(null);
     startTransition(async () => {
       const res = await saveCampaignAction(campaign?.id ?? null, {
@@ -89,7 +94,7 @@ export function CampaignForm({
         endDate,
         status,
         notes,
-        lines: lines.map((l) => ({ channel: l.channel, plannedAmount: amountOf(l.amount) })),
+        lines: planned,
       });
       if (res.error) return setError(res.error);
       toast.success(campaign ? "Campaign updated" : "Campaign added");
@@ -152,7 +157,6 @@ export function CampaignForm({
               aria-label={`Amount ${i + 1}`}
               className="min-w-0 flex-1"
               inputMode="numeric"
-              placeholder="0"
               value={l.amount}
               onChange={(e) => setLine(i, { amount: e.target.value })}
             />

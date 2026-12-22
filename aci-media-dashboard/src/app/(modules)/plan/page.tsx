@@ -71,7 +71,6 @@ async function PlanContent({ searchParams }: { searchParams: Search }) {
       </div>
 
       <PlanBoard
-        autoOpen={sp.new === "campaign"}
         view={view}
         month={month}
         today={today}

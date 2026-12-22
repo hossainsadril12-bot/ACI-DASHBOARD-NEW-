@@ -4,6 +4,8 @@ import { CHANNEL_COLORS } from "@/lib/channel-colors";
 import { PLAN_CHANNELS, type CampaignView } from "@/lib/plan";
 import { List, PlanBoard } from "./plan-board";
 
+// ?new=campaign has its own tests (new-campaign.test.tsx); here the address has no parameters.
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 // The dialog pulls in the server actions; the board only needs to know whether it is there.
 vi.mock("./campaign-dialog", () => ({ CampaignDialog: () => <div data-testid="campaign-dialog" /> }));
 
@@ -31,7 +33,7 @@ describe("plan list", () => {
 
 describe("plan board with no brand to show", () => {
   const empty = (admin: boolean) => renderToStaticMarkup(
-    <PlanBoard view="timeline" month="2026-10" today="2026-10-15" brands={[]} campaigns={[]} admin={admin} autoOpen />,
+    <PlanBoard view="timeline" month="2026-10" today="2026-10-15" brands={[]} campaigns={[]} admin={admin} />,
   );
 
   it("sends the admin to Businesses & Brands", () => {
@@ -49,9 +51,9 @@ describe("plan board with no brand to show", () => {
 });
 
 describe("plan board: only the admin edits", () => {
-  const board = (admin: boolean, autoOpen = false, view: "timeline" | "calendar" = "timeline") => renderToStaticMarkup(
+  const board = (admin: boolean, view: "timeline" | "calendar" = "timeline") => renderToStaticMarkup(
     <PlanBoard view={view} month="2026-10" today="2026-10-15" brands={[{ id: 1, name: "Savlon" }]}
-      campaigns={[campaign(1)]} admin={admin} autoOpen={autoOpen} />,
+      campaigns={[campaign(1)]} admin={admin} />,
   );
 
   it("names every channel in the legend, each with its own colour", () => {
@@ -65,11 +67,11 @@ describe("plan board: only the admin edits", () => {
   it("the admin's bars and calendar entries are 44 px high on a phone", () => {
     expect(board(true)).toContain("max-sm:[--lane:50px]"); // a bar is its lane less 6 px
     expect(board(false)).not.toContain("max-sm:[--lane:50px]");
-    expect(board(true, false, "calendar")).toMatch(/<button[^>]*class="[^"]*max-sm:min-h-11/);
+    expect(board(true, "calendar")).toMatch(/<button[^>]*class="[^"]*max-sm:min-h-11/);
   });
 
   it("a visitor sees the sign-in notice and reads the bars; no Add campaign, no dialog, no clickable bar", () => {
-    const html = board(false, true);
+    const html = board(false);
     expect(html).toContain("Only the admin can edit the plan. Sign in to edit.");
     expect(html).toContain('href="/sign-in"');
     expect(html).not.toContain("Add campaign");

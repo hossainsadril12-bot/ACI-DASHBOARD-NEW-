@@ -85,6 +85,21 @@ describe("Plan actions, called by the admin", () => {
     expect(h.revalidated).toEqual(["/plan", "/plan", "/plan"]);
   });
 
+  it.each([0, NaN, 1.5, "", undefined])("adds a campaign only for a null id: '%s' is Campaign not found", async (id) => {
+    const before = await tables();
+    expect(await saveCampaignAction(id as number, input({ name: "Stray" }))).toEqual({ error: "Campaign not found" });
+    expect(await tables()).toEqual(before);
+  });
+
+  it.each([NaN, null, "5 lakh"])("refuses a planned amount of %s", async (amount) => {
+    const before = await tables();
+    const lines = [{ channel: "TV" as const, plannedAmount: amount as number }];
+    for (const id of [null, campaignId]) {
+      expect(await saveCampaignAction(id, input({ lines }))).toEqual({ error: "Planned amounts must be whole taka, 0 or more" });
+    }
+    expect(await tables()).toEqual(before);
+  });
+
   it("sets a budget typed with commas, with its reason", async () => {
     expect(await setBudget()).toEqual(saved);
     expect((await plan()).rows[0]).toMatchObject({ budget: 25_000_000, reason: "Puja push" });

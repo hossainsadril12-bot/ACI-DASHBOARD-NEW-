@@ -16,8 +16,8 @@ const done = (): ActionState => {
 export async function saveCampaignAction(id: number | null, input: CampaignInput): Promise<ActionState> {
   try {
     await requireAdmin();
-    if (id) await updateCampaign(await getStore(), id, input);
-    else await createCampaign(await getStore(), input);
+    if (id === null) await createCampaign(await getStore(), input);
+    else await updateCampaign(await getStore(), id, input);
     return done();
   } catch (e) {
     return toActionError(e);

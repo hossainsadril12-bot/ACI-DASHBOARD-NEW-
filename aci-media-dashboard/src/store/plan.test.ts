@@ -314,6 +314,15 @@ describe("hidden brands", () => {
     expect(await row("2026-10", soap)).toMatchObject({ budget: 100, reason: "Plan" });
   });
 
+  // A choice: only the brand a campaign is saved to must be shown. Moving one off a hidden brand puts it back on the page.
+  it("lets an update move a hidden brand's campaign to a shown brand", async () => {
+    const { id } = (await plan("2026-10", soap)).campaigns[0];
+    await setBrandHidden(store, soap, true);
+    await updateCampaign(store, id, { ...base(), brandId: salt, name: "Moved" });
+    expect(await names("2026-10", salt)).toContain("Moved");
+    expect((await changes()).at(-1)).toMatchObject({ entityKey: String(id), action: "update", before: { brandId: soap }, after: { brandId: salt } });
+  });
+
   it("reads a hidden or unknown brand id as all brands", async () => {
     expect(await plan("2026-10", soap)).toMatchObject({ brandId: soap, rows: [{ brandId: soap }], campaigns: [{ brandId: soap }] });
     await setBrandHidden(store, soap, true);

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Lock } from "lucide-react";
 import { useClearNewParam } from "@/lib/use-new-param";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,6 @@ export function PlanBoard({
   brands,
   campaigns,
   brandId,
-  autoOpen = false,
   admin = false,
 }: {
   view: PlanView;
@@ -44,14 +44,28 @@ export function PlanBoard({
   brands: Option[];
   campaigns: CampaignView[];
   brandId?: number;
-  /** Open the "add campaign" dialog on load (from Quick actions). */
-  autoOpen?: boolean;
   /** Only the admin adds and edits campaigns (the save actions require it); a visitor reads the plan. */
   admin?: boolean;
 }) {
   const [editing, setEditing] = useState<CampaignView | null>(null);
-  const [open, setOpen] = useState(admin && autoOpen && brands.length > 0);
-  useClearNewParam(autoOpen);
+  const [open, setOpen] = useState(false);
+  const [formKey, setFormKey] = useState(0);
+
+  // Quick actions > New campaign arrives as ?new=campaign. Next.js keeps this board mounted across such a push, so it
+  // acts each time the parameter appears: a fresh empty form for the admin. Taking the parameter out of the address
+  // turns `asked` off again, so a refresh opens nothing and the next click counts as a new arrival.
+  const asked = useSearchParams().get("new") === "campaign";
+  const [handled, setHandled] = useState(false);
+  if (asked !== handled) {
+    setHandled(asked);
+    if (asked && admin && brands.length > 0) {
+      setEditing(null);
+      setFormKey((k) => k + 1);
+      setOpen(true);
+    }
+  }
+  useClearNewParam(asked);
+
   const openCampaign = (c: CampaignView | null) => {
     setEditing(c);
     setOpen(true);
@@ -92,6 +106,7 @@ export function PlanBoard({
       )}
 
       {admin && <CampaignDialog
+        key={formKey}
         open={open}
         onOpenChange={setOpen}
         campaign={editing}

@@ -3,11 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Store } from "@/store/client";
 import { createTestStore } from "@/store/test-store";
 
-const h = vi.hoisted(() => ({ store: undefined as unknown as Store, jar: new Map<string, string>() }));
+const h = vi.hoisted(() => ({ store: undefined as unknown as Store, jar: new Map<string, string>(), search: {} as Record<string, string> }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (n: string) => (h.jar.has(n) ? { name: n, value: h.jar.get(n)! } : undefined) }) }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {} }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {} }), useSearchParams: () => new URLSearchParams(h.search) }));
 vi.mock("@/store/client", async (o) => ({ ...(await o<typeof import("@/store/client")>()), getStore: async () => h.store }));
 
 const { default: PlanPage } = await import("./page");
@@ -18,6 +18,7 @@ const { createCampaign, setBudget } = await import("@/store/plan");
 
 // The page is an async server component, so `prerender` waits for its Suspense boundary.
 async function page(search: Record<string, string> = {}): Promise<string> {
+  h.search = search;
   const { prelude } = await prerender(<PlanPage searchParams={Promise.resolve({ month: "2026-10", ...search })} />);
   return new Response(prelude).text();
 }
