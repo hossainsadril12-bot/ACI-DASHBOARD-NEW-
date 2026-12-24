@@ -6,7 +6,7 @@ Quick start:
 
 ```bash
 npm install
-cp .env.example .env.local   # fill in the Neon values
-npm run db:setup
+npm run admin:hash           # makes the admin password hash
+cp .env.example .env.local   # fill in the data folder, the admin user and the hash
 npm run dev
 ```
