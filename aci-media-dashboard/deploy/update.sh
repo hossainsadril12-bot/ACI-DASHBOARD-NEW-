@@ -16,12 +16,24 @@ restore_line() {
   [ -n "$1" ] || { echo "(there was no data yet, so there is no backup)"; return; }
   echo "docker compose stop app backup && docker compose run --rm tools restore-backup /backups/$1; docker compose up -d"
 }
+# .working holds the compose.yml and Caddyfile of the version that runs, .previous those of media-mind:previous.
+# Puts the working pair back. The new pair is kept, because a next try with the new version needs it.
+files_back() {
+  [ -d .working ] || return 0
+  if cmp -s compose.yml .working/compose.yml && cmp -s Caddyfile .working/Caddyfile; then return 0; fi
+  mkdir -p .refused
+  cp compose.yml Caddyfile .refused/
+  cp .working/compose.yml .working/Caddyfile .
+  printf '\n%s\n' "compose.yml and Caddyfile are again the ones that work. The new ones are in .refused.
+Before you try the new version again, run:  cp .refused/* $PWD/" >&2
+}
+stop_unchanged() { files_back; stop "$1"; }
 
 # Everything runs inside main, which bash reads whole before it starts, so replacing this file during a run is safe.
 main() {
   [ "$(id -u)" = 0 ] || stop "run this as root."
   [ $# = 1 ] || stop "say which file to install: bash update.sh media-mind-<version>.tar.gz"
-  local file loaded tag new old check made copy="" t previous
+  local file loaded tag new old check made copy="" t
   file=$(realpath -- "$1")
   [ -f "$file" ] || stop "there is no file $file."
   cd "$(dirname "$(realpath "$0")")"
@@ -34,9 +46,9 @@ main() {
   grep -Eq '^ADMIN_USER=.+' .env || stop "ADMIN_USER is empty in $PWD/.env."
 
   say "Loading $(basename "$file")"
-  loaded=$(docker load -q -i "$file") || stop "the file could not be loaded. The site was not changed. Copy it to the server again."
+  loaded=$(docker load -q -i "$file") || stop_unchanged "the file could not be loaded. The site was not changed. Copy it to the server again."
   tag=$(printf '%s\n' "$loaded" | sed -n 's/^Loaded image: \(media-mind:.*\)$/\1/p')
-  [ -n "$tag" ] || stop "this file is not a dashboard image. The site was not changed."
+  [ -n "$tag" ] || stop_unchanged "this file is not a dashboard image. The site was not changed."
   new=$(id_of "$tag")
   old=$(id_of media-mind:current)
   if [ -z "$old" ]; then docker tag "$tag" media-mind:current; fi
@@ -46,21 +58,25 @@ main() {
 Put the line it prints in $PWD/.env, then run this again."
   fi
   check=$(docker compose run --rm -T --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1) ||
-    stop "Caddy cannot start with compose.yml and Caddyfile as they are now. The site was not changed. It says:
+    stop_unchanged "Caddy cannot start with the new compose.yml and Caddyfile. The site was not changed. It says:
 $check"
 
   if [ -f data/media-mind.db ]; then
     say "Making a backup first"
-    made=$(docker compose run --rm -T backup backup --once) || stop "the backup failed, so the update did not start. The site still runs the version it had."
+    made=$(docker compose run --rm -T backup backup --once) || stop_unchanged "the backup failed, so the update did not start. The site still runs the version it had."
     printf '%s\n' "$made"
     copy=$(printf '%s\n' "$made" | sed -n 's/^Backup made: //p')
   fi
 
   say "Starting version $(version_of "$tag")"
-  if [ -n "$old" ] && [ "$old" != "$new" ]; then docker tag media-mind:current media-mind:previous; fi
+  if [ -n "$old" ] && [ "$old" != "$new" ]; then
+    docker tag media-mind:current media-mind:previous
+    rm -rf .previous
+    if [ -d .working ]; then cp -r .working .previous; fi
+  fi
   docker tag "$tag" media-mind:current
   if start; then
-    # What works now, for going back later. compose.yml and Caddyfile can change with a version too.
+    rm -rf .refused
     mkdir -p .working
     cp compose.yml Caddyfile .working/
     # Keep this version and the one before; older images only fill the disk.
@@ -73,15 +89,19 @@ $check"
     exit 0
   fi
 
-  say "The new version did not start. Its last messages:"
+  say "Version $(version_of "$tag") did not start. Its last messages:"
   docker compose logs --no-color --tail 40 app caddy || true
-  previous=$(id_of media-mind:previous)
-  if [ -z "$previous" ] || [ "$previous" = "$new" ]; then
+  # Going back is only for the version that ran until now. An older one may not fit the data.
+  if [ -z "$old" ]; then
     stop "the site is NOT running, and there is no version before this one to go back to."
+  fi
+  if [ "$old" = "$new" ]; then
+    stop "this version was already installed, so there is nothing to go back to. The site may NOT be running.
+The messages above say why. Then try again:  docker compose up -d"
   fi
   say "Going back to version $(version_of media-mind:previous)"
   docker tag media-mind:previous media-mind:current
-  if [ -d .working ]; then cp .working/compose.yml .working/Caddyfile .; fi
+  files_back
   if start; then
     stop "the update failed. The site runs the version from before, $(version_of media-mind:current), with all its data.
 Look through the site. Only if pages show errors: the new version may have changed the data. Then restore the backup from

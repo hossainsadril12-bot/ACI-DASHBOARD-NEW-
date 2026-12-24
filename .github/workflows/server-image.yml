@@ -202,12 +202,27 @@ jobs:
           test "$(id_of media-mind:current)" = "$next"
           wait
 
+          # A stop before the new version runs puts the working files back.
+          echo 'not a caddyfile {' | sudo tee Caddyfile > /dev/null
+          if sudo bash update.sh "$CHECK/third.tar.gz"; then echo "A bad Caddyfile was accepted."; exit 1; fi
+          sudo cmp Caddyfile .working/Caddyfile
+          test "$(id_of media-mind:current)" = "$next"
+
           # After one more update only this version and the one before are left.
+          sudo sed -i 's|X-Caddyfile second|X-Caddyfile third|' Caddyfile
           sudo bash update.sh "$CHECK/third.tar.gz"
+          test "$(header)" = third
           test "$(id_of media-mind:previous)" = "$next"
           test "$(docker images media-mind --format '{{.Tag}}' | sort | xargs)" = "current previous"
           test -z "$(docker images --quiet --filter dangling=true --filter label=org.opencontainers.image.title=media-mind)"
           if docker image inspect "$first" > /dev/null 2>&1; then echo "The oldest image is still here."; exit 1; fi
+
+          # Going back by hand, with the line from the guide.
+          sudo bash -c "$(grep 'docker tag media-mind:previous media-mind:current' README.md)"
+          sudo docker compose up -d --wait --wait-timeout 180
+          test "$(id_of media-mind:current)" = "$next"
+          test "$(header)" = second
+          SMOKE_PASSWORD="$NEW_PASSWORD" bash "$CHECK/smoke.sh" restored
 
       - name: Messages of the services
         if: failure()

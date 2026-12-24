@@ -77,7 +77,7 @@ Then change `SITE_DOMAIN` in `.env` and run `docker compose up -d`. Nothing else
 
 ## Update to a new version
 
-Get the package as in step 2, and again rename the folder to `media-mind`. Copy the whole folder over the old one. This also brings the new `Caddyfile`, `compose.yml` and `update.sh`. Your `.env`, `data` and `backups` are not in the package, so they stay as they are.
+On your PC, delete or rename the old `media-mind` folder first. Get the package as in step 2, and again rename the folder to `media-mind`. Copy the whole folder over the old one. This also brings the new `Caddyfile`, `compose.yml` and `update.sh`. Your `.env`, `data` and `backups` are not in the package, so they stay as they are.
 
 ```
 scp -r media-mind root@SERVER_IP:/opt/
@@ -88,10 +88,12 @@ bash update.sh media-mind-<version>.tar.gz
 
 It makes a backup and names it, starts the new version, and goes back to the version before by itself if the new one does not work. The site is away for some seconds. When the site works, delete the `media-mind-<version>.tar.gz` file.
 
-To go back by hand to the version before:
+If it stops before the new version runs, it puts back the `compose.yml` and `Caddyfile` that work, and prints the line that brings the new ones back for the next try.
+
+To go back by hand to the version before, with its own `compose.yml` and `Caddyfile`:
 
 ```
-docker tag media-mind:previous media-mind:current && docker compose up -d
+cp .previous/* .working/ && cp .previous/* . && docker tag media-mind:previous media-mind:current && docker compose up -d --force-recreate
 ```
 
 After going back, look through the site. If the pages work, do nothing more: no data is lost. Only if pages show errors, the new version may have changed the data. Then restore the backup that `update.sh` named, as in "Restore a backup". What was entered after the update is lost.
