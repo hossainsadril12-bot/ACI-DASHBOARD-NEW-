@@ -85,7 +85,9 @@ jobs:
           docker rmi "media-mind:$VERSION"
           ls -la "$PACKAGE"
 
+      # Every check after this one also runs when a check before it failed, so one run shows all that is wrong.
       - name: Install it as the guide says, with a test admin
+        id: install
         run: |
           sudo mkdir -p /opt/media-mind
           sudo cp -r "$PACKAGE/." /opt/media-mind/
@@ -101,6 +103,7 @@ jobs:
           sudo docker compose ps
 
       - name: Only Caddy is open, and the app user cannot change backups
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           cd /opt/media-mind
           open=$(sudo docker ps --format '{{.Names}} {{.Ports}}' | grep -e '->' | cut -d' ' -f1)
@@ -111,9 +114,19 @@ jobs:
             if sudo docker compose $service touch /backups/x 2> "$CHECK/touch.txt"; then echo "It can write to the backups: $service"; exit 1; fi
           done
           grep -F 'Read-only file system' "$CHECK/touch.txt" # the reason for tools; app does not have the folder at all
+
+      - name: Only the app user can read the data
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          cd /opt/media-mind
+          set -x # so a failure shows what was found
+          sudo ls -lan data
+          sudo docker compose exec -T app sh -c 'for p in /proc/[0-9]*; do echo "$(tr "\0" " " < "$p/cmdline") $(grep Umask "$p/status")"; done' || true
+          test "$(sudo stat -c '%a %u' data)" = "700 10001"
           test "$(sudo stat -c '%a %u' data/media-mind.db)" = "600 10001"
 
       - name: Use the site through Caddy over https
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           cd /opt/media-mind
           for _ in $(seq 30); do
@@ -133,6 +146,7 @@ jobs:
           bash "$CHECK/smoke.sh" limit
 
       - name: No key opens a page without signing in
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           cd /opt/media-mind
           closed() { # key, address, docker options
@@ -154,6 +168,7 @@ jobs:
           grep -F 'with x-prerender-revalidate: 200' "$CHECK/open.txt" > /dev/null
 
       - name: A restart keeps the data
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           cd /opt/media-mind
           sudo docker compose down
@@ -161,28 +176,33 @@ jobs:
           bash "$CHECK/smoke.sh" again
 
       - name: A backup is made, checked and readable by the app user only
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           cd /opt/media-mind
           sudo docker compose logs backup | grep 'Next backup in'
           sudo docker compose run --rm -T backup backup --once
           name=$(sudo ls backups | grep -E '^media-mind-[0-9T-]+\.db$' | tail -1)
+          echo "BACKUP=$name" >> "$GITHUB_ENV"
+          sudo ls -lan backups
           test "$(sudo stat -c '%a %u' "backups/$name")" = "600 10001"
           if sudo ls backups | grep partial; then echo "A half-made file was left."; exit 1; fi
-          echo "BACKUP=$name" >> "$GITHUB_ENV"
 
       - name: Restore that backup, then reset the admin password
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           cd /opt/media-mind
           # "Require sign-in" was never turned on here, so this backup has it off. "restored" checks that visitors still sign in.
           sudo docker compose stop app backup
           sudo docker compose run --rm -T tools restore-backup "/backups/$BACKUP"
           sudo docker compose up -d --wait --wait-timeout 180
-          test "$(sudo stat -c '%a %u' data/media-mind.db)" = "600 10001"
           bash "$CHECK/smoke.sh" restored
           printf '%s\n%s\n' "$NEW_PASSWORD" "$NEW_PASSWORD" | sudo docker compose run --rm -T tools admin-reset > /dev/null
           SMOKE_PASSWORD="$NEW_PASSWORD" bash "$CHECK/smoke.sh" restored
+          sudo ls -lan data
+          test "$(sudo stat -c '%a %u' data/media-mind.db)" = "600 10001"
 
       - name: An update keeps the data, and a broken update goes back by itself
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           cd /opt/media-mind
           make() { # name, last line of its Dockerfile
