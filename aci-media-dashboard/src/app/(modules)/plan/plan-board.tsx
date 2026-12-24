@@ -37,6 +37,7 @@ export function PlanBoard({
   campaigns,
   brandId,
   admin = false,
+  visitor = false,
 }: {
   view: PlanView;
   month: string;
@@ -44,8 +45,10 @@ export function PlanBoard({
   brands: Option[];
   campaigns: CampaignView[];
   brandId?: number;
-  /** Only the admin adds and edits campaigns (the save actions require it); a visitor reads the plan. */
+  /** Only the admin adds and edits campaigns (the save actions require it); everyone else reads the plan. */
   admin?: boolean;
+  /** Nobody is signed in: the note then offers Sign in, which cannot help a signed-in person. */
+  visitor?: boolean;
 }) {
   const [editing, setEditing] = useState<CampaignView | null>(null);
   const [open, setOpen] = useState(false);
@@ -88,8 +91,8 @@ export function PlanBoard({
       {!admin && (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-gray-50 px-4 py-3 text-sm text-gray-700 dark:bg-muted dark:text-foreground">
           <Lock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          <span>Only the admin can edit the plan. Sign in to edit.</span>
-          <Link href="/sign-in" className="font-medium text-primary underline underline-offset-2 max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Sign in</Link>
+          <span>{visitor ? "Only the admin can edit the plan. Sign in to edit." : "Only the admin can edit the plan."}</span>
+          {visitor && <Link href="/sign-in" className="font-medium text-primary underline underline-offset-2 max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Sign in</Link>}
         </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">

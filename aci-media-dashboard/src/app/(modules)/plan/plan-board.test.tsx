@@ -51,9 +51,9 @@ describe("plan board with no brand to show", () => {
 });
 
 describe("plan board: only the admin edits", () => {
-  const board = (admin: boolean, view: "timeline" | "calendar" = "timeline") => renderToStaticMarkup(
+  const board = (admin: boolean, view: "timeline" | "calendar" = "timeline", visitor = !admin) => renderToStaticMarkup(
     <PlanBoard view={view} month="2026-10" today="2026-10-15" brands={[{ id: 1, name: "Savlon" }]}
-      campaigns={[campaign(1)]} admin={admin} />,
+      campaigns={[campaign(1)]} admin={admin} visitor={visitor} />,
   );
 
   it("names every channel in the legend, each with its own colour", () => {
@@ -91,6 +91,14 @@ describe("plan board: only the admin edits", () => {
     expect(html).not.toContain('data-testid="campaign-dialog"');
     expect(html).toContain("Campaign 1");
     expect(html).not.toMatch(/<button[^>]*>Campaign 1<\/button>/);
+  });
+
+  it("a signed-in person who is not the admin is told so, with no Sign in that cannot help them", () => {
+    const html = board(false, "timeline", false);
+    expect(html).toContain(">Only the admin can edit the plan.<");
+    expect(html).not.toContain("Sign in");
+    expect(html).not.toContain('href="/sign-in"');
+    expect(html).not.toContain("Add campaign");
   });
 
   it("the admin gets Add campaign, the dialog and bars that open their campaign; no notice", () => {

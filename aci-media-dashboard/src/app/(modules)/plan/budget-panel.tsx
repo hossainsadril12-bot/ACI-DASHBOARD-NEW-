@@ -18,6 +18,9 @@ const LEVEL: Record<PlanLevel, { label: string; className: string }> = {
   "no-spend": { label: "No spend data yet", className: "bg-gray-100 text-gray-600 dark:bg-muted dark:text-muted-foreground" },
 };
 
+/** Rounded down, so 99.6% never reads 100% beside Near limit. The tiny step keeps 0.58 * 100 (57.99999999999999) at 58. */
+const wholePercent = (pct: number) => Math.floor(pct + 1e-9);
+
 /** `admin` shows the Set budget form; a visitor reads the table (setting a budget requires the admin). */
 export function BudgetPanel({ month, rows, admin = false }: { month: string; rows: BudgetRow[]; admin?: boolean }) {
   return (
@@ -51,7 +54,7 @@ export function BudgetPanel({ month, rows, admin = false }: { month: string; row
                     {r.plannedOverBudget && <span className="sr-only"> (plan is over budget)</span>}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{r.actual === null ? "–" : formatMillion(r.actual)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{r.pct === null ? "–" : `${Math.round(r.pct)}%`}</TableCell>
+                  <TableCell className="text-right tabular-nums">{r.pct === null ? "–" : `${wholePercent(r.pct)}%`}</TableCell>
                   <TableCell>
                     <span className={cn("rounded-md px-2 py-0.5 text-xs", LEVEL[r.level].className)}>{LEVEL[r.level].label}</span>
                     {r.plannedOverBudget && <span className="ml-1 rounded-md bg-red-100 px-2 py-0.5 text-xs text-red-800 dark:bg-red-950 dark:text-red-200">Plan over budget</span>}

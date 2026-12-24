@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { BudgetRow } from "@/lib/plan";
+import { planStatus, type BudgetRow } from "@/lib/plan";
 import { phoneKeysAt } from "@/lib/test-support/phone-keys";
 import { BudgetPanel } from "./budget-panel";
 
@@ -24,6 +24,18 @@ describe("budget panel", () => {
     const html = render([row()]);
     expect(headings(html).slice(0, 7)).toEqual(["Brand", "Budget (M)", "Reason", "Planned (M)", "Actual spend (M)", "Used", "Status"]);
     expect(cells(html)).toEqual(["Savlon Soap", "1.00", "Puja push", "0.50", "0.95", "95%", "Near limit"]);
+  });
+
+  // Spend against a budget of 1,000,000, with the level planStatus gives it: the percent never says more than the status.
+  it.each([
+    [580_000, "58%", "On track"], // 0.58 * 100 is 57.99999999999999
+    [896_000, "89%", "On track"],
+    [900_000, "90%", "Near limit"],
+    [996_000, "99%", "Near limit"],
+    [1_000_000, "100%", "Over budget"],
+    [1_004_000, "100%", "Over budget"],
+  ])("a spend of %i shows %s beside %s", (actual, used, status) => {
+    expect(cells(render([row({ actual, ...planStatus(actual, 1_000_000) })])).slice(5)).toEqual([used, status]);
   });
 
   it("shows unknown spend as a dash and No spend data yet, never as 0", () => {

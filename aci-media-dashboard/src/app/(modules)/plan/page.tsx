@@ -12,7 +12,7 @@ import { RememberView } from "@/components/data/remember-view";
 import { BudgetPanel } from "./budget-panel";
 import { PageSkeleton } from "@/components/data/page-skeleton";
 import { SegmentedLinks } from "@/components/data/segmented";
-import { isAdmin } from "@/auth/admin";
+import { getPerson } from "@/auth/access";
 import { getStore } from "@/store/client";
 import { getPlan } from "@/store/plan";
 
@@ -45,10 +45,11 @@ async function PlanContent({ searchParams }: { searchParams: Search }) {
   const view: PlanView = VIEWS.some((v) => v.key === sp.view) ? (sp.view as PlanView) : "timeline";
   const askedBrand = typeof sp.brand === "string" && /^\d+$/.test(sp.brand) ? Number(sp.brand) : undefined;
 
-  const [{ brands, brandId, campaigns, rows }, admin] = await Promise.all([
+  const [{ brands, brandId, campaigns, rows }, person] = await Promise.all([
     getPlan(await getStore(), { month, brandId: askedBrand }),
-    isAdmin(),
+    getPerson(),
   ]);
+  const admin = person.kind === "admin";
   const shownBrands = brandId ? brands.filter((b) => b.id === brandId) : brands;
 
   const href = (patch: Record<string, string>) => {
@@ -78,6 +79,7 @@ async function PlanContent({ searchParams }: { searchParams: Search }) {
         campaigns={campaigns}
         brandId={brandId}
         admin={admin}
+        visitor={person.kind === "visitor"}
       />
 
       {shownBrands.length > 0 && <BudgetPanel month={month} rows={rows} admin={admin} />}

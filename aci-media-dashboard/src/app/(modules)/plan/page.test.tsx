@@ -56,15 +56,18 @@ describe("the Plan page", () => {
     expect(all).not.toMatch(/Soap burst|Savlon Soap|Puja push/);
   });
 
-  it.each<[string, () => Promise<void>]>([
-    ["a visitor", async () => {}],
-    ["a viewer", () => signInAsStaff(h.store, h.jar, { role: "viewer", sections: [...SECTION_KEYS] })],
-    ["an editor", () => signInAsStaff(h.store, h.jar, { role: "editor", sections: [...SECTION_KEYS] })],
-  ])("%s reads it without any edit control", async (_who, signIn) => {
+  it.each<[string, boolean, () => Promise<void>]>([
+    ["a visitor", true, async () => {}],
+    ["a viewer", false, () => signInAsStaff(h.store, h.jar, { role: "viewer", sections: [...SECTION_KEYS] })],
+    ["an editor", false, () => signInAsStaff(h.store, h.jar, { role: "editor", sections: [...SECTION_KEYS] })],
+  ])("%s reads it without any edit control; only a visitor is sent to Sign in", async (_who, visitor, signIn) => {
     await signIn();
     const html = await page({ new: "campaign" });
     expect(html).toContain("Soap burst");
     expect(html).not.toMatch(/Add campaign|Set budget|Budget amount|<button[^>]*>Soap burst/);
+    expect(html).toContain("Only the admin can edit the plan.");
+    expect(html.includes("Sign in to edit.")).toBe(visitor);
+    expect(html.includes('href="/sign-in"')).toBe(visitor);
   });
 
   it("the admin gets the edit controls (positive control)", async () => {
