@@ -34,6 +34,7 @@ bash setup-server.sh
 
 - **No domain yet:** use the server's address with dashes and `.sslip.io`. For the server 203.0.113.5 that is `203-0-113-5.sslip.io`. It works at once, with https.
 - **Your own domain:** write it without `https://` and without `www`. First point it at the server, see "Connect the domain" below.
+- **`ADMIN_USER`:** choose a name that is not easy to guess, so not `admin`. Five wrong tries lock the admin's sign-in for 10 minutes, and anyone who knows the name can do that.
 
 **6. Set the admin password and start.** The first command stops and asks for the password. The second asks for it twice, shows nothing while you type, and prints one line. Put that line in `.env` in place of the empty `ADMIN_PASSWORD_HASH=`, then run the first command again.
 
@@ -44,11 +45,13 @@ docker compose run --rm tools hash-password
 
 Open `https://` and your address. The certificate can take a minute. The site always asks visitors to sign in.
 
-**7. Make a recovery code.** Sign in as the admin. In My Access, make a recovery code and save it.
+**7. Bring in the data from the PC,** as in the next part. Skip this if you start empty.
+
+**8. Make a recovery code.** Do this after step 7, because the data from the PC replaces an earlier code. Sign in as the admin. In My Access, make a recovery code and save it.
 
 ## Bring in the data from the PC
 
-On the PC, sign in as the admin and download a backup from the top bar. The copy brings its own admin password with it. Copy the file to the server under a simple name:
+On the PC, sign in as the admin and download a backup from the top bar. If the admin password was ever changed or reset on the PC, that password comes with the copy. Otherwise the one in `.env` stays. The user name is always the one in `.env`. Copy the file to the server under a simple name:
 
 ```
 scp media-mind-backup-....db root@SERVER_IP:/root/first-data.db
@@ -62,7 +65,7 @@ install -o 10001 -g 10001 -m 600 /root/first-data.db backups/first-data.db
 docker compose stop app backup && docker compose run --rm tools restore-backup /backups/first-data.db; docker compose up -d
 ```
 
-Open the site in a private window: it must ask you to sign in. Then remove the extra copies: `rm /root/first-data.db backups/first-data.db`.
+Open the site in a private window: it must ask you to sign in. Then remove the extra copies: `rm /root/first-data.db backups/first-data.db`. Now make the recovery code, step 8.
 
 ## Connect the domain
 
@@ -74,6 +77,8 @@ In Cloudflare, DNS, add two records:
 Keep them on DNS only. With the orange cloud every visitor would look like one address, and the sign-in limit would lock people out together. Do not add an AAAA record, for the same reason.
 
 Then change `SITE_DOMAIN` in `.env` and run `docker compose up -d`. Nothing else changes, and everyone signs in again.
+
+The site tells browsers to use only https for your domain and every name under it, for a year. So any other site under this domain needs https too.
 
 ## Update to a new version
 
@@ -108,7 +113,7 @@ docker compose logs backup                      # what happened at night
 docker compose run --rm backup backup --once    # make one now
 ```
 
-**Once a week:** run `ls backups` and check that the newest copy is from last night. If it is not, `docker compose logs backup` says why. The copies are on the same server, so save the newest one on your PC:
+**Once a week:** run `ls backups` and check that the newest copy is from last night. If it is not, `docker compose logs backup` says why. Also run `df -h /` and look at the free disk space, because the monthly copies are kept forever. The copies are on the same server, so save the newest one on your PC:
 
 ```
 scp root@SERVER_IP:/opt/media-mind/backups/media-mind-....db .
@@ -122,7 +127,7 @@ Put the backup's name in this one line. It stops the site, restores and starts i
 docker compose stop app backup && docker compose run --rm tools restore-backup /backups/media-mind-....db; docker compose up -d
 ```
 
-If the restore is refused, the data stays as it was. After a restore everyone signs in again, and the admin password is the one from that backup. The data from before is kept in `data/` as `media-mind.before-restore-....db`. Delete it, with its `-wal` and `-shm` files, when you no longer need it.
+If the restore is refused, the data stays as it was. After a restore everyone signs in again. The admin password and the recovery code are the ones from that backup, so make a new recovery code if you do not have that one. The data from before is kept in `data/` as `media-mind.before-restore-....db`. Delete it, with its `-wal` and `-shm` files, when you no longer need it.
 
 ## Admin password lost
 

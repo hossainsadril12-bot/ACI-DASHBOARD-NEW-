@@ -56,8 +56,8 @@ async function signIn() {
 }
 
 const PAGES = ["/", "/calendar", "/ooh", "/plan", "/billing/sheet", "/businesses", "/data-entry", "/settings/users"];
-/** Open to a visitor: Sign in, and addresses with a dot, which the proxy skips. They show the page frame with no data. */
-const FRAME_ONLY = ["/sign-in", "/a.b", "/businesses/test-business.rsc", "/businesses/test-business.x"];
+/** Open to a visitor: the public pages, and addresses with a dot, which the proxy skips. They show the page frame with no data. */
+const FRAME_ONLY = ["/sign-in", "/sign-in/reset", "/no-access", "/a.b", "/businesses/test-business.rsc", "/businesses/test-business.x"];
 const DATA = ["Test Business", "Test Brand", "Data updated"];
 /** The ways a request can tell Next that it is Next's own (checkIsOnDemandRevalidate, tryGetPreviewData, getPreviouslyRevalidatedTags). */
 const selfTrust = (id: string): Record<string, string>[] => [
@@ -84,13 +84,14 @@ async function closed() {
       }
     }
   }
+  for (const file of ["/api/download/calendar/xlsx", "/api/download/source/calendar"]) await bytes(file, 401);
   for (const page of FRAME_ONLY) {
     for (const headers of plain) {
       const body = await (await get(page, { headers })).text();
       for (const text of DATA) assert.ok(!body.includes(text), `${page} shows "${text}"`);
     }
   }
-  ok(`a visitor is sent to Sign in${PREVIEW_ID ? ", also with a preview key" : ""}`);
+  ok(`a visitor is sent to Sign in and gets no file${PREVIEW_ID ? ", also with a preview key" : ""}`);
 }
 
 /** An Activity Calendar with made-up names. `padding` bytes of noise inside the file make it large. */

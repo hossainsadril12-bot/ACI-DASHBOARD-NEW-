@@ -43,7 +43,7 @@ for (const file of fs.readdirSync(API, { recursive: true, encoding: "utf8" }).fi
   }
 }
 
-beforeEach(async () => { h.store = await createTestStore(); h.jar.clear(); });
+beforeEach(async () => { vi.unstubAllEnvs(); h.store = await createTestStore(); h.jar.clear(); });
 
 /** The status; the body is read to its end, so the backup's temp copy is removed. */
 const statusOf = async (call: () => Promise<Response>) => {
@@ -63,6 +63,12 @@ describe("every API route", () => {
 
   it.each(routes)("%s: 401 for a visitor once Require sign-in is on", async (_label, call) => {
     await setRequireSignIn(h.store, true);
+    expect(await statusOf(call)).toBe(401);
+  });
+
+  it.each(routes)("%s: 401 for a visitor when the server requires sign-in, with the setting off", async (_label, call) => {
+    vi.stubEnv("REQUIRE_SIGN_IN", "1");
+    await setRequireSignIn(h.store, false);
     expect(await statusOf(call)).toBe(401);
   });
 
