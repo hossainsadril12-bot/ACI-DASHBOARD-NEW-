@@ -65,11 +65,12 @@ export async function liveRender(at: string, element: () => ReactNode) {
   doc.createElement = (t: string) => new FakeNode(1, t.toUpperCase(), doc);
   doc.createElementNS = (_: string, t: string) => new FakeNode(1, t, doc);
   doc.createTextNode = (t: string) => { const n = new FakeNode(3, "#text", doc); n.nodeValue = t; return n; };
-  const win = {
-    document: doc, HTMLIFrameElement: class {}, addEventListener() {}, removeEventListener() {},
+  // An EventTarget, so a test can send the window's own events (pagehide).
+  const win = Object.assign(new EventTarget(), {
+    document: doc, HTMLIFrameElement: class {},
     location: { get href() { return `http://localhost:3000${address}`; } },
     history: { replaceState: (_: unknown, __: string, to: string | URL) => setAddress(String(to)) },
-  };
+  });
   doc.defaultView = win;
   const before = (["window", "document"] as const).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
   Object.assign(globalThis, { window: win, document: doc, IS_REACT_ACT_ENVIRONMENT: true });

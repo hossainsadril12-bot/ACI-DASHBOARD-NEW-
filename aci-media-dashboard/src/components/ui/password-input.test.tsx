@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { act, createRef, useImperativeHandle, type ComponentProps, type Ref } from "react";
+import { act, Activity, createRef, StrictMode, useImperativeHandle, type ComponentProps, type ReactNode, type Ref } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { liveRender } from "@/lib/test-support/live-render";
@@ -75,16 +75,126 @@ describe("PasswordInput markup", () => {
   });
 });
 
+/** The box in the page: what the component itself writes to it, in order, before React draws. React's own writes do not
+ *  reach it, so a test sets those by hand (`drawn`). */
+class BoxNode {
+  readonly form = new EventTarget();
+  readonly writes: string[] = [];
+  private now: { type: string; autocomplete: string | null };
+  private text = "";
+  constructor(autocomplete: string | null) { this.now = { type: "password", autocomplete }; }
+  get type() { return this.now.type; }
+  set type(t: string) { this.now.type = t; this.writes.push(`type=${t}`); }
+  get value() { return this.text; }
+  set value(v: string) { this.text = v; this.writes.push(`value=${v}`); }
+  getAttribute(k: string) { return k === "autocomplete" ? this.now.autocomplete : null; }
+  setAttribute(k: string, v: string) { if (k === "autocomplete") this.now.autocomplete = v; this.writes.push(`${k}=${v}`); }
+  removeAttribute(k: string) { if (k === "autocomplete") this.now.autocomplete = null; this.writes.push(`no ${k}`); }
+  /** The box as React leaves it: this type and autocomplete, and what the person typed. */
+  drawn(type: string, autocomplete: string | null, typed = this.text) { this.now = { type, autocomplete }; this.text = typed; this.writes.length = 0; }
+}
+
 describe("pressing the eye and sending the form", () => {
   let live: Awaited<ReturnType<typeof liveRender>>;
-  const mount = async (props: Partial<InputProps> = {}) => {
-    const form = new EventTarget();
-    const node = { type: "password", form };
+  const mount = async (props: Partial<InputProps> = {}, around: (el: ReactNode) => ReactNode = (el) => el, typed = "") => {
+    const node = new BoxNode(props.autoComplete ?? null);
+    node.drawn("password", props.autoComplete ?? null, typed);
     Object.assign(h, { live: true, node, mounts: 0 });
-    live = await liveRender("/sign-in", () => <PasswordInput name="password" {...props} />);
-    return { form, node };
+    live = await liveRender("/sign-in", () => around(<PasswordInput name="password" {...props} />));
+    return { form: node.form, node };
   };
+  /** Runs `fire` and gives the box's own writes right after it, before React draws again. */
+  const during = async (node: BoxNode, fire: () => void) => {
+    let writes: string[] = [];
+    await act(async () => { fire(); writes = [...node.writes]; });
+    return writes;
+  };
+  const later = () => act(async () => { await new Promise((r) => setTimeout(r, 20)); });
   afterEach(async () => { await live.unmount(); h.live = false; });
+
+  // Chromium writes a text box's value to its session file on disk unless autocomplete is off.
+  it("shown text is never in a box the browser may remember: autocomplete goes off first, and comes back after the type", async () => {
+    const { node } = await mount({ autoComplete: "current-password" });
+    expect(h.props.autoComplete).toBe("current-password");
+
+    expect(await during(node, () => live.button("eye").onClick())).toEqual(["autocomplete=off"]); // React then sets the type
+    expect(h.props).toMatchObject({ type: "text", autoComplete: "off" });
+
+    node.drawn("text", "off");
+    expect(await during(node, () => live.button("eye-off").onClick())).toEqual(["type=password", "autocomplete=current-password"]);
+    expect(h.props).toMatchObject({ type: "password", autoComplete: "current-password" });
+  });
+
+  it("sending the form puts the caller's autocomplete back too, before the browser handles the submit", async () => {
+    const { form, node } = await mount({ autoComplete: "new-password" });
+    await live.click("eye");
+    node.drawn("text", "off", "typed");
+    expect(await during(node, () => form.dispatchEvent(new Event("submit")))).toEqual(["type=password", "autocomplete=new-password"]);
+    expect(h.props).toMatchObject({ type: "password", autoComplete: "new-password" });
+    expect(node.value).toBe("typed"); // the form still has to send it
+  });
+
+  it("a box whose caller set no autocomplete is off while shown and has none again when hidden", async () => {
+    const { form, node } = await mount();
+    await live.click("eye");
+    expect(h.props.autoComplete).toBe("off");
+    node.drawn("text", "off");
+    expect(await during(node, () => form.dispatchEvent(new Event("submit")))).toEqual(["type=password", "no autocomplete"]);
+    expect(h.props.autoComplete).toBeUndefined();
+  });
+
+  it("leaving the document hides and empties the box at once, so Back cannot bring the password back", async () => {
+    const { node } = await mount({ autoComplete: "current-password" });
+    await live.click("eye");
+    node.drawn("text", "off", "typed");
+    await during(node, () => window.dispatchEvent(new Event("pagehide")));
+    expect(node).toMatchObject({ type: "password", value: "" });
+    expect(node.getAttribute("autocomplete")).toBe("current-password");
+    expect(h.props.type).toBe("password");
+
+    const page = window;
+    await live.unmount();
+    await later();
+    node.drawn("text", "off", "typed");
+    page.dispatchEvent(new Event("pagehide"));
+    expect(node.writes).toEqual([]); // it stopped listening
+    await mount(); // for afterEach
+  });
+
+  it("a page left inside the app comes back hidden and empty", async () => {
+    let mode: "visible" | "hidden" = "visible";
+    const { node } = await mount({ autoComplete: "current-password" }, (el) => <Activity mode={mode}>{el}</Activity>);
+    await live.click("eye");
+    node.drawn("text", "off", "typed");
+    mode = "hidden";
+    await live.draw();
+    await later();
+    expect(node).toMatchObject({ type: "password", value: "" });
+    mode = "visible";
+    await live.draw();
+    expect(h.props).toMatchObject({ type: "password", autoComplete: "current-password" });
+    expect(live.text()).toBe("eye");
+  });
+
+  it("a controlled box is hidden when its page is left, and its value stays its owner's", async () => {
+    let mode: "visible" | "hidden" = "visible";
+    const { node } = await mount({ value: "typed", onChange: () => {} }, (el) => <Activity mode={mode}>{el}</Activity>, "typed");
+    await live.click("eye");
+    node.drawn("text", "off", "typed");
+    await during(node, () => window.dispatchEvent(new Event("pagehide")));
+    expect(node).toMatchObject({ type: "password", value: "typed" });
+    mode = "hidden";
+    await live.draw();
+    await later();
+    expect(node).toMatchObject({ type: "password", value: "typed" });
+  });
+
+  it("React's second effect run in development keeps what was typed or filled in before the page was ready", async () => {
+    const { node } = await mount({ autoComplete: "current-password" }, (el) => <StrictMode>{el}</StrictMode>, "typed early");
+    await later();
+    expect(h.mounts).toBe(2); // the effects did run twice
+    expect(node.value).toBe("typed early");
+  });
 
   it("a press shows the text, a second press hides it, and the box and its value stay", async () => {
     await mount({ value: "typed", onChange: () => {} });
