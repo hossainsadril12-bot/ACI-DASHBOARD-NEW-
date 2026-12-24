@@ -6,7 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCatalog } from "@/store/catalog";
 import { getStore } from "@/store/client";
-import { getRequireSignIn, listStaff } from "@/store/staff";
+import { getRequireSignIn, listStaff, signInForced } from "@/store/staff";
 import { UsersBody, type PersonRow } from "./users-body";
 
 /** 7.1's content. The proxy already keeps everyone but the admin out; this checks again, before reading anything. */
@@ -21,6 +21,7 @@ export async function UsersContent() {
     <UsersBody
       people={rows}
       requireSignIn={requireSignIn}
+      signInLocked={signInForced()}
       catalog={catalog.businesses.map(({ slug, name, hidden }) => ({ slug, name, hidden }))}
       brandCatalog={catalog.brands.map(({ id, name, businessSlug, hidden }) => ({ id, name, businessSlug, hidden }))}
     />

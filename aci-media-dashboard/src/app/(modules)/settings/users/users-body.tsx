@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { setPersonActiveAction, setRequireSignInAction, type UsersState } from "./actions";
 import type { BrandAccess } from "@/store/staff";
 import { PasswordForm, PersonForm, type BrandOption, type CatalogOption } from "./person-form";
-import { SECTION_LABELS } from "./person-input";
+import { SECTION_LABELS, SIGN_IN_LOCKED } from "./person-input";
 
 // The 7.1 body: the Require sign-in switch and the people. Admin only: the page renders it only for the admin, and
 // every action checks the admin again.
@@ -58,8 +58,10 @@ export function brandsText(p: Pick<PersonRow, "businesses" | "brands">): string 
   return whole === 0 ? brands : `${brands} + ${whole} whole ${whole === 1 ? "business" : "businesses"}`;
 }
 
-function RequireSignInCard({ on, limited }: { on: boolean; limited: boolean }) {
+/** `locked`: the server requires sign-in (signInForced), so the switch shows on and cannot be changed. */
+function RequireSignInCard({ on, limited, locked }: { on: boolean; limited: boolean; locked: boolean }) {
   const titleId = useId();
+  const aboutId = useId();
   const noteId = useId();
   const [shown, setShown] = useOptimistic(on);
   const [state, setState] = useState<UsersState>({ error: null });
@@ -76,16 +78,18 @@ function RequireSignInCard({ on, limited }: { on: boolean; limited: boolean }) {
     <Card data-testid="users-require" className="min-w-0">
       <CardHeader>
         <CardTitle id={titleId}>Require sign-in</CardTitle>
-        <CardDescription>Off: anyone can read every page without signing in. On: everyone must sign in.</CardDescription>
+        <CardDescription id={aboutId}>
+          {locked ? SIGN_IN_LOCKED : "Off: anyone can read every page without signing in. On: everyone must sign in."}
+        </CardDescription>
         <CardAction>
           <div className="flex min-h-10 items-center gap-3">
             <span aria-hidden className="text-sm font-medium text-gray-700 dark:text-foreground">{shown ? "On" : "Off"}</span>
             <Switch.Root
               checked={shown}
               onCheckedChange={change}
-              disabled={pending}
+              disabled={pending || locked}
               aria-labelledby={titleId}
-              aria-describedby={noteId}
+              aria-describedby={locked ? aboutId : noteId}
               className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-transparent bg-gray-300 p-0.5 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-[checked]:bg-primary data-[disabled]:cursor-not-allowed data-[disabled]:opacity-60 dark:bg-input dark:data-[checked]:bg-primary"
             >
               <Switch.Thumb className="block size-5 rounded-full bg-white shadow-sm transition-transform data-[checked]:translate-x-5 dark:bg-foreground dark:data-[checked]:bg-white" />
@@ -132,13 +136,15 @@ function RowActions({ person, onMode }: { person: PersonRow; onMode: (m: Mode) =
   );
 }
 
-export function UsersBody({ people, requireSignIn, catalog, brandCatalog }: { people: PersonRow[]; requireSignIn: boolean; catalog: CatalogOption[]; brandCatalog: BrandOption[] }) {
+type BodyProps = { people: PersonRow[]; requireSignIn: boolean; signInLocked: boolean; catalog: CatalogOption[]; brandCatalog: BrandOption[] };
+
+export function UsersBody({ people, requireSignIn, signInLocked, catalog, brandCatalog }: BodyProps) {
   const [mode, setMode] = useState<Mode>(null);
   const close = () => setMode(null);
 
   return (
     <div className="space-y-6">
-      <RequireSignInCard on={requireSignIn} limited={people.some((p) => p.businesses !== null)} />
+      <RequireSignInCard on={requireSignIn} limited={people.some((p) => p.businesses !== null)} locked={signInLocked} />
 
       <Card data-testid="users-people" className="min-w-0">
         <CardHeader>

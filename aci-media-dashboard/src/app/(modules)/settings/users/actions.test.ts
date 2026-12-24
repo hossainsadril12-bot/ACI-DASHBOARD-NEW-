@@ -184,6 +184,19 @@ describe("setRequireSignInAction", () => {
     expect(h.revalidated).toEqual([["/settings/users"], ["/settings/users"]]);
   });
 
+  it("refuses to turn it off while the server requires sign-in, and changes nothing", async () => {
+    await setRequireSignInAction(idle, form({ on: "true" }));
+    h.revalidated = [];
+    vi.stubEnv("REQUIRE_SIGN_IN", "1");
+    try {
+      expect(await setRequireSignInAction(idle, form({ on: "false" }))).toEqual({ error: "This server requires sign-in, so it stays on." });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(await getRequireSignIn(h.store)).toBe(true); // the store itself still says on
+    expect(h.revalidated).toEqual([]);
+  });
+
   it("refuses anything but true or false", async () => {
     expect(await setRequireSignInAction(idle, form({ on: "yes" }))).toEqual({ error: "Pick on or off." });
     expect(await getRequireSignIn(h.store)).toBe(false);

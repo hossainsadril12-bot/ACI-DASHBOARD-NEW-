@@ -16,8 +16,8 @@ const RAHIM: PersonRow = { id: "ACI-101", name: "Rahim Uddin", role: "editor", a
 const KARIM: PersonRow = { id: "ACI-102", name: "Karim", role: "viewer", active: false, mustChange: false, sections: ["home"], businesses: ["foods", "salt"], brands: { salt: [1, 2] } };
 const LIMIT_NOTE = "While this is off, anyone who is not signed in can read every page, so business and brand limits only hold when Require sign-in is on.";
 
-const render = (people: PersonRow[], requireSignIn = false) =>
-  renderToStaticMarkup(<UsersBody people={people} requireSignIn={requireSignIn} catalog={CATALOG} brandCatalog={[]} />);
+const render = (people: PersonRow[], requireSignIn = false, signInLocked = false) =>
+  renderToStaticMarkup(<UsersBody people={people} requireSignIn={requireSignIn} signInLocked={signInLocked} catalog={CATALOG} brandCatalog={[]} />);
 
 describe("UsersBody (7.1)", () => {
   it("shows the empty state and the Add person button with no people", () => {
@@ -47,6 +47,25 @@ describe("UsersBody (7.1)", () => {
     expect(text(off)).toContain("Off: anyone can read every page without signing in. On: everyone must sign in.");
     expect(off).toMatch(/role="switch"[^>]*aria-checked="false"|aria-checked="false"[^>]*role="switch"/);
     expect(render([RAHIM], true)).toMatch(/role="switch"[^>]*aria-checked="true"|aria-checked="true"[^>]*role="switch"/);
+  });
+
+  it("shows the switch on and locked, with one line saying why, when the server requires sign-in", () => {
+    const card = (html: string) => html.slice(html.indexOf('data-testid="users-require"'), html.indexOf('data-testid="users-people"'));
+    const switchTag = (html: string) => /<[^>]*role="switch"[^>]*>/.exec(html)![0];
+    const DISABLED = /aria-disabled="true"|data-disabled|disabled=""/;
+
+    const locked = card(render([RAHIM, KARIM], true, true));
+    expect(switchTag(locked)).toContain('aria-checked="true"');
+    expect(switchTag(locked)).toMatch(DISABLED);
+    expect(text(locked)).toContain("Require sign-in This server requires sign-in, so it stays on. On");
+    expect(text(locked)).not.toContain("Off: anyone can read every page");
+    const about = /aria-describedby="([^"]+)"/.exec(switchTag(locked))![1];
+    expect(locked).toMatch(new RegExp(`id="${about}"[^>]*>This server requires sign-in`));
+
+    // Without the server setting it is as before.
+    const free = card(render([RAHIM], true));
+    expect(switchTag(free)).not.toMatch(DISABLED);
+    expect(text(free)).not.toContain("This server requires sign-in");
   });
 
   it("warns that business limits need Require sign-in only while it is off and someone is limited", () => {

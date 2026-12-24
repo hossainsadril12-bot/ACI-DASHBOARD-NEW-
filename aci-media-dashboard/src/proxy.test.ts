@@ -140,6 +140,18 @@ describe("proxy(): reads the session and the setting from the store", () => {
     expect(getRedirectUrl(await proxy(request("/billing/sheet")))).toBe("http://localhost:3000/sign-in");
   });
 
+  it("redirects a visitor to Sign in when the server requires it, with the setting off in the store", async () => {
+    await setRequireSignIn(h.store, false);
+    expect(getRedirectUrl(await proxy(request("/billing/sheet")))).toBeNull(); // positive control
+    vi.stubEnv("REQUIRE_SIGN_IN", "1");
+    try {
+      expect(getRedirectUrl(await proxy(request("/billing/sheet")))).toBe("http://localhost:3000/sign-in");
+      expect(passes(await proxy(actionPost("/billing/sheet")))).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("redirects a person with a password to change, and a blocked page to No access", async () => {
     await addPerson("RINA", ["billing"]);
     const first = await createSession(h.store, new Date(), "RINA");
