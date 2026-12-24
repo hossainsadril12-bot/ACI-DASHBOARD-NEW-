@@ -35,20 +35,20 @@ bash setup-server.sh
 - **No domain yet:** use the server's address with dashes and `.sslip.io`. For the server 203.0.113.5 that is `203-0-113-5.sslip.io`. It works at once, with https.
 - **Your own domain:** write it without `https://` and without `www`. First point it at the server, see "Connect the domain" below.
 
-**6. Set the admin password and start.** The first command stops and asks for the password. The second shows what you type, then prints one line. Put that line in `.env` in place of the empty `ADMIN_PASSWORD_HASH=`, then run the first command again.
+**6. Set the admin password and start.** The first command stops and asks for the password. The second asks for it twice, shows nothing while you type, and prints one line. Put that line in `.env` in place of the empty `ADMIN_PASSWORD_HASH=`, then run the first command again.
 
 ```
 bash update.sh media-mind-<version>.tar.gz
-docker compose run --rm app hash-password
+docker compose run --rm tools hash-password
 ```
 
-Open `https://` and your address. The certificate can take a minute.
+Open `https://` and your address. The certificate can take a minute. The site always asks visitors to sign in.
 
-**7. Close the site to visitors.** Sign in as the admin. In Settings, User Settings, turn on **Require sign-in**. In My Access, make a recovery code and save it.
+**7. Make a recovery code.** Sign in as the admin. In My Access, make a recovery code and save it.
 
 ## Bring in the data from the PC
 
-On the PC, sign in as the admin, check that **Require sign-in** is on, then download a backup from the top bar. The copy brings its own settings and admin password with it. Copy the file to the server under a simple name:
+On the PC, sign in as the admin and download a backup from the top bar. The copy brings its own admin password with it. Copy the file to the server under a simple name:
 
 ```
 scp media-mind-backup-....db root@SERVER_IP:/root/first-data.db
@@ -59,7 +59,7 @@ On the server:
 ```
 cd /opt/media-mind
 install -o 10001 -g 10001 -m 600 /root/first-data.db backups/first-data.db
-docker compose stop app backup; docker compose run --rm app restore-backup /backups/first-data.db; docker compose up -d
+docker compose stop app backup && docker compose run --rm tools restore-backup /backups/first-data.db; docker compose up -d
 ```
 
 Open the site in a private window: it must ask you to sign in. Then remove the extra copies: `rm /root/first-data.db backups/first-data.db`.
@@ -77,22 +77,24 @@ Then change `SITE_DOMAIN` in `.env` and run `docker compose up -d`. Nothing else
 
 ## Update to a new version
 
-Get the package as in step 2. Copy only the image file, then install it:
+Get the package as in step 2, and again rename the folder to `media-mind`. Copy the whole folder over the old one. This also brings the new `Caddyfile`, `compose.yml` and `update.sh`. Your `.env`, `data` and `backups` are not in the package, so they stay as they are.
 
 ```
-scp media-mind-<version>.tar.gz root@SERVER_IP:/opt/media-mind/
+scp -r media-mind root@SERVER_IP:/opt/
 ssh root@SERVER_IP
 cd /opt/media-mind
 bash update.sh media-mind-<version>.tar.gz
 ```
 
-It makes a backup, starts the new version, and goes back to the version before by itself if the new one does not work. The site is away for some seconds. After that you can delete the file.
+It makes a backup and names it, starts the new version, and goes back to the version before by itself if the new one does not work. The site is away for some seconds. When the site works, delete the `media-mind-<version>.tar.gz` file.
 
 To go back by hand to the version before:
 
 ```
 docker tag media-mind:previous media-mind:current && docker compose up -d
 ```
+
+After going back, look through the site. If the pages work, do nothing more: no data is lost. Only if pages show errors, the new version may have changed the data. Then restore the backup that `update.sh` named, as in "Restore a backup". What was entered after the update is lost.
 
 ## Backups
 
@@ -104,7 +106,7 @@ docker compose logs backup                      # what happened at night
 docker compose run --rm backup backup --once    # make one now
 ```
 
-The copies are on the same server. Once a week, save the newest one on your PC:
+**Once a week:** run `ls backups` and check that the newest copy is from last night. If it is not, `docker compose logs backup` says why. The copies are on the same server, so save the newest one on your PC:
 
 ```
 scp root@SERVER_IP:/opt/media-mind/backups/media-mind-....db .
@@ -115,7 +117,7 @@ scp root@SERVER_IP:/opt/media-mind/backups/media-mind-....db .
 Put the backup's name in this one line. It stops the site, restores and starts it again:
 
 ```
-docker compose stop app backup; docker compose run --rm app restore-backup /backups/media-mind-....db; docker compose up -d
+docker compose stop app backup && docker compose run --rm tools restore-backup /backups/media-mind-....db; docker compose up -d
 ```
 
 If the restore is refused, the data stays as it was. After a restore everyone signs in again, and the admin password is the one from that backup. The data from before is kept in `data/` as `media-mind.before-restore-....db`. Delete it, with its `-wal` and `-shm` files, when you no longer need it.
@@ -123,7 +125,7 @@ If the restore is refused, the data stays as it was. After a restore everyone si
 ## Admin password lost
 
 ```
-docker compose run --rm app admin-reset
+docker compose run --rm tools admin-reset
 ```
 
 It asks for a new password twice, shows nothing while you type, and prints a new recovery code once. The app can keep running. Changing `ADMIN_PASSWORD_HASH` in `.env` does not change the password of a site that already has one.
@@ -138,6 +140,7 @@ df -h /                              # free disk space
 ```
 
 - **No https:** the address must point at this server (`ping` your domain), and ports 80 and 443 must be open. DigitalOcean's own firewall, if you use it, must allow them too.
+- **A big upload fails on a slow connection:** an upload that takes more than 5 minutes is cut off. Try again on a faster connection.
 - **After a server restart** everything starts by itself.
 - **Once a month:** `apt update && apt upgrade -y && reboot`. This also updates Docker.
-- Changed the `Caddyfile`? Run `docker compose restart caddy`.
+- Changed the `Caddyfile`? Run `docker compose up -d --force-recreate caddy`.

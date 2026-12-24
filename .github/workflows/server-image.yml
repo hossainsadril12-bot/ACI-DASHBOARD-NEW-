@@ -55,6 +55,9 @@ jobs:
           if grep -E '^(app|data|backups|home|root|tmp|opt|srv)/.*\.(db|db-wal|sqlite|xlsx|pem|key)$' "$CHECK/files.txt"; then echo "A data or key file is in the image."; exit 1; fi
           if grep -E '^app/(src|e2e|demo|docs|scripts|deploy)/' "$CHECK/files.txt"; then echo "Source files are in the image."; exit 1; fi
           test "$(docker run --rm "media-mind:$VERSION" id -u)" = 10001
+          # What a stranger finds in the public package. The running server must not accept it.
+          image_key=$(docker run --rm --entrypoint cat "media-mind:$VERSION" .next/server/preview-props.json | jq -er .previewModeId)
+          echo "IMAGE_KEY=$image_key" >> "$GITHUB_ENV"
 
       - name: Make the package
         run: |
@@ -72,7 +75,7 @@ jobs:
           cd /opt/media-mind
           sudo sed -i 's/^SITE_DOMAIN=.*/SITE_DOMAIN=localhost/; s/^ADMIN_USER=.*/ADMIN_USER=smoke-admin/' .env
           if sudo bash update.sh "media-mind-$VERSION.tar.gz"; then echo "It started without an admin password."; exit 1; fi
-          line=$(printf '%s\n' "$SMOKE_PASSWORD" | sudo docker compose run --rm -T app hash-password)
+          line=$(printf '%s\n' "$SMOKE_PASSWORD" | sudo docker compose run --rm -T tools hash-password)
           [[ "$line" == ADMIN_PASSWORD_HASH=bcrypt:* ]]
           sudo sed -i "s/^ADMIN_PASSWORD_HASH=.*/$line/" .env
           sudo bash update.sh "media-mind-$VERSION.tar.gz"
@@ -84,7 +87,10 @@ jobs:
           open=$(sudo docker ps --format '{{.Names}} {{.Ports}}' | grep -e '->' | cut -d' ' -f1)
           test "$open" = media-mind-caddy-1
           test "$(sudo docker compose exec -T app id -u)" = 10001
-          if sudo docker compose exec -T app touch /backups/x; then echo "The app can write to the backups."; exit 1; fi
+          for service in "exec -T app" "run --rm -T tools"; do
+            # shellcheck disable=SC2086 # the words of $service are separate arguments
+            if sudo docker compose $service touch /backups/x; then echo "It can write to the backups: $service"; exit 1; fi
+          done
           test "$(sudo stat -c '%a %u' data/media-mind.db)" = "600 10001"
 
       - name: Use the site through Caddy over https
@@ -106,6 +112,24 @@ jobs:
           test "$(curl -sS --cacert "$CHECK/ca.crt" --resolve www.localhost:443:127.0.0.1 -o /dev/null -w '%{redirect_url}' https://www.localhost/plan)" = https://localhost/plan
           bash "$CHECK/smoke.sh" limit
 
+      - name: No key opens a page without signing in
+        run: |
+          cd /opt/media-mind
+          closed() { # key, address, docker options
+            docker run --rm "${@:3}" -v "$CHECK:/check" -e NODE_EXTRA_CA_CERTS=/check/ca.crt -e PREVIEW_ID="$1" \
+              media-mind-build npx tsx scripts/server/smoke.ts closed "$2" /check/state.json
+          }
+          straight=(http://app:3000 --network media-mind_default)
+          live_key=$(sudo docker compose exec -T app cat .next/server/preview-props.json | jq -er .previewModeId)
+          echo "::add-mask::$live_key"
+          test "$live_key" != "$IMAGE_KEY"
+          if sudo docker compose exec -T app grep -rlF "$IMAGE_KEY" .next server.js; then echo "The server still holds the image's key."; exit 1; fi
+          closed "$IMAGE_KEY" https://localhost --network host
+          closed "$IMAGE_KEY" "${straight[@]}"
+          closed "$live_key" https://localhost --network host # Caddy drops the headers
+          # The check itself works: with the running server's own key, and without Caddy, the page opens.
+          if closed "$live_key" "${straight[@]}"; then echo "This check would not see an open page."; exit 1; fi
+
       - name: A restart keeps the data
         run: |
           cd /opt/media-mind
@@ -126,12 +150,13 @@ jobs:
       - name: Restore that backup, then reset the admin password
         run: |
           cd /opt/media-mind
+          # "Require sign-in" was never turned on here, so this backup has it off. "restored" checks that visitors still sign in.
           sudo docker compose stop app backup
-          sudo docker compose run --rm -T app restore-backup "/backups/$BACKUP"
+          sudo docker compose run --rm -T tools restore-backup "/backups/$BACKUP"
           sudo docker compose up -d --wait --wait-timeout 180
           test "$(sudo stat -c '%a %u' data/media-mind.db)" = "600 10001"
           bash "$CHECK/smoke.sh" restored
-          printf '%s\n%s\n' "$NEW_PASSWORD" "$NEW_PASSWORD" | sudo docker compose run --rm -T app admin-reset > /dev/null
+          printf '%s\n%s\n' "$NEW_PASSWORD" "$NEW_PASSWORD" | sudo docker compose run --rm -T tools admin-reset > /dev/null
           SMOKE_PASSWORD="$NEW_PASSWORD" bash "$CHECK/smoke.sh" restored
 
       - name: An update keeps the data, and a broken update goes back by itself
@@ -143,16 +168,46 @@ jobs:
             docker rmi "media-mind:$1"
           }
           id_of() { docker image inspect --format '{{.Id}}' "$1"; }
+          header() { curl -sS --cacert "$CHECK/ca.crt" -o /dev/null -w '%header{x-caddyfile}' https://localhost/sign-in; }
+          kept() { sudo sha256sum .env; sudo ls data backups; }
           make next 'ENV NEXT_VERSION_TEST=1'
+          make third 'ENV NEXT_VERSION_TEST=2'
           make broken 'CMD ["false"]'
           first=$(id_of media-mind:current)
-          sudo bash update.sh "$CHECK/next.tar.gz"
+
+          # The whole package goes over the old one, here with a changed Caddyfile. The settings and the data stay.
+          before=$(kept)
+          sudo cp -r "$PACKAGE/." /opt/media-mind/
+          test "$(kept)" = "$before"
+          sudo sed -i 's|^	reverse_proxy app:3000|	header X-Caddyfile second\n&|' Caddyfile
+          sudo bash update.sh "$CHECK/next.tar.gz" | tee "$CHECK/update.txt"
+          name=$(sed -n 's/^The backup from just before this update is //p' "$CHECK/update.txt")
+          sudo test -f "backups/$name"
+          test "$(header)" = second
           test "$(id_of media-mind:previous)" = "$first"
           SMOKE_PASSWORD="$NEW_PASSWORD" bash "$CHECK/smoke.sh" restored
+
+          # A broken version, with a Caddyfile of its own. Both go back.
           next=$(id_of media-mind:current)
+          sudo sed -i 's|X-Caddyfile second|X-Caddyfile broken|' Caddyfile
           if sudo bash update.sh "$CHECK/broken.tar.gz"; then echo "A broken update was reported as fine."; exit 1; fi
           test "$(id_of media-mind:current)" = "$next"
+          test "$(header)" = second
           SMOKE_PASSWORD="$NEW_PASSWORD" bash "$CHECK/smoke.sh" restored
+
+          # Two updates at the same time: the second one stops.
+          sudo flock /run/lock/media-mind-update.lock sleep 20 &
+          sleep 2
+          if sudo bash update.sh "$CHECK/third.tar.gz"; then echo "Two updates ran at once."; exit 1; fi
+          test "$(id_of media-mind:current)" = "$next"
+          wait
+
+          # After one more update only this version and the one before are left.
+          sudo bash update.sh "$CHECK/third.tar.gz"
+          test "$(id_of media-mind:previous)" = "$next"
+          test "$(docker images media-mind --format '{{.Tag}}' | sort | xargs)" = "current previous"
+          test -z "$(docker images --quiet --filter dangling=true --filter label=org.opencontainers.image.title=media-mind)"
+          if docker image inspect "$first" > /dev/null 2>&1; then echo "The oldest image is still here."; exit 1; fi
 
       - name: Messages of the services
         if: failure()

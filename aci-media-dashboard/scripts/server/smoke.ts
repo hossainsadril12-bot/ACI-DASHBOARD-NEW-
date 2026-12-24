@@ -1,9 +1,10 @@
 // Checks a running server the way a visitor uses it, over its real address. Only for a server with made-up data:
 // it signs in, uploads and publishes a small test file. The workflow runs it against the image behind Caddy.
-//   tsx scripts/server/smoke.ts <first|again|restored|limit> <address> <state file>
+//   tsx scripts/server/smoke.ts <first|again|restored|closed|limit> <address> <state file>
 //   first:    pages, files, sign-in, a large upload, publish, PDF, Excel and backup downloads. Writes the state file.
 //   again:    after a restart: the same session and the same data are still there.
 //   restored: after a restore: old sessions are gone, sign-in works, the data is there.
+//   closed:   a visitor is sent to Sign in from every page, also one who sends Next the key PREVIEW_ID to skip the gate.
 //   limit:    a made-up X-Forwarded-For does not get around the sign-in limit. Blocks this address for 10 minutes.
 // Signs in with SMOKE_USER and SMOKE_PASSWORD.
 import assert from "node:assert/strict";
@@ -13,7 +14,7 @@ import JSZip from "jszip";
 import { makeXlsx } from "../../src/lib/ingest/test-workbooks";
 
 const [mode, address, stateFile] = process.argv.slice(2);
-if (!mode || !address || !stateFile) throw new Error("Usage: smoke.ts <first|again|restored|limit> <address> <state file>");
+if (!mode || !address || !stateFile) throw new Error("Usage: smoke.ts <first|again|restored|closed|limit> <address> <state file>");
 const origin = new URL(address).origin;
 const { SMOKE_USER = "", SMOKE_PASSWORD = "" } = process.env;
 
@@ -52,6 +53,35 @@ async function signIn() {
   cookie = set.split(";")[0];
   assert.equal((await get("/api/backup", { method: "HEAD" })).status, 200);
   ok("sign-in works and gives a secure cookie");
+}
+
+const PAGES = ["/", "/calendar", "/ooh", "/plan", "/billing/sheet", "/businesses", "/data-entry", "/settings/users"];
+/** The ways a request can tell Next that it is Next's own (checkIsOnDemandRevalidate, tryGetPreviewData, getPreviouslyRevalidatedTags). */
+const selfTrust = (id: string): Record<string, string>[] => [
+  { "x-prerender-revalidate": id },
+  { "x-prerender-revalidate": id, "x-prerender-revalidate-if-generated": "1" },
+  { "x-next-revalidated-tags": "x", "x-next-revalidate-tag-token": id },
+  { cookie: `__prerender_bypass=${id}` },
+];
+/** No visitor reads a page. The setting in the store is never turned on here: the server itself must require sign-in. */
+async function closed() {
+  const { PREVIEW_ID = "" } = process.env;
+  cookie = "";
+  const plain: Record<string, string>[] = [{}, { rsc: "1" }];
+  for (const trust of [{}, ...(PREVIEW_ID ? selfTrust(PREVIEW_ID) : [])]) {
+    for (const page of PAGES) {
+      for (const extra of plain) {
+        const headers = { ...trust, ...extra };
+        const res = await get(page, { headers });
+        const body = await res.text();
+        const what = `${page} with ${Object.keys(headers).join(", ") || "no extra header"}`;
+        assert.equal(res.status, 307, `${what}: ${res.status}`);
+        assert.equal(new URL(res.headers.get("location") ?? "", origin).pathname, "/sign-in", what);
+        assert.ok(!body.includes("Test Business"), `${what} shows data`);
+      }
+    }
+  }
+  ok(`a visitor is sent to Sign in${PREVIEW_ID ? ", also with a preview key" : ""}`);
 }
 
 /** An Activity Calendar with made-up names. `padding` bytes of noise inside the file make it large. */
@@ -95,6 +125,7 @@ async function first() {
   }
   assert.ok([401, 403].includes((await get("/api/backup")).status), "a visitor must not get a backup");
   ok("a visitor cannot download a backup");
+  await closed();
 
   await signIn();
   const big = await calendar(12 * 1024 * 1024);
@@ -137,7 +168,7 @@ async function restored() {
   cookie = state().cookie;
   assert.notEqual((await get("/api/backup", { method: "HEAD" })).status, 200);
   ok("the old session is gone");
-  cookie = "";
+  await closed();
   await signIn();
   await sameData();
 }
@@ -152,7 +183,7 @@ async function limit() {
   ok("the sign-in limit holds against a made-up X-Forwarded-For");
 }
 
-const modes: Record<string, () => Promise<void>> = { first, again, restored, limit };
+const modes: Record<string, () => Promise<void>> = { first, again, restored, closed, limit };
 const run = modes[mode];
 if (!run) throw new Error(`Unknown mode ${mode}`);
 run().catch((e: unknown) => {

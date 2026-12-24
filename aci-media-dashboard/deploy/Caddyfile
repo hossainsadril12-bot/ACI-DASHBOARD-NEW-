@@ -12,8 +12,15 @@
 	request_body {
 		max_size 65MB
 	}
+	# Next uses these headers to trust its own calls. With the right key the first one skips the sign-in gate, so no
+	# visitor may send them. The key is also new at every start (new-keys.mjs).
+	request_header -X-Prerender-Revalidate
+	request_header -X-Prerender-Revalidate-If-Generated
+	request_header -X-Next-Revalidated-Tags
+	request_header -X-Next-Revalidate-Tag-Token
 	# Caddy drops any X-Forwarded-For a visitor sends and writes the real address, which the sign-in limits need.
-	# Do not add trusted_proxies. There is no time limit on a long upload or download.
+	# Do not add trusted_proxies. Caddy sets no limit on how long an upload or download takes, only on a pause of over a
+	# minute. The app's own server (Node) cuts off an upload that takes more than 5 minutes.
 	reverse_proxy app:3000
 }
 
