@@ -93,7 +93,7 @@ bash update.sh media-mind-<version>.tar.gz
 
 It makes a backup and names it, starts the new version, and goes back to the version before by itself if the new one does not work. The site is away for some seconds. When the site works, delete the `media-mind-<version>.tar.gz` file.
 
-If it stops before the new version runs, it puts back the `compose.yml` and `Caddyfile` that work, and prints the line that brings the new ones back for the next try.
+If the new version does not work, it also puts back the `compose.yml` and `Caddyfile` that work, and prints the line that brings the new ones back for the next try. If you forget that line, the next try stops and asks you to choose.
 
 To go back by hand to the version before, with its own `compose.yml` and `Caddyfile`:
 

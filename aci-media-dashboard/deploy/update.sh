@@ -17,17 +17,31 @@ restore_line() {
   echo "docker compose stop app backup && docker compose run --rm tools restore-backup /backups/$1; docker compose up -d"
 }
 # .working holds the compose.yml and Caddyfile of the version that runs, .previous those of media-mind:previous.
-# Puts the working pair back. The new pair is kept, because a next try with the new version needs it.
+in_use() { cmp -s compose.yml "$1/compose.yml" && cmp -s Caddyfile "$1/Caddyfile"; }
+COPY_AGAIN="copy the whole package to the server again"
+# Puts the working pair back. The new pair is kept in .refused, because a next try with the new version needs it.
+# Nothing here may stop the script, also not a full disk: the site must still go back.
 files_back() {
-  [ -d .working ] || return 0
-  if cmp -s compose.yml .working/compose.yml && cmp -s Caddyfile .working/Caddyfile; then return 0; fi
-  mkdir -p .refused
-  cp compose.yml Caddyfile .refused/
-  cp .working/compose.yml .working/Caddyfile .
-  printf '\n%s\n' "compose.yml and Caddyfile are again the ones that work. The new ones are in .refused.
-Before you try the new version again, run:  cp .refused/* $PWD/" >&2
+  local next="run:  cp .refused/* $PWD/"
+  if [ ! -d .working ] || in_use .working; then return 0; fi
+  rm -f .refused/* || true
+  if ! { mkdir -p .refused && cp compose.yml Caddyfile .refused/; }; then
+    rm -f .refused/* || true
+    next=$COPY_AGAIN
+  fi
+  # -p keeps the older date: that is how refused_waits tells these files from a new copy of the package.
+  if cp -p .working/compose.yml .working/Caddyfile .; then
+    printf '\n%s\n' "compose.yml and Caddyfile are again the ones that work.
+Before you try the new version again, $next" >&2
+  else
+    printf '\n%s\n' "compose.yml and Caddyfile could not be put back. The ones that work are in $PWD/.working." >&2
+  fi
 }
 stop_unchanged() { files_back; stop "$1"; }
+# The files of a refused version wait in .refused, and the ones in use are neither those nor both copied here later.
+refused_waits() {
+  [ -d .refused ] && ! in_use .refused && ! { [ compose.yml -nt .refused ] && [ Caddyfile -nt .refused ]; }
+}
 
 # Everything runs inside main, which bash reads whole before it starts, so replacing this file during a run is safe.
 main() {
@@ -39,6 +53,14 @@ main() {
   cd "$(dirname "$(realpath "$0")")"
   exec 9> /run/lock/media-mind-update.lock
   flock -n 9 || stop "another update is running. Wait until it is done."
+  if refused_waits; then
+    check="cp .refused/* $PWD/"
+    if [ ! -f .refused/compose.yml ] || [ ! -f .refused/Caddyfile ]; then check=$COPY_AGAIN; fi
+    stop "an earlier update did not work, and compose.yml and Caddyfile are not the ones that came with it.
+The site was not changed. Do one of these, then run this again:
+- use the new ones:  $check
+- keep the ones that are here now:  rm -r $PWD/.refused"
+  fi
 
   [ -f .env ] || stop "there is no .env file here. Run setup-server.sh first."
   grep -Eq '^SITE_DOMAIN=[A-Za-z0-9.-]+[[:space:]]*$' .env || stop "SITE_DOMAIN in $PWD/.env must be only the name, like dashboard.example.com."
@@ -96,8 +118,10 @@ $check"
     stop "the site is NOT running, and there is no version before this one to go back to."
   fi
   if [ "$old" = "$new" ]; then
-    stop "this version was already installed, so there is nothing to go back to. The site may NOT be running.
-The messages above say why. Then try again:  docker compose up -d"
+    check=""
+    if [ -d .previous ]; then check=", or go back by hand, see the guide (Update to a new version)"; fi
+    stop "this version was already installed, so this script does not go back by itself. The site may NOT be running.
+The messages above say why. Then try again:  docker compose up -d$check"
   fi
   say "Going back to version $(version_of media-mind:previous)"
   docker tag media-mind:previous media-mind:current

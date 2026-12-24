@@ -202,6 +202,12 @@ jobs:
           test "$(id_of media-mind:current)" = "$next"
           wait
 
+          # The refused files wait until someone chooses.
+          if sudo bash update.sh "$CHECK/third.tar.gz" 2> "$CHECK/choose.txt"; then echo "It went on with the old files."; exit 1; fi
+          grep -F 'keep the ones that are here now' "$CHECK/choose.txt"
+          test "$(id_of media-mind:current)" = "$next"
+          sudo rm -r .refused
+
           # A stop before the new version runs puts the working files back.
           echo 'not a caddyfile {' | sudo tee Caddyfile > /dev/null
           if sudo bash update.sh "$CHECK/third.tar.gz"; then echo "A bad Caddyfile was accepted."; exit 1; fi
@@ -209,7 +215,9 @@ jobs:
           test "$(id_of media-mind:current)" = "$next"
 
           # After one more update only this version and the one before are left.
-          sudo sed -i 's|X-Caddyfile second|X-Caddyfile third|' Caddyfile
+          # The package is copied again, so nothing waits in the way.
+          sudo cp -r "$PACKAGE/." /opt/media-mind/
+          sudo sed -i 's|^	reverse_proxy app:3000|	header X-Caddyfile third\n&|' Caddyfile
           sudo bash update.sh "$CHECK/third.tar.gz"
           test "$(header)" = third
           test "$(id_of media-mind:previous)" = "$next"
