@@ -141,6 +141,17 @@ describe("backup.mjs --once", () => {
       bytes.fill(0xff, bytes.length / 2, bytes.length / 2 + 8192);
       await fs.writeFile(file, bytes);
     }],
+    ["holds a row that breaks its own rules", async (data) => {
+      // VACUUM INTO copies such a row without a word: only the check of the copy sees it.
+      const c = createClient({ url: toFileUrl(path.join(data, STORE_FILE)) });
+      await c.execute("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT)");
+      await c.execute("INSERT INTO meta VALUES ('app', 'media-mind')");
+      await c.execute("CREATE TABLE t(a INTEGER)");
+      await c.execute("INSERT INTO t VALUES (NULL)");
+      await c.execute("PRAGMA writable_schema = ON");
+      await c.execute("UPDATE sqlite_schema SET sql = 'CREATE TABLE t(a INTEGER NOT NULL)' WHERE name = 't'");
+      c.close();
+    }],
   ];
   it.each(broken)("exits 1 and deletes nothing when the store %s", async (_what, make) => {
     const { data, backups } = await folders();
@@ -150,6 +161,7 @@ describe("backup.mjs --once", () => {
     expect(r.code).toBe(1);
     expect(r.out).toContain("Backup failed");
     expect((await fs.readdir(backups)).sort()).toEqual(OLD); // both old copies, and no half-made file
+    if (_what.includes("breaks its own rules")) expect(r.out).toContain("NULL value in t.a"); // SQLite's own words
     if (_what === "is missing") expect(await fs.readdir(data)).toEqual([]); // a missing store is not created
   });
 

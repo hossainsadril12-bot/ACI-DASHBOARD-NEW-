@@ -34,7 +34,7 @@ function checkCopy(file) {
   const copy = new DatabaseSync(file, { readOnly: true });
   try {
     const found = Object.values(copy.prepare("PRAGMA integrity_check").get() ?? {})[0];
-    if (found !== "ok") throw new Error("The copy is damaged.");
+    if (found !== "ok") throw new Error(`The copy is damaged. SQLite says: ${found}`);
     if (copy.prepare("SELECT value FROM meta WHERE key = 'app'").get()?.value !== "media-mind") throw new Error("The copy is not a Media Mind store.");
   } finally {
     copy.close();

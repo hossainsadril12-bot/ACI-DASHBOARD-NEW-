@@ -41,6 +41,15 @@ async function clearSignIns(file: string): Promise<void> {
   }
 }
 
+/** `<base>.db`, or `<base>-2.db` and so on while a store or its -wal or -shm file already has the name. A rename takes
+ *  the place of an existing file without a word, so a second restore in the same minute would lose the live data. */
+function freeName(base: string): string {
+  for (let n = 1; ; n++) {
+    const file = `${base}${n === 1 ? "" : `-${n}`}.db`;
+    if (["", "-wal", "-shm"].every((ext) => !existsSync(file + ext))) return file;
+  }
+}
+
 /** Replaces the store file with a backup, with every session and sign-in lock cleared. Run only while the app is stopped.
  *  On any failure the data folder is left as it was. */
 export async function restoreBackupFile(dataDir: string, backupPath: string, now: Date = new Date()): Promise<{ previous: string | null }> {
@@ -86,7 +95,7 @@ export async function restoreBackupFile(dataDir: string, backupPath: string, now
   const moved: string[] = [];
   try {
     if (existsSync(target)) {
-      previous = path.join(dataDir, `media-mind.before-restore-${fileStamp(now)}.db`);
+      previous = freeName(path.join(dataDir, `media-mind.before-restore-${fileStamp(now)}`));
       await fs.rename(target, previous);
       moved.push("");
       for (const ext of ["-wal", "-shm"]) {
