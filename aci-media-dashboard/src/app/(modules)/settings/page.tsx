@@ -14,7 +14,7 @@ import { DataSourcesSkeleton } from "./skeletons";
 
 // 7.2 Data Sources and USD rate: what feeds each page, and the BDT per USD rate. Everyone sees the rows and the rate;
 // the admin and editors get the upload card links, only the admin the rate form. A person limited to some businesses
-// sees only their businesses' Digital files. The old Settings page is at /old-settings.
+// sees only their businesses' Digital files.
 
 export const metadata: Metadata = { title: "Data Sources and USD rate" };
 

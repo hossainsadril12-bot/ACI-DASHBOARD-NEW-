@@ -46,9 +46,10 @@ describe("PRD_SECTIONS", () => {
     expect(PRD_PAGES.filter((p) => p.reads).map((p) => p.code)).toEqual(["1"]);
   });
 
-  it("does not list the old sample pages", () => {
-    const hrefs = PRD_PAGES.map((p) => p.href);
-    for (const old of ["/performance", "/digital", "/competitors", "/plan", "/spend", "/billing", "/uploads"]) expect(hrefs).not.toContain(old);
+  it("lists no removed page in the menu", () => {
+    const hrefs = NAV_SECTIONS.flatMap((s) => s.pages.map((p) => p.href));
+    expect(hrefs).toContain("/billing/overview"); // positive control
+    for (const gone of ["/old-home", "/old-settings", "/performance", "/digital", "/competitors", "/spend", "/billing", "/uploads"]) expect(hrefs).not.toContain(gone);
   });
 });
 
@@ -70,7 +71,7 @@ describe("activeHref", () => {
     expect(activeHref("/settings/users", null)).toBe("/settings/users");
     expect(activeHref("/billing/overview", null)).toBe("/billing/overview");
   });
-  it("highlights nothing on an old page", () => {
+  it("highlights nothing on a removed address", () => {
     for (const p of ["/billing", "/spend", "/old-home", "/digital", "/old-settings"]) expect(activeHref(p, null), p).toBeNull();
   });
 });

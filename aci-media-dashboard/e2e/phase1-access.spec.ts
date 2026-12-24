@@ -1,17 +1,49 @@
 import fs from "node:fs/promises";
 import { test, expect, type Page } from "@playwright/test";
+import { ADMIN_LOCK_KEY, liftLock } from "../src/auth/lockout";
+import { NAV_SECTIONS } from "../src/components/shell/nav-items";
 import { E2E_ADMIN } from "./admin-credentials";
+import { clickUntil, escapeRegExp } from "./helpers";
+import { withE2eStore } from "./ooh-helpers";
 
 // Phase 1 user flow (https://claude.ai/artifact/4dun3iBGTYWiDwicmX9E7h#phase-1), every box and arrow.
-// Serial: the last test locks sign-in for 10 minutes on this throwaway server.
+// Serial: the last test locks sign-in for 10 minutes on this throwaway server. The lock is lifted at the end:
+// admin-recovery.spec.ts signs in on the same server, and must not depend on 10 minutes having passed.
 test.describe.configure({ mode: "serial" });
+test.afterAll(() => withE2eStore((store) => liftLock(store, ADMIN_LOCK_KEY)));
+
+/** The menu's pages a visitor may read: all but 7.1 User Settings, which is the admin's. */
+const OPEN_PAGES = NAV_SECTIONS.flatMap((s) => s.pages.map((p) => p.href)).filter((href) => href !== "/settings/users");
+/** Addresses of pages that were removed on 22 Dec. */
+const REMOVED = ["/old-home", "/old-settings", "/spend", "/performance", "/digital", "/competitors", "/uploads", "/billing"];
+
+const errorPage = (page: Page) => page.getByText("This page could not load");
+/** Each removed address answers 404 with the app's own not-found page, not the error page. */
+const expectRemoved = async (page: Page) => {
+  for (const p of REMOVED) {
+    const res = await page.goto(p);
+    expect(res?.status(), p).toBe(404);
+    expect(new URL(page.url()).pathname, p).toBe(p);
+    await expect(page.getByText("Page not found", { exact: true }), p).toBeVisible();
+    await expect(errorPage(page), p).toHaveCount(0);
+  }
+};
 
 test("viewer opens the link and reads every page without signing in", async ({ page }) => {
-  for (const p of ["/", "/spend", "/performance", "/digital", "/competitors", "/billing", "/uploads", "/data-entry", "/settings", "/old-settings"]) {
+  test.setTimeout(180_000); // the dev server builds each page on its first visit
+  expect(OPEN_PAGES).toContain("/plan");
+  for (const p of OPEN_PAGES) {
     const res = await page.goto(p);
-    expect(res?.status(), p).toBeLessThan(400);
+    expect(res?.status(), p).toBe(200);
+    expect(page.url(), p).toMatch(new RegExp(`${escapeRegExp(p)}$`)); // read here, not sent to sign in
+    await expect(page.locator("main h1").filter({ visible: true }).first(), p).toBeVisible();
+    await expect(errorPage(page), p).toHaveCount(0);
   }
   await expect(page.getByRole("link", { name: "Login", exact: true })).toBeVisible();
+});
+
+test("viewer gets the not-found page on every removed address", async ({ page }) => {
+  await expectRemoved(page);
 });
 
 test("viewer sees a Login button at the far right, and no admin-only chrome", async ({ page }) => {
@@ -30,14 +62,33 @@ test("viewer sees a Login button at the far right, and no admin-only chrome", as
   await expect(page).toHaveURL(/\/sign-in$/);
 });
 
-test("viewer tries to change data and the server refuses", async ({ page }) => {
-  const vendor = `E2E Viewer ${Date.now()}`;
-  await page.goto("/old-settings");
-  await page.getByLabel("Vendor name").fill(vendor);
-  await page.getByRole("button", { name: "Add vendor" }).click();
-  await expect(page.locator("p[role=alert]")).toHaveText("Only the admin can change data. Please sign in.");
-  await page.reload();
-  await expect(page.getByText(vendor)).toHaveCount(0);
+// No page draws a visitor a form any more, so the form is opened as the admin and sent after the sign-in is gone.
+test("viewer tries to change data and the server refuses", async ({ browser, baseURL }) => {
+  const name = `E2E Viewer ${Date.now()}`;
+  const context = await browser.newContext({ baseURL, storageState: "e2e/.auth/admin.json" });
+  try {
+    const page = await context.newPage();
+    await page.goto("/businesses");
+    const dialog = page.getByRole("dialog");
+    await clickUntil(page.getByRole("button", { name: "Add business" }), dialog);
+    // Positive control: as the admin the same form gets past the admin check, to the check on the name.
+    await dialog.getByLabel("Business name").fill("   ");
+    await dialog.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(dialog.getByRole("alert")).toHaveText("Names must be 1 to 120 characters.");
+
+    await context.clearCookies();
+    await dialog.getByLabel("Business name").fill(name);
+    await dialog.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(dialog.getByRole("alert")).toHaveText("Only the admin can change data. Please sign in.");
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Businesses & Brands" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Login", exact: true })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByText(name)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Add business" })).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
 });
 
 test("viewer cannot download a backup", async ({ request }) => {
@@ -63,9 +114,14 @@ test.describe("signed-in admin", () => {
     expect(head).toBe("SQLite format 3\u0000");
   });
 
+  test("gets the not-found page on every removed address too", async ({ page }) => {
+    await expectRemoved(page);
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible(); // signed in the whole time
+  });
+
   test("on a phone the top bar fits: Sign out stays last and the page does not scroll sideways", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    for (const path of ["/", "/uploads", "/data-entry"]) {
+    for (const path of ["/", "/plan", "/data-entry"]) {
       await page.goto(path);
       await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
       await expect(page.getByTestId("topbar-actions").locator("> *").last()).toContainText("Sign out");
@@ -79,7 +135,7 @@ test.describe("signed-in admin", () => {
  *  tell one try from the next. */
 async function tryPassword(page: Page, password: string) {
   await page.getByLabel("Staff ID or user name").fill(E2E_ADMIN.user);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await Promise.all([
     page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/sign-in"),
     page.getByRole("button", { name: "Sign in" }).click(),

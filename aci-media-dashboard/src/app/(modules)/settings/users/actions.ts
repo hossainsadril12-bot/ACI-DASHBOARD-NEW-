@@ -6,8 +6,8 @@ import { toActionError, type ActionState } from "@/server/action-state";
 import { ValidationError } from "@/server/errors";
 import { assertStoreEnv } from "@/store/assert-store-env";
 import { getStore } from "@/store/client";
-import { BRANDS_NEED_BUSINESSES, PICK_A_BRAND, UNKNOWN_BRAND, createStaff, getStaff, setRequireSignIn, setStaffActive, setStaffPassword, updateStaff } from "@/store/staff";
-import { ID_MESSAGE, PASSWORD_MESSAGE, formStaffId, parseOnOff, parsePassword, parsePersonFields, type PersonField } from "./person-input";
+import { BRANDS_NEED_BUSINESSES, PICK_A_BRAND, UNKNOWN_BRAND, createStaff, getStaff, setRequireSignIn, setStaffActive, setStaffPassword, signInForced, updateStaff } from "@/store/staff";
+import { ID_MESSAGE, PASSWORD_MESSAGE, SIGN_IN_LOCKED, formStaffId, parseOnOff, parsePassword, parsePersonFields, type PersonField } from "./person-input";
 
 // 7.1 User Settings. Every action checks the admin first, then reads the form; the store checks every value again.
 
@@ -115,6 +115,7 @@ export async function setRequireSignInAction(_: UsersState, fd: FormData): Promi
     await requireAdmin();
     const on = parseOnOff(fd, "on");
     if (!on.ok) return { error: on.error };
+    if (!on.value && signInForced()) return { error: SIGN_IN_LOCKED };
     await setRequireSignIn(await getStore(), on.value);
     return done(on.value ? "Require sign-in is on. Everyone must sign in." : "Require sign-in is off. Anyone can read every page.");
   } catch (e) {

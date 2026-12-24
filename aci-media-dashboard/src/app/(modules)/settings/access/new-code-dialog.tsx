@@ -4,8 +4,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 import {
   Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
@@ -62,14 +62,14 @@ export function NewCodeDialog({ hasCode }: { hasCode: boolean }) {
 }
 
 export function ConfirmStep({ pending, error, onMake }: { pending: boolean; error: string | null; onMake: (password: string) => void }) {
-  // The password lives only here: when the code shows, this step is gone and so is the password.
-  const [password, setPassword] = useState("");
+  // The password lives only in its box, which empties itself when the page is left. When the code shows or the dialog
+  // closes, this step is gone and so is the password.
   return (
     <form
       className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!pending) onMake(password);
+        if (!pending) onMake(String(new FormData(e.currentTarget).get("password") ?? ""));
       }}
     >
       <DialogHeader>
@@ -78,13 +78,11 @@ export function ConfirmStep({ pending, error, onMake }: { pending: boolean; erro
       </DialogHeader>
       <div className="grid gap-1.5">
         <Label htmlFor="new-code-password">Current password</Label>
-        <Input
+        <PasswordInput
           id="new-code-password"
-          type="password"
+          name="password"
           autoComplete="current-password"
           required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
           aria-invalid={error ? true : undefined}
         />
       </div>

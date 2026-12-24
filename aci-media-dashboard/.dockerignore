@@ -1,0 +1,26 @@
+# Nothing goes into the image build unless it is listed here.
+*
+!package.json
+!package-lock.json
+!next.config.ts
+!tsconfig.json
+!public
+!assets
+!drizzle-store
+!scripts
+!src
+# Only for the type check during the build. These do not reach the final image.
+!e2e
+!demo
+!drizzle.store.config.ts
+!playwright.config.ts
+!playwright.demo3.config.ts
+!vitest.config.ts
+!vitest.setup.ts
+
+**/.env*
+**/*.db
+**/*.db-*
+**/*.xlsx
+**/node_modules
+**/.auth

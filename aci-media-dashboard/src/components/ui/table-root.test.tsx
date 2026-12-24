@@ -153,7 +153,7 @@ describe("phone cards: Table wiring", () => {
     const phone = src.slice(src.indexOf("watchPhoneTable(table"));
     // attributes, filtered: a row's own keys or title changed in place relabels its card (the phone code's own writes
     // are other attributes, so it never loops).
-    expect(phone).toMatch(/observe\(table, \{ childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: \[ROW_KEYS, ROW_TITLE\] \}\)/);
+    expect(phone).toMatch(/observe\(table, \{ childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: \[ROW_KEYS, ROW_TITLE, COL_HIDDEN\] \}\)/);
     expect(src).toMatch(/import \{[^}]*\bROW_KEYS\b[^}]*\bROW_TITLE\b[^}]*\} from "\.\/table-phone"/);
   });
   it("a Show all tap (its words change) re-runs neither the phone labels nor the search: both observers skip it", () => {

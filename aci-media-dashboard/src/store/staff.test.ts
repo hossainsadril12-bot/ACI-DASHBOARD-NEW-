@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ValidationError } from "@/server/errors";
 import { createSession, getSession } from "@/auth/session";
 import { hashPassword, verifyPassword } from "@/auth/password";
@@ -273,6 +273,30 @@ describe("Require sign-in", () => {
     expect(await getRequireSignIn(store)).toBe(true);
     await setRequireSignIn(store, false);
     expect(await getRequireSignIn(store)).toBe(false);
+  });
+
+  describe("REQUIRE_SIGN_IN on the server", () => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("on: sign-in is required, whatever the store says", async () => {
+      const store = await createTestStore();
+      await setRequireSignIn(store, false);
+      vi.stubEnv("REQUIRE_SIGN_IN", "1");
+      expect(await getRequireSignIn(store)).toBe(true);
+    });
+
+    it.each(["true", "yes", "off", "false", "no", " "])("an unknown value (%j) counts as on", async (value) => {
+      vi.stubEnv("REQUIRE_SIGN_IN", value);
+      expect(await getRequireSignIn(await createTestStore())).toBe(true);
+    });
+
+    it.each([undefined, "", "0"])("%j leaves the choice to the admin", async (value) => {
+      const store = await createTestStore();
+      vi.stubEnv("REQUIRE_SIGN_IN", value);
+      expect(await getRequireSignIn(store)).toBe(false);
+      await setRequireSignIn(store, true);
+      expect(await getRequireSignIn(store)).toBe(true);
+    });
   });
 });
 

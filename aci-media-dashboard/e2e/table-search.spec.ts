@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { hasClientFiles } from "../src/lib/ingest/test-workbooks";
-import { fileOf, listOptions, pickValue, publishToAtl } from "./helpers";
+import { exactly, fileOf, listOptions, pickValue, publishToAtl } from "./helpers";
+import { ensurePlanBrand } from "./plan-seed";
 
 // Design-system dropdowns (FormSelect) and the search built into Table, against real behaviour. Seeds one of his ATL
 // files (Savlon Soap), whose competitive set is a long table with a total row. A dropdown inside a dialog (the bill
@@ -25,7 +26,10 @@ const openDetail = async (page: import("@playwright/test").Page) => {
   await page.goto("/atl");
   const row = page.getByTestId("atl-overview-row").filter({ has: page.getByRole("link", { name: "ACI Savlon Soap", exact: true }) });
   await expect(row).toBeVisible();
-  await row.getByRole("link", { name: "ACI Savlon Soap", exact: true }).click(); // a link works before the page hydrates
+  // The overview's starting columns are hidden once the page hydrates. Rows above then stop wrapping and the table gets
+  // shorter: a click made at that moment presses the link and lets go beside it.
+  await expect(row.locator("[data-col-hidden]")).not.toHaveCount(0, { timeout: 30_000 });
+  await row.getByRole("link", { name: "ACI Savlon Soap", exact: true }).click();
   await expect(page).toHaveURL(/[?&]cat=/, { timeout: 30_000 }); // his long detail: the first one is rendered cold
   return page.getByTestId("atl-detail");
 };
@@ -58,13 +62,13 @@ test("Focus brand dropdown: visible shadowed list, a pick changes focus=", async
   expect(new URL(page.url()).searchParams.get("focus")).not.toBe(before);
 });
 
-test("an auto-submitting dropdown submits the picked value (filter bar Brand on Spend)", async ({ page }) => {
-  test.skip(!hasClientFiles, "client files not present");
-  await page.goto("/spend");
-  const options = (await listOptions(page, "Brand")).filter(([v]) => v);
+test("an auto-submitting dropdown submits the picked value (filter bar Brand on Plan)", async ({ page }) => {
+  await ensurePlanBrand("E2E Search Brand");
+  await page.goto("/plan?month=2031-06");
+  const options = (await listOptions(page, exactly("Brand"))).filter(([v]) => v);
   expect(options.length, "brands in the store").toBeGreaterThan(0);
   const [value] = options[options.length - 1];
-  await pickValue(page, "Brand", value);
+  await pickValue(page, exactly("Brand"), value);
   await expect(page).toHaveURL(new RegExp(`[?&]brand=${value}(&|#|$)`));
 });
 

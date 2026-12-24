@@ -4,7 +4,8 @@
 //   hidden copy;
 // - revealed but not hydrated yet: it hydrates with the new values, and React does not patch the server's attributes.
 // The sidebar's state changes after hydration (the phone flag, the remembered fold, any toggle) therefore wait until
-// every boundary has been revealed and the browser has gone idle (React's hydration work runs before idle time).
+// every boundary has been revealed, the menu has hydrated (it says so itself: the menu streams in a boundary of its
+// own, and the browser can go idle before React gets to it) and the browser has gone idle.
 
 /** React's markers for a boundary still pending ("$?") or queued for its reveal ("$~"). */
 const PENDING = new Set(["$?", "$~"]);
@@ -18,6 +19,12 @@ export const READY_ATTRIBUTE = "data-sidebar-ready";
 // Browser only: the first document settles once per page load; client navigations do not stream it again.
 let settled = false;
 let waiting: (() => void)[] | null = null;
+let menuHydrated = false;
+
+/** The sidebar's menu calls this from an effect: React has hydrated it, and the sidebar around it before it. */
+export function markMenuHydrated(): void {
+  menuHydrated = true;
+}
 
 function revealed(): boolean {
   if (document.readyState === "loading") return false;
@@ -44,7 +51,7 @@ function settle() {
 function startWatching() {
   const start = Date.now();
   const check = () => {
-    if (revealed() || Date.now() - start >= MAX_WAIT_MS) whenIdle(settle);
+    if ((menuHydrated && revealed()) || Date.now() - start >= MAX_WAIT_MS) whenIdle(settle);
     else setTimeout(check, POLL_MS);
   };
   check();

@@ -9,7 +9,7 @@ const NEW_PASSWORD = "e2e-recovered-Password-7421";
 const signIn = async (page: Page, password: string) => {
   await page.goto("/sign-in");
   await page.getByLabel("Staff ID or user name").fill(E2E_ADMIN.user);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
 };
 /** signOutAction redirects to "/", which shows the page or the sign-in page; either way the Sign out button is gone. */
@@ -23,11 +23,36 @@ const fillReset = async (page: Page, code: string, password: string) => {
   await page.getByLabel("Admin user name").fill(E2E_ADMIN.user);
   await page.getByLabel("Recovery code").fill(code);
   await page.getByLabel("New password", { exact: true }).fill(password);
-  await page.getByLabel("Repeat new password").fill(password);
+  await page.getByLabel("Repeat new password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Reset password" }).click();
 };
 /** The code in the recovery code box (the one on screen), not any other code element on the page. */
 const shownCode = async (page: Page) => (await page.getByTestId("recovery-code").innerText()).trim();
+
+test("the eye on the sign-in page shows the typed password, hides it, and a refused sign-in hides it too", async ({ page }) => {
+  await page.goto("/sign-in");
+  const box = page.getByLabel("Password", { exact: true });
+  await page.getByLabel("Staff ID or user name").fill("nobody-here");
+  await box.fill("not-a-real-password");
+  await expect(box).toHaveAttribute("type", "password");
+  const show = async () => {
+    // A press before React has hydrated does nothing: press again until the text shows.
+    await expect(async () => {
+      await page.getByRole("button", { name: "Show password" }).click({ timeout: 2_000 });
+      await expect(box).toHaveAttribute("type", "text", { timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+  };
+  await show();
+  await expect(box).toHaveValue("not-a-real-password");
+  await page.getByRole("button", { name: "Hide password" }).click();
+  await expect(box).toHaveAttribute("type", "password");
+  await expect(box).toHaveValue("not-a-real-password");
+
+  await show();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.locator("p[role=alert]")).toHaveText("Wrong staff ID or password.");
+  await expect(box).toHaveAttribute("type", "password");
+});
 
 test("the admin forgets the password and resets it with a recovery code", async ({ page }) => {
   test.setTimeout(180_000);
@@ -43,12 +68,12 @@ test("the admin forgets the password and resets it with a recovery code", async 
     await expect(page.getByRole("dialog")).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Current password").fill("not-the-admin-password");
+  await dialog.getByLabel("Current password", { exact: true }).fill("not-the-admin-password");
   await dialog.getByRole("button", { name: "Make new code" }).click();
   await expect(dialog.getByRole("alert")).toBeVisible();
-  await expect(dialog.getByLabel("Current password")).toHaveAttribute("aria-invalid", "true");
+  await expect(dialog.getByLabel("Current password", { exact: true })).toHaveAttribute("aria-invalid", "true");
   await expect(dialog.getByText("Your new recovery code")).toHaveCount(0);
-  await dialog.getByLabel("Current password").fill(E2E_ADMIN.password);
+  await dialog.getByLabel("Current password", { exact: true }).fill(E2E_ADMIN.password);
   await dialog.getByRole("button", { name: "Make new code" }).click();
   await expect(dialog.getByText("Your new recovery code")).toBeVisible();
   const code1 = await shownCode(page);

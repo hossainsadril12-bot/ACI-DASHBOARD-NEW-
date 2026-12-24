@@ -211,13 +211,13 @@ test.describe("desktop", () => {
       await page.reload({ waitUntil: "domcontentloaded" });
       await hydrated(page, desktopToggle);
       await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
-      // Record every frame's width from the release on.
+      // Record every frame's width from the release on. Looked up on each frame: the menu streams in, so the sidebar on
+      // screen now can still be the fallback one, which the person's own replaces.
       await page.evaluate(() => {
         const seen: number[] = [];
         (window as unknown as { __w: number[] }).__w = seen;
-        const el = document.querySelector('[data-slot="sidebar"]')!;
         const tick = () => {
-          seen.push(Math.round(el.getBoundingClientRect().width));
+          seen.push(Math.round(document.querySelector('[data-slot="sidebar"]')!.getBoundingClientRect().width));
           if (seen.length < 40) requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
@@ -226,7 +226,8 @@ test.describe("desktop", () => {
       await ready(page);
       await expect.poll(() => page.evaluate(() => (window as unknown as { __w: number[] }).__w.length)).toBe(40);
       const widths = await page.evaluate(() => (window as unknown as { __w: number[] }).__w);
-      expect(widths.filter((w) => w > 68 && w < 256), "no in-between widths").toEqual([]);
+      expect(widths[0], "still expanded when the recording starts").toBe(256);
+      expect(widths.filter((w) => w !== 68 && w !== 256), "no in-between widths").toEqual([]);
       expect(widths.at(-1)).toBe(68);
       expect(await stored(page)).toBe("collapsed");
     });

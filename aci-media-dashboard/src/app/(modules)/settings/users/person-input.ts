@@ -21,6 +21,7 @@ export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string; fie
 export const ID_MESSAGE = "Staff ID must be 2 to 40 letters, digits, dots, dashes or underscores.";
 export const PASSWORD_MESSAGE = "Use a password of at least 12 characters and at most 72 bytes.";
 export const ON_OFF_MESSAGE = "Pick on or off.";
+export const SIGN_IN_LOCKED = "This server requires sign-in, so it stays on.";
 
 const one = (fd: FormData, key: string): unknown => {
   const all = fd.getAll(key);

@@ -47,7 +47,7 @@ export async function AdminStatus() {
         href="/api/backup"
         aria-label="Download backup"
         className={cn(buttonVariants({ variant: "outline", size: "lg" }), "hidden sm:inline-flex max-xl:w-10 max-xl:px-0")}
-        title="Backup of the Media Mind store. Data still on the old pages is not included yet."
+        title="A copy of all the app's data in one file."
       >
         <Download className="xl:hidden" aria-hidden />
         <span className="hidden xl:inline">Download backup</span>

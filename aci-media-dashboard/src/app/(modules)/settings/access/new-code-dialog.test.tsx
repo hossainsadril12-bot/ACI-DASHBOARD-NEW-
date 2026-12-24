@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactNode } from "react";
 import { Dialog } from "@/components/ui/dialog";
@@ -7,6 +7,7 @@ import { CodeStep, ConfirmStep, NewCodeDialog, shouldClose } from "./new-code-di
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("./actions", () => ({ makeRecoveryCodeAction: async () => ({ error: "x" }) }));
 const noop = () => {};
+afterEach(() => vi.unstubAllGlobals());
 
 // The steps need a Dialog root around them; the popup itself is portalled, so it is not rendered here.
 const inDialog = (el: ReactNode) => renderToStaticMarkup(<Dialog open>{el}</Dialog>);
@@ -46,6 +47,24 @@ describe("the confirm step", () => {
     expect(html.indexOf("Your current code will stop working.")).toBeLessThan(html.indexOf("<input"));
     expect(html.indexOf("<input")).toBeLessThan(html.indexOf("Cancel"));
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Make new code/);
+  });
+
+  it("leaves the password in its box, not in React, so the box can empty itself when the page is left", () => {
+    const input = inDialog(<ConfirmStep pending={false} error={null} onMake={noop} />).match(/<input[^>]*>/)?.[0] ?? "";
+    expect(input).toContain('name="password"');
+    expect(input).not.toMatch(/\svalue=/);
+  });
+
+  it("sends the typed password once, and nothing while a code is being made", () => {
+    const form = { password: "typed-in-the-box" };
+    vi.stubGlobal("FormData", class { constructor(private of: Record<string, string>) {} get(k: string) { return this.of[k] ?? null; } });
+    const onMake = vi.fn(), preventDefault = vi.fn();
+    const submit = (pending: boolean) => ConfirmStep({ pending, error: null, onMake }).props.onSubmit({ preventDefault, currentTarget: form });
+    submit(true);
+    expect(onMake).not.toHaveBeenCalled();
+    submit(false);
+    expect(onMake).toHaveBeenCalledExactlyOnceWith("typed-in-the-box");
+    expect(preventDefault).toHaveBeenCalledTimes(2);
   });
 
   it("disables the button while it works and shows a refusal as an alert, marking the field", () => {

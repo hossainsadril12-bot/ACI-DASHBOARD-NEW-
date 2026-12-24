@@ -260,3 +260,53 @@ export const pickValue = async (page: Page, name: string | RegExp, value: string
   await page.locator(`[role="option"][data-option-value=${JSON.stringify(value)}]`).click();
   await expect(page.getByRole("listbox")).toHaveCount(0);
 };
+
+/** Clicks `target` until `shown` is visible: a click before the page has hydrated is lost. */
+export const clickUntil = async (target: Locator, shown: Locator) => {
+  await expect(async () => {
+    if (!(await shown.isVisible())) await target.click({ timeout: 2_000 });
+    await expect(shown).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+};
+
+/** The page's streamed content is revealed and hydrated (the app marks it on <html>), so a click reaches the app. */
+export const hydrated = (page: Page) => expect(page.locator("html")).toHaveAttribute("data-sidebar-ready", "", { timeout: 30_000 });
+
+/** Adds the business on Businesses & Brands unless it is already there. */
+export const ensureBusiness = async (page: Page, name: string) => {
+  await page.goto("/businesses");
+  await expect(page.getByRole("heading", { name: "Businesses & Brands" })).toBeVisible();
+  if (await page.getByRole("link", { name, exact: true }).count()) return;
+  const dialog = page.getByRole("dialog");
+  await clickUntil(page.getByRole("button", { name: "Add business" }), dialog);
+  await dialog.getByLabel("Business name").fill(name);
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
+};
+
+// ---- Manual Entry (6.2) ----
+
+export const openManual = async (page: Page) => {
+  await page.goto("/data-entry?tab=manual");
+  await expect(page.getByRole("group", { name: "Manual Entry sections" })).toBeVisible();
+};
+/** Clicks a switch button until its section shows (a click before hydration is lost). */
+export const showView = async (page: Page, label: string, id: string) => {
+  const section = page.getByTestId(id);
+  await expect(async () => {
+    await page.getByRole("group", { name: "Manual Entry sections" }).getByRole("button", { name: label, exact: true }).click();
+    await expect(section).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  return section;
+};
+/** A quarter button in a section's quarter row. */
+export const quarterButton = (section: Locator, label: string) =>
+  section.getByRole("group", { name: "Quarter" }).getByRole("button", { name: label, exact: true });
+/** Clicks a quarter button until it shows as chosen (a click before hydration is lost). */
+export const pickQuarter = async (section: Locator, label: string) => {
+  const button = quarterButton(section, label);
+  await expect(async () => {
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true", { timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+};

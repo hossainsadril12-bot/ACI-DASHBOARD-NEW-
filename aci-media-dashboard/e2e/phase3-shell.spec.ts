@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { PRD_PAGES } from "../src/components/shell/nav-items";
+import { hydrated } from "./helpers";
 
 // Phase 3 shell flow from an EMPTY store (runs before any upload). Do not create businesses or upload here.
 
@@ -11,7 +12,9 @@ const openAllGroups = async (page: Page) => {
 };
 
 test("every sidebar link opens its page; unbuilt pages name their file", async ({ page }) => {
+  test.setTimeout(180_000); // the dev server builds each menu page on its first visit
   await page.goto("/");
+  await hydrated(page); // a group clicked before then stays closed, and its links never show
   await expect(page.getByTestId("data-updated")).toHaveCount(0); // empty store: nothing published yet
   for (const p of PRD_PAGES) {
     await openAllGroups(page);

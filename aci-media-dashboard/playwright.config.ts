@@ -12,7 +12,7 @@ process.env.E2E_DATA_DIR ??= path.join(os.tmpdir(), `media-mind-e2e-${process.pi
 const dataDir = process.env.E2E_DATA_DIR;
 
 export default defineConfig({
-  // One dev server and one shared Neon dev branch: run specs one at a time.
+  // One dev server and one shared temp store: run specs one at a time.
   workers: 1,
   testDir: "./e2e",
   globalSetup: "./e2e/global-setup.ts",

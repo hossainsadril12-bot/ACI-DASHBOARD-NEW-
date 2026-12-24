@@ -123,6 +123,43 @@ describe("restoreBackupFile", () => {
     }
   });
 
+  it("restores in the same minute keep the live data and every store in between", async () => {
+    const dataDir = await tempDir();
+    const now = new Date("2026-11-15T10:00:00Z");
+    const files: string[] = [];
+    for (const label of ["live-data", "backup-1", "backup-2", "backup-3"]) {
+      const store = await createTestStore();
+      await publish(store, label);
+      const file = path.join(await tempDir(), `${label}.db`);
+      await fs.writeFile(file, await createBackup(store));
+      files.push(file);
+    }
+    await fs.copyFile(files[0], path.join(dataDir, STORE_FILE));
+    const kept: string[] = [];
+    for (const file of files.slice(1)) kept.push((await restoreBackupFile(dataDir, file, now)).previous!);
+
+    expect(new Set(kept).size).toBe(3);
+    const found: unknown[] = [];
+    for (const file of [...kept, path.join(dataDir, STORE_FILE)]) {
+      const store = await openStore(toFileUrl(file));
+      try {
+        found.push((await getActiveData(store, "billing"))?.data);
+      } finally {
+        store.$client.close();
+      }
+    }
+    expect(found).toEqual(["live-data", "backup-1", "backup-2", "backup-3"]);
+  });
+
+  it("does not take a name whose -wal file is still there", async () => {
+    const dataDir = await liveDirWithFile();
+    const taken = path.join(dataDir, "media-mind.before-restore-2026-11-15-10-00.db-wal");
+    await fs.writeFile(taken, "an older store's last pages");
+    const { previous } = await restoreBackupFile(dataDir, await backupCopy(await createTestStore()), new Date("2026-11-15T10:00:00Z"));
+    expect(path.basename(previous!)).toBe("media-mind.before-restore-2026-11-15-10-00-2.db");
+    expect(await fs.readFile(taken, "utf8")).toBe("an older store's last pages");
+  });
+
   it("refuses a file that is not a Media Mind backup", async () => {
     const dir = await tempDir();
     const fake = path.join(dir, "fake.db");
@@ -273,12 +310,13 @@ describe("restoreBackupFile", () => {
     const source = await createTestStore();
     await createStaff(source, { id: "ACI-8", name: "Karim", password: "first-password-123", role: "viewer", sections: ["spend"], businesses: null }, "admin");
     const file = await backupCopy(source);
-    // Undo migration 0006 in the copy, as a part 1 backup is.
+    // Undo migrations 0007 (the Plan tables) and 0006 in the copy, as a part 1 backup is.
     const c = createClient({ url: toFileUrl(file) });
+    for (const t of ["plan_campaign_line", "plan_campaign", "plan_budget", "plan_change"]) await c.execute(`DROP TABLE ${t}`);
     await c.execute("DROP TRIGGER staff_brands_valid_insert");
     await c.execute("DROP TRIGGER staff_brands_valid_update");
     await c.execute("ALTER TABLE staff DROP COLUMN brands");
-    await c.execute("DELETE FROM __drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM __drizzle_migrations)");
+    await c.execute("DELETE FROM __drizzle_migrations WHERE created_at IN (SELECT created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 2)");
     c.close();
     await restoreBackupFile(dataDir, file);
     const restored = await openStore(toFileUrl(path.join(dataDir, STORE_FILE)));

@@ -1,0 +1,84 @@
+# The dashboard on one server. Lives in /opt/media-mind next to .env, data/ and backups/.
+# Only caddy publishes ports. Docker's published ports go around the ufw firewall, so never add "ports" to another service.
+name: media-mind
+
+x-common: &common
+  restart: unless-stopped
+  init: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-app-environment: &app-environment
+  TZ: Asia/Dhaka
+  NODE_OPTIONS: --max-old-space-size=800 # leaves room in mem_limit for a 60 MB upload held in memory
+  MEDIA_MIND_DATA_DIR: /data
+  ADMIN_USER: ${ADMIN_USER:-}
+  ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
+
+services:
+  app:
+    <<: *common
+    image: media-mind:current
+    pull_policy: never
+    environment:
+      <<: *app-environment
+      REQUIRE_SIGN_IN: "1" # nobody reads a page without signing in, whatever the switch in Settings says
+    volumes:
+      - ./data:/data
+    mem_limit: 1200m
+
+  backup:
+    <<: *common
+    image: media-mind:current
+    pull_policy: never
+    command: ["backup"] # every night at 02:30
+    environment:
+      TZ: Asia/Dhaka
+      MEDIA_MIND_DATA_DIR: /data
+      BACKUP_DIR: /backups
+    volumes:
+      - ./data:/data
+      - ./backups:/backups
+    network_mode: none
+    mem_limit: 256m
+    healthcheck: { disable: true }
+
+  # hash-password, admin-reset and restore-backup:  docker compose run --rm tools <command>
+  # Never starts by itself. It keeps no log, because those commands show a password line or a recovery code.
+  tools:
+    <<: *common
+    image: media-mind:current
+    pull_policy: never
+    profiles: [tools]
+    restart: "no"
+    logging: { driver: none }
+    environment: *app-environment
+    volumes:
+      - ./data:/data
+      - ./backups:/backups:ro
+    network_mode: none
+    mem_limit: 512m
+    healthcheck: { disable: true }
+
+  caddy:
+    <<: *common
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      TZ: Asia/Dhaka
+      SITE_DOMAIN: ${SITE_DOMAIN:?fill it in in /opt/media-mind/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # the https certificate
+      - caddy_config:/config
+    mem_limit: 128m
+
+volumes:
+  caddy_data:
+  caddy_config:

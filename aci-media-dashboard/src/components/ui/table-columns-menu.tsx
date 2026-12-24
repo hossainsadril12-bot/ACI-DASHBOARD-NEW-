@@ -9,14 +9,12 @@ import {
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "./dropdown-menu"
 import { cellPlan, columnsKey, defaultHidden, headerLabels, hiddenIndexes, isBigTable, lockedColumns, parseHiddenLabels, toggleColumn } from "./table-columns"
-import { changesRows } from "./table-phone"
+import { COL_HIDDEN, changesRows } from "./table-phone"
 
 // The Columns menu of a big table (owner, 13 Dec). A table starts with its important columns (the page names the rest,
 // `hiddenByDefault`); the reader ticks more in or out, and the choice is kept in this browser per page and table.
 // The table measures its own headings after mount, so the server HTML shows every column.
 
-/** Marks a cell whose columns are all hidden (globals.css hides it, phone cards too). */
-export const COL_HIDDEN = "data-col-hidden"
 /** A cell's own colSpan, kept while a hidden column shrinks it. */
 const COL_SPAN = "data-col-span"
 

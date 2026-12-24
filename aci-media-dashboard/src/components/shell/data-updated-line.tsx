@@ -1,12 +1,16 @@
 import { cache } from "react";
 import { connection } from "next/server";
+import { getPerson } from "@/auth/access";
+import { mustSignIn } from "@/server/route-access";
 import { getStore } from "@/store/client";
 import { listActiveVersions } from "@/store/datasets";
 import { dataUpdatedLine } from "./data-updated";
 
-/** One store read per request, however often it renders (the sidebar renders it once). A read error hides the line. */
+/** One store read per request, however often it renders (the sidebar renders it once). A read error hides the line.
+ *  A visitor who must sign in gets no line: Sign in, and any address with a dot (the proxy skips those), show this frame. */
 const loadLine = cache(async (): Promise<string | null> => {
   try {
+    if (await mustSignIn(await getPerson())) return null;
     return dataUpdatedLine(await listActiveVersions(await getStore()));
   } catch (err) {
     console.error("DataUpdatedLine: store read failed", err);

@@ -24,6 +24,9 @@ export const ROW_KEYS = "data-phone-row-keys";
  *  totals label sits in the first text column still shown, so its Columns scope points the totals row at it. */
 export const ROW_TITLE = "data-phone-row-title";
 
+/** Marks a cell whose columns are all hidden by the Columns menu (globals.css hides it, phone cards too). */
+export const COL_HIDDEN = "data-col-hidden";
+
 type Role = "title" | "key" | "more";
 
 /** A node a mutation record names: an element (it has `closest`), or a text node (its parent element is asked). */
@@ -153,7 +156,8 @@ function rowTitle(row: HTMLTableRowElement): number | null {
  *    it is a key.
  *  - A row's own keys (ROW_KEYS) and title (ROW_TITLE) replace the table's for that row.
  *  - A blank cell (nothing on screen) gets no label, so the card shows no label over nothing, and data-phone-blank
- *    (but the title), so the card leaves it out. A row whose "more" cells are all blank has nothing behind Show all.
+ *    (but the title), so the card leaves it out. A row whose "more" cells are all blank, or hidden by the Columns menu
+ *    (COL_HIDDEN), has nothing behind Show all.
  *  - A cell under a screen-reader-only header also gets data-label-sr: the card's CSS keeps the label for screen
  *    readers only. */
 export function labelTable(table: HTMLTableElement, keys: PhoneKeys, title = 0): void {
@@ -172,7 +176,7 @@ export function labelTable(table: HTMLTableElement, keys: PhoneKeys, title = 0):
         setAttr(cell, "data-label-sr", label && srOnly[col] ? "" : null);
         setAttr(cell, "data-phone-role", roles[i]);
         setAttr(cell, "data-phone-blank", blank && roles[i] !== "title" ? "" : null);
-        if (roles[i] === "more" && !blank) more = true;
+        if (roles[i] === "more" && !blank && !cell.hasAttribute(COL_HIDDEN)) more = true;
         col += span(ownSpan(cell));
       });
       setAttr(row, "data-phone-more", more ? "true" : null);

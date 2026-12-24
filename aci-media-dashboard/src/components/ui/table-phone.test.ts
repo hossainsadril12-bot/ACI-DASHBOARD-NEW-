@@ -389,6 +389,20 @@ describe("labelTable", () => {
     expect(lux.getAttribute("data-phone-more")).toBe("true");
   });
 
+  it("a row whose more fields are all hidden by the Columns menu gets no Show all; one ticked back brings it back", () => {
+    const t = new FakeTable(new Section([row("Brand", "Spend", "Content", "CTR")]), [new Section([tableRow("Lux", "4", "Reel", "1%")])]);
+    const lux = t.tBodies[0].rows[0];
+    labelTable(asTable(t), [1]);
+    expect(lux.getAttribute("data-phone-more"), "positive control: both show").toBe("true");
+    lux.cells[2].setAttribute("data-col-hidden", "");
+    lux.cells[3].setAttribute("data-col-hidden", "");
+    labelTable(asTable(t), [1]);
+    expect(lux.hasAttribute("data-phone-more")).toBe(false);
+    lux.cells[3].removeAttribute("data-col-hidden");
+    labelTable(asTable(t), [1]);
+    expect(lux.getAttribute("data-phone-more")).toBe("true");
+  });
+
   it("is idempotent, and a new keys choice re-marks the row", () => {
     const { t, body } = build();
     labelTable(asTable(t), [1, 2, 3, 4, 5]);

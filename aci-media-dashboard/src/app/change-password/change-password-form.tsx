@@ -3,8 +3,8 @@
 import { useActionState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 import { changePasswordAction } from "./actions";
 import { FIELDS, isInvalid, type ChangePasswordState } from "./fields";
 
@@ -26,10 +26,9 @@ export function ChangePasswordFields({ state, pending, admin = false }: { state:
       {FIELDS.map((f) => (
         <div key={f.name} className="grid gap-1.5">
           <Label htmlFor={`cp-${f.name}`}>{f.label}</Label>
-          <Input
+          <PasswordInput
             id={`cp-${f.name}`}
             name={f.name}
-            type="password"
             autoComplete={f.autoComplete}
             minLength={f.name === "current" ? undefined : 12}
             required

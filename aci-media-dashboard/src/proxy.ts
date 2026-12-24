@@ -7,12 +7,12 @@ import { getRequireSignIn } from "@/store/staff";
 
 // The page gate: visitors to Sign in when it is required, people with a password to change to Set your own password,
 // blocked pages to No access (a redirect, so the address bar, the breadcrumb and Sign out all belong to No access).
-// Then, on the old pages with a month (and brand) filter, the remembered view.
+// Then, on Plan, the remembered month and brand.
 // API routes check access themselves. Server actions do too, but an action posted to a page path can make Next
 // render that page in its reply (after a revalidate or notFound()), so an action on a blocked page is turned away.
 
-/** The pages with a month (and brand) filter, as before. */
-const VIEW_PATHS: ReadonlySet<string> = new Set(["/old-home", "/plan", "/spend", "/performance", "/digital", "/competitors"]);
+/** The pages that remember their month and brand. */
+const VIEW_PATHS: ReadonlySet<string> = new Set(["/plan"]);
 
 export type SavedView = { month?: string; brand?: string };
 export type ProxyAction = { do: "next" } | { do: "redirect"; to: string } | { do: "rewrite"; to: string };
@@ -47,8 +47,7 @@ function viewRewrite(pathname: string, searchParams: URLSearchParams, saved: Sav
     target.set("month", saved.month);
     changed = true;
   }
-  // Competitors keeps its own brand choice, so the shared brand does not apply there.
-  if (pathname !== "/competitors" && !searchParams.has("brand") && saved.brand && /^\d+$/.test(saved.brand)) {
+  if (!searchParams.has("brand") && saved.brand && /^\d+$/.test(saved.brand)) {
     target.set("brand", saved.brand);
     changed = true;
   }

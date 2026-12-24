@@ -9,10 +9,12 @@ import { readAtl, atlBrands, readAtlTitle } from "../src/lib/ingest/readers/atl"
 import { readFy } from "../src/lib/ingest/readers/fy";
 import { applyCatalogChanges, getCatalog } from "../src/store/catalog";
 import { getActiveData, listActiveVersions, publishVersion } from "../src/store/datasets";
+import { createCampaign, getPlan } from "../src/store/plan";
 import { seedDigitalIfMissing } from "./digital-seed";
 import { seedOohSites } from "./ooh-seed";
-import { historyRows } from "./helpers";
+import { historyRows, showView } from "./helpers";
 import { withE2eStore } from "./ooh-helpers";
+import { ensurePlanBrand } from "./plan-seed";
 
 // The mobile makeover (docs/spine/specs/2026-12-12-mobile-makeover-design.md) on a phone, 375 x 812, in light and then
 // in dark, with his files seeded into the e2e temp store; and the same pages at 1280 x 800, where tables stay tables.
@@ -40,34 +42,39 @@ const test = base.extend<{ consoleErrors: string[] }>({
 });
 test.use({ actionTimeout: 20_000, navigationTimeout: 60_000 });
 
-// The 20 pages of the PRD menu (nav-items.ts), plus /competitors (in the 12 Dec audit), a business's own page and the
-// calendar's sheet view. `table` says the page must show at least one table with rows (a floor, so test 2 can never
-// pass by measuring nothing); a page without it still has any table it shows checked.
-type Route = { path: string; table: boolean };
+// The 20 pages of the PRD menu (nav-items.ts), plus Plan's three views on a month with a campaign, a business's own page
+// and the calendar's sheet view. `table` says the page must show at least one table with rows (a floor, so test 2 can never
+// pass by measuring nothing); a page without it still has any table it shows checked. `more` is the same floor for Show
+// all: at least one table's first card must have it, so a page that loses it fails. On the other
+// pages the first card has nothing more to show (2.4's other fields start hidden by the Columns menu: its own test is
+// below), except Home, whose tables are not a floor either.
+type Route = { path: string; table: boolean; more?: boolean };
 const ROUTES: Route[] = [
   { path: "/", table: false },
-  { path: "/atl", table: true },
-  { path: "/digital-performance", table: true },
-  { path: "/ooh", table: true },
+  { path: "/atl", table: true, more: true },
+  { path: "/digital-performance", table: true, more: true },
+  { path: "/ooh", table: true, more: true },
   { path: "/influencer", table: true },
   { path: "/calendar", table: true },
   { path: "/calendar?view=sheet", table: true },
-  { path: "/fy-spend", table: true },
-  { path: "/channel/electronic", table: true },
-  { path: "/channel/digital", table: true },
-  { path: "/channel/press-radio", table: true },
+  { path: "/fy-spend", table: true, more: true },
+  { path: "/channel/electronic", table: true, more: true },
+  { path: "/channel/digital", table: true, more: true },
+  { path: "/channel/press-radio", table: true, more: true },
   { path: "/billing/overview", table: true },
-  { path: "/billing/vendors", table: true },
-  { path: "/billing/sheet", table: true },
-  { path: "/billing/ooh", table: true },
+  { path: "/billing/vendors", table: true, more: true },
+  { path: "/billing/sheet", table: true, more: true },
+  { path: "/billing/ooh", table: true, more: true },
   { path: "/data-entry", table: false },
   { path: "/data-entry?tab=manual", table: true },
-  { path: "/data-entry?tab=history", table: true },
+  { path: "/data-entry?tab=history", table: true, more: true },
   { path: "/businesses", table: true },
   { path: "/businesses/toiletries", table: true }, // fresh-store gives Toiletries its brand Lux
   { path: "/settings", table: false },
   { path: "/settings/access", table: false },
-  { path: "/competitors", table: false },
+  { path: "/plan?month=2031-04", table: true, more: true },
+  { path: "/plan?month=2031-04&view=calendar", table: true, more: true },
+  { path: "/plan?month=2031-04&view=list", table: true, more: true },
 ];
 
 // ---- His files, published straight into the e2e temp store when an earlier spec has not (as downloads.spec does). ----
@@ -89,7 +96,22 @@ async function seedPublished(datasetKey: "channel" | "calendar" | "billing" | "b
   });
 }
 
+/** Four campaigns of one brand on the same days in April 2031: bars in four lanes, and "+1 more" in the calendar. */
+async function seedPlan() {
+  const brandId = await ensurePlanBrand("E2E Phone Brand");
+  await withE2eStore(async (store) => {
+    if ((await getPlan(store, { month: "2031-04", brandId })).campaigns.length) return;
+    for (let n = 1; n <= 4; n++) {
+      await createCampaign(store, {
+        brandId, name: `E2E Phone Campaign ${n}`, startDate: "2031-04-01", endDate: "2031-04-20", status: "planned",
+        lines: [{ channel: "TV", plannedAmount: 1_000_000 }, { channel: "META", plannedAmount: 200_000 }],
+      });
+    }
+  });
+}
+
 async function seedAll() {
+  await seedPlan();
   if (!(await withE2eStore((store) => getActiveData(store, "ooh-sites")))) await seedOohSites();
   await seedDigitalIfMissing();
   await seedPublished("channel", CHANNEL_FILE);
@@ -233,7 +255,7 @@ for (const theme of ["light", "dark"] as const) {
       await useTheme(page, theme);
     });
 
-    for (const { path, table } of ROUTES) {
+    for (const { path, table, more } of ROUTES) {
       test(`1. ${path}: no sideways scroll, controls 44 px, text 12 px`, async ({ page }) => {
         test.setTimeout(120_000);
         await loaded(page, path);
@@ -251,6 +273,7 @@ for (const theme of ["light", "dark"] as const) {
         const tables = tablesOf(page);
         const count = await tables.count();
         if (table) expect(count, `${path}: a table with rows`).toBeGreaterThan(0);
+        let toggled = 0;
         for (let i = 0; i < count; i++) {
           const t = tables.nth(i);
           const what = `${path} table ${i + 1}`;
@@ -262,8 +285,12 @@ for (const theme of ["light", "dark"] as const) {
           }), 1);
           const fromHeader = labels.filter((l) => heads.includes(l) || (l.includes(" · ") && l.split(" · ").every((p) => heads.includes(p))));
           expect(fromHeader.length, `${what}: a field labelled with a header's text (labels ${JSON.stringify(labels)})`).toBeGreaterThan(0);
-          if (await row.getAttribute("data-phone-more") !== null) await toggleMore(row, what);
+          if (await row.getAttribute("data-phone-more") !== null) {
+            await toggleMore(row, what);
+            toggled++;
+          }
         }
+        if (more) expect(toggled, `${path}: a table whose first card has Show all`).toBeGreaterThan(0);
       });
     }
 
@@ -369,10 +396,27 @@ for (const theme of ["light", "dark"] as const) {
       await expect(title).toBeVisible();
       await expect(title).toHaveText(/^\S.* Total$/);
     });
+
+    test("2.4 influencer: no Show all while the Columns menu hides every other field; a column ticked back brings it", async ({ page }) => {
+      test.setTimeout(120_000);
+      await loaded(page, "/influencer");
+      const row = firstRow(page.getByTestId("inf-table"));
+      await expect(row).toHaveCSS("display", "grid");
+      // Content, CPV and CTR start hidden, and the card's face shows all the rest.
+      await expect(moreButton(row)).toBeHidden();
+      await expect(async () => {
+        await page.locator("main").getByRole("button", { name: /^Columns, \d+ of \d+ shown$/ }).click();
+        await expect(page.getByRole("menuitemcheckbox", { name: "Content", exact: true })).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
+      await page.getByRole("menuitemcheckbox", { name: "Content", exact: true }).click();
+      await page.keyboard.press("Escape");
+      await expect(moreButton(row)).toBeVisible();
+      await toggleMore(row, "/influencer with Content");
+    });
   });
 }
 
-// ---- Phone, once: edit tables outside Manual Entry, and a tick made before hydration ----
+// ---- Phone, once: how wide the edit tables' boxes are, the search's Clear button, and a tick made before hydration ----
 
 /** Each input's width against its card's inner width (the row box less its padding and border). */
 const inputFill = (row: Locator) => row.evaluate((tr) => {
@@ -384,26 +428,17 @@ const inputFill = (row: Locator) => row.evaluate((tr) => {
 test.describe("phone 375 x 812, review checks", () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test("competitors edit tables: the Sources Owner box and every YouTube snapshot box fill the card", async ({ page }) => {
+  test("Manual Entry edit tables: every box of the Channel cost and FY cards fills the card", async ({ page }) => {
     test.setTimeout(120_000);
-    await loaded(page, "/competitors");
-    const sources = page.getByTestId("sources-table");
-    const fill = await inputFill(sources.locator("tbody tr").first());
-    expect(fill.inputs.length, "the Owner box").toBe(1);
-    for (const i of fill.inputs) expect(i.width, `${i.name} fills the ${fill.inner}px card`).toBeGreaterThanOrEqual(fill.inner - 1);
-    await expect(sources).toHaveAttribute("data-phone-edit", "");
-
-    await expect(async () => {
-      await page.getByRole("button", { name: "Update snapshot" }).click();
-      await expect(page.getByRole("dialog")).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 30_000 });
-    const table = page.getByRole("dialog").locator("table");
-    await expect(table).toHaveAttribute("data-phone-table", "");
-    await expect(table).toHaveAttribute("data-phone-edit", "");
-    const snap = await inputFill(table.locator("tbody tr").first());
-    expect(snap.inputs.length, "the snapshot boxes").toBeGreaterThan(1);
-    for (const i of snap.inputs) expect(i.width, `${i.name} fills the ${snap.inner}px card`).toBeGreaterThanOrEqual(snap.inner - 1);
-    await page.keyboard.press("Escape");
+    await loaded(page, "/data-entry?tab=manual");
+    for (const [view, section, tableId] of [["Channel cost", "manual-channel", "channel-table"], ["FY media spend", "manual-fy", "fy-table"]] as const) {
+      const table = (await showView(page, view, section)).getByTestId(tableId);
+      await expect(table).toHaveAttribute("data-phone-table", "");
+      await expect(table).toHaveAttribute("data-phone-edit", "");
+      const fill = await inputFill(table.locator("tbody tr").first());
+      expect(fill.inputs.length, `${view}: its boxes`).toBeGreaterThan(1);
+      for (const i of fill.inputs) expect(i.width, `${view}: ${i.name} fills the ${fill.inner}px card`).toBeGreaterThanOrEqual(fill.inner - 1);
+    }
   });
 
   test("table search: the Clear search button is a 44 px target once a query is typed", async ({ page }) => {
@@ -456,16 +491,6 @@ test.describe("phone 375 x 812, review checks", () => {
     await expect(moreShown(row)).toHaveCount(0);
   });
 });
-
-/** Clicks a Manual Entry switch button until its section shows (a click before hydration is lost). */
-async function showView(page: Page, label: string, id: string) {
-  const section = page.getByTestId(id);
-  await expect(async () => {
-    await page.getByRole("group", { name: "Manual Entry sections" }).getByRole("button", { name: label, exact: true }).click();
-    await expect(section).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 30_000 });
-  return section;
-}
 
 // ---- Desktop: tables stay tables ----
 

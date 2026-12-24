@@ -40,6 +40,18 @@ describe("UsersContent (7.1)", () => {
     expect(html).not.toContain(REFUSAL);
   });
 
+  it("tells the admin when the server requires sign-in", async () => {
+    const NOTE = "This server requires sign-in, so it stays on.";
+    h.jar.set(SESSION_COOKIE, (await createSession(h.store)).token);
+    expect(await render()).not.toContain(NOTE); // positive control
+    vi.stubEnv("REQUIRE_SIGN_IN", "1");
+    try {
+      expect(await render()).toContain(NOTE);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("lists a brand-limited person with their brand count", async () => {
     const { createBusiness, createBrand } = await import("@/store/catalog");
     const { slug } = await createBusiness(h.store, "Salt");

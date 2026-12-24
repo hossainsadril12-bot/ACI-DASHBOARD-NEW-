@@ -1,0 +1,29 @@
+# SITE_DOMAIN comes from /opt/media-mind/.env. Caddy gets and renews the https certificate by itself.
+{
+	admin off
+	servers {
+		# No HTTP/3: it needs UDP 443, which the firewall keeps closed.
+		protocols h1 h2
+	}
+}
+
+{$SITE_DOMAIN} {
+	# A little over the app's own upload limit, so the app gives its own message first.
+	request_body {
+		max_size 65MB
+	}
+	# Next uses these headers to trust its own calls. With the right key the first one skips the sign-in gate, so no
+	# visitor may send them. The key is also new at every start (new-keys.mjs).
+	request_header -X-Prerender-Revalidate
+	request_header -X-Prerender-Revalidate-If-Generated
+	request_header -X-Next-Revalidated-Tags
+	request_header -X-Next-Revalidate-Tag-Token
+	# Caddy drops any X-Forwarded-For a visitor sends and writes the real address, which the sign-in limits need.
+	# Do not add trusted_proxies. Caddy sets no limit on how long an upload or download takes, only on a pause of over a
+	# minute. The app's own server (Node) cuts off an upload that takes more than 5 minutes.
+	reverse_proxy app:3000
+}
+
+www.{$SITE_DOMAIN} {
+	redir https://{$SITE_DOMAIN}{uri} permanent
+}

@@ -3,21 +3,18 @@ import { Suspense } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { getDb } from "@/db/client";
 import { PageHeader } from "@/components/shell/page-header";
 import { FilterBar } from "@/components/data/filter-bar";
 import { buttonVariants } from "@/components/ui/button";
-import { addMonths, formatMonth, isMonth, monthBounds, todayDhaka } from "@/lib/month";
-import { listBrandsWithRivals } from "@/server/master-data";
-import { listCampaigns, listChannels, planVsBudget } from "@/server/plan";
+import { addMonths, formatMonth, isMonth, todayDhaka } from "@/lib/month";
 import { PlanBoard, type PlanView } from "./plan-board";
-import { activeBrandId } from "@/server/filters";
 import { RememberView } from "@/components/data/remember-view";
 import { BudgetPanel } from "./budget-panel";
-import { UploadPanel } from "@/components/data/upload-panel";
 import { PageSkeleton } from "@/components/data/page-skeleton";
 import { SegmentedLinks } from "@/components/data/segmented";
-import { isAdmin } from "@/auth/admin";
+import { getPerson } from "@/auth/access";
+import { getStore } from "@/store/client";
+import { getPlan } from "@/store/plan";
 
 export const metadata: Metadata = { title: "Plan" };
 
@@ -48,18 +45,12 @@ async function PlanContent({ searchParams }: { searchParams: Search }) {
   const view: PlanView = VIEWS.some((v) => v.key === sp.view) ? (sp.view as PlanView) : "timeline";
   const askedBrand = typeof sp.brand === "string" && /^\d+$/.test(sp.brand) ? Number(sp.brand) : undefined;
 
-  const db = getDb();
-  const brandId = await activeBrandId(db, askedBrand);
-  const { start, end } = monthBounds(month);
-  const [allBrands, channels, campaigns, budgetRows, admin] = await Promise.all([
-    listBrandsWithRivals(db),
-    listChannels(db),
-    listCampaigns(db, { from: start, to: end, brandId }),
-    planVsBudget(db, month, brandId),
-    isAdmin(),
+  const [{ brands, brandId, campaigns, rows }, person] = await Promise.all([
+    getPlan(await getStore(), { month, brandId: askedBrand }),
+    getPerson(),
   ]);
-  const activeBrands = allBrands.filter((b) => b.active).map((b) => ({ id: b.id, name: b.name }));
-  const shownBrands = brandId ? activeBrands.filter((b) => b.id === brandId) : activeBrands;
+  const admin = person.kind === "admin";
+  const shownBrands = brandId ? brands.filter((b) => b.id === brandId) : brands;
 
   const href = (patch: Record<string, string>) => {
     const q = new URLSearchParams({ month, view, ...(brandId ? { brand: String(brandId) } : {}), ...patch });
@@ -76,26 +67,22 @@ async function PlanContent({ searchParams }: { searchParams: Search }) {
         </div>
         <SegmentedLinks label="Plan views" value={view} items={VIEWS.map((v) => ({ key: v.key, label: v.label, href: href({ view: v.key }) }))} />
         {/* The month moves with the arrows on the left; the bar only picks the brand. */}
-        <FilterBar month={month} monthField={false} brands={activeBrands} brandId={brandId} keep={{ view, month }} />
+        <FilterBar brands={brands} brandId={brandId} keep={{ view, month }} />
         <RememberView month={month} brandId={brandId} />
       </div>
 
       <PlanBoard
-        autoOpen={sp.new === "campaign"}
         view={view}
         month={month}
         today={today}
         brands={shownBrands}
-        channels={channels.map((c) => ({ id: c.id, name: c.name }))}
         campaigns={campaigns}
         brandId={brandId}
         admin={admin}
+        visitor={person.kind === "visitor"}
       />
 
-      {shownBrands.length > 0 && <BudgetPanel month={month} rows={budgetRows} admin={admin} />}
-
-      {/* Uploading a plan saves it, which only the admin can do. */}
-      {admin && <UploadPanel kind="plan" viewMonth={month} />}
+      {shownBrands.length > 0 && <BudgetPanel month={month} rows={rows} admin={admin} />}
     </div>
   );
 }

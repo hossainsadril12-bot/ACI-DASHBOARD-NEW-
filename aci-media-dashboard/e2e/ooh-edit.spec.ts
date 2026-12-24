@@ -400,7 +400,8 @@ test("5. a photo: thumbnail, the pin's hover tooltip, and the photo route's head
   const h = res.headers();
   expect(h["content-type"]).toBe("image/jpeg");
   expect(h["x-content-type-options"]).toBe("nosniff");
-  expect(h["cache-control"]).toBe("public, max-age=31536000, immutable");
+  // private: with Require sign-in on, a shared cache must never hand the photo to someone else.
+  expect(h["cache-control"]).toBe("private, max-age=300");
   expect(h["content-security-policy"]).toBe("default-src 'none'; img-src 'self'");
   expect(h["strict-transport-security"]).toBe("max-age=31536000; includeSubDomains");
   expect(h["x-frame-options"]).toBe("DENY");

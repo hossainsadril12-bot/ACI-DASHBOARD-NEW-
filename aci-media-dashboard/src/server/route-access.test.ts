@@ -33,7 +33,7 @@ describe("routeGate", () => {
   it("lets the admin through everywhere, also with Require sign-in on", async () => {
     await setRequireSignIn(h.store, true);
     await signInAsAdmin(h.store, h.jar);
-    for (const p of ["/atl", "/billing", "/data-entry", "/businesses"]) expect(passed(await routeGate(p))).toBe(true);
+    for (const p of ["/atl", "/billing/overview", "/data-entry", "/businesses"]) expect(passed(await routeGate(p))).toBe(true);
   });
 
   it("lets a person open their own section only", async () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Suspense, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   CalendarRange, ChartColumn, FileUp, House, RadioTower, ReceiptText, Settings, Wallet, type LucideIcon,
@@ -20,6 +20,7 @@ import {
   useAnimatedSidebar,
   useAnimatedSidebarPanel,
 } from "@/components/ui/animated-sidebar";
+import { markMenuHydrated } from "@/components/ui/animated-sidebar-utils/stream-settled";
 import { cn } from "@/lib/utils";
 import { AciMark } from "./aci-mark";
 import { NAV_SECTIONS, activeHref } from "./nav-items";
@@ -149,6 +150,8 @@ function NavList({ active, visible }: { active: string | null; visible: VisibleH
 function CurrentNavList({ visible }: { visible: VisibleHrefs }) {
   const pathname = usePathname();
   const tab = useSearchParams().get("tab");
+  // The innermost streamed part of the sidebar: once it has hydrated, the sidebar's state may change.
+  useEffect(markMenuHydrated, []);
   return <NavList active={activeHref(pathname, tab)} visible={visible} />;
 }
 

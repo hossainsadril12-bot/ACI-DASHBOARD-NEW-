@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Only the server image needs the small self-contained build (Dockerfile). Dev, tests and next start stay as they are.
+  output: process.env.BUILD_STANDALONE === "1" ? "standalone" : undefined,
   cacheComponents: true,
   partialPrefetching: true,
   // pdfkit 0.21 bundles its standard fonts as JS modules; it stays external only so pdfkit and fontkit are not bundled into the route.

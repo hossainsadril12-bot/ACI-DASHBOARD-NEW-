@@ -254,8 +254,16 @@ export async function changeOwnPassword(store: Store, id: string, current: strin
   });
 }
 
+/** The server itself requires sign-in (REQUIRE_SIGN_IN), whatever the store says. Only unset, "" and "0" leave the choice
+ *  to the admin; any other value counts as on, so a typing mistake never opens the site. */
+export function signInForced(): boolean {
+  const value = process.env.REQUIRE_SIGN_IN;
+  return value !== undefined && value !== "" && value !== "0";
+}
+
 /** "Require sign-in": off by default, so visitors read every page as today. */
 export async function getRequireSignIn(store: Store): Promise<boolean> {
+  if (signInForced()) return true;
   const row = await store.query.setting.findFirst({ where: eq(setting.key, REQUIRE_SIGN_IN) });
   return row?.value === true;
 }

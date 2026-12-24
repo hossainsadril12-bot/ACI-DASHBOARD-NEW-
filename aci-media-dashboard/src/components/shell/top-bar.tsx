@@ -6,19 +6,15 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { CalendarDays, ChevronRight } from "lucide-react";
 import { todayDhaka, weekdayDayLabel } from "@/lib/month";
 import { SidebarToggles } from "./app-sidebar";
-import { OLD_PAGE_TITLES, activeHref, prdPage } from "./nav-items";
+import { NAV_SECTIONS, activeHref } from "./nav-items";
 import { ThemeToggle } from "./theme-toggle";
 
 const noop = () => () => {};
 
-/** A PRD page's label, else the title of an old page still in the app (longest matching path), else nothing. */
+/** The sidebar label of the page you are on, or nothing for an address outside the menu. */
 function pageTitle(pathname: string, tab: string | null): string | null {
-  const prd = prdPage(activeHref(pathname, tab) ?? "")?.label;
-  if (prd) return prd;
-  const old = Object.keys(OLD_PAGE_TITLES)
-    .filter((href) => pathname === href || pathname.startsWith(`${href}/`))
-    .sort((a, b) => b.length - a.length)[0];
-  return old ? OLD_PAGE_TITLES[old] : null;
+  const href = activeHref(pathname, tab);
+  return NAV_SECTIONS.flatMap((s) => s.pages).find((p) => p.href === href)?.label ?? null;
 }
 
 /** The only part that reads the path and the tab, so pages with a slug can prerender the rest of the bar. */

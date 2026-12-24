@@ -1,14 +1,14 @@
-// Phase 0 storage test: load the client's real Excel files into three stores and compare.
+// Phase 0 storage test: load the client's real Excel files into two stores (options B and C) and compare.
+// Option A, an embedded Postgres, was not chosen and its package is gone; its numbers are in
+// docs/phase0-storage-and-test-data-2026-11-15.md.
 // Usage: node storage-test.mjs <projectRoot> <xlsxDir> <outDir>
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { pathToFileURL } from "node:url";
 
 const [projectRoot, xlsxDir, outDir] = process.argv.slice(2);
 const req = createRequire(path.join(projectRoot, "package.json"));
 const XLSX = req("xlsx");
-const { PGlite } = await import(pathToFileURL(req.resolve("@electric-sql/pglite")).href);
 
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });
@@ -41,39 +41,6 @@ const mb = (n) => (n / 1048576).toFixed(1) + " MB";
 const ms = (t) => (performance.now() - t).toFixed(0) + " ms";
 const sameTotals = (got) => Object.keys(expected).every((k) => Math.abs((got[k] ?? 0) - expected[k]) < 0.01);
 const results = [];
-
-// ---- Option A: PGlite folder (Postgres; same Drizzle code as today) ----
-try {
-  const dir = path.join(outDir, "pglite");
-  const rss0 = process.memoryUsage().rss;
-  let t = performance.now();
-  const db = await PGlite.create(dir);
-  await db.exec(`create table dataset (id serial primary key, file text, sheet text, rows jsonb);
-                 create table upload_file (name text primary key, bytes bytea);
-                 create table billing (id serial primary key, business text, amount double precision, row jsonb);`);
-  await db.transaction(async (tx) => {
-    for (const d of datasets) await tx.query("insert into dataset (file, sheet, rows) values ($1,$2,$3)", [d.file, d.sheet, JSON.stringify(d.rows)]);
-    for (const [name, bytes] of Object.entries(original)) await tx.query("insert into upload_file values ($1,$2)", [name, new Uint8Array(bytes)]);
-    for (const b of billing) await tx.query("insert into billing (business, amount, row) values ($1,$2,$3)", [b.business, b.amount, JSON.stringify(b.row)]);
-  });
-  const write = ms(t);
-  const rss = process.memoryUsage().rss - rss0;
-  await db.close();
-  t = performance.now();
-  const db2 = await PGlite.create(dir);
-  const open = ms(t);
-  t = performance.now();
-  const { rows } = await db2.query("select business, sum(amount)::float8 as total from billing group by business");
-  const read = ms(t);
-  const got = Object.fromEntries(rows.map((r) => [r.business, r.total]));
-  t = performance.now();
-  const dump = await db2.dumpDataDir("gzip");
-  const backup = ms(t);
-  await db2.close();
-  results.push({ option: "PGlite folder", write, reopen: open, query: read, totalsMatch: sameTotals(got), disk: mb(dirSize(dir)), backup: mb(dump.size) + " file in " + backup, extraMemory: mb(rss) });
-} catch (e) {
-  results.push({ option: "PGlite folder", error: String(e && e.stack || e) });
-}
 
 // ---- Option B: one SQLite file (node:sqlite, built into Node 22.13+) ----
 try {

@@ -150,12 +150,13 @@ test("8. republish the same file with a warning, then restore the older one", as
 });
 
 test("8b. control: the same bytes uploaded again show exactly the same-file note", async ({ page }) => {
-  // A small built file with no odd GRP row, so the same-file note is the first warning.
-  const rows = [["Brand Name: E2E Same Soap"], ["Brand Name", new Date(Date.UTC(2026, 2, 1))], [null, "GRP", "Spend"], ["E2E Same", 20, 2000], ["Kilo Same Soap", 10, 1000]];
+  // A small built file with no odd GRP row, so the same-file note is the first warning. No "E2E" in its names: a digit
+  // inside a word looks odd, so the setup would leave our own brand out and warn about that first.
+  const rows = [["Brand Name: Test Same Soap"], ["Brand Name", new Date(Date.UTC(2026, 2, 1))], [null, "GRP", "Spend"], ["Test Same", 20, 2000], ["Kilo Same Soap", 10, 1000]];
   const file = sheetFile("e2e-same-soap.xlsx", rows, "GRP");
   await publishToAtl(page, [file], OTHERS, /^Published 1 file/);
   const dialog = await uploadToAtl(page, [file]);
-  const line = atlLine(dialog, "E2E Same Soap");
+  const line = atlLine(dialog, "Test Same Soap");
   await expect(line).toHaveAttribute("data-status", "ready");
   await expect(line.getByText("This is the same file as the one in use.", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Close", exact: true }).click();

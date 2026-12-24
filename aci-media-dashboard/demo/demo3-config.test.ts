@@ -1,27 +1,9 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import { parseEnv } from "node:util";
-
-// The Playwright config checks need .env.local with NEON_DEV_ENDPOINT (the config refuses to load without it).
-const envFile = path.resolve(__dirname, "../.env.local");
-const hasDevEndpoint = existsSync(envFile) && Boolean(parseEnv(readFileSync(envFile, "utf8")).NEON_DEV_ENDPOINT);
 
 describe("demo3 config", () => {
-  it("is not picked up by the old demo config", async () => {
-    const { readdirSync } = await import("node:fs");
-    const specs = readdirSync(path.resolve(__dirname)).filter((f) => /\.spec\.ts$/.test(f));
-    expect(specs).not.toContain("phase3-demo.spec.ts");
-  });
-  it("leaves the old demo config only the .spec.ts walkthroughs", async () => {
-    const old = (await import("../playwright.demo.config")).default;
-    const match = old.testMatch as RegExp;
-    expect(match).toBeInstanceOf(RegExp);
-    expect(match.test("live-demo.spec.ts")).toBe(true);
-    expect(match.test("phase3.demo.ts")).toBe(false);
-    expect(match.test("demo3-config.test.ts")).toBe(false);
-  });
   it("writes every run into its own subfolder", async () => {
     delete process.env.DEMO_OUT_DIR;
     process.env.DEMO3_RUN_STAMP = "123";
@@ -39,7 +21,7 @@ describe("demo3 config", () => {
   });
 });
 
-describe.skipIf(!hasDevEndpoint)("playwright.demo3.config", () => {
+describe("playwright.demo3.config", () => {
   const load = async () => (await import("../playwright.demo3.config")).default;
 
   it("runs only the Phase 3 demo, under its own name", async () => {
@@ -59,14 +41,12 @@ describe.skipIf(!hasDevEndpoint)("playwright.demo3.config", () => {
     expect(server.url).toBe("http://127.0.0.1:3200");
     expect(config.use!.baseURL).toBe("http://127.0.0.1:3200");
   });
-  it("lets the server use only the Neon dev branch", async () => {
-    const { readFileSync } = await import("node:fs");
-    const { parseEnv } = await import("node:util");
+  it("gives the server its temp store and the test admin, and nothing else", async () => {
     const config = await load();
     const server = Array.isArray(config.webServer) ? config.webServer[0] : config.webServer!;
-    const dev = parseEnv(readFileSync(path.resolve(__dirname, "../.env.local"), "utf8")).NEON_DEV_ENDPOINT;
-    // Compared as a boolean so a failure never prints the endpoint.
-    expect(Boolean(dev) && server.env?.NEON_EXPECTED_ENDPOINT === dev).toBe(true);
+    expect(Object.keys(server.env!).sort()).toEqual(["ADMIN_PASSWORD_HASH", "ADMIN_USER", "MEDIA_MIND_DATA_DIR"]);
+    expect(path.dirname(server.env!.MEDIA_MIND_DATA_DIR)).toBe(path.resolve(os.tmpdir()));
+    expect(path.basename(server.env!.MEDIA_MIND_DATA_DIR)).toMatch(/^media-mind-e2e-demo3-/);
   });
   it("writes Playwright output into this run's subfolder", async () => {
     const { runDir } = await import("./demo3-paths");

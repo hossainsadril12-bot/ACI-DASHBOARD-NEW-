@@ -9,8 +9,8 @@ import { withE2eStore } from "./ooh-helpers";
 // Each page has floors: the fewest header controls and card grids (1280 wide), labelled header selects and multi-column
 // card grids (375 wide) it renders when this spec runs on its own. Every check asserts its count reaches the floor, so the
 // guard cannot pass by measuring nothing. Each page has at least one non-zero floor.
-// /competitors and /settings are not listed: their page header has no actions row and they have no card grid in any
-// state, so there is nothing for the guard to measure there.
+// /settings is not listed: its page header has no actions row and it has no card grid in any state, so there is nothing
+// for the guard to measure there.
 type Floors = { path: string; controls: number; grids: number; labels: number; phoneGrids: number };
 const PAGES: Floors[] = [
   { path: "/", controls: 2, grids: 0, labels: 0, phoneGrids: 0 },

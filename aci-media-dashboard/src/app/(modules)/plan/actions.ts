@@ -2,21 +2,22 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/auth/admin";
-import { getDb } from "@/db/client";
-import { createCampaign, deleteCampaign, setBudget, updateCampaign, type CampaignInput } from "@/server/plan";
+import { parseAmount } from "@/lib/money";
+import type { CampaignInput } from "@/lib/plan";
 import { toActionError, type ActionState } from "@/server/action-state";
+import { getStore } from "@/store/client";
+import { createCampaign, deleteCampaign, setBudget, updateCampaign } from "@/store/plan";
 
 const done = (): ActionState => {
   revalidatePath("/plan");
-  revalidatePath("/");
   return { error: null, ok: true };
 };
 
 export async function saveCampaignAction(id: number | null, input: CampaignInput): Promise<ActionState> {
   try {
     await requireAdmin();
-    if (id) await updateCampaign(getDb(), id, input);
-    else await createCampaign(getDb(), input);
+    if (id === null) await createCampaign(await getStore(), input);
+    else await updateCampaign(await getStore(), id, input);
     return done();
   } catch (e) {
     return toActionError(e);
@@ -26,7 +27,7 @@ export async function saveCampaignAction(id: number | null, input: CampaignInput
 export async function deleteCampaignAction(id: number): Promise<ActionState> {
   try {
     await requireAdmin();
-    await deleteCampaign(getDb(), id);
+    await deleteCampaign(await getStore(), id);
     return done();
   } catch (e) {
     return toActionError(e);
@@ -36,10 +37,11 @@ export async function deleteCampaignAction(id: number): Promise<ActionState> {
 export async function setBudgetAction(_: ActionState, fd: FormData): Promise<ActionState> {
   try {
     await requireAdmin();
-    await setBudget(getDb(), {
+    await setBudget(await getStore(), {
       brandId: Number(fd.get("brandId")),
       month: String(fd.get("month") ?? ""),
-      amount: Number(String(fd.get("amount") ?? "").replace(/,/g, "")),
+      // A blank amount is refused, not read as 0: a budget of 0 means no budget.
+      amount: parseAmount(fd.get("amount")) ?? NaN,
       reason: String(fd.get("reason") ?? ""),
     });
     return done();

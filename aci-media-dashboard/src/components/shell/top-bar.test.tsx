@@ -1,10 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AnimatedSidebarProvider } from "@/components/ui/animated-sidebar";
 import { TopBar } from "./top-bar";
 
+const h = vi.hoisted(() => ({ path: "/billing/sheet" }));
+beforeEach(() => { h.path = "/billing/sheet"; });
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/billing/sheet",
+  usePathname: () => h.path,
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: () => {} }),
 }));
@@ -12,6 +14,17 @@ vi.mock("next/navigation", () => ({
 const html = () => renderToStaticMarkup(<AnimatedSidebarProvider open><TopBar /></AnimatedSidebarProvider>);
 const crumbs = () => html().match(/<nav[^>]*aria-label="Breadcrumb"[^>]*>[\s\S]*?<\/nav>/)![0];
 const classesOf = (tag: string) => /class="([^"]*)"/.exec(tag)![1].split(" ");
+
+describe("top bar breadcrumb", () => {
+  it("names Plan, which is not a PRD page", () => {
+    h.path = "/plan";
+    expect(crumbs()).toMatch(/data-testid="topbar-page"[^>]*>Plan</);
+  });
+  it.each(["/old-home", "/old-settings", "/spend", "/performance", "/digital", "/competitors", "/uploads", "/billing"])("gives the removed address %s no name", (path) => {
+    h.path = path;
+    expect(crumbs()).not.toContain("topbar-page");
+  });
+});
 
 describe("top bar breadcrumb on a phone", () => {
   it("hides the ACI Media root crumb below 640 px and keeps it from 640 px", () => {

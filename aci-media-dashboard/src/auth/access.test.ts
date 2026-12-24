@@ -39,7 +39,8 @@ const ALL_SECTIONS: SectionKey[] = ["home", "campaign", "plan", "spend", "channe
 
 const pathOf = (href: string) => href.split("?")[0];
 const PRD_PATHS = [...new Set(PRD_PAGES.map((p) => pathOf(p.href)))];
-const OLD_PAGES = ["/old-home", "/performance", "/digital", "/competitors", "/spend", "/billing", "/uploads", "/old-settings"];
+/** Addresses of pages removed on 22 Dec: no page.tsx and no rule, like any made-up address. */
+const REMOVED_PAGES = ["/old-home", "/performance", "/digital", "/competitors", "/spend", "/billing", "/uploads", "/old-settings"];
 /** Pages anyone may open, signed in or not. */
 const PUBLIC_PAGES = ["/sign-in", "/sign-in/reset", "/no-access"];
 
@@ -116,20 +117,21 @@ describe("ruleFor: the access map", () => {
     expect(ruleFor("/settings/other")).toBeNull();
   });
 
-  it("leaves the old pages off the map", () => {
-    for (const p of OLD_PAGES) expect(ruleFor(p), p).toBeNull();
+  it("leaves the removed pages off the map, and none of them has a page.tsx", () => {
+    const pages = appPagePaths();
+    for (const p of REMOVED_PAGES) {
+      expect(ruleFor(p), p).toBeNull();
+      expect(pages, p).not.toContain(p);
+    }
   });
 
-  it("every page.tsx in src/app has a rule, or is a listed old page; a new page fails here until it is mapped", () => {
+  it("every page.tsx in src/app has a rule; a new page fails here until it is mapped", () => {
     const pages = appPagePaths();
     expect(pages.length).toBeGreaterThan(20);
     expect(pages).toContain("/");
     expect(pages).toContain("/businesses/x");
     for (const p of PUBLIC_PAGES) expect(ruleFor(p), p).toEqual({ kind: "public" });
-    for (const p of pages) {
-      if (OLD_PAGES.includes(p)) expect(ruleFor(p), `${p} is an old page`).toBeNull();
-      else expect(ruleFor(p), `${p} has no access rule`).not.toBeNull();
-    }
+    for (const p of pages) expect(ruleFor(p), `${p} has no access rule`).not.toBeNull();
   });
 });
 
@@ -140,7 +142,7 @@ describe("gate", () => {
   });
 
   it("visitors read every page but 7.1 with Require sign-in off and are sent to sign in with it on", () => {
-    for (const p of [...PRD_PATHS, "/plan", ...OLD_PAGES, "/businesses/abc"].filter((p) => p !== "/settings/users")) {
+    for (const p of [...PRD_PATHS, "/plan", ...REMOVED_PAGES, "/businesses/abc"].filter((p) => p !== "/settings/users")) {
       expect(gate(VISITOR, false, p), p).toEqual({ do: "next" });
       expect(gate(VISITOR, true, p), p).toEqual({ do: "sign-in" });
     }
@@ -152,7 +154,7 @@ describe("gate", () => {
   });
 
   it("the admin opens every page, mapped or not", () => {
-    for (const p of [...PRD_PATHS, "/plan", ...OLD_PAGES, "/settings/users", "/businesses/abc", "/made-up"])
+    for (const p of [...PRD_PATHS, "/plan", ...REMOVED_PAGES, "/settings/users", "/businesses/abc", "/made-up"])
       for (const on of [true, false]) expect(gate(ADMIN, on, p), p).toEqual({ do: "next" });
   });
 
@@ -193,9 +195,9 @@ describe("gate", () => {
     for (const path of ["/settings", "/settings/access", "/change-password"]) expect(gate(person(), true, path), path).toEqual({ do: "next" });
   });
 
-  it("old pages and unmapped pages are no-access for a person (default deny)", () => {
+  it("removed and unmapped addresses are no-access for a person (default deny)", () => {
     const p = person({ role: "editor", sections: ALL_SECTIONS });
-    for (const path of [...OLD_PAGES, "/made-up", "/billing", "/plan/2026", "/billing/overview/x", "/ATL", "//atl", "/%61tl"])
+    for (const path of [...REMOVED_PAGES, "/made-up", "/plan/2026", "/billing/overview/x", "/ATL", "//atl", "/%61tl"])
       expect(gate(p, false, path), path).toEqual({ do: "no-access" });
   });
 });

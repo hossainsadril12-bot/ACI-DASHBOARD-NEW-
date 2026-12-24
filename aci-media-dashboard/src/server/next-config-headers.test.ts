@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { modifyRouteRegex } from "next/dist/lib/redirect-status";
 import { getPathMatch } from "next/dist/shared/lib/router/utils/path-match";
 import nextConfig from "../../next.config";
@@ -47,5 +47,19 @@ describe("next.config headers()", () => {
     expect(h["content-security-policy"]).toBe(SITE_CSP);
     expect(h["x-frame-options"]).toBe("DENY");
     expect(h["x-content-type-options"]).toBe("nosniff");
+  });
+});
+
+describe("next.config output", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const output = async (flag: string) => {
+    vi.stubEnv("BUILD_STANDALONE", flag);
+    vi.resetModules();
+    return (await import("../../next.config")).default.output;
+  };
+  it("is standalone only for the server image; dev, tests and next start stay as they are", async () => {
+    expect(await output("1")).toBe("standalone");
+    expect(await output("")).toBeUndefined();
+    expect(await output("0")).toBeUndefined();
   });
 });
