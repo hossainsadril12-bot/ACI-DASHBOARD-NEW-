@@ -23,3 +23,14 @@ describe("the sidebar before the person is known", () => {
     expect(layoutSource).not.toContain("visible={[]}");
   });
 });
+
+// The page settles only once the menu has hydrated (stream-settled.ts). Without this call every load would wait its full
+// 10 seconds before a fold or a phone drawer works.
+describe("the menu tells the page it has hydrated", () => {
+  it("from an effect in the innermost streamed part of the sidebar", () => {
+    const source = fs.readFileSync(path.join(process.cwd(), "src/components/shell/sidebar.tsx"), "utf8");
+    const menu = source.match(/function CurrentNavList\([\s\S]*?\n\}/)?.[0];
+    expect(menu, "CurrentNavList").toBeDefined();
+    expect(menu).toMatch(/^ {2}useEffect\(markMenuHydrated, \[\]\);$/m);
+  });
+});

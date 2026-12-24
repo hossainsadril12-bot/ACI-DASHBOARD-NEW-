@@ -12,7 +12,7 @@ import { getActiveData, listActiveVersions, publishVersion } from "../src/store/
 import { createCampaign, getPlan } from "../src/store/plan";
 import { seedDigitalIfMissing } from "./digital-seed";
 import { seedOohSites } from "./ooh-seed";
-import { historyRows } from "./helpers";
+import { historyRows, showView } from "./helpers";
 import { withE2eStore } from "./ooh-helpers";
 import { ensurePlanBrand } from "./plan-seed";
 
@@ -44,34 +44,37 @@ test.use({ actionTimeout: 20_000, navigationTimeout: 60_000 });
 
 // The 20 pages of the PRD menu (nav-items.ts), plus Plan's three views on a month with a campaign, a business's own page
 // and the calendar's sheet view. `table` says the page must show at least one table with rows (a floor, so test 2 can never
-// pass by measuring nothing); a page without it still has any table it shows checked.
-type Route = { path: string; table: boolean };
+// pass by measuring nothing); a page without it still has any table it shows checked. `more` is the same floor for Show
+// all: at least one table's first card must have it, so a page that loses it fails. On the other
+// pages the first card has nothing more to show (2.4's other fields start hidden by the Columns menu: its own test is
+// below), except Home, whose tables are not a floor either.
+type Route = { path: string; table: boolean; more?: boolean };
 const ROUTES: Route[] = [
   { path: "/", table: false },
-  { path: "/atl", table: true },
-  { path: "/digital-performance", table: true },
-  { path: "/ooh", table: true },
+  { path: "/atl", table: true, more: true },
+  { path: "/digital-performance", table: true, more: true },
+  { path: "/ooh", table: true, more: true },
   { path: "/influencer", table: true },
   { path: "/calendar", table: true },
   { path: "/calendar?view=sheet", table: true },
-  { path: "/fy-spend", table: true },
-  { path: "/channel/electronic", table: true },
-  { path: "/channel/digital", table: true },
-  { path: "/channel/press-radio", table: true },
+  { path: "/fy-spend", table: true, more: true },
+  { path: "/channel/electronic", table: true, more: true },
+  { path: "/channel/digital", table: true, more: true },
+  { path: "/channel/press-radio", table: true, more: true },
   { path: "/billing/overview", table: true },
-  { path: "/billing/vendors", table: true },
-  { path: "/billing/sheet", table: true },
-  { path: "/billing/ooh", table: true },
+  { path: "/billing/vendors", table: true, more: true },
+  { path: "/billing/sheet", table: true, more: true },
+  { path: "/billing/ooh", table: true, more: true },
   { path: "/data-entry", table: false },
   { path: "/data-entry?tab=manual", table: true },
-  { path: "/data-entry?tab=history", table: true },
+  { path: "/data-entry?tab=history", table: true, more: true },
   { path: "/businesses", table: true },
   { path: "/businesses/toiletries", table: true }, // fresh-store gives Toiletries its brand Lux
   { path: "/settings", table: false },
   { path: "/settings/access", table: false },
-  { path: "/plan?month=2031-04", table: true },
-  { path: "/plan?month=2031-04&view=calendar", table: true },
-  { path: "/plan?month=2031-04&view=list", table: true },
+  { path: "/plan?month=2031-04", table: true, more: true },
+  { path: "/plan?month=2031-04&view=calendar", table: true, more: true },
+  { path: "/plan?month=2031-04&view=list", table: true, more: true },
 ];
 
 // ---- His files, published straight into the e2e temp store when an earlier spec has not (as downloads.spec does). ----
@@ -252,7 +255,7 @@ for (const theme of ["light", "dark"] as const) {
       await useTheme(page, theme);
     });
 
-    for (const { path, table } of ROUTES) {
+    for (const { path, table, more } of ROUTES) {
       test(`1. ${path}: no sideways scroll, controls 44 px, text 12 px`, async ({ page }) => {
         test.setTimeout(120_000);
         await loaded(page, path);
@@ -270,6 +273,7 @@ for (const theme of ["light", "dark"] as const) {
         const tables = tablesOf(page);
         const count = await tables.count();
         if (table) expect(count, `${path}: a table with rows`).toBeGreaterThan(0);
+        let toggled = 0;
         for (let i = 0; i < count; i++) {
           const t = tables.nth(i);
           const what = `${path} table ${i + 1}`;
@@ -281,8 +285,12 @@ for (const theme of ["light", "dark"] as const) {
           }), 1);
           const fromHeader = labels.filter((l) => heads.includes(l) || (l.includes(" · ") && l.split(" · ").every((p) => heads.includes(p))));
           expect(fromHeader.length, `${what}: a field labelled with a header's text (labels ${JSON.stringify(labels)})`).toBeGreaterThan(0);
-          if (await row.getAttribute("data-phone-more") !== null) await toggleMore(row, what);
+          if (await row.getAttribute("data-phone-more") !== null) {
+            await toggleMore(row, what);
+            toggled++;
+          }
         }
+        if (more) expect(toggled, `${path}: a table whose first card has Show all`).toBeGreaterThan(0);
       });
     }
 
@@ -483,16 +491,6 @@ test.describe("phone 375 x 812, review checks", () => {
     await expect(moreShown(row)).toHaveCount(0);
   });
 });
-
-/** Clicks a Manual Entry switch button until its section shows (a click before hydration is lost). */
-async function showView(page: Page, label: string, id: string) {
-  const section = page.getByTestId(id);
-  await expect(async () => {
-    await page.getByRole("group", { name: "Manual Entry sections" }).getByRole("button", { name: label, exact: true }).click();
-    await expect(section).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 30_000 });
-  return section;
-}
 
 // ---- Desktop: tables stay tables ----
 
