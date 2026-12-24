@@ -70,6 +70,19 @@ describe("plan board: only the admin edits", () => {
     expect(board(true, "calendar")).toMatch(/<button[^>]*class="[^"]*max-sm:min-h-11/);
   });
 
+  it("no text is under 12 px on a phone: every 11 px text grows there", () => {
+    const four = [1, 2, 3, 4].map(campaign); // a fourth campaign on a day draws the "+1 more" line
+    for (const view of ["timeline", "calendar"] as const) {
+      const html = renderToStaticMarkup(
+        <PlanBoard view={view} month="2026-10" today="2026-10-15" brands={[{ id: 1, name: "Savlon" }]} campaigns={four} admin />,
+      );
+      if (view === "calendar") expect(html).toContain("more</p>");
+      const small = [...html.matchAll(/class="([^"]*)"/g)].map((m) => m[1].split(" ")).filter((c) => c.includes("text-[11px]"));
+      expect(small.length, view).toBeGreaterThan(0);
+      for (const classes of small) expect(classes, view).toContain("max-sm:text-xs");
+    }
+  });
+
   it("a visitor sees the sign-in notice and reads the bars; no Add campaign, no dialog, no clickable bar", () => {
     const html = board(false);
     expect(html).toContain("Only the admin can edit the plan. Sign in to edit.");

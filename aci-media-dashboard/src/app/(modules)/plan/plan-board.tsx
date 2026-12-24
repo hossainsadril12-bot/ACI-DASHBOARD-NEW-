@@ -151,7 +151,7 @@ function Timeline({
   return (
     <div className={cn("overflow-x-auto rounded-lg border border-border bg-card [--lane:30px]", onSelect && "max-sm:[--lane:50px]")} data-testid="plan-timeline">
       <div className="min-w-[900px]">
-        <div className="flex border-b border-border text-[11px] text-muted-foreground">
+        <div className="flex border-b border-border text-[11px] text-muted-foreground max-sm:text-xs">
           <div className="w-40 shrink-0 px-3 py-2 font-medium">Brand</div>
           <div className="relative flex flex-1">
             {Array.from({ length: days }, (_, i) => (
@@ -220,11 +220,11 @@ function Calendar({
                   <div className="mt-1 space-y-0.5">
                     {on.slice(0, 3).map((c) => (
                       <Pick key={c.id} onSelect={onSelect} c={c}
-                        className={cn("block w-full truncate rounded px-1 text-left text-[11px]", onSelect && "max-sm:min-h-11", colorOf(c))}>
+                        className={cn("block w-full truncate rounded px-1 text-left text-[11px] max-sm:text-xs", onSelect && "max-sm:min-h-11", colorOf(c))}>
                         {c.brandName}: {c.name}
                       </Pick>
                     ))}
-                    {on.length > 3 && <p className="text-[11px] text-muted-foreground">+{on.length - 3} more</p>}
+                    {on.length > 3 && <p className="text-[11px] text-muted-foreground max-sm:text-xs">+{on.length - 3} more</p>}
                   </div>
                 </>
               )}
