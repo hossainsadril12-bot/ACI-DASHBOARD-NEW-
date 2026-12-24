@@ -44,7 +44,7 @@ services:
       - ./backups:/backups
     network_mode: none
     mem_limit: 256m
-    healthcheck: { disable: true }
+    healthcheck: { test: ["CMD", "test", "-w", "/backups"] } # in place of the app's check, which comes with the image
 
   # hash-password, admin-reset and restore-backup:  docker compose run --rm tools <command>
   # Never starts by itself. It keeps no log, because those commands show a password line or a recovery code.

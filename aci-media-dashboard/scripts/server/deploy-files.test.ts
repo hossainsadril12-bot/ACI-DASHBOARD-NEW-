@@ -18,6 +18,11 @@ describe("compose.yml", () => {
     expect(tools).toMatch(/^ {4}profiles: \[tools\]/m);
     expect(tools).toMatch(/^ {4}restart: "no"/m);
   });
+  // "up --wait" in update.sh fails on a service whose health check is switched off. tools never starts by itself.
+  it("checks the health of the backup service, and never switches a check off in a service that starts by itself", () => {
+    expect(service("backup")).toMatch(/^ {4}healthcheck: \{ test: \["CMD", "test", "-w", "\/backups"\] \}/m);
+    for (const name of ["app", "backup", "caddy"]) expect(service(name)).not.toContain("disable: true");
+  });
   it("opens ports only for caddy", () => {
     expect(compose.match(/^ {4}ports:/gm)).toHaveLength(1);
     expect(service("caddy")).toContain("ports:");

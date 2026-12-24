@@ -58,8 +58,8 @@ main() {
     if [ ! -f .refused/compose.yml ] || [ ! -f .refused/Caddyfile ]; then check=$COPY_AGAIN; fi
     stop "an earlier update did not work, and compose.yml and Caddyfile are not the ones that came with it.
 The site was not changed. Do one of these, then run this again:
-- use the new ones:  $check
-- keep the ones that are here now:  rm -r $PWD/.refused"
+- use the files of the update that failed:  $check
+- keep the files that are here now (choose this if you have just copied a newer package):  rm -r $PWD/.refused"
   fi
 
   [ -f .env ] || stop "there is no .env file here. Run setup-server.sh first."
@@ -112,7 +112,7 @@ $check"
   fi
 
   say "Version $(version_of "$tag") did not start. Its last messages:"
-  docker compose logs --no-color --tail 40 app caddy || true
+  docker compose logs --no-color --tail 40 app backup caddy || true
   # Going back is only for the version that ran until now. An older one may not fit the data.
   if [ -z "$old" ]; then
     stop "the site is NOT running, and there is no version before this one to go back to."

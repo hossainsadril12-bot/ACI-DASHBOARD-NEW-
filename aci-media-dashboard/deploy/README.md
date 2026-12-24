@@ -98,7 +98,7 @@ If the new version does not work, it also puts back the `compose.yml` and `Caddy
 To go back by hand to the version before, with its own `compose.yml` and `Caddyfile`:
 
 ```
-cp .previous/* .working/ && cp .previous/* . && docker tag media-mind:previous media-mind:current && docker compose up -d --force-recreate
+cp .previous/* .working/ && cp -p .previous/* . && docker tag media-mind:previous media-mind:current && docker compose up -d --force-recreate
 ```
 
 After going back, look through the site. If the pages work, do nothing more: no data is lost. Only if pages show errors, the new version may have changed the data. Then restore the backup that `update.sh` named, as in "Restore a backup". What was entered after the update is lost.

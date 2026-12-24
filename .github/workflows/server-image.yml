@@ -204,7 +204,7 @@ jobs:
 
           # The refused files wait until someone chooses.
           if sudo bash update.sh "$CHECK/third.tar.gz" 2> "$CHECK/choose.txt"; then echo "It went on with the old files."; exit 1; fi
-          grep -F 'keep the ones that are here now' "$CHECK/choose.txt"
+          grep -F 'keep the files that are here now' "$CHECK/choose.txt"
           test "$(id_of media-mind:current)" = "$next"
           sudo rm -r .refused
 
@@ -287,12 +287,13 @@ jobs:
 
       - name: Check the result
         run: |
+          set -x # so a failure shows which check it was
           sudo docker compose version
           sudo docker info --format '{{.ServerVersion}}'
           test "$(systemctl is-enabled docker)" = enabled
           test "$(systemctl is-enabled unattended-upgrades)" = enabled
           swapon --show
-          test "$(swapon --noheadings --show=SIZE)" = 2G
+          test "$(swapon --noheadings --raw --show=SIZE)" = 2G
           test "$(grep -c '^/swapfile ' /etc/fstab)" = 1
           sudo ufw status verbose
           sudo ufw status | grep -q '^Status: active'
