@@ -93,6 +93,7 @@ jobs:
       - name: Install it as the guide says, with a test admin
         id: install
         run: |
+          sudo ss -tulnp # what listens here before the site does
           sudo mkdir -p /opt/media-mind
           sudo cp -r "$PACKAGE/." /opt/media-mind/
           sudo install -d -m 0700 -o 10001 -g 10001 /opt/media-mind/data /opt/media-mind/backups
@@ -286,7 +287,12 @@ jobs:
 
       - name: Messages of the services
         if: failure()
-        run: cd /opt/media-mind && sudo docker compose ps -a && sudo docker compose logs --no-color --tail 200
+        run: |
+          cd /opt/media-mind
+          sudo docker compose ps -a
+          sudo docker compose logs --no-color --tail 200
+          sudo ss -tulnp
+          sudo ss -tanp '( sport = :80 or sport = :443 )' # who holds the ports of the site
 
       - name: The package holds only the app and the guide
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
