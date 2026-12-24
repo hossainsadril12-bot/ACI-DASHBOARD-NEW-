@@ -418,7 +418,7 @@ test.describe("signed out", () => {
         await page.setViewportSize({ width, height: width < 768 ? 812 : 800 });
         await page.goto("/sign-in");
         // The sign-in page hides its own Login button (it would point at the page you are on).
-        await pageReady(page, page.getByRole("heading", { name: "Admin sign in" }), what, "none");
+        await pageReady(page, page.getByRole("heading", { name: "Sign in", exact: true }), what, "none");
         await expect(page.getByRole("link", { name: "Login", exact: true }), `${what}: no Login button on the sign-in page`).toHaveCount(0);
         await expect(page.getByLabel("Password")).toBeVisible();
         await themed(page, "dark", what);

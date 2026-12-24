@@ -144,7 +144,7 @@ test("3. a new ATL category: Lux Soap under Toiletries with our brand Lux, publi
 });
 
 test("4. Review and add: Savlon HW is added as Savlon Handwash, and the same file then asks nothing", async ({ page }) => {
-  const BIZ = "E2E Toiletries Four";
+  const BIZ = "Test Toiletries Four"; // not "E2E ...": a digit inside a word looks odd, and Add as new leaves it out
   const file = calendar("cal-review.xlsx", [[BIZ, "Savlon HW"]]);
   const dialog = await uploadToCard(page, "calendar", [file]);
   const row = dialog.getByTestId("preview-row");
@@ -295,7 +295,7 @@ test.describe("7. phone width (375 px)", () => {
   };
 
   test("the New business block fits with no side scroll", async ({ page }) => {
-    const names: [string, string][] = [["E2E Phone Business", "E2E Phone Brand"], ["E2E Phone Business With A Rather Long Name For A Small Screen", "E2E Phone Brand Two"]];
+    const names: [string, string][] = [["Test Phone Business", "Test Phone Brand"], ["Test Phone Business With A Rather Long Name For A Small Screen", "Test Phone Brand Two"]];
     const dialog = await uploadToCard(page, "calendar", [calendar("cal-phone-with-a-long-file-name.xlsx", names)]);
     const row = dialog.getByTestId("preview-row");
     await expect(row.getByText("Businesses in this file", { exact: true })).toBeVisible();

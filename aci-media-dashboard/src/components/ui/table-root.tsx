@@ -7,7 +7,7 @@ import { cn } from "cn"
 import { HIDDEN, nextHover } from "./animated-sidebar-utils/hover-box"
 import { Input } from "./input"
 import { glidesOnRow, ignoresPointer, rowBoxIn, rowFacts, rowGlideAnimate, rowGlideTransition } from "./table-hover"
-import { DEFAULT_PHONE_KEYS, PHONE_QUERY, ROW_KEYS, ROW_TITLE, changesRows, watchPhoneTable, type PhoneKeys, type PhoneOptions } from "./table-phone"
+import { COL_HIDDEN, DEFAULT_PHONE_KEYS, PHONE_QUERY, ROW_KEYS, ROW_TITLE, changesRows, watchPhoneTable, type PhoneKeys, type PhoneOptions } from "./table-phone"
 import {
   columnCount,
   liveMessage,
@@ -183,9 +183,10 @@ function Table({
       observe: (apply) => {
         const observer = new MutationObserver((records) => { if (changesRows(records)) apply() })
         // characterData: a header's (or a cell's) text changed in place relabels the cards. attributes, filtered: a
-        // row's own keys or title changed in place relabels its card. The phone code writes other attributes, so no loop.
+        // row's own keys or title changed in place relabels its card, and so does a column the Columns menu hid or
+        // showed (it decides whether Show all has anything to show). The phone code writes other attributes, so no loop.
         // A Show all tap's own words are not a row change (changesRows), here or in the search below.
-        observer.observe(table, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: [ROW_KEYS, ROW_TITLE] })
+        observer.observe(table, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: [ROW_KEYS, ROW_TITLE, COL_HIDDEN] })
         return () => observer.disconnect()
       },
     }, phoneTitle)
