@@ -43,6 +43,7 @@ jobs:
           sudo systemctl stop docker.socket docker containerd || true
           dpkg-query -W -f '${Package}\n' | grep -E '^(docker|containerd|moby)' | xargs -r sudo apt-get purge -y
           sudo rm -rf /etc/apt/sources.list.d/docker* /usr/libexec/docker /usr/local/lib/docker /usr/lib/docker ~/.docker
+          sudo rm -rf /var/lib/docker /var/lib/containerd # with the old images here, Docker would keep its old way of storing images
           if command -v docker; then echo "Docker is still here."; exit 1; fi
 
       - name: Prepare this machine like the server, with the same Docker
@@ -54,6 +55,7 @@ jobs:
           sudo chmod 666 /var/run/docker.sock
           docker version
           docker compose version
+          docker info --format '{{.DriverStatus}}' | grep -F io.containerd.snapshotter # images are stored as on a new server
 
       - name: Build
         working-directory: aci-media-dashboard
@@ -295,6 +297,7 @@ jobs:
           sudo systemctl stop docker.socket docker containerd || true
           dpkg-query -W -f '${Package}\n' | grep -E '^(docker|containerd|moby)' | xargs -r sudo apt-get purge -y
           sudo rm -rf /etc/apt/sources.list.d/docker* /usr/libexec/docker /usr/local/lib/docker /usr/lib/docker ~/.docker
+          sudo rm -rf /var/lib/docker /var/lib/containerd # with the old images here, Docker would keep its old way of storing images
           if command -v docker; then echo "Docker is still here."; exit 1; fi
           sudo swapoff -a
           sudo rm -f /swapfile
