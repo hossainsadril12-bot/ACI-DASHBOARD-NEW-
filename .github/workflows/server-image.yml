@@ -38,6 +38,23 @@ jobs:
           } >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/package" "$RUNNER_TEMP/check"
 
+      - name: Take out the Docker that comes with this machine
+        run: |
+          sudo systemctl stop docker.socket docker containerd || true
+          dpkg-query -W -f '${Package}\n' | grep -E '^(docker|containerd|moby)' | xargs -r sudo apt-get purge -y
+          sudo rm -rf /etc/apt/sources.list.d/docker* /usr/libexec/docker /usr/local/lib/docker /usr/lib/docker ~/.docker
+          if command -v docker; then echo "Docker is still here."; exit 1; fi
+
+      - name: Prepare this machine like the server, with the same Docker
+        run: |
+          sudo mkdir -p /opt/media-mind
+          sudo cp -r aci-media-dashboard/deploy/. /opt/media-mind/
+          sudo bash /opt/media-mind/setup-server.sh
+          # The steps below use docker without sudo. This machine is thrown away after the run.
+          sudo chmod 666 /var/run/docker.sock
+          docker version
+          docker compose version
+
       - name: Build
         working-directory: aci-media-dashboard
         run: |
@@ -89,8 +106,9 @@ jobs:
           test "$(sudo docker compose exec -T app id -u)" = 10001
           for service in "exec -T app" "run --rm -T tools"; do
             # shellcheck disable=SC2086 # the words of $service are separate arguments
-            if sudo docker compose $service touch /backups/x; then echo "It can write to the backups: $service"; exit 1; fi
+            if sudo docker compose $service touch /backups/x 2> "$CHECK/touch.txt"; then echo "It can write to the backups: $service"; exit 1; fi
           done
+          grep -F 'Read-only file system' "$CHECK/touch.txt" # the reason for tools; app does not have the folder at all
           test "$(sudo stat -c '%a %u' data/media-mind.db)" = "600 10001"
 
       - name: Use the site through Caddy over https
@@ -123,12 +141,15 @@ jobs:
           live_key=$(sudo docker compose exec -T app cat .next/server/preview-props.json | jq -er .previewModeId)
           echo "::add-mask::$live_key"
           test "$live_key" != "$IMAGE_KEY"
-          if sudo docker compose exec -T app grep -rlF "$IMAGE_KEY" .next server.js; then echo "The server still holds the image's key."; exit 1; fi
+          found=0
+          sudo docker compose exec -T app grep -rlF "$IMAGE_KEY" .next server.js || found=$?
+          if [ "$found" != 1 ]; then echo "The server still holds the image's key, or the search itself failed ($found)."; exit 1; fi
           closed "$IMAGE_KEY" https://localhost --network host
           closed "$IMAGE_KEY" "${straight[@]}"
           closed "$live_key" https://localhost --network host # Caddy drops the headers
           # The check itself works: with the running server's own key, and without Caddy, the page opens.
-          if closed "$live_key" "${straight[@]}"; then echo "This check would not see an open page."; exit 1; fi
+          if closed "$live_key" "${straight[@]}" > "$CHECK/open.txt" 2>&1; then echo "This check would not see an open page."; exit 1; fi
+          grep -F 'with x-prerender-revalidate: 200' "$CHECK/open.txt" > /dev/null
 
       - name: A restart keeps the data
         run: |
@@ -168,7 +189,7 @@ jobs:
             docker rmi "media-mind:$1"
           }
           id_of() { docker image inspect --format '{{.Id}}' "$1"; }
-          header() { curl -sS --cacert "$CHECK/ca.crt" -o /dev/null -w '%header{x-caddyfile}' https://localhost/sign-in; }
+          header() { curl -fsS --retry 20 --retry-all-errors --retry-delay 1 --cacert "$CHECK/ca.crt" -o /dev/null -w '%header{x-caddyfile}' https://localhost/sign-in; }
           kept() { sudo sha256sum .env; sudo ls data backups; }
           make next 'ENV NEXT_VERSION_TEST=1'
           make third 'ENV NEXT_VERSION_TEST=2'
@@ -190,7 +211,8 @@ jobs:
           # A broken version, with a Caddyfile of its own. Both go back.
           next=$(id_of media-mind:current)
           sudo sed -i 's|X-Caddyfile second|X-Caddyfile broken|' Caddyfile
-          if sudo bash update.sh "$CHECK/broken.tar.gz"; then echo "A broken update was reported as fine."; exit 1; fi
+          if sudo bash update.sh "$CHECK/broken.tar.gz" 2>&1 | tee "$CHECK/broken.txt"; then echo "A broken update was reported as fine."; exit 1; fi
+          grep -F 'The site runs the version from before' "$CHECK/broken.txt"
           test "$(id_of media-mind:current)" = "$next"
           test "$(header)" = second
           SMOKE_PASSWORD="$NEW_PASSWORD" bash "$CHECK/smoke.sh" restored
@@ -198,7 +220,8 @@ jobs:
           # Two updates at the same time: the second one stops.
           sudo flock /run/lock/media-mind-update.lock sleep 20 &
           sleep 2
-          if sudo bash update.sh "$CHECK/third.tar.gz"; then echo "Two updates ran at once."; exit 1; fi
+          if sudo bash update.sh "$CHECK/third.tar.gz" 2> "$CHECK/lock.txt"; then echo "Two updates ran at once."; exit 1; fi
+          grep -F 'another update is running' "$CHECK/lock.txt"
           test "$(id_of media-mind:current)" = "$next"
           wait
 
@@ -210,7 +233,8 @@ jobs:
 
           # A stop before the new version runs puts the working files back.
           echo 'not a caddyfile {' | sudo tee Caddyfile > /dev/null
-          if sudo bash update.sh "$CHECK/third.tar.gz"; then echo "A bad Caddyfile was accepted."; exit 1; fi
+          if sudo bash update.sh "$CHECK/third.tar.gz" 2> "$CHECK/caddy.txt"; then echo "A bad Caddyfile was accepted."; exit 1; fi
+          grep -F 'Caddy cannot start' "$CHECK/caddy.txt"
           sudo cmp Caddyfile .working/Caddyfile
           test "$(id_of media-mind:current)" = "$next"
 

@@ -140,7 +140,7 @@ It asks for a new password twice, shows nothing while you type, and prints a new
 ## When something is wrong
 
 ```
-docker compose ps                    # app must say healthy
+docker compose ps                    # app and backup must say healthy
 docker compose logs --tail 100 app
 docker compose logs --tail 100 caddy # certificate problems
 df -h /                              # free disk space
@@ -148,6 +148,7 @@ df -h /                              # free disk space
 
 - **No https:** the address must point at this server (`ping` your domain), and ports 80 and 443 must be open. DigitalOcean's own firewall, if you use it, must allow them too.
 - **A big upload fails on a slow connection:** an upload that takes more than 5 minutes is cut off. Try again on a faster connection.
+- **Backup says healthy:** that only means it can write to its folder. Whether last night's copy worked, `ls backups` tells you, see "Backups".
 - **After a server restart** everything starts by itself.
 - **Once a month:** `apt update && apt upgrade -y && reboot`. This also updates Docker.
 - Changed the `Caddyfile`? Run `docker compose up -d --force-recreate caddy`.

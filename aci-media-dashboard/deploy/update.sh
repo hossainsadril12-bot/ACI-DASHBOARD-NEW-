@@ -7,9 +7,11 @@ say() { printf '\n== %s\n' "$*"; }
 stop() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
 id_of() { docker image inspect --format '{{.Id}}' "$1" 2>/dev/null || true; }
 version_of() { docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$1" 2>/dev/null || echo unknown; }
+# Asked again after "up --wait", because Compose before 5.5.1 can report a version that never got healthy as started.
+healthy() { [ "$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q "$1")" 2>/dev/null)" = healthy ]; }
 # Caddy is made new every time, so a changed Caddyfile always takes effect.
 start() {
-  docker compose up -d --wait --wait-timeout 180 app backup &&
+  docker compose up -d --wait --wait-timeout 180 app backup && healthy app && healthy backup &&
     docker compose up -d --wait --wait-timeout 60 --force-recreate caddy
 }
 restore_line() {
