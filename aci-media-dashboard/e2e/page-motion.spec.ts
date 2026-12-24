@@ -643,8 +643,7 @@ test("3 and 7. a segmented marker slides to the clicked option; the other groups
   });
 });
 
-// 8 (a linked StatCard lifts on hover) has no page: every linked card was on a page removed on 22 Dec.
-// card-link.test.tsx still checks the lift's classes and its reduced-motion rule.
+// 8 (a linked StatCard lifts on hover) is gone: every linked card was on a page removed on 22 Dec, and the lift with them.
 
 // --- Buttons: colour fades --------------------------------------------------------------------------------------------
 

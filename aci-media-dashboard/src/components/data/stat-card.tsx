@@ -1,7 +1,5 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { CARD_LIFT } from "./card-link";
 
 export type StatTone = "neutral" | "good" | "warn" | "bad" | "accent";
 
@@ -27,15 +25,13 @@ export function Sparkline({ values, className }: { values: number[]; className?:
   );
 }
 
-/**
- * One key stat: label, big number, short note, optional trend.
- * With `href` the whole box is the link, so the click target is as large as the box (Fitts's law).
- */
+/** One key stat: label, big number, short note, optional trend. A size container, so UnitValue sizes by this card's
+ *  width rather than the screen's. */
 export function StatCard({
-  label, value, note, href, tone = "neutral", active, testId, trend,
-}: { label: string; value: ReactNode; note?: ReactNode; href?: string; tone?: StatTone; active?: boolean; testId?: string; trend?: number[] }) {
-  const body = (
-    <>
+  label, value, note, tone = "neutral", active, testId, trend,
+}: { label: string; value: ReactNode; note?: ReactNode; tone?: StatTone; active?: boolean; testId?: string; trend?: number[] }) {
+  return (
+    <div data-testid={testId} className={cn("@container block rounded-lg border border-border bg-card p-4 md:p-5", TONE[tone].edge, active && "border-primary ring-1 ring-primary")}>
       <p className="flex items-center gap-2 text-sm text-gray-600 dark:text-muted-foreground">
         <span className={cn("size-2 shrink-0 rounded-[2px]", TONE[tone].dot)} aria-hidden />
         {label}
@@ -45,14 +41,7 @@ export function StatCard({
         {trend && <Sparkline values={trend} className={TONE[tone].line} />}
       </div>
       {note && <p className="mt-2 truncate text-xs text-muted-foreground tabular-nums">{note}</p>}
-    </>
-  );
-  // A size container, so UnitValue sizes by this card's width rather than the screen's.
-  const base = cn("@container block rounded-lg border border-border bg-card p-4 md:p-5", TONE[tone].edge, active && "border-primary ring-1 ring-primary");
-  return href ? (
-    <Link href={href} data-testid={testId} className={cn(base, CARD_LIFT)}>{body}</Link>
-  ) : (
-    <div data-testid={testId} className={base}>{body}</div>
+    </div>
   );
 }
 
