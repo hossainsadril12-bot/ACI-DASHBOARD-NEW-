@@ -45,6 +45,10 @@ jobs:
           sudo rm -rf /etc/apt/sources.list.d/docker* /usr/libexec/docker /usr/local/lib/docker /usr/lib/docker ~/.docker
           sudo rm -rf /var/lib/docker /var/lib/containerd # with the old images here, Docker would keep its old way of storing images
           if command -v docker; then echo "Docker is still here."; exit 1; fi
+          # This machine opens /opt to everyone, with an ACL that every new file gets in place of the umask. A new server does not.
+          test ! -e /opt/media-mind
+          sudo setfacl -b /opt
+          sudo chmod 755 /opt
 
       - name: Prepare this machine like the server, with the same Docker
         run: |
@@ -322,6 +326,10 @@ jobs:
           sudo rm -rf /etc/apt/sources.list.d/docker* /usr/libexec/docker /usr/local/lib/docker /usr/lib/docker ~/.docker
           sudo rm -rf /var/lib/docker /var/lib/containerd # with the old images here, Docker would keep its old way of storing images
           if command -v docker; then echo "Docker is still here."; exit 1; fi
+          # This machine opens /opt to everyone, with an ACL that every new file gets in place of the umask. A new server does not.
+          test ! -e /opt/media-mind
+          sudo setfacl -b /opt
+          sudo chmod 755 /opt
           sudo swapoff -a
           sudo rm -f /swapfile
           sudo sed -i '/swap/d' /etc/fstab
