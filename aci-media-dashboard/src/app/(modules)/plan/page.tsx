@@ -66,7 +66,7 @@ async function PlanContent({ searchParams }: { searchParams: Search }) {
         </div>
         <SegmentedLinks label="Plan views" value={view} items={VIEWS.map((v) => ({ key: v.key, label: v.label, href: href({ view: v.key }) }))} />
         {/* The month moves with the arrows on the left; the bar only picks the brand. */}
-        <FilterBar month={month} monthField={false} brands={brands} brandId={brandId} keep={{ view, month }} />
+        <FilterBar brands={brands} brandId={brandId} keep={{ view, month }} />
         <RememberView month={month} brandId={brandId} />
       </div>
 
