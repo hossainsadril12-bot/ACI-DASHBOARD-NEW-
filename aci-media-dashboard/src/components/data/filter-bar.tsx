@@ -4,7 +4,7 @@ import { CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormSelect } from "@/components/ui/form-select";
 
-// On a phone (/competitors uses this bar) the month box is a 44 px touch target, so its pill grows to fit it.
+// On a phone the month box is a 44 px touch target, so its pill grows to fit it.
 const field = "flex h-10 max-sm:h-auto items-center gap-2 rounded-lg border border-border bg-card pr-1 pl-3 text-sm text-muted-foreground shadow-xs focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20";
 const control = "h-9 max-sm:h-11 border-0 bg-transparent pr-2 text-sm text-foreground outline-none";
 

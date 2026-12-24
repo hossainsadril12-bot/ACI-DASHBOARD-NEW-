@@ -10,7 +10,7 @@ const start = (over: Record<string, string> = {}) => {
     NEXT_RUNTIME: "nodejs",
     MEDIA_MIND_DATA_DIR: path.join(os.tmpdir(), "media-mind-start-up-check"),
     ADMIN_USER: "test-admin",
-    ADMIN_PASSWORD_HASH: bcrypt.hashSync("only-for-this-test", 4),
+    ADMIN_PASSWORD_HASH: "bcrypt:" + Buffer.from(bcrypt.hashSync("only-for-this-test", 4)).toString("base64url"),
     ...over,
   };
   for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);

@@ -1,16 +1,6 @@
-export type Thresholds = {
-  billYellowDays: number;
-  billRedDays: number;
-  budgetOrangePct: number;
-  budgetRedPct: number;
-};
-
-export const DEFAULT_THRESHOLDS: Thresholds = {
-  billYellowDays: 15,
-  billRedDays: 30,
-  budgetOrangePct: 90,
-  budgetRedPct: 100,
-};
+/** A budget turns orange from the first percent used, and red from the second. */
+const BUDGET_ORANGE_PCT = 90;
+const BUDGET_RED_PCT = 100;
 
 const DAY = 86_400_000;
 
@@ -19,36 +9,13 @@ function utc(date: string): number {
   return Date.UTC(y, m - 1, d);
 }
 
-export function billAgeDays(billDate: string, today: string, paidAt?: string | null): number | null {
-  if (paidAt) return null;
-  return Math.max(0, Math.round((utc(today) - utc(billDate)) / DAY));
-}
-
-export type AgeBucket = "fresh" | "yellow" | "red";
-
-export function ageBucket(days: number | null, t: Thresholds = DEFAULT_THRESHOLDS): AgeBucket | null {
-  if (days === null) return null;
-  if (days >= t.billRedDays) return "red";
-  if (days >= t.billYellowDays) return "yellow";
-  return "fresh";
-}
-
 export type BudgetLevel = "ok" | "orange" | "red" | "no-budget";
 
-export function budgetStatus(
-  used: number,
-  budget: number | null | undefined,
-  t: Thresholds = DEFAULT_THRESHOLDS,
-): { pct: number | null; level: BudgetLevel } {
+export function budgetStatus(used: number, budget: number | null | undefined): { pct: number | null; level: BudgetLevel } {
   if (!budget || budget <= 0) return { pct: null, level: "no-budget" };
   const pct = (used / budget) * 100;
-  const level: BudgetLevel = pct >= t.budgetRedPct ? "red" : pct >= t.budgetOrangePct ? "orange" : "ok";
+  const level: BudgetLevel = pct >= BUDGET_RED_PCT ? "red" : pct >= BUDGET_ORANGE_PCT ? "orange" : "ok";
   return { pct, level };
-}
-
-export function costPer1000(spend: number, reached: number | null | undefined): number | null {
-  if (!reached || reached <= 0) return null;
-  return (spend / reached) * 1000;
 }
 
 export function prorateByMonth(start: string, end: string, amount: number): Record<string, number> {

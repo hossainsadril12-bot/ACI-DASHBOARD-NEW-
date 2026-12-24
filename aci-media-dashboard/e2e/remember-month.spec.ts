@@ -1,6 +1,4 @@
 import { test, expect, type Page } from "@playwright/test";
-import * as XLSX from "xlsx";
-import { TEMPLATES } from "../src/lib/upload/templates";
 
 // Regression: after choosing a month, a refresh or a page load (page.goto, since /spend left the menu) jumped back to the current month,
 // so data entered for another month looked lost.
@@ -41,33 +39,4 @@ test("Competitors does not lock other pages to one brand, and a deleted brand is
   await shown(page, "/competitors?month=2031-05");
   expect(await cookie(page, "aci-brand")).toBeUndefined();
   expect(await cookie(page, "aci-month")).toBe("2031-05");
-});
-
-test("after saving a file for another month, the message offers to open that month", async ({ page }) => {
-  const stamp = Date.now();
-  const brand = `E2E Month Brand ${stamp}`;
-  await page.goto("/old-settings");
-  await page.getByLabel("Brand name").fill(brand);
-  await page.getByRole("button", { name: "Add brand" }).click();
-  await expect(page.getByTestId(`brand-${brand}`)).toBeVisible();
-
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
-    TEMPLATES.spend.columns.map((c) => c.header),
-    ["2031-08", null, brand, "TV", null, null, 123_000, null],
-  ]), "Spend");
-  const file = { name: `e2e-month-${stamp}.xlsx`, mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from(XLSX.write(wb, { type: "buffer", bookType: "xlsx" })) };
-
-  await shown(page, "/spend?month=2031-09&group=TV");
-  const panel = page.getByTestId("upload-spend");
-  await panel.getByLabel("Choose Media spend file").setInputFiles(file);
-  await panel.getByRole("button", { name: "Confirm and save" }).click();
-  await page.getByRole("button", { name: "Show August 2031" }).click();
-  await expect(page).toHaveURL(/month=2031-08/);
-  await expect(page).toHaveURL(/group=TV/);
-  await expect(page.getByTestId("spend-matrix")).toContainText(brand);
-
-  // The same file again explains where its data already is.
-  await panel.getByLabel("Choose Media spend file").setInputFiles(file);
-  await expect(panel.getByRole("list", { name: "Upload checks" })).toContainText("Its data is already saved for August 2031");
 });

@@ -42,7 +42,6 @@ const ALLOW: { file: string; token: string; line: string; why: string }[] = [
   ...[
     { file: "src/components/data/stat-card.tsx", token: "bg-gray-300", line: "neutral: { dot:" },
     { file: "src/components/data/stat-card.tsx", token: "stroke-gray-400", line: "neutral: { dot:" },
-    { file: "src/components/data/bar-list.tsx", token: "bg-gray-300", line: 'r.value === null ? "bg-gray-300"' },
     { file: "src/app/(modules)/home-body.tsx", token: "bg-gray-400", line: 'Other: "bg-gray-400"' },
     { file: "src/app/(modules)/home-body.tsx", token: "ring-gray-500", line: 'Other: "ring-1' },
   ].map((a) => ({ ...a, why: "a solid neutral, no-data or Other dot or line keeps its colour (spec: a solid colour bar or dot is unchanged); it reads on navy too" })),
@@ -239,7 +238,7 @@ describe("dark mode source scan", () => {
       text.split(/\s+/).filter((t) => /(?:^|:)bg-(?:gray-200|slate-700)$/.test(t)).map((t) => `${file}:${line + 1}: ${t}`));
     expect(old).toEqual([]);
     const band = new Set(strings.filter((s) => s.text.split(/\s+/).includes("bg-muted-strong")).map((s) => s.file));
-    for (const f of ["billing/billing-parts.tsx", "billing/chips.tsx", "atl/detail.tsx", "calendar/gantt.tsx", "fy-spend/fy-table.tsx", "channel/channel-table.tsx", "digital-performance/ad-table.tsx"]) {
+    for (const f of ["billing/billing-parts.tsx", "atl/detail.tsx", "calendar/gantt.tsx", "fy-spend/fy-table.tsx", "channel/channel-table.tsx", "digital-performance/ad-table.tsx"]) {
       expect(band.has(`src/app/(modules)/${f}`), f).toBe(true);
     }
   });

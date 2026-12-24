@@ -20,10 +20,10 @@ const text = (body: string, status: number) =>
 export type PageRefusal = { status: 401 | 403; message: string };
 
 /**
- * The page rules for a route or a read action: the person when they may open at least one of these pages, else why not
+ * The page rules for a route: the person when they may open at least one of these pages, else why not
  * (sign in, set your own password, or no access). No pages at all is a refusal.
  */
-export async function checkPages(paths: string | readonly string[]): Promise<{ person: Person; refusal: PageRefusal | null }> {
+async function checkPages(paths: string | readonly string[]): Promise<{ person: Person; refusal: PageRefusal | null }> {
   const person = await getPerson();
   const requireSignIn = await mustSignIn(person);
   let refusal: Gate | null = null;

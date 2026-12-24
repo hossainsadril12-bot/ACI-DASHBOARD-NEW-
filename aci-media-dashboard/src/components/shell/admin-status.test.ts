@@ -44,6 +44,8 @@ describe("AdminStatus for each kind of person", () => {
     const html = await renderFor({ kind: "admin" });
     expect(html).toContain("/api/backup");
     expect(html).toContain("Sign out");
+    // The backup holds everything now: nothing is left on the old pages.
+    expect(html).not.toMatch(/old pages|not included/);
   });
   it("gives a visitor Login only", async () => {
     const html = await renderFor({ kind: "visitor" });

@@ -40,22 +40,23 @@ const editTables = files(ROOT).flatMap((f) => {
 });
 
 describe("phone edit tables", () => {
-  it("finds the edit tables (positive control: the FY and channel editors, the competitors forms)", () => {
+  it("finds the edit tables (positive control: the FY and channel editors)", () => {
     const found = editTables.map((t) => t.file);
     expect(found).toEqual(expect.arrayContaining([
       "app/(modules)/data-entry/fy-editor.tsx",
       "app/(modules)/data-entry/channel-editor.tsx",
-      "app/(modules)/competitors/youtube-snapshot.tsx",
-      "app/(modules)/competitors/sources-table.tsx",
     ]));
   });
   it("every Table whose cells hold an Input carries data-phone-edit", () => {
     const unmarked = editTables.filter((t) => !/\sdata-phone-edit\b/.test(t.tag)).map((t) => `${t.file}: ${t.tag}`);
     expect(unmarked).toEqual([]);
   });
-  it("a Table with no Input in its cells is not counted (the 2.x YouTube snapshot list beside its form)", () => {
-    const youtube = editTables.filter((t) => t.file === "app/(modules)/competitors/youtube-snapshot.tsx");
-    expect(youtube).toHaveLength(1);
-    expect(youtube[0].tag).not.toContain('data-testid="youtube-snapshot"');
+  it("a Table with no Input in its cells is not counted, though its file has an Input beside it (bills list, Plan budgets)", () => {
+    for (const file of ["app/(modules)/data-entry/billboard-editor.tsx", "app/(modules)/plan/budget-panel.tsx"]) {
+      const src = fs.readFileSync(path.join(ROOT, file), "utf8");
+      expect(src, file).toMatch(/<Table\b/);
+      expect(src, file).toMatch(/<Input\b/);
+      expect(editTables.map((t) => t.file)).not.toContain(file);
+    }
   });
 });

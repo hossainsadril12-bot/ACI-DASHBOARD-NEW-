@@ -71,6 +71,7 @@ export async function liveRender(at: string, element: () => ReactNode) {
     history: { replaceState: (_: unknown, __: string, to: string | URL) => setAddress(String(to)) },
   };
   doc.defaultView = win;
+  const before = (["window", "document"] as const).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
   Object.assign(globalThis, { window: win, document: doc, IS_REACT_ACT_ENVIRONMENT: true });
 
   setAddress(at);
@@ -93,6 +94,13 @@ export async function liveRender(at: string, element: () => ReactNode) {
     /** Renders again with what `element` gives now (new props, the same mount). */
     draw,
     go: (to: string) => act(async () => setAddress(to)),
-    unmount: () => act(async () => root.unmount()),
+    /** Takes the element away and puts back the window and document that were there before (or none). */
+    unmount: async () => {
+      await act(async () => root.unmount());
+      for (const [key, old] of before) {
+        if (old) Object.defineProperty(globalThis, key, old);
+        else Reflect.deleteProperty(globalThis, key);
+      }
+    },
   };
 }

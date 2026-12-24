@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 
 // Delete the run's temp store folder, and only a media-mind-e2e-* folder directly inside the OS temp folder.
-// Same rule as e2e/global-teardown.ts, without its Neon clean-up: the Phase 3 demo writes only to the temp store.
+// Same rule as e2e/global-teardown.ts: the Phase 3 demo writes only to the temp store.
 export function removeTempStore(dir: string | undefined) {
   if (!dir) return;
   const tmp = path.resolve(os.tmpdir());

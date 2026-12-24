@@ -88,15 +88,3 @@ export function activeHref(pathname: string, tab: string | null): string | null 
   }
   return best;
 }
-
-export const OLD_PAGE_TITLES: Readonly<Record<string, string>> = {
-  "/old-home": "Old Home",
-  "/performance": "Performance",
-  "/digital": "Digital Data",
-  "/competitors": "Competitor Tracking",
-  "/plan": "Plan",
-  "/spend": "Spend",
-  "/billing": "Billing (old)",
-  "/uploads": "Uploads & History",
-  "/old-settings": "Settings (old)",
-};
