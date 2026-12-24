@@ -38,6 +38,29 @@ jobs:
           } >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/package" "$RUNNER_TEMP/check"
 
+      - name: Take out the Docker that comes with this machine
+        run: |
+          sudo systemctl stop docker.socket docker containerd || true
+          dpkg-query -W -f '${Package}\n' | grep -E '^(docker|containerd|moby)' | xargs -r sudo apt-get purge -y
+          sudo rm -rf /etc/apt/sources.list.d/docker* /usr/libexec/docker /usr/local/lib/docker /usr/lib/docker ~/.docker
+          sudo rm -rf /var/lib/docker /var/lib/containerd # with the old images here, Docker would keep its old way of storing images
+          if command -v docker; then echo "Docker is still here."; exit 1; fi
+          # This machine opens /opt to everyone, with an ACL that every new file gets in place of the umask. A new server does not.
+          test ! -e /opt/media-mind
+          sudo setfacl -b /opt
+          sudo chmod 755 /opt
+
+      - name: Prepare this machine like the server, with the same Docker
+        run: |
+          sudo mkdir -p /opt/media-mind
+          sudo cp -r aci-media-dashboard/deploy/. /opt/media-mind/
+          sudo bash /opt/media-mind/setup-server.sh
+          # The steps below use docker without sudo. This machine is thrown away after the run.
+          sudo chmod 666 /var/run/docker.sock
+          docker version
+          docker compose version
+          docker info --format '{{.DriverStatus}}' | grep -F io.containerd.snapshotter # images are stored as on a new server
+
       - name: Build
         working-directory: aci-media-dashboard
         run: |
@@ -66,8 +89,11 @@ jobs:
           docker rmi "media-mind:$VERSION"
           ls -la "$PACKAGE"
 
+      # Every check after this one also runs when a check before it failed, so one run shows all that is wrong.
       - name: Install it as the guide says, with a test admin
+        id: install
         run: |
+          sudo ss -tulnp # what listens here before the site does
           sudo mkdir -p /opt/media-mind
           sudo cp -r "$PACKAGE/." /opt/media-mind/
           sudo install -d -m 0700 -o 10001 -g 10001 /opt/media-mind/data /opt/media-mind/backups
@@ -78,10 +104,33 @@ jobs:
           line=$(printf '%s\n' "$SMOKE_PASSWORD" | sudo docker compose run --rm -T tools hash-password)
           [[ "$line" == ADMIN_PASSWORD_HASH=bcrypt:* ]]
           sudo sed -i "s/^ADMIN_PASSWORD_HASH=.*/$line/" .env
+          cat > "$CHECK/port.sh" <<'EOF'
+          # Lets another program take port 443, or give it back.
+          set -euo pipefail
+          held() { [ -n "$(sudo ss -tlnH 'sport = :443')" ]; }
+          if [ "$1" = take ]; then
+            mkdir -p "$CHECK/empty"; sudo python3 -m http.server 443 --bind 127.0.0.1 --directory "$CHECK/empty" > /dev/null 2>&1 < /dev/null &
+            for _ in $(seq 40); do if held; then exit 0; fi; sleep 0.5; done
+          else
+            sudo pkill -f '[h]ttp.server 443'
+            for _ in $(seq 40); do if ! held; then exit 0; fi; sleep 0.5; done
+          fi
+          echo "Port 443 did not change hands."; exit 1
+          EOF
+          # With port 443 in use the site does not open, and the script says what to do. Then the same command works.
+          bash "$CHECK/port.sh" take
+          if sudo bash update.sh "media-mind-$VERSION.tar.gz" 2>&1 | tee "$CHECK/port.txt"; then echo "It started without port 443."; exit 1; fi
+          grep -F 'failed to bind host port' "$CHECK/port.txt" | grep -F 'address already in use'
+          grep -F 'another program holds port 80 or 443' "$CHECK/port.txt"
+          grep -F "run this again:  bash update.sh $PWD/media-mind-$VERSION.tar.gz" "$CHECK/port.txt"
+          test ! -e .working
+          bash "$CHECK/port.sh" free
           sudo bash update.sh "media-mind-$VERSION.tar.gz"
+          test -f .working/compose.yml
           sudo docker compose ps
 
       - name: Only Caddy is open, and the app user cannot change backups
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           cd /opt/media-mind
           open=$(sudo docker ps --format '{{.Names}} {{.Ports}}' | grep -e '->' | cut -d' ' -f1)
@@ -89,11 +138,23 @@ jobs:
           test "$(sudo docker compose exec -T app id -u)" = 10001
           for service in "exec -T app" "run --rm -T tools"; do
             # shellcheck disable=SC2086 # the words of $service are separate arguments
-            if sudo docker compose $service touch /backups/x; then echo "It can write to the backups: $service"; exit 1; fi
+            if sudo docker compose $service touch /backups/x 2> "$CHECK/touch.txt"; then echo "It can write to the backups: $service"; exit 1; fi
           done
+          grep -F 'Read-only file system' "$CHECK/touch.txt" # the reason for tools; app does not have the folder at all
+
+      - name: Only the app user can read the data
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          cd /opt/media-mind
+          set -x # so a failure shows what was found
+          sudo ls -lan data
+          sudo getfacl -np /opt /opt/media-mind data data/media-mind.db || true # a default ACL on a folder overrules the umask
+          sudo docker compose exec -T app sh -c 'for p in /proc/[0-9]*; do echo "$(tr "\0" " " < "$p/cmdline") $(grep Umask "$p/status")"; done' || true
+          test "$(sudo stat -c '%a %u' data)" = "700 10001"
           test "$(sudo stat -c '%a %u' data/media-mind.db)" = "600 10001"
 
       - name: Use the site through Caddy over https
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           cd /opt/media-mind
           for _ in $(seq 30); do
@@ -113,6 +174,7 @@ jobs:
           bash "$CHECK/smoke.sh" limit
 
       - name: No key opens a page without signing in
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           cd /opt/media-mind
           closed() { # key, address, docker options
@@ -123,43 +185,53 @@ jobs:
           live_key=$(sudo docker compose exec -T app cat .next/server/preview-props.json | jq -er .previewModeId)
           echo "::add-mask::$live_key"
           test "$live_key" != "$IMAGE_KEY"
-          if sudo docker compose exec -T app grep -rlF "$IMAGE_KEY" .next server.js; then echo "The server still holds the image's key."; exit 1; fi
+          found=0
+          sudo docker compose exec -T app grep -rlF "$IMAGE_KEY" .next server.js || found=$?
+          if [ "$found" != 1 ]; then echo "The server still holds the image's key, or the search itself failed ($found)."; exit 1; fi
           closed "$IMAGE_KEY" https://localhost --network host
           closed "$IMAGE_KEY" "${straight[@]}"
           closed "$live_key" https://localhost --network host # Caddy drops the headers
           # The check itself works: with the running server's own key, and without Caddy, the page opens.
-          if closed "$live_key" "${straight[@]}"; then echo "This check would not see an open page."; exit 1; fi
+          if closed "$live_key" "${straight[@]}" > "$CHECK/open.txt" 2>&1; then echo "This check would not see an open page."; exit 1; fi
+          grep -F 'with x-prerender-revalidate: 200' "$CHECK/open.txt" > /dev/null
 
       - name: A restart keeps the data
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           cd /opt/media-mind
+          sudo docker compose logs --no-color --tail 200 # "down" deletes them
           sudo docker compose down
           sudo docker compose up -d --wait --wait-timeout 180
           bash "$CHECK/smoke.sh" again
 
       - name: A backup is made, checked and readable by the app user only
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           cd /opt/media-mind
           sudo docker compose logs backup | grep 'Next backup in'
           sudo docker compose run --rm -T backup backup --once
           name=$(sudo ls backups | grep -E '^media-mind-[0-9T-]+\.db$' | tail -1)
+          echo "BACKUP=$name" >> "$GITHUB_ENV"
+          sudo ls -lan backups
           test "$(sudo stat -c '%a %u' "backups/$name")" = "600 10001"
           if sudo ls backups | grep partial; then echo "A half-made file was left."; exit 1; fi
-          echo "BACKUP=$name" >> "$GITHUB_ENV"
 
       - name: Restore that backup, then reset the admin password
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           cd /opt/media-mind
           # "Require sign-in" was never turned on here, so this backup has it off. "restored" checks that visitors still sign in.
           sudo docker compose stop app backup
           sudo docker compose run --rm -T tools restore-backup "/backups/$BACKUP"
           sudo docker compose up -d --wait --wait-timeout 180
-          test "$(sudo stat -c '%a %u' data/media-mind.db)" = "600 10001"
           bash "$CHECK/smoke.sh" restored
           printf '%s\n%s\n' "$NEW_PASSWORD" "$NEW_PASSWORD" | sudo docker compose run --rm -T tools admin-reset > /dev/null
           SMOKE_PASSWORD="$NEW_PASSWORD" bash "$CHECK/smoke.sh" restored
+          sudo ls -lan data
+          test "$(sudo stat -c '%a %u' data/media-mind.db)" = "600 10001"
 
       - name: An update keeps the data, and a broken update goes back by itself
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           cd /opt/media-mind
           make() { # name, last line of its Dockerfile
@@ -168,7 +240,7 @@ jobs:
             docker rmi "media-mind:$1"
           }
           id_of() { docker image inspect --format '{{.Id}}' "$1"; }
-          header() { curl -sS --cacert "$CHECK/ca.crt" -o /dev/null -w '%header{x-caddyfile}' https://localhost/sign-in; }
+          header() { curl -fsS --retry 20 --retry-all-errors --retry-delay 1 --cacert "$CHECK/ca.crt" -o /dev/null -w '%header{x-caddyfile}' https://localhost/sign-in; }
           kept() { sudo sha256sum .env; sudo ls data backups; }
           make next 'ENV NEXT_VERSION_TEST=1'
           make third 'ENV NEXT_VERSION_TEST=2'
@@ -190,7 +262,8 @@ jobs:
           # A broken version, with a Caddyfile of its own. Both go back.
           next=$(id_of media-mind:current)
           sudo sed -i 's|X-Caddyfile second|X-Caddyfile broken|' Caddyfile
-          if sudo bash update.sh "$CHECK/broken.tar.gz"; then echo "A broken update was reported as fine."; exit 1; fi
+          if sudo bash update.sh "$CHECK/broken.tar.gz" 2>&1 | tee "$CHECK/broken.txt"; then echo "A broken update was reported as fine."; exit 1; fi
+          grep -F 'The site runs the version from before' "$CHECK/broken.txt"
           test "$(id_of media-mind:current)" = "$next"
           test "$(header)" = second
           SMOKE_PASSWORD="$NEW_PASSWORD" bash "$CHECK/smoke.sh" restored
@@ -198,19 +271,34 @@ jobs:
           # Two updates at the same time: the second one stops.
           sudo flock /run/lock/media-mind-update.lock sleep 20 &
           sleep 2
-          if sudo bash update.sh "$CHECK/third.tar.gz"; then echo "Two updates ran at once."; exit 1; fi
+          if sudo bash update.sh "$CHECK/third.tar.gz" 2> "$CHECK/lock.txt"; then echo "Two updates ran at once."; exit 1; fi
+          grep -F 'another update is running' "$CHECK/lock.txt"
           test "$(id_of media-mind:current)" = "$next"
           wait
 
           # The refused files wait until someone chooses.
           if sudo bash update.sh "$CHECK/third.tar.gz" 2> "$CHECK/choose.txt"; then echo "It went on with the old files."; exit 1; fi
-          grep -F 'keep the ones that are here now' "$CHECK/choose.txt"
+          grep -F 'keep the files that are here now' "$CHECK/choose.txt"
           test "$(id_of media-mind:current)" = "$next"
           sudo rm -r .refused
 
+          # Another program takes port 443 during an update. The version from before is back, and no restore is asked for the port.
+          sudo docker compose stop caddy
+          bash "$CHECK/port.sh" take
+          if sudo bash update.sh "$CHECK/third.tar.gz" 2>&1 | tee "$CHECK/port.txt"; then echo "It started without port 443."; exit 1; fi
+          grep -F 'failed to bind host port' "$CHECK/port.txt" | grep -F 'address already in use'
+          grep -F 'another program holds port 80 or 443' "$CHECK/port.txt"
+          grep -F 'open the site again:  docker compose up -d' "$CHECK/port.txt"
+          test "$(id_of media-mind:current)" = "$next"
+          bash "$CHECK/port.sh" free
+          sudo docker compose up -d --wait --wait-timeout 180
+          test "$(header)" = second
+          SMOKE_PASSWORD="$NEW_PASSWORD" bash "$CHECK/smoke.sh" restored
+
           # A stop before the new version runs puts the working files back.
           echo 'not a caddyfile {' | sudo tee Caddyfile > /dev/null
-          if sudo bash update.sh "$CHECK/third.tar.gz"; then echo "A bad Caddyfile was accepted."; exit 1; fi
+          if sudo bash update.sh "$CHECK/third.tar.gz" 2> "$CHECK/caddy.txt"; then echo "A bad Caddyfile was accepted."; exit 1; fi
+          grep -F 'Caddy cannot start' "$CHECK/caddy.txt"
           sudo cmp Caddyfile .working/Caddyfile
           test "$(id_of media-mind:current)" = "$next"
 
@@ -234,9 +322,15 @@ jobs:
 
       - name: Messages of the services
         if: failure()
-        run: cd /opt/media-mind && sudo docker compose ps -a && sudo docker compose logs --no-color --tail 200
+        run: |
+          sudo ss -tulnp
+          sudo ss -tanp '( sport = :80 or sport = :443 )' # who holds the ports of the site
+          cd /opt/media-mind
+          sudo docker compose ps -a
+          sudo docker compose logs --no-color --tail 200
 
       - name: The package holds only the app and the guide
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           cd "$PACKAGE"
           test "$(find . -name '.env*')" = ./.env.example
@@ -271,7 +365,12 @@ jobs:
           sudo systemctl stop docker.socket docker containerd || true
           dpkg-query -W -f '${Package}\n' | grep -E '^(docker|containerd|moby)' | xargs -r sudo apt-get purge -y
           sudo rm -rf /etc/apt/sources.list.d/docker* /usr/libexec/docker /usr/local/lib/docker /usr/lib/docker ~/.docker
+          sudo rm -rf /var/lib/docker /var/lib/containerd # with the old images here, Docker would keep its old way of storing images
           if command -v docker; then echo "Docker is still here."; exit 1; fi
+          # This machine opens /opt to everyone, with an ACL that every new file gets in place of the umask. A new server does not.
+          test ! -e /opt/media-mind
+          sudo setfacl -b /opt
+          sudo chmod 755 /opt
           sudo swapoff -a
           sudo rm -f /swapfile
           sudo sed -i '/swap/d' /etc/fstab
@@ -287,16 +386,18 @@ jobs:
 
       - name: Check the result
         run: |
+          set -x # so a failure shows which check it was
           sudo docker compose version
           sudo docker info --format '{{.ServerVersion}}'
           test "$(systemctl is-enabled docker)" = enabled
           test "$(systemctl is-enabled unattended-upgrades)" = enabled
           swapon --show
-          test "$(swapon --noheadings --show=SIZE)" = 2G
+          test "$(swapon --noheadings --raw --show=SIZE)" = 2G
           test "$(grep -c '^/swapfile ' /etc/fstab)" = 1
           sudo ufw status verbose
           sudo ufw status | grep -q '^Status: active'
           test "$(sudo ufw status | awk '/ALLOW/ {print $1}' | sort -u | xargs)" = "22/tcp 443/tcp 80/tcp"
+          test "$(sudo stat -c '%a %u' /opt/media-mind)" = "755 0"
           test "$(sudo stat -c '%a %u' /opt/media-mind/data)" = "700 10001"
           test "$(sudo stat -c '%a %u' /opt/media-mind/backups)" = "700 10001"
           test "$(sudo stat -c '%a %u' /opt/media-mind/.env)" = "600 0"

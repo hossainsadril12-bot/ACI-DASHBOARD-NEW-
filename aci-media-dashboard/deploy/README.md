@@ -98,7 +98,7 @@ If the new version does not work, it also puts back the `compose.yml` and `Caddy
 To go back by hand to the version before, with its own `compose.yml` and `Caddyfile`:
 
 ```
-cp .previous/* .working/ && cp .previous/* . && docker tag media-mind:previous media-mind:current && docker compose up -d --force-recreate
+cp .previous/* .working/ && cp -p .previous/* . && docker tag media-mind:previous media-mind:current && docker compose up -d --force-recreate
 ```
 
 After going back, look through the site. If the pages work, do nothing more: no data is lost. Only if pages show errors, the new version may have changed the data. Then restore the backup that `update.sh` named, as in "Restore a backup". What was entered after the update is lost.
@@ -140,14 +140,16 @@ It asks for a new password twice, shows nothing while you type, and prints a new
 ## When something is wrong
 
 ```
-docker compose ps                    # app must say healthy
+docker compose ps -a                 # app and backup must say healthy, caddy must say Up
 docker compose logs --tail 100 app
 docker compose logs --tail 100 caddy # certificate problems
 df -h /                              # free disk space
 ```
 
 - **No https:** the address must point at this server (`ping` your domain), and ports 80 and 443 must be open. DigitalOcean's own firewall, if you use it, must allow them too.
+- **"address already in use":** another program on the server holds port 80 or 443, so Caddy cannot start. `ss -tlnp` shows which one. Stop it, then run the same command again. The data is fine, so do not restore a backup for this.
 - **A big upload fails on a slow connection:** an upload that takes more than 5 minutes is cut off. Try again on a faster connection.
+- **Backup says healthy:** that only means it can write to its folder. Whether last night's copy worked, `ls backups` tells you, see "Backups".
 - **After a server restart** everything starts by itself.
 - **Once a month:** `apt update && apt upgrade -y && reboot`. This also updates Docker.
 - Changed the `Caddyfile`? Run `docker compose up -d --force-recreate caddy`.

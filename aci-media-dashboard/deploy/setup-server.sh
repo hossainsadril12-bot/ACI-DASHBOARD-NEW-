@@ -76,6 +76,7 @@ ufw --force enable
 
 say "Folders"
 mkdir -p "$HOME_DIR"
+chmod 755 "$HOME_DIR" # only root may change what root runs here
 install -d -m 0700 -o "$APP_UID" -g "$APP_UID" "$HOME_DIR/data" "$HOME_DIR/backups"
 if [ ! -f "$HOME_DIR/.env" ]; then
   [ -f "$HOME_DIR/.env.example" ] || stop "$HOME_DIR/.env.example is missing. Copy the whole package to $HOME_DIR and run this again."
