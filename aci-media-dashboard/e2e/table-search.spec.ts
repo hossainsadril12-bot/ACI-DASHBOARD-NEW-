@@ -26,7 +26,10 @@ const openDetail = async (page: import("@playwright/test").Page) => {
   await page.goto("/atl");
   const row = page.getByTestId("atl-overview-row").filter({ has: page.getByRole("link", { name: "ACI Savlon Soap", exact: true }) });
   await expect(row).toBeVisible();
-  await row.getByRole("link", { name: "ACI Savlon Soap", exact: true }).click(); // a link works before the page hydrates
+  // The overview's starting columns are hidden once the page hydrates. Rows above then stop wrapping and the table gets
+  // shorter: a click made at that moment presses the link and lets go beside it.
+  await expect(row.locator("[data-col-hidden]")).not.toHaveCount(0, { timeout: 30_000 });
+  await row.getByRole("link", { name: "ACI Savlon Soap", exact: true }).click();
   await expect(page).toHaveURL(/[?&]cat=/, { timeout: 30_000 }); // his long detail: the first one is rendered cold
   return page.getByTestId("atl-detail");
 };

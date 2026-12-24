@@ -388,6 +388,23 @@ for (const theme of ["light", "dark"] as const) {
       await expect(title).toBeVisible();
       await expect(title).toHaveText(/^\S.* Total$/);
     });
+
+    test("2.4 influencer: no Show all while the Columns menu hides every other field; a column ticked back brings it", async ({ page }) => {
+      test.setTimeout(120_000);
+      await loaded(page, "/influencer");
+      const row = firstRow(page.getByTestId("inf-table"));
+      await expect(row).toHaveCSS("display", "grid");
+      // Content, CPV and CTR start hidden, and the card's face shows all the rest.
+      await expect(moreButton(row)).toBeHidden();
+      await expect(async () => {
+        await page.locator("main").getByRole("button", { name: /^Columns, \d+ of \d+ shown$/ }).click();
+        await expect(page.getByRole("menuitemcheckbox", { name: "Content", exact: true })).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
+      await page.getByRole("menuitemcheckbox", { name: "Content", exact: true }).click();
+      await page.keyboard.press("Escape");
+      await expect(moreButton(row)).toBeVisible();
+      await toggleMore(row, "/influencer with Content");
+    });
   });
 }
 

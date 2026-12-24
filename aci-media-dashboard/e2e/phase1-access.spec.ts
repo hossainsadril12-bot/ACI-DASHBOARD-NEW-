@@ -1,12 +1,16 @@
 import fs from "node:fs/promises";
 import { test, expect, type Page } from "@playwright/test";
+import { ADMIN_LOCK_KEY, liftLock } from "../src/auth/lockout";
 import { NAV_SECTIONS } from "../src/components/shell/nav-items";
 import { E2E_ADMIN } from "./admin-credentials";
 import { clickUntil, escapeRegExp } from "./helpers";
+import { withE2eStore } from "./ooh-helpers";
 
 // Phase 1 user flow (https://claude.ai/artifact/4dun3iBGTYWiDwicmX9E7h#phase-1), every box and arrow.
-// Serial: the last test locks sign-in for 10 minutes on this throwaway server.
+// Serial: the last test locks sign-in for 10 minutes on this throwaway server. The lock is lifted at the end:
+// admin-recovery.spec.ts signs in on the same server, and must not depend on 10 minutes having passed.
 test.describe.configure({ mode: "serial" });
+test.afterAll(() => withE2eStore((store) => liftLock(store, ADMIN_LOCK_KEY)));
 
 /** The menu's pages a visitor may read: all but 7.1 User Settings, which is the admin's. */
 const OPEN_PAGES = NAV_SECTIONS.flatMap((s) => s.pages.map((p) => p.href)).filter((href) => href !== "/settings/users");
