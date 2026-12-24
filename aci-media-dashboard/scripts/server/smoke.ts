@@ -56,6 +56,9 @@ async function signIn() {
 }
 
 const PAGES = ["/", "/calendar", "/ooh", "/plan", "/billing/sheet", "/businesses", "/data-entry", "/settings/users"];
+/** Open to a visitor: Sign in, and addresses with a dot, which the proxy skips. They show the page frame with no data. */
+const FRAME_ONLY = ["/sign-in", "/a.b", "/businesses/test-business.rsc", "/businesses/test-business.x"];
+const DATA = ["Test Business", "Test Brand", "Data updated"];
 /** The ways a request can tell Next that it is Next's own (checkIsOnDemandRevalidate, tryGetPreviewData, getPreviouslyRevalidatedTags). */
 const selfTrust = (id: string): Record<string, string>[] => [
   { "x-prerender-revalidate": id },
@@ -77,8 +80,14 @@ async function closed() {
         const what = `${page} with ${Object.keys(headers).join(", ") || "no extra header"}`;
         assert.equal(res.status, 307, `${what}: ${res.status}`);
         assert.equal(new URL(res.headers.get("location") ?? "", origin).pathname, "/sign-in", what);
-        assert.ok(!body.includes("Test Business"), `${what} shows data`);
+        for (const text of DATA) assert.ok(!body.includes(text), `${what} shows "${text}"`);
       }
+    }
+  }
+  for (const page of FRAME_ONLY) {
+    for (const headers of plain) {
+      const body = await (await get(page, { headers })).text();
+      for (const text of DATA) assert.ok(!body.includes(text), `${page} shows "${text}"`);
     }
   }
   ok(`a visitor is sent to Sign in${PREVIEW_ID ? ", also with a preview key" : ""}`);
@@ -156,6 +165,8 @@ const state = () => JSON.parse(fs.readFileSync(stateFile, "utf8")) as State;
 async function sameData() {
   assert.equal(sha(await bytes("/api/download/source/calendar")), state().sourceSha);
   assert.equal((await bytes("/api/download/calendar/pdf")).subarray(0, 5).toString(), "%PDF-");
+  // The same address shows a visitor no data (closed), so it must show some here.
+  assert.ok((await bytes("/a.b", 404)).includes("Data updated"), "the frame has no Data updated line for the admin");
   ok("the data is still there");
 }
 async function again() {
