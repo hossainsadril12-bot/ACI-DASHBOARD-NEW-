@@ -82,15 +82,18 @@ export async function liveRender(at: string, element: () => ReactNode) {
   await draw();
   const find = (n: FakeNode, text: string): FakeNode | undefined =>
     n.nodeName === "BUTTON" && n.textContent === text ? n : n.childNodes.map((c) => find(c, text)).find(Boolean);
+  /** The latest props of the plain <button> with this text (React keeps an element's props on its node). */
+  const propsOf = (text: string) => {
+    const button = find(container, text);
+    const key = Object.keys(button ?? {}).find((k) => k.startsWith("__reactProps$"));
+    if (!button || !key) throw new Error(`no button "${text}"`);
+    return (button as unknown as Record<string, Record<string, unknown> & { onClick: () => void }>)[key];
+  };
   return {
     text: () => container.textContent,
-    /** Calls the click handler of the plain <button> with this text (React keeps an element's props on its node). */
-    click: (text: string) => act(async () => {
-      const button = find(container, text);
-      const key = Object.keys(button ?? {}).find((k) => k.startsWith("__reactProps$"));
-      if (!button || !key) throw new Error(`no button "${text}"`);
-      (button as unknown as Record<string, { onClick: () => void }>)[key].onClick();
-    }),
+    button: propsOf,
+    /** Calls the click handler of the plain <button> with this text. */
+    click: (text: string) => act(async () => propsOf(text).onClick()),
     /** Renders again with what `element` gives now (new props, the same mount). */
     draw,
     go: (to: string) => act(async () => setAddress(to)),

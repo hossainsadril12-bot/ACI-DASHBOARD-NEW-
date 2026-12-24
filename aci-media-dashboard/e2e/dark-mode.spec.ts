@@ -420,7 +420,7 @@ test.describe("signed out", () => {
         // The sign-in page hides its own Login button (it would point at the page you are on).
         await pageReady(page, page.getByRole("heading", { name: "Sign in", exact: true }), what, "none");
         await expect(page.getByRole("link", { name: "Login", exact: true }), `${what}: no Login button on the sign-in page`).toHaveCount(0);
-        await expect(page.getByLabel("Password")).toBeVisible();
+        await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
         await themed(page, "dark", what);
         await noSideScroll(page, what, width);
         const { offenders, allowed } = await whiteBackgrounds(page);

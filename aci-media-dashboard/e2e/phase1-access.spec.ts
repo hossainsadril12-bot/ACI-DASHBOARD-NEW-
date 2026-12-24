@@ -135,7 +135,7 @@ test.describe("signed-in admin", () => {
  *  tell one try from the next. */
 async function tryPassword(page: Page, password: string) {
   await page.getByLabel("Staff ID or user name").fill(E2E_ADMIN.user);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await Promise.all([
     page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/sign-in"),
     page.getByRole("button", { name: "Sign in" }).click(),

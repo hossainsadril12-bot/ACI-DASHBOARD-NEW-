@@ -6,16 +6,17 @@ import { CircleAlert, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 import { RecoveryCodeBox } from "@/components/auth/recovery-code-box";
 import { resetAction, type ResetState } from "./actions";
 
 const ERROR_ID = "reset-error";
 
 const FIELDS = [
-  { name: "user", label: "Admin user name", type: "text", autoComplete: "username", about: "code", help: null },
-  { name: "code", label: "Recovery code", type: "text", autoComplete: "off", about: "code", help: "16 letters and numbers. Dashes are optional." },
-  { name: "next", label: "New password", type: "password", autoComplete: "new-password", about: "new", help: "At least 12 characters." },
-  { name: "repeat", label: "Repeat new password", type: "password", autoComplete: "new-password", about: "new", help: null },
+  { name: "user", label: "Admin user name", Box: Input, autoComplete: "username", about: "code", help: null },
+  { name: "code", label: "Recovery code", Box: Input, autoComplete: "off", about: "code", help: "16 letters and numbers. Dashes are optional." },
+  { name: "next", label: "New password", Box: PasswordInput, autoComplete: "new-password", about: "new", help: "At least 12 characters." },
+  { name: "repeat", label: "Repeat new password", Box: PasswordInput, autoComplete: "new-password", about: "new", help: null },
 ] as const;
 
 export function ResetForm() {
@@ -45,10 +46,9 @@ export function ResetView({ state, pending, formAction }: { state: ResetState; p
           return (
             <div key={f.name} className="grid gap-1.5">
               <Label htmlFor={`rs-${f.name}`}>{f.label}</Label>
-              <Input
+              <f.Box
                 id={`rs-${f.name}`}
                 name={f.name}
-                type={f.type}
                 autoComplete={f.autoComplete}
                 required
                 spellCheck={false}

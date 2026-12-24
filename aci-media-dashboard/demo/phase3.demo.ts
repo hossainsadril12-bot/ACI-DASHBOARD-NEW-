@@ -584,7 +584,7 @@ test("Phase 3 live demo: from an empty store, every Phase 3 page, as the admin a
       await expect(page).toHaveURL(/\/sign-in/);
       await say(page, "signin-page");
       await page.getByLabel("User name").fill(E2E_ADMIN.user);
-      await page.getByLabel("Password").fill(E2E_ADMIN.password);
+      await page.getByLabel("Password", { exact: true }).fill(E2E_ADMIN.password);
       await page.getByRole("button", { name: "Sign in" }).click();
       await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
       await expect(page).toHaveURL((url) => url.pathname === "/");

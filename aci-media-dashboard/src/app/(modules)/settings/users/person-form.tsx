@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 import { cn } from "@/lib/utils";
 import { addPersonAction, editPersonAction, givePasswordAction, type UsersState } from "./actions";
 import { SECTION_LABELS, type PersonField } from "./person-input";
@@ -86,18 +87,19 @@ function FormError({ state }: { state: UsersState }) {
 }
 
 function TextField({
-  name, label, hint, state, field, type = "text", defaultValue, maxLength, autoComplete,
+  name, label, hint, state, field, password = false, defaultValue, maxLength, autoComplete,
 }: {
-  name: string; label: string; hint?: string; state: UsersState; field: PersonField; type?: string;
+  name: string; label: string; hint?: string; state: UsersState; field: PersonField; password?: boolean;
   defaultValue?: string; maxLength: number; autoComplete: string;
 }) {
+  const Box = password ? PasswordInput : Input;
   const id = useId();
   const bad = state.error !== null && state.field === field;
   return (
     <div className="grid gap-1.5" data-field={field}>
       <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id} name={name} type={type} defaultValue={defaultValue} maxLength={maxLength} autoComplete={autoComplete} required
+      <Box
+        id={id} name={name} defaultValue={defaultValue} maxLength={maxLength} autoComplete={autoComplete} required
         aria-invalid={bad || undefined} aria-describedby={cn(hint && `${id}-hint`, bad && `${id}-error`) || undefined}
         className="h-10"
       />
@@ -195,7 +197,7 @@ export function PersonFields({ person, catalog, brandCatalog, state }: { person:
         )}
         <TextField name="name" label="Name" state={state} field="name" defaultValue={person?.name} maxLength={80} autoComplete="off" />
         {adding && (
-          <TextField name="password" label="First password" type="password" hint="At least 12 characters. Give it to them in person." state={state} field="password" maxLength={200} autoComplete="new-password" />
+          <TextField name="password" label="First password" password hint="At least 12 characters. Give it to them in person." state={state} field="password" maxLength={200} autoComplete="new-password" />
         )}
 
         <Group legend="Role" hint="Editors upload whole files, for every business." state={state} field="role">
@@ -284,7 +286,7 @@ export function PasswordForm({ person, onDone }: { person: PersonRow; onDone: ()
 export function PasswordFields({ state }: { state: UsersState }) {
   return (
     <>
-      <TextField name="password" label="New password" type="password" hint="At least 12 characters." state={state} field="password" maxLength={200} autoComplete="new-password" />
+      <TextField name="password" label="New password" password hint="At least 12 characters." state={state} field="password" maxLength={200} autoComplete="new-password" />
       <FormError state={state} />
     </>
   );
