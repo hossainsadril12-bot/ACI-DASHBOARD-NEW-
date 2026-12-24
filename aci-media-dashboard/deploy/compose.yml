@@ -1,0 +1,64 @@
+# The dashboard on one server. Lives in /opt/media-mind next to .env, data/ and backups/.
+# Only caddy publishes ports. Docker's published ports go around the ufw firewall, so never add "ports" to app or backup.
+name: media-mind
+
+x-common: &common
+  restart: unless-stopped
+  init: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  app:
+    <<: *common
+    image: media-mind:current
+    pull_policy: never
+    environment:
+      TZ: Asia/Dhaka
+      NODE_OPTIONS: --max-old-space-size=800 # leaves room in mem_limit for a 60 MB upload held in memory
+      MEDIA_MIND_DATA_DIR: /data
+      ADMIN_USER: ${ADMIN_USER:-}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
+    volumes:
+      - ./data:/data
+      - ./backups:/backups:ro # for restore-backup
+    mem_limit: 1200m
+
+  backup:
+    <<: *common
+    image: media-mind:current
+    pull_policy: never
+    command: ["backup"] # every night at 02:30
+    environment:
+      TZ: Asia/Dhaka
+      MEDIA_MIND_DATA_DIR: /data
+      BACKUP_DIR: /backups
+    volumes:
+      - ./data:/data
+      - ./backups:/backups
+    network_mode: none
+    mem_limit: 256m
+    healthcheck: { disable: true }
+
+  caddy:
+    <<: *common
+    image: caddy:2.11.9-alpine
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      TZ: Asia/Dhaka
+      SITE_DOMAIN: ${SITE_DOMAIN:?fill it in in /opt/media-mind/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # the https certificate
+      - caddy_config:/config
+    mem_limit: 128m
+
+volumes:
+  caddy_data:
+  caddy_config:

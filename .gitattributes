@@ -1,2 +1,6 @@
 # Spine reads these files by hash; keep them byte-identical on every OS.
 .spine/* text eol=lf
+# These run on Linux: never give them Windows line ends.
+*.sh text eol=lf
+aci-media-dashboard/Dockerfile text eol=lf
+aci-media-dashboard/deploy/** text eol=lf

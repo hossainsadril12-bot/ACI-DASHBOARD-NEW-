@@ -39,6 +39,10 @@ npm run dev                     # http://localhost:3000
 
 The app does not start without a data folder outside the app and a proper admin password hash. It creates its tables by itself.
 
+## Put it on a server
+
+The guide is [aci-media-dashboard/deploy/README.md](aci-media-dashboard/deploy/README.md): one small Linux server with Docker, https and nightly backups.
+
 ## Tests
 
 ```bash
