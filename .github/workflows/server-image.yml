@@ -121,6 +121,7 @@ jobs:
           cd /opt/media-mind
           set -x # so a failure shows what was found
           sudo ls -lan data
+          sudo getfacl -np /opt /opt/media-mind data data/media-mind.db || true # a default ACL on a folder overrules the umask
           sudo docker compose exec -T app sh -c 'for p in /proc/[0-9]*; do echo "$(tr "\0" " " < "$p/cmdline") $(grep Umask "$p/status")"; done' || true
           test "$(sudo stat -c '%a %u' data)" = "700 10001"
           test "$(sudo stat -c '%a %u' data/media-mind.db)" = "600 10001"
@@ -171,6 +172,7 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           cd /opt/media-mind
+          sudo docker compose logs --no-color --tail 200 # "down" deletes them
           sudo docker compose down
           sudo docker compose up -d --wait --wait-timeout 180
           bash "$CHECK/smoke.sh" again
@@ -283,6 +285,7 @@ jobs:
         run: cd /opt/media-mind && sudo docker compose ps -a && sudo docker compose logs --no-color --tail 200
 
       - name: The package holds only the app and the guide
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           cd "$PACKAGE"
           test "$(find . -name '.env*')" = ./.env.example
