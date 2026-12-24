@@ -9,10 +9,12 @@ import { readAtl, atlBrands, readAtlTitle } from "../src/lib/ingest/readers/atl"
 import { readFy } from "../src/lib/ingest/readers/fy";
 import { applyCatalogChanges, getCatalog } from "../src/store/catalog";
 import { getActiveData, listActiveVersions, publishVersion } from "../src/store/datasets";
+import { createCampaign, getPlan } from "../src/store/plan";
 import { seedDigitalIfMissing } from "./digital-seed";
 import { seedOohSites } from "./ooh-seed";
 import { historyRows } from "./helpers";
 import { withE2eStore } from "./ooh-helpers";
+import { ensurePlanBrand } from "./plan-seed";
 
 // The mobile makeover (docs/spine/specs/2026-12-12-mobile-makeover-design.md) on a phone, 375 x 812, in light and then
 // in dark, with his files seeded into the e2e temp store; and the same pages at 1280 x 800, where tables stay tables.
@@ -40,8 +42,8 @@ const test = base.extend<{ consoleErrors: string[] }>({
 });
 test.use({ actionTimeout: 20_000, navigationTimeout: 60_000 });
 
-// The 20 pages of the PRD menu (nav-items.ts), plus /competitors (in the 12 Dec audit), a business's own page and the
-// calendar's sheet view. `table` says the page must show at least one table with rows (a floor, so test 2 can never
+// The 20 pages of the PRD menu (nav-items.ts), plus Plan's three views on a month with a campaign, a business's own page
+// and the calendar's sheet view. `table` says the page must show at least one table with rows (a floor, so test 2 can never
 // pass by measuring nothing); a page without it still has any table it shows checked.
 type Route = { path: string; table: boolean };
 const ROUTES: Route[] = [
@@ -67,7 +69,9 @@ const ROUTES: Route[] = [
   { path: "/businesses/toiletries", table: true }, // fresh-store gives Toiletries its brand Lux
   { path: "/settings", table: false },
   { path: "/settings/access", table: false },
-  { path: "/competitors", table: false },
+  { path: "/plan?month=2031-04", table: true },
+  { path: "/plan?month=2031-04&view=calendar", table: true },
+  { path: "/plan?month=2031-04&view=list", table: true },
 ];
 
 // ---- His files, published straight into the e2e temp store when an earlier spec has not (as downloads.spec does). ----
@@ -89,7 +93,22 @@ async function seedPublished(datasetKey: "channel" | "calendar" | "billing" | "b
   });
 }
 
+/** Four campaigns of one brand on the same days in April 2031: bars in four lanes, and "+1 more" in the calendar. */
+async function seedPlan() {
+  const brandId = await ensurePlanBrand("E2E Phone Brand");
+  await withE2eStore(async (store) => {
+    if ((await getPlan(store, { month: "2031-04", brandId })).campaigns.length) return;
+    for (let n = 1; n <= 4; n++) {
+      await createCampaign(store, {
+        brandId, name: `E2E Phone Campaign ${n}`, startDate: "2031-04-01", endDate: "2031-04-20", status: "planned",
+        lines: [{ channel: "TV", plannedAmount: 1_000_000 }, { channel: "META", plannedAmount: 200_000 }],
+      });
+    }
+  });
+}
+
 async function seedAll() {
+  await seedPlan();
   if (!(await withE2eStore((store) => getActiveData(store, "ooh-sites")))) await seedOohSites();
   await seedDigitalIfMissing();
   await seedPublished("channel", CHANNEL_FILE);
@@ -372,7 +391,7 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-// ---- Phone, once: edit tables outside Manual Entry, and a tick made before hydration ----
+// ---- Phone, once: how wide the edit tables' boxes are, the search's Clear button, and a tick made before hydration ----
 
 /** Each input's width against its card's inner width (the row box less its padding and border). */
 const inputFill = (row: Locator) => row.evaluate((tr) => {
@@ -384,26 +403,17 @@ const inputFill = (row: Locator) => row.evaluate((tr) => {
 test.describe("phone 375 x 812, review checks", () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test("competitors edit tables: the Sources Owner box and every YouTube snapshot box fill the card", async ({ page }) => {
+  test("Manual Entry edit tables: every box of the Channel cost and FY cards fills the card", async ({ page }) => {
     test.setTimeout(120_000);
-    await loaded(page, "/competitors");
-    const sources = page.getByTestId("sources-table");
-    const fill = await inputFill(sources.locator("tbody tr").first());
-    expect(fill.inputs.length, "the Owner box").toBe(1);
-    for (const i of fill.inputs) expect(i.width, `${i.name} fills the ${fill.inner}px card`).toBeGreaterThanOrEqual(fill.inner - 1);
-    await expect(sources).toHaveAttribute("data-phone-edit", "");
-
-    await expect(async () => {
-      await page.getByRole("button", { name: "Update snapshot" }).click();
-      await expect(page.getByRole("dialog")).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 30_000 });
-    const table = page.getByRole("dialog").locator("table");
-    await expect(table).toHaveAttribute("data-phone-table", "");
-    await expect(table).toHaveAttribute("data-phone-edit", "");
-    const snap = await inputFill(table.locator("tbody tr").first());
-    expect(snap.inputs.length, "the snapshot boxes").toBeGreaterThan(1);
-    for (const i of snap.inputs) expect(i.width, `${i.name} fills the ${snap.inner}px card`).toBeGreaterThanOrEqual(snap.inner - 1);
-    await page.keyboard.press("Escape");
+    await loaded(page, "/data-entry?tab=manual");
+    for (const [view, section, tableId] of [["Channel cost", "manual-channel", "channel-table"], ["FY media spend", "manual-fy", "fy-table"]] as const) {
+      const table = (await showView(page, view, section)).getByTestId(tableId);
+      await expect(table).toHaveAttribute("data-phone-table", "");
+      await expect(table).toHaveAttribute("data-phone-edit", "");
+      const fill = await inputFill(table.locator("tbody tr").first());
+      expect(fill.inputs.length, `${view}: its boxes`).toBeGreaterThan(1);
+      for (const i of fill.inputs) expect(i.width, `${view}: ${i.name} fills the ${fill.inner}px card`).toBeGreaterThanOrEqual(fill.inner - 1);
+    }
   });
 
   test("table search: the Clear search button is a 44 px target once a query is typed", async ({ page }) => {

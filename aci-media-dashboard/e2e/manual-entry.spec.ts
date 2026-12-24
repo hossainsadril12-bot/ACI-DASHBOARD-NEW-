@@ -1,6 +1,6 @@
 import { test, expect, type Dialog, type Locator, type Page } from "@playwright/test";
 import { makeXlsx } from "../src/lib/ingest/test-workbooks";
-import { XLSX_TYPE, chosen, dropdown, exactly, historyRows, listOptions, pickOption } from "./helpers";
+import { XLSX_TYPE, chosen, dropdown, ensureBusiness, exactly, historyRows, listOptions, openManual, pickOption, pickQuarter, quarterButton, showView } from "./helpers";
 import { currentFyStart, dhakaDate, fyMonthLabels } from "../src/lib/manual/rules";
 
 // Phase 2 Part E: Manual Entry. Serial: one shared temp store; later tests use what earlier ones saved.
@@ -17,35 +17,11 @@ const channelBook = () => makeXlsx([
   { name: "Press & Radio", rows: [["SL", "Name", ...MONTH_HEADS]] },
 ]);
 
-const openManual = async (page: Page) => {
-  await page.goto("/data-entry?tab=manual");
-  await expect(page.getByRole("group", { name: "Manual Entry sections" })).toBeVisible();
-};
-/** Clicks a switch button until its section shows (a click before hydration is lost). */
-const showView = async (page: Page, label: string, id: string) => {
-  const section = page.getByTestId(id);
-  await expect(async () => {
-    await page.getByRole("group", { name: "Manual Entry sections" }).getByRole("button", { name: label, exact: true }).click();
-    await expect(section).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 30_000 });
-  return section;
-};
 /** Types into a box until the editor reacts (typing before hydration is lost). */
 const typeUntil = async (box: Locator, value: string, reacted: Locator) => {
   await expect(async () => {
     await box.fill(value);
     await expect(reacted).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 30_000 });
-};
-/** A quarter button in a section's quarter row. */
-const quarterButton = (section: Locator, label: string) =>
-  section.getByRole("group", { name: "Quarter" }).getByRole("button", { name: label, exact: true });
-/** Clicks a quarter button until it shows as chosen (a click before hydration is lost). */
-const pickQuarter = async (section: Locator, label: string) => {
-  const button = quarterButton(section, label);
-  await expect(async () => {
-    await button.click();
-    await expect(button).toHaveAttribute("aria-pressed", "true", { timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
 };
 const QUARTER_LABELS = ["Q1 Jul–Sep", "Q2 Oct–Dec", "Q3 Jan–Mar", "Q4 Apr–Jun"];
@@ -101,18 +77,6 @@ test("1. channel: edit an amount, Save & publish, History shows Manual edit, Res
 
 const FY_BIZ = "E2E Manual Biz";
 const FY_BRAND = "E2E Manual Brand";
-
-/** Adds the business on Businesses & Brands unless it is already there. */
-const ensureBusiness = async (page: Page, name: string) => {
-  await page.goto("/businesses");
-  await expect(page.getByRole("heading", { name: "Businesses & Brands" })).toBeVisible();
-  if (await page.getByRole("link", { name, exact: true }).count()) return;
-  await page.getByRole("button", { name: "Add business" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Business name").fill(name);
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
-};
 
 test("2. FY: add a brand with a new name, Save & publish, and it is on Businesses & Brands", async ({ page }) => {
   await ensureBusiness(page, FY_BIZ);

@@ -9,7 +9,8 @@ import { formatMn } from "../src/lib/pages/fy-spend";
 import { cardValueFits, chooseBusiness, escapeRegExp, fileOf, pickBusiness, publishBtn, ready, settled, uploadToCard, pickOption } from "./helpers";
 
 // 2.2 Digital Media Performance and 2.4 Influencer Campaign Performance, end to end with his 3 Digital files.
-// Expected numbers are plain sums over the reader's rows (his workbook cells), never the page builders.test.describe.configure({ mode: "serial" });
+// Expected numbers are plain sums over the reader's rows (his workbook cells), never the page builders.
+test.describe.configure({ mode: "serial" });
 test.use({ actionTimeout: 20_000, navigationTimeout: 60_000 });
 
 /** His files, with the business each belongs to. */

@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { hasClientFiles } from "../src/lib/ingest/test-workbooks";
-import { fileOf, listOptions, pickValue, publishToAtl } from "./helpers";
+import { exactly, fileOf, listOptions, pickValue, publishToAtl } from "./helpers";
+import { ensurePlanBrand } from "./plan-seed";
 
 // Design-system dropdowns (FormSelect) and the search built into Table, against real behaviour. Seeds one of his ATL
 // files (Savlon Soap), whose competitive set is a long table with a total row. A dropdown inside a dialog (the bill
@@ -58,13 +59,13 @@ test("Focus brand dropdown: visible shadowed list, a pick changes focus=", async
   expect(new URL(page.url()).searchParams.get("focus")).not.toBe(before);
 });
 
-test("an auto-submitting dropdown submits the picked value (filter bar Brand on Spend)", async ({ page }) => {
-  test.skip(!hasClientFiles, "client files not present");
-  await page.goto("/spend");
-  const options = (await listOptions(page, "Brand")).filter(([v]) => v);
+test("an auto-submitting dropdown submits the picked value (filter bar Brand on Plan)", async ({ page }) => {
+  await ensurePlanBrand("E2E Search Brand");
+  await page.goto("/plan?month=2031-06");
+  const options = (await listOptions(page, exactly("Brand"))).filter(([v]) => v);
   expect(options.length, "brands in the store").toBeGreaterThan(0);
   const [value] = options[options.length - 1];
-  await pickValue(page, "Brand", value);
+  await pickValue(page, exactly("Brand"), value);
   await expect(page).toHaveURL(new RegExp(`[?&]brand=${value}(&|#|$)`));
 });
 

@@ -1,11 +1,12 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { hasClientFiles } from "../src/lib/ingest/test-workbooks";
 import { fileOf, publishToAtl } from "./helpers";
+import { ensurePlanBrand } from "./plan-seed";
 
 // Page motion and premium hover (spec docs/spine/specs/2026-12-09-page-motion-design.md, Proof), sampled on every
 // animation frame as in animated-sidebar.spec.ts: pages appear (and replay), the table row highlight glides without
-// blinking and skips rows it never takes, menu highlights glide from the keyboard, segmented markers slide one group at
-// a time, and a linked card lifts only without reduced motion. Seeds Savlon Soap's ATL file for a long table with a
+// blinking and skips rows it never takes, menu highlights glide from the keyboard, and segmented markers slide one group
+// at a time. Seeds Savlon Soap's ATL file for a long table with a
 // total row, as table-search.spec.ts does; only the table checks depend on it (a serial group), the others stand alone.
 test.use({ viewport: { width: 1440, height: 900 }, actionTimeout: 20_000, navigationTimeout: 60_000 });
 
@@ -560,10 +561,11 @@ const keyboardGlide = async (page: Page, trigger: Locator, key: string, popup: L
 };
 
 test("6. a FormSelect and a DropdownMenu opened from the keyboard: the glider sits on the item and follows ArrowDown", async ({ page }) => {
-  await page.goto("/billing");
+  await ensurePlanBrand("E2E Motion Brand"); // the dropdown then has All brands and at least one brand
+  await page.goto("/plan?month=2031-06");
   await ready(page);
-  await test.step("FormSelect (Status)", async () => {
-    await keyboardGlide(page, page.getByRole("combobox", { name: "Status" }), "ArrowDown", page.locator('[data-slot="select-content"]'));
+  await test.step("FormSelect (Plan's Brand)", async () => {
+    await keyboardGlide(page, page.getByRole("combobox", { name: "Brand", exact: true }), "ArrowDown", page.locator('[data-slot="select-content"]'));
   });
   await test.step("DropdownMenu (Quick actions)", async () => {
     await keyboardGlide(page, page.locator('[data-slot="sidebar"]').getByRole("button", { name: "Quick actions" }), "Enter", page.locator('[data-slot="dropdown-menu-content"]'));
@@ -641,45 +643,18 @@ test("3 and 7. a segmented marker slides to the clicked option; the other groups
   });
 });
 
-// --- Linked card lift ----------------------------------------------------------------------------------------------
-
-const translateOf = (l: Locator) => l.evaluate((el) => getComputedStyle(el).translate);
-
-test("8. a linked StatCard lifts 2 px on hover; with reduced motion it never moves", async ({ page }) => {
-  const card = page.getByTestId("counter-fresh");
-  await test.step("normal motion: it reaches 0px -2px", async () => {
-    await page.goto("/billing");
-    await ready(page);
-    await page.mouse.move(5, 5);
-    expect(await translateOf(card)).toBe("none");
-    await card.hover();
-    await expect.poll(() => translateOf(card)).toBe("0px -2px");
-  });
-  await test.step("reduced motion: translate stays none on every sampled frame", async () => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/billing");
-    await ready(page);
-    await page.mouse.move(5, 5);
-    await card.hover();
-    // Precondition: the pointer is on the card, so a lift would show if reduced motion did not stop it.
-    await expect.poll(() => card.evaluate((el) => el.matches(":hover")), { message: "the pointer is on the card" }).toBe(true);
-    const seen: string[] = [];
-    for (let i = 0; i < 20; i++) {
-      await frame(page);
-      seen.push(await translateOf(card));
-    }
-    expect(seen.filter((t) => t !== "none" && t !== "0px 0px" && t !== "0px"), "no lift under reduced motion").toEqual([]);
-  });
-});
+// 8 (a linked StatCard lifts on hover) has no page: every linked card was on a page removed on 22 Dec.
+// card-link.test.tsx still checks the lift's classes and its reduced-motion rule.
 
 // --- Buttons: colour fades --------------------------------------------------------------------------------------------
 
 test("11. a button's colour fades are off under reduced motion", async ({ page }) => {
-  // The bills filter's Apply button (a Button); Home has none for the admin.
-  await page.goto("/billing");
+  // Plan's Set budget button (an outline Button, as the old bills filter's Apply was); Home has none for the admin.
+  await ensurePlanBrand("E2E Motion Brand"); // the budget form shows once there is a brand
+  await page.goto("/plan?month=2031-06");
   await ready(page);
-  const button = page.locator('[data-slot="button"]').filter({ hasText: "Apply", visible: true });
-  await expect(button, "the Apply button is on the page").toHaveCount(1);
+  const button = page.locator('[data-slot="button"]').filter({ hasText: "Set budget", visible: true });
+  await expect(button, "the Set budget button is on the page").toHaveCount(1);
   const fades = () => button.evaluate((el) => getComputedStyle(el).transitionProperty);
   // Positive control: without reduced motion its colours fade.
   expect(await fades()).toContain("background-color");
