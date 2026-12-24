@@ -104,7 +104,28 @@ jobs:
           line=$(printf '%s\n' "$SMOKE_PASSWORD" | sudo docker compose run --rm -T tools hash-password)
           [[ "$line" == ADMIN_PASSWORD_HASH=bcrypt:* ]]
           sudo sed -i "s/^ADMIN_PASSWORD_HASH=.*/$line/" .env
+          cat > "$CHECK/port.sh" <<'EOF'
+          # Lets another program take port 443, or give it back.
+          set -euo pipefail
+          held() { [ -n "$(sudo ss -tlnH 'sport = :443')" ]; }
+          if [ "$1" = take ]; then
+            mkdir -p "$CHECK/empty"; sudo python3 -m http.server 443 --bind 127.0.0.1 --directory "$CHECK/empty" > /dev/null 2>&1 < /dev/null &
+            for _ in $(seq 40); do if held; then exit 0; fi; sleep 0.5; done
+          else
+            sudo pkill -f '[h]ttp.server 443'
+            for _ in $(seq 40); do if ! held; then exit 0; fi; sleep 0.5; done
+          fi
+          echo "Port 443 did not change hands."; exit 1
+          EOF
+          # With port 443 in use the site does not open, and the script says what to do. Then the same command works.
+          bash "$CHECK/port.sh" take
+          if sudo bash update.sh "media-mind-$VERSION.tar.gz" 2>&1 | tee "$CHECK/port.txt"; then echo "It started without port 443."; exit 1; fi
+          grep -F 'another program holds port 80 or 443' "$CHECK/port.txt"
+          grep -F "run this again:  bash update.sh $PWD/media-mind-$VERSION.tar.gz" "$CHECK/port.txt"
+          test ! -e .working
+          bash "$CHECK/port.sh" free
           sudo bash update.sh "media-mind-$VERSION.tar.gz"
+          test -f .working/compose.yml
           sudo docker compose ps
 
       - name: Only Caddy is open, and the app user cannot change backups
@@ -246,6 +267,18 @@ jobs:
           test "$(header)" = second
           SMOKE_PASSWORD="$NEW_PASSWORD" bash "$CHECK/smoke.sh" restored
 
+          # Another program takes port 443 during an update. The version from before is back, and no restore is asked for the port.
+          sudo docker compose stop caddy
+          bash "$CHECK/port.sh" take
+          if sudo bash update.sh "$CHECK/third.tar.gz" 2>&1 | tee "$CHECK/port.txt"; then echo "It started without port 443."; exit 1; fi
+          grep -F 'another program holds port 80 or 443' "$CHECK/port.txt"
+          grep -F 'open the site again:  docker compose up -d' "$CHECK/port.txt"
+          test "$(id_of media-mind:current)" = "$next"
+          bash "$CHECK/port.sh" free
+          sudo docker compose up -d --wait --wait-timeout 180
+          test "$(header)" = second
+          SMOKE_PASSWORD="$NEW_PASSWORD" bash "$CHECK/smoke.sh" restored
+
           # Two updates at the same time: the second one stops.
           sudo flock /run/lock/media-mind-update.lock sleep 20 &
           sleep 2
@@ -288,11 +321,11 @@ jobs:
       - name: Messages of the services
         if: failure()
         run: |
+          sudo ss -tulnp
+          sudo ss -tanp '( sport = :80 or sport = :443 )' # who holds the ports of the site
           cd /opt/media-mind
           sudo docker compose ps -a
           sudo docker compose logs --no-color --tail 200
-          sudo ss -tulnp
-          sudo ss -tanp '( sport = :80 or sport = :443 )' # who holds the ports of the site
 
       - name: The package holds only the app and the guide
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -362,6 +395,7 @@ jobs:
           sudo ufw status verbose
           sudo ufw status | grep -q '^Status: active'
           test "$(sudo ufw status | awk '/ALLOW/ {print $1}' | sort -u | xargs)" = "22/tcp 443/tcp 80/tcp"
+          test "$(sudo stat -c '%a %u' /opt/media-mind)" = "755 0"
           test "$(sudo stat -c '%a %u' /opt/media-mind/data)" = "700 10001"
           test "$(sudo stat -c '%a %u' /opt/media-mind/backups)" = "700 10001"
           test "$(sudo stat -c '%a %u' /opt/media-mind/.env)" = "600 0"

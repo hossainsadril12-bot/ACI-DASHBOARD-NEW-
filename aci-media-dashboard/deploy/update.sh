@@ -14,6 +14,13 @@ start() {
   docker compose up -d --wait --wait-timeout 180 app backup && healthy app && healthy backup &&
     docker compose up -d --wait --wait-timeout 60 --force-recreate caddy
 }
+# What to add when a start failed only because of Caddy. The app and the data are fine then, so a restore would not help.
+caddy_hint() {
+  if healthy app && healthy backup; then
+    printf '%s\n' "The dashboard itself runs and can read its data. Only Caddy, which opens it to the internet, did not start." \
+      'If the messages above say "address already in use", another program holds port 80 or 443. This shows which:  ss -tlnp'
+  fi
+}
 restore_line() {
   [ -n "$1" ] || { echo "(there was no data yet, so there is no backup)"; return; }
   echo "docker compose stop app backup && docker compose run --rm tools restore-backup /backups/$1; docker compose up -d"
@@ -49,7 +56,7 @@ refused_waits() {
 main() {
   [ "$(id -u)" = 0 ] || stop "run this as root."
   [ $# = 1 ] || stop "say which file to install: bash update.sh media-mind-<version>.tar.gz"
-  local file loaded tag new old check made copy="" t
+  local file loaded tag new old check made copy="" hint again t
   file=$(realpath -- "$1")
   [ -f "$file" ] || stop "there is no file $file."
   cd "$(dirname "$(realpath "$0")")"
@@ -116,14 +123,20 @@ $check"
   say "Version $(version_of "$tag") did not start. Its last messages:"
   docker compose logs --no-color --tail 40 app backup caddy || true
   # Going back is only for the version that ran until now. An older one may not fit the data.
-  if [ -z "$old" ]; then
-    stop "the site is NOT running, and there is no version before this one to go back to."
+  # .working is made by the first start that works. "Try again" is this script and not "docker compose up", because only this makes it.
+  hint=$(caddy_hint)
+  again="The messages above say why. When that is solved, run this again:  bash update.sh $file"
+  if [ -z "$old" ] || { [ "$old" = "$new" ] && [ ! -d .working ]; }; then
+    stop "the site is NOT open, and there is no version before this one to go back to.
+${hint:+$hint
+}$again"
   fi
   if [ "$old" = "$new" ]; then
-    check=""
-    if [ -d .previous ]; then check=", or go back by hand, see the guide (Update to a new version)"; fi
-    stop "this version was already installed, so this script does not go back by itself. The site may NOT be running.
-The messages above say why. Then try again:  docker compose up -d$check"
+    if [ -d .previous ]; then again="$again
+Or go back by hand, see the guide (Update to a new version)."; fi
+    stop "this version was already installed, so this script does not go back by itself. The site may NOT be open.
+${hint:+$hint
+}$again"
   fi
   say "Going back to version $(version_of media-mind:previous)"
   docker tag media-mind:previous media-mind:current
@@ -132,6 +145,14 @@ The messages above say why. Then try again:  docker compose up -d$check"
     stop "the update failed. The site runs the version from before, $(version_of media-mind:current), with all its data.
 Look through the site. Only if pages show errors: the new version may have changed the data. Then restore the backup from
 just before this update. What was entered after it is lost:
+$(restore_line "$copy")"
+  fi
+  hint=$(caddy_hint)
+  if [ -n "$hint" ]; then
+    stop "the update failed, and the site is NOT open. The version from before, $(version_of media-mind:current), is back.
+$hint
+When that is solved, open the site again:  docker compose up -d
+Then look through it. Only if pages show errors, restore the backup from just before this update. What was entered after it is lost:
 $(restore_line "$copy")"
   fi
   stop "the update failed, and the version from before did not start either. The site is NOT running.
