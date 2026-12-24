@@ -11,12 +11,13 @@ version_of() { docker image inspect --format '{{index .Config.Labels "org.openco
 healthy() { [ "$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q "$1")" 2>/dev/null)" = healthy ]; }
 # Caddy is made new every time, so a changed Caddyfile always takes effect.
 start() {
-  docker compose up -d --wait --wait-timeout 180 app backup && healthy app && healthy backup &&
+  opening="" # says whether it came as far as Caddy
+  docker compose up -d --wait --wait-timeout 180 app backup && healthy app && healthy backup && opening=1 &&
     docker compose up -d --wait --wait-timeout 60 --force-recreate caddy
 }
 # What to add when a start failed only because of Caddy. The app and the data are fine then, so a restore would not help.
 caddy_hint() {
-  if healthy app && healthy backup; then
+  if [ -n "$opening" ] && healthy app && healthy backup; then
     printf '%s\n' "The dashboard itself runs and can read its data. Only Caddy, which opens it to the internet, did not start." \
       'If the messages above say "address already in use", another program holds port 80 or 443. This shows which:  ss -tlnp'
   fi
@@ -126,8 +127,8 @@ $check"
   # .working is made by the first start that works. "Try again" is this script and not "docker compose up", because only this makes it.
   hint=$(caddy_hint)
   again="The messages above say why. When that is solved, run this again:  bash update.sh $file"
-  if [ -z "$old" ] || { [ "$old" = "$new" ] && [ ! -d .working ]; }; then
-    stop "the site is NOT open, and there is no version before this one to go back to.
+  if [ -z "$old" ] || [ ! -d .working ]; then
+    stop "the site is NOT open, and there is no version before this one that worked.
 ${hint:+$hint
 }$again"
   fi

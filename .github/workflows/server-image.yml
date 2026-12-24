@@ -120,6 +120,7 @@ jobs:
           # With port 443 in use the site does not open, and the script says what to do. Then the same command works.
           bash "$CHECK/port.sh" take
           if sudo bash update.sh "media-mind-$VERSION.tar.gz" 2>&1 | tee "$CHECK/port.txt"; then echo "It started without port 443."; exit 1; fi
+          grep -F 'failed to bind host port' "$CHECK/port.txt" | grep -F 'address already in use'
           grep -F 'another program holds port 80 or 443' "$CHECK/port.txt"
           grep -F "run this again:  bash update.sh $PWD/media-mind-$VERSION.tar.gz" "$CHECK/port.txt"
           test ! -e .working
@@ -267,18 +268,6 @@ jobs:
           test "$(header)" = second
           SMOKE_PASSWORD="$NEW_PASSWORD" bash "$CHECK/smoke.sh" restored
 
-          # Another program takes port 443 during an update. The version from before is back, and no restore is asked for the port.
-          sudo docker compose stop caddy
-          bash "$CHECK/port.sh" take
-          if sudo bash update.sh "$CHECK/third.tar.gz" 2>&1 | tee "$CHECK/port.txt"; then echo "It started without port 443."; exit 1; fi
-          grep -F 'another program holds port 80 or 443' "$CHECK/port.txt"
-          grep -F 'open the site again:  docker compose up -d' "$CHECK/port.txt"
-          test "$(id_of media-mind:current)" = "$next"
-          bash "$CHECK/port.sh" free
-          sudo docker compose up -d --wait --wait-timeout 180
-          test "$(header)" = second
-          SMOKE_PASSWORD="$NEW_PASSWORD" bash "$CHECK/smoke.sh" restored
-
           # Two updates at the same time: the second one stops.
           sudo flock /run/lock/media-mind-update.lock sleep 20 &
           sleep 2
@@ -292,6 +281,19 @@ jobs:
           grep -F 'keep the files that are here now' "$CHECK/choose.txt"
           test "$(id_of media-mind:current)" = "$next"
           sudo rm -r .refused
+
+          # Another program takes port 443 during an update. The version from before is back, and no restore is asked for the port.
+          sudo docker compose stop caddy
+          bash "$CHECK/port.sh" take
+          if sudo bash update.sh "$CHECK/third.tar.gz" 2>&1 | tee "$CHECK/port.txt"; then echo "It started without port 443."; exit 1; fi
+          grep -F 'failed to bind host port' "$CHECK/port.txt" | grep -F 'address already in use'
+          grep -F 'another program holds port 80 or 443' "$CHECK/port.txt"
+          grep -F 'open the site again:  docker compose up -d' "$CHECK/port.txt"
+          test "$(id_of media-mind:current)" = "$next"
+          bash "$CHECK/port.sh" free
+          sudo docker compose up -d --wait --wait-timeout 180
+          test "$(header)" = second
+          SMOKE_PASSWORD="$NEW_PASSWORD" bash "$CHECK/smoke.sh" restored
 
           # A stop before the new version runs puts the working files back.
           echo 'not a caddyfile {' | sudo tee Caddyfile > /dev/null
